@@ -101,6 +101,7 @@ defmodule RevixWeb.Router do
       live "/following", FollowingLive, :index
       live "/posts/:id/edit", PostEditLive, :edit
       live "/settings/notifications", NotificationSettingsLive, :edit
+      live "/settings/checkin", CheckinSettingsLive, :edit
     end
   end
 
@@ -123,8 +124,6 @@ defmodule RevixWeb.Router do
       live "/pings", PingsLive, :index
       live "/posts/new", PostNewLive, :new
       live "/settings/site", SiteSettingsLive, :edit
-      live "/settings/notifications", NotificationSettingsLive, :edit
-      live "/settings/checkin", CheckinSettingsLive, :edit
     end
   end
 
