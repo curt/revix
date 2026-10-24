@@ -16,8 +16,11 @@ function mountHook(el) {
   return hook
 }
 
-function makeForm({ withLocateBtn = false } = {}) {
+function makeForm({ withLocateBtn = false, autoLocate = false } = {}) {
   const form = document.createElement("form")
+  if (autoLocate) {
+    form.dataset.autoLocate = "true"
+  }
   if (withLocateBtn) {
     form.innerHTML = `
       <button type="button" id="locate-btn">Locate me</button>
@@ -276,6 +279,170 @@ describe("PlaceSearch hook — locate button (no geolocation API)", () => {
       "This browser can't share its location."
     )
     expect(form.querySelector("#locate-fallback").hidden).toBe(false)
+  })
+})
+
+describe("PlaceSearch hook — auto-locate (data-auto-locate=\"true\")", () => {
+  let geolocationMock
+
+  beforeEach(() => {
+    geolocationMock = {
+      getCurrentPosition: vi.fn()
+    }
+    Object.defineProperty(navigator, "geolocation", {
+      value: geolocationMock,
+      configurable: true
+    })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ""
+  })
+
+  it("requests geolocation on mount", () => {
+    const form = makeForm({ withLocateBtn: true, autoLocate: true })
+    mountHook(form)
+
+    expect(geolocationMock.getCurrentPosition).toHaveBeenCalledOnce()
+  })
+
+  it("does not request geolocation on mount when the attribute is absent", () => {
+    const form = makeForm({ withLocateBtn: true })
+    mountHook(form)
+
+    expect(geolocationMock.getCurrentPosition).not.toHaveBeenCalled()
+  })
+
+  it("does not request geolocation on mount when the attribute is \"false\"", () => {
+    const form = makeForm({ withLocateBtn: true })
+    form.dataset.autoLocate = "false"
+    mountHook(form)
+
+    expect(geolocationMock.getCurrentPosition).not.toHaveBeenCalled()
+  })
+
+  it("shows Locating... while the automatic request is pending", () => {
+    // getCurrentPosition does not call the callback — simulates pending request
+    const form = makeForm({ withLocateBtn: true, autoLocate: true })
+    mountHook(form)
+
+    expect(form.querySelector("#locate-status").textContent).toBe("Locating...")
+  })
+
+  it("shows Located status on success but does not push the locate event", () => {
+    geolocationMock.getCurrentPosition.mockImplementation((success) => {
+      success({ coords: { latitude: 40.0, longitude: -105.0, accuracy: 25.0 } })
+    })
+
+    const form = makeForm({ withLocateBtn: true, autoLocate: true })
+    const hook = mountHook(form)
+
+    expect(form.querySelector("#locate-status").textContent).toBe("Located (±25m)")
+    // Only set_defaults is pushed — the search waits for the button press
+    const events = hook.pushEvent.mock.calls.map(([name]) => name)
+    expect(events).toEqual(["set_defaults"])
+    expect(hook.pushEvent).not.toHaveBeenCalledWith("locate", expect.anything())
+  })
+
+  it("keeps the locate button enabled after auto-locate succeeds", () => {
+    geolocationMock.getCurrentPosition.mockImplementation((success) => {
+      success({ coords: { latitude: 40.0, longitude: -105.0, accuracy: 10.0 } })
+    })
+
+    const form = makeForm({ withLocateBtn: true, autoLocate: true })
+    mountHook(form)
+
+    expect(form.querySelector("#locate-btn").disabled).toBe(false)
+  })
+
+  it("clicking the button after auto-locate pushes locate with the cached coordinates", () => {
+    geolocationMock.getCurrentPosition.mockImplementation((success) => {
+      success({ coords: { latitude: 40.0, longitude: -105.0, accuracy: 10.0 } })
+    })
+
+    const form = makeForm({ withLocateBtn: true, autoLocate: true })
+    const hook = mountHook(form)
+
+    form.querySelector("#locate-btn").click()
+
+    // The cached position is reused — no second geolocation request
+    expect(geolocationMock.getCurrentPosition).toHaveBeenCalledOnce()
+    expect(hook.pushEvent).toHaveBeenCalledWith("locate", {
+      lat: 40.0, lon: -105.0, accuracy: 10.0
+    })
+  })
+
+  it("disables the button while the cached-position search is in flight", () => {
+    geolocationMock.getCurrentPosition.mockImplementation((success) => {
+      success({ coords: { latitude: 40.0, longitude: -105.0, accuracy: 10.0 } })
+    })
+
+    const form = makeForm({ withLocateBtn: true, autoLocate: true })
+    const hook = mountHook(form)
+    const btn = form.querySelector("#locate-btn")
+
+    btn.click()
+    expect(btn.disabled).toBe(true)
+
+    // Re-enabled by updated() on LiveView re-render
+    hook.updated()
+    expect(btn.disabled).toBe(false)
+  })
+
+  it("shows the error on auto-locate failure and falls back to a fresh request on click", () => {
+    geolocationMock.getCurrentPosition.mockImplementation((_success, error) => {
+      error({ message: "Permission denied" })
+    })
+
+    const form = makeForm({ withLocateBtn: true, autoLocate: true })
+    const hook = mountHook(form)
+    const btn = form.querySelector("#locate-btn")
+
+    expect(form.querySelector("#locate-status").textContent).toBe("Error: Permission denied")
+    expect(btn.disabled).toBe(false)
+
+    // Clicking retries geolocation instead of using a cached position
+    geolocationMock.getCurrentPosition.mockImplementation((success) => {
+      success({ coords: { latitude: 51.5, longitude: -0.12, accuracy: 5.0 } })
+    })
+    btn.click()
+
+    expect(geolocationMock.getCurrentPosition).toHaveBeenCalledTimes(2)
+    expect(hook.pushEvent).toHaveBeenCalledWith("locate", {
+      lat: 51.5, lon: -0.12, accuracy: 5.0
+    })
+  })
+
+  it("clicking the button while auto-locate is still pending runs the normal flow", () => {
+    // First (automatic) request never resolves
+    geolocationMock.getCurrentPosition.mockImplementationOnce(() => {})
+
+    const form = makeForm({ withLocateBtn: true, autoLocate: true })
+    const hook = mountHook(form)
+
+    geolocationMock.getCurrentPosition.mockImplementation((success) => {
+      success({ coords: { latitude: 40.0, longitude: -105.0, accuracy: 10.0 } })
+    })
+    form.querySelector("#locate-btn").click()
+
+    expect(geolocationMock.getCurrentPosition).toHaveBeenCalledTimes(2)
+    expect(hook.pushEvent).toHaveBeenCalledWith("locate", {
+      lat: 40.0, lon: -105.0, accuracy: 10.0
+    })
+  })
+
+  it("shows unsupported message when geolocation is unavailable", () => {
+    Object.defineProperty(navigator, "geolocation", {
+      value: undefined,
+      configurable: true
+    })
+
+    const form = makeForm({ withLocateBtn: true, autoLocate: true })
+    const hook = mountHook(form)
+
+    expect(form.querySelector("#locate-status").textContent).toBe("Geolocation not supported")
+    const events = hook.pushEvent.mock.calls.map(([name]) => name)
+    expect(events).toEqual(["set_defaults"])
   })
 })
 

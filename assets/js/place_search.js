@@ -7,6 +7,13 @@
  * present, so the hook works on both the full place-search form and the
  * simpler place-first checkin form.
  *
+ * When the hook element carries data-auto-locate="true" (driven by the
+ * person's "Auto-locate on checkin" preference), geolocation runs
+ * automatically on mount and the coordinates are cached client-side. The
+ * "locate" event — which triggers the nearby-places search on the server —
+ * is only pushed when the user presses "Locate me", reusing the cached
+ * coordinates so the search starts immediately.
+ *
  * When locating fails, the status says why in plain words (never the
  * browser's raw error) and #locate-fallback, a pointer to Places, appears.
  */
@@ -31,26 +38,68 @@ export function createPlaceSearchHook() {
         if (fallback) fallback.hidden = false
       }
 
+      let locatedCoords = null
+
+      const requestPosition = ({onSuccess, onError}) => {
+        navigator.geolocation.getCurrentPosition(
+          ({coords: {latitude, longitude, accuracy}}) => {
+            locatedCoords = {latitude, longitude, accuracy}
+            onSuccess(locatedCoords)
+          },
+          (err) => {
+            locateStatus.textContent = `Error: ${err.message}`
+            if (onError) onError(err)
+          },
+          {enableHighAccuracy: true, timeout: 15000}
+        )
+      }
+
       locateBtn.addEventListener("click", () => {
+        if (locatedCoords) {
+          // Position already detected on mount — search immediately.
+          locateStatus.textContent = `Located (±${Math.round(locatedCoords.accuracy)}m)`
+          locateBtn.disabled = true
+          this.pushEvent("locate", {
+            lat: locatedCoords.latitude,
+            lon: locatedCoords.longitude,
+            accuracy: locatedCoords.accuracy
+          })
+          return
+        }
+
         if (!navigator.geolocation) {
           fail("This browser can't share its location.")
           return
         }
         locateStatus.textContent = "Locating..."
         locateBtn.disabled = true
-        navigator.geolocation.getCurrentPosition(
-          ({coords: {latitude, longitude, accuracy}}) => {
+        requestPosition({
+          onSuccess: ({latitude, longitude, accuracy}) => {
             locateStatus.textContent = `Located (±${Math.round(accuracy)}m)`
             if (fallback) fallback.hidden = true
             this.pushEvent("locate", {lat: latitude, lon: longitude, accuracy})
           },
-          (err) => {
+          onError: (err) => {
             fail(locationErrorMessage(err))
             locateBtn.disabled = false
-          },
-          {enableHighAccuracy: true, timeout: 15000}
-        )
+          }
+        })
       })
+
+      if (this.el.dataset.autoLocate === "true") {
+        // Auto-locate: detect the position now, but don't search — the
+        // server-side search only runs when "Locate me" is pressed.
+        if (!navigator.geolocation) {
+          locateStatus.textContent = "Geolocation not supported"
+        } else {
+          locateStatus.textContent = "Locating..."
+          requestPosition({
+            onSuccess: ({accuracy}) => {
+              locateStatus.textContent = `Located (±${Math.round(accuracy)}m)`
+            }
+          })
+        }
+      }
     },
 
     updated() {
