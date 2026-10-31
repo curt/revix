@@ -13,7 +13,8 @@ defmodule RevixWeb.NoteController do
   @moved "The original has moved; it's saved here under its new address."
 
   def show(conn, %{"id" => id}) do
-    with {:ok, note} <- Entries.Notes.get_note_page_entry(id) do
+    with {:ok, note} <- Entries.Notes.get_note_page_entry(id),
+         :ok <- authorize_view(conn, note) do
       show_by_format(conn, note, get_format(conn))
     end
   end
@@ -46,6 +47,30 @@ defmodule RevixWeb.NoteController do
 
   defp back_to_note(conn, note, kind, message),
     do: conn |> put_flash(kind, message) |> redirect(to: ~p"/notes/#{note.id}")
+
+  # A note is only as visible as its root entry (checkin or post): a comment
+  # on a non-public post must not be reachable directly.
+  defp authorize_view(conn, note) do
+    case walk_to_root(note.in_reply_to_uri) do
+      {:ok, root} ->
+        if Entries.visible_to?(root, conn.assigns[:current_scope]),
+          do: :ok,
+          else: {:error, :not_found}
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp walk_to_root(nil), do: {:error, :not_found}
+
+  defp walk_to_root(uri) do
+    case Entries.get_entry_by_uri(uri) do
+      {:ok, %Entry{type: :note, in_reply_to_uri: parent_uri}} -> walk_to_root(parent_uri)
+      {:ok, %Entry{} = entry} -> {:ok, entry}
+      other -> other
+    end
+  end
 
   defp show_by_format(conn, %{tombstoned_at: ts} = note, "activity") when not is_nil(ts) do
     activity(conn, to_tombstone_activity(note), status: 410)

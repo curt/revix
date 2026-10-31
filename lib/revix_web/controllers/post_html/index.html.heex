@@ -24,6 +24,7 @@
           person={post.author}
           class="inline-block w-5 h-5 rounded-full align-middle mr-1"
         /><span class="p-name">{post.name || "Post"}</span>
+        <.visibility_badge :if={post.published_at_local} visibility={post.visibility} />
         <data
           :if={post.published_at_utc}
           class="dt-published"
