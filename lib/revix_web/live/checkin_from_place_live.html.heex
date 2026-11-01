@@ -62,10 +62,8 @@
             container_id="upload-entries-new-from-place"
           />
 
-          <.input
+          <.visibility_toggle
             field={@checkin_form[:visibility]}
-            type="select"
-            label="Visibility"
             options={@visibility_options}
           />
           <.draft_submit_buttons />
