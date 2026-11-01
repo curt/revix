@@ -26,6 +26,7 @@
           person={checkin.author}
           class="inline-block w-5 h-5 rounded-full align-middle mr-1"
         /><span class="p-name">{(checkin.place && checkin.place.name) || checkin.name || "Checkin"}</span>
+        <.visibility_badge visibility={Map.get(checkin, :visibility, :public)} />
         <data
           :if={checkin.published_at_utc}
           class="dt-published"

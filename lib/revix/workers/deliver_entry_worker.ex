@@ -45,7 +45,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
   defp entry_or_deleted(nil, _args), do: {:cancel, :not_found}
 
   defp deliver({:ok, entry}, type) do
-    # Private and instance-only posts are never delivered to remote inboxes:
+    # Private and instance-only entries are never delivered to remote inboxes:
     # their audience is the author / local signed-in users, who see them in-app.
     if federated?(entry) do
       with {:ok, actor} <- People.get_local_person_by_uri(entry.author_uri) do
@@ -68,7 +68,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
   defp deliver(cancel, _type), do: cancel
 
-  defp federated?(%Entry{type: :post, visibility: visibility})
+  defp federated?(%Entry{visibility: visibility})
        when visibility in [:private, :instance],
        do: false
 
