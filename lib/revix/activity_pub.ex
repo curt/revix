@@ -35,12 +35,14 @@ defmodule Revix.ActivityPub do
 
   def to_post_activity(%Revix.Entries.Entry{} = post) do
     note_base(post)
+    |> add_display_content(post)
     |> maybe_add_name(post)
     |> maybe_add_post_locations(post)
   end
 
   def to_checkin_activity(%Revix.Entries.Entry{} = checkin) do
     note_base(checkin)
+    |> add_display_content(checkin)
     |> Map.put("startTime", format_datetime(checkin.starts_at_utc))
     |> maybe_add_tag("#checkin")
     |> maybe_add_place(checkin)
@@ -48,6 +50,7 @@ defmodule Revix.ActivityPub do
 
   def to_note_activity(%Revix.Entries.Entry{} = note) do
     note_base(note)
+    |> maybe_add_note_content(note)
     |> maybe_add_in_reply_to(note)
   end
 
@@ -73,7 +76,6 @@ defmodule Revix.ActivityPub do
       "likes" => Revix.URLs.entry_likes_url(entry.id),
       "replies" => Revix.URLs.entry_replies_url(entry.id)
     }
-    |> maybe_add_checkin_content(entry)
     |> maybe_add_attachments(entry)
     |> maybe_add_context(entry)
     |> maybe_add_updated(entry)
@@ -102,9 +104,25 @@ defmodule Revix.ActivityPub do
   defp maybe_add_content(map, %{content: nil}), do: map
   defp maybe_add_content(map, %{content: content}), do: Map.put(map, "summary", content)
 
-  defp maybe_add_checkin_content(map, checkin) do
+  # Checkins and posts fall back to a place-and-time line when they have no text.
+  defp add_display_content(map, entry) do
+    put_html_content(map, Revix.Entries.Display.checkin_display_content(entry))
+  end
+
+  # A note has nothing to fall back on, so an image-only note carries no content.
+  defp maybe_add_note_content(map, %{content: content} = note) when is_binary(content),
+    do: put_note_content(map, String.trim(content), note)
+
+  defp maybe_add_note_content(map, _note), do: map
+
+  defp put_note_content(map, "", _note), do: map
+
+  defp put_note_content(map, _text, note),
+    do: put_html_content(map, note.content_html || note.content)
+
+  defp put_html_content(map, content) do
     map
-    |> Map.put("content", Revix.Entries.Display.checkin_display_content(checkin))
+    |> Map.put("content", content)
     |> Map.put("mediaType", "text/html")
   end
 
@@ -156,8 +174,9 @@ defmodule Revix.ActivityPub do
     attachments =
       Enum.map(entry_images, fn ei ->
         url = Revix.Uploaders.Image.public_url(ei.image, :large)
+        media_type = Revix.Uploaders.Image.served_content_type(ei.image, :large)
 
-        %{"type" => "Document", "mediaType" => ei.image.content_type, "url" => url}
+        %{"type" => "Document", "mediaType" => media_type, "url" => url}
         |> maybe_add_attachment_caption(ei.image)
       end)
 

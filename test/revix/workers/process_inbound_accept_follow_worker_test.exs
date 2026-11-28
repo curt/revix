@@ -83,15 +83,32 @@ defmodule Revix.Workers.ProcessInboundAcceptFollowWorkerTest do
                })
     end
 
-    test "returns {:error, :invalid_activity} when object is a bare string rather than a map",
+    test "sets accepted_at when object is the follow URI as a bare string",
          %{scope: scope, follow: follow} do
-      assert {:error, :invalid_activity} =
+      assert :ok =
                perform_job(ProcessInboundAcceptFollowWorker, %{
                  "activity" => %{
                    "type" => "Accept",
                    "id" => "#{@target_uri}/accepts/1",
                    "actor" => @target_uri,
                    "object" => follow.uri
+                 },
+                 "person_id" => scope.person.id
+               })
+
+      assert Repo.get!(Follow, follow.id).accepted_at != nil
+    end
+
+    test "returns {:error, :invalid_activity} when object is neither a map nor a string", %{
+      scope: scope
+    } do
+      assert {:error, :invalid_activity} =
+               perform_job(ProcessInboundAcceptFollowWorker, %{
+                 "activity" => %{
+                   "type" => "Accept",
+                   "id" => "#{@target_uri}/accepts/1",
+                   "actor" => @target_uri,
+                   "object" => 42
                  },
                  "person_id" => scope.person.id
                })

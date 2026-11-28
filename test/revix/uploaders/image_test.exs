@@ -90,6 +90,22 @@ defmodule Revix.Uploaders.ImageTest do
     end
   end
 
+  describe "served_content_type/2" do
+    test "is image/jpeg for every transformed version, whatever was uploaded" do
+      png = %Revix.Media.Image{content_type: "image/png"}
+
+      for version <- [:large, :medium, :thumb] do
+        assert {:convert, _args, :jpg} = Image.transform(version, nil)
+        assert Image.served_content_type(png, version) == "image/jpeg"
+      end
+    end
+
+    test "is the upload's own type for :original" do
+      png = %Revix.Media.Image{content_type: "image/png"}
+      assert Image.served_content_type(png, :original) == "image/png"
+    end
+  end
+
   describe "transform/2" do
     test ":original is :noaction" do
       assert :noaction = Image.transform(:original, nil)

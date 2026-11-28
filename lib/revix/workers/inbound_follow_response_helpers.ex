@@ -20,6 +20,8 @@ defmodule Revix.Workers.InboundFollowResponseHelpers do
     end
   end
 
+  # The object may be the Follow itself or, per spec, just its id.
+  defp extract_follow_uri(uri) when is_binary(uri), do: uri
   defp extract_follow_uri(%{"id" => id}) when is_binary(id), do: id
   defp extract_follow_uri(_), do: nil
 end
