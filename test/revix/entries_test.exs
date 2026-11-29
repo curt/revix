@@ -1395,7 +1395,7 @@ defmodule Revix.EntriesTest do
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Original", "published_tz" => "UTC"})
 
-      %{scope: scope, comment: comment}
+      %{scope: scope, checkin: checkin, comment: comment}
     end
 
     test "updates content and content_html", %{scope: scope, comment: comment} do
@@ -1464,6 +1464,74 @@ defmodule Revix.EntriesTest do
                Entries.Comments.update_comment(owner_scope, comment, %{"content" => long})
 
       assert String.length(updated.content) == 2001
+    end
+
+    test "allow_empty_content saves an image-only comment with no text", %{
+      scope: scope,
+      checkin: checkin
+    } do
+      {:ok, comment} =
+        create_comment(scope, checkin, %{"content" => "", "published_tz" => "UTC"},
+          allow_empty_content: true
+        )
+
+      assert {:error, _} = Entries.Comments.update_comment(scope, comment, %{})
+
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(scope, comment, %{}, allow_empty_content: true)
+
+      assert %DateTime{} = updated.modified_at_utc
+    end
+
+    test "clearing the text with allow_empty_content clears content_html too", %{
+      scope: scope,
+      comment: comment
+    } do
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => ""},
+                 allow_empty_content: true
+               )
+
+      assert updated.content == nil
+      assert updated.content_html == nil
+      assert Repo.get!(Entry, comment.id).content_html == nil
+    end
+
+    test "announce: false neither broadcasts nor enqueues delivery", %{
+      scope: scope,
+      checkin: checkin,
+      comment: comment
+    } do
+      Entries.subscribe_to_context(checkin.context)
+
+      assert {:ok, _} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => "Quiet"},
+                 announce: false
+               )
+
+      refute_received {:comment_updated, _}
+
+      refute_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => comment.id, "activity_type" => "Update"}
+      )
+    end
+
+    test "announce_comment_updated/1 broadcasts and enqueues Update", %{
+      checkin: checkin,
+      comment: comment
+    } do
+      Entries.subscribe_to_context(checkin.context)
+
+      assert {:ok, ^comment} = Entries.Comments.announce_comment_updated(comment)
+
+      id = comment.id
+      assert_received {:comment_updated, %Entry{id: ^id}}
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => id, "activity_type" => "Update"}
+      )
     end
   end
 

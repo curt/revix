@@ -65,14 +65,18 @@ defmodule RevixWeb.Live.EntryHelpers do
   defp images_reordered?(order, entry_images),
     do: order != Enum.map(entry_images, & &1.image.id)
 
-  def consume_uploads(socket, entry_id, author_uri, start_position \\ 0) do
-    upload_order = socket.assigns.upload_order
-    upload_captions = socket.assigns.upload_captions
-    entries = socket.assigns.uploads.images.entries
+  # Saves and attaches the finished uploads. Options pick another upload than
+  # `:images` and override the order and captions read from the assigns:
+  # `upload:`, `order:`, `captions:`.
+  def consume_uploads(socket, entry_id, author_uri, start_position \\ 0, opts \\ []) do
+    upload = Keyword.get(opts, :upload, :images)
+    upload_order = Keyword.get_lazy(opts, :order, fn -> socket.assigns.upload_order end)
+    upload_captions = Keyword.get_lazy(opts, :captions, fn -> socket.assigns.upload_captions end)
+    entries = socket.assigns.uploads[upload].entries
 
     position_map = build_position_map(entries, upload_order, start_position)
 
-    Phoenix.LiveView.consume_uploaded_entries(socket, :images, fn %{path: temp_path}, entry ->
+    Phoenix.LiveView.consume_uploaded_entries(socket, upload, fn %{path: temp_path}, entry ->
       position = Map.get(position_map, entry.ref, start_position)
       caption = get_in(upload_captions, [entry.ref, :caption])
       alt = get_in(upload_captions, [entry.ref, :alt])

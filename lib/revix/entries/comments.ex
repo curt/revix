@@ -139,18 +139,27 @@ defmodule Revix.Entries.Comments do
     Entry.update_comment_changeset(entry, %{})
   end
 
-  def update_comment(scope, %Entry{} = entry, attrs) do
-    result =
-      entry
-      |> Entry.update_comment_changeset(attrs)
-      |> validate_comment_length(comment_max_length(scope))
-      |> Repo.update()
+  @doc """
+  Saves an edit to a local comment. `allow_empty_content: true` lets the text
+  be blank, for a comment that keeps at least one image. `announce: false`
+  skips the broadcast and the federated Update so a caller can change the
+  comment's images first and then call `announce_comment_updated/1`.
+  """
+  def update_comment(scope, %Entry{} = entry, attrs, opts \\ []) do
+    entry
+    |> Entry.update_comment_changeset(attrs, Keyword.take(opts, [:allow_empty_content]))
+    |> validate_comment_length(comment_max_length(scope))
+    |> Repo.update()
+    |> maybe_announce_updated(Keyword.get(opts, :announce, true))
+  end
 
-    with {:ok, updated} <- result do
-      broadcast_context(updated.context, {:comment_updated, updated})
-      enqueue_deliver_entry(updated, "Update")
-      {:ok, updated}
-    end
+  defp maybe_announce_updated({:ok, updated}, true), do: announce_comment_updated(updated)
+  defp maybe_announce_updated(result, _announce), do: result
+
+  def announce_comment_updated(%Entry{} = updated) do
+    broadcast_context(updated.context, {:comment_updated, updated})
+    enqueue_deliver_entry(updated, "Update")
+    {:ok, updated}
   end
 
   def get_recent_comments_for_person(%Person{} = person, opts \\ []) do
