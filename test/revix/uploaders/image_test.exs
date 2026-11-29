@@ -142,39 +142,43 @@ defmodule Revix.Uploaders.ImageTest do
       url = Image.public_url(image, :large)
       assert url == "http://localhost:4000/uploads/images/iiiiiiiiiii/large.jpg"
     end
+  end
+end
 
+defmodule Revix.Uploaders.ImageAssetHostTest do
+  # async: false — these tests mutate the global `:waffle, :asset_host` env,
+  # which other async tests (e.g. Revix.Uploaders.ImageTest) read.
+  use ExUnit.Case, async: false
+
+  alias Revix.Uploaders.Image
+
+  setup do
+    previous = Application.get_env(:waffle, :asset_host)
+
+    on_exit(fn ->
+      if is_nil(previous) do
+        Application.delete_env(:waffle, :asset_host)
+      else
+        Application.put_env(:waffle, :asset_host, previous)
+      end
+    end)
+
+    :ok
+  end
+
+  describe "public_url/2" do
     test "keeps a protocol-relative URL as-is" do
-      previous_asset_host = Application.get_env(:waffle, :asset_host)
       Application.put_env(:waffle, :asset_host, "//cdn.example.test")
 
-      on_exit(fn ->
-        if is_nil(previous_asset_host) do
-          Application.delete_env(:waffle, :asset_host)
-        else
-          Application.put_env(:waffle, :asset_host, previous_asset_host)
-        end
-      end)
-
-      image = %{id: "iiiiiiiiiii", file: "large.jpg"}
-      url = Image.public_url(image, :large)
-      assert String.starts_with?(url, "//")
+      url = Image.public_url(%{id: "iiiiiiiiiii", file: "large.jpg"}, :large)
+      assert url == "//cdn.example.test/uploads/images/iiiiiiiiiii/large.jpg"
     end
 
     test "keeps an absolute URL as-is" do
-      previous_asset_host = Application.get_env(:waffle, :asset_host)
       Application.put_env(:waffle, :asset_host, "https://cdn.example.test")
 
-      on_exit(fn ->
-        if is_nil(previous_asset_host) do
-          Application.delete_env(:waffle, :asset_host)
-        else
-          Application.put_env(:waffle, :asset_host, previous_asset_host)
-        end
-      end)
-
-      image = %{id: "iiiiiiiiiii", file: "large.jpg"}
-      url = Image.public_url(image, :large)
-      assert String.starts_with?(url, "https://")
+      url = Image.public_url(%{id: "iiiiiiiiiii", file: "large.jpg"}, :large)
+      assert url == "https://cdn.example.test/uploads/images/iiiiiiiiiii/large.jpg"
     end
   end
 end
