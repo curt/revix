@@ -749,7 +749,7 @@ defmodule Revix.ActivityPubTest do
       refute Map.has_key?(result, "attachment")
     end
 
-    test "includes attachment array when entry_images are present" do
+    test "reports image/jpeg for a PNG upload, since :large is always JPEG" do
       image = %Revix.Media.Image{
         id: 1,
         file: "image.jpg",
@@ -777,7 +777,7 @@ defmodule Revix.ActivityPubTest do
 
       assert [attachment] = result["attachment"]
       assert attachment["type"] == "Document"
-      assert attachment["mediaType"] == "image/png"
+      assert attachment["mediaType"] == "image/jpeg"
     end
 
     test "keeps protocol-relative attachment URLs as-is" do
@@ -973,6 +973,44 @@ defmodule Revix.ActivityPubTest do
       assert hd(result["cc"]) =~ "/people/authorid/followers"
       assert result["likes"] =~ "/entries/noteid12345/likes"
       assert result["replies"] =~ "/entries/noteid12345/replies"
+    end
+
+    test "omits content and mediaType for an image-only note" do
+      image = %Revix.Media.Image{id: 1, file: "image.jpg", content_type: "image/jpeg"}
+
+      note = %{
+        @base_note
+        | starts_at_utc: ~U[2026-05-17 10:00:00Z],
+          entry_images: [%Revix.Media.EntryImage{position: 0, image: image}]
+      }
+
+      result = to_note_activity(note)
+
+      assert [_attachment] = result["attachment"]
+      refute Map.has_key?(result, "content")
+      refute Map.has_key?(result, "mediaType")
+    end
+
+    test "omits content and mediaType when content is only whitespace" do
+      result = to_note_activity(%{@base_note | content: "  \n "})
+
+      refute Map.has_key?(result, "content")
+      refute Map.has_key?(result, "mediaType")
+    end
+
+    test "uses content_html as HTML content when present" do
+      note = %{@base_note | content: "Nice *spot*", content_html: "<p>Nice <em>spot</em></p>"}
+      result = to_note_activity(note)
+
+      assert result["content"] == "<p>Nice <em>spot</em></p>"
+      assert result["mediaType"] == "text/html"
+    end
+
+    test "falls back to raw content when content_html is nil" do
+      result = to_note_activity(%{@base_note | content: "Nice spot"})
+
+      assert result["content"] == "Nice spot"
+      assert result["mediaType"] == "text/html"
     end
 
     test "omits inReplyTo when in_reply_to_uri is nil" do

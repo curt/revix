@@ -40,6 +40,13 @@ defmodule Revix.Uploaders.Image do
      "-auto-orient -strip -thumbnail #{size}^ -gravity center -extent #{size} -format jpg", :jpg}
   end
 
+  @doc """
+  The MIME type of the file served for `version`. Every transform converts to
+  JPEG, so only `:original` keeps the upload's own type.
+  """
+  def served_content_type(image, :original), do: image.content_type
+  def served_content_type(_image, _version), do: "image/jpeg"
+
   def filename(version, _) do
     version
   end
