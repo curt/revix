@@ -471,4 +471,26 @@ defmodule RevixWeb.ActivityComponents do
     <% end %>
     """
   end
+
+  @doc """
+  An "OSM" badge linking a place to its OpenStreetMap object. Renders nothing
+  for a place with no OSM type and id.
+  """
+  attr :place, :map, required: true
+
+  def osm_link(%{place: %{osm_type: type, osm_id: id}} = assigns)
+      when not is_nil(type) and not is_nil(id) do
+    ~H"""
+    <a
+      href={"https://www.openstreetmap.org/#{@place.osm_type}/#{@place.osm_id}"}
+      target="_blank"
+      rel="noopener"
+      class="badge badge-ghost my-2"
+    >
+      <.icon name="hero-map" class="w-3 h-3 mr-1" /> OSM
+    </a>
+    """
+  end
+
+  def osm_link(assigns), do: ~H""
 end

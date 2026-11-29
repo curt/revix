@@ -1199,6 +1199,75 @@ defmodule Revix.NotificationsTest do
       assert Repo.get!(Notification, n2.id).sent_at != nil
     end
 
+    test "lists entries by when they started, not when they were published", %{sub: sub} do
+      # Published (and notified) first, but started last.
+      late = checkin_fixture(%{starts_at_utc: ~U[2026-11-20 18:00:00Z]})
+      early = checkin_fixture(%{starts_at_utc: ~U[2026-11-20 09:00:00Z]})
+
+      # A post has no start time, so it sorts by when it was published.
+      post = post_fixture(%{published_at_utc: ~U[2026-11-20 12:00:00Z]})
+
+      digest_row(sub, :owner_entry, late.uri, "Evening checkin", ~U[2026-11-21 08:00:00Z])
+      digest_row(sub, :owner_entry, post.uri, "Midday post", ~U[2026-11-21 08:01:00Z])
+      digest_row(sub, :owner_entry, early.uri, "Morning checkin", ~U[2026-11-21 08:02:00Z])
+
+      flush_emails()
+      Notifications.deliver_digests(:daily, DateTime.utc_now())
+
+      assert_email_sent(fn email ->
+        assert summaries_in_order(email.text_body, [
+                 "Morning checkin",
+                 "Midday post",
+                 "Evening checkin"
+               ])
+      end)
+    end
+
+    test "an entry row with no matching entry sorts by when it was created", %{sub: sub} do
+      checkin = checkin_fixture(%{starts_at_utc: ~U[2026-11-20 09:00:00Z]})
+      unknown = "https://example.com/checkins/not-stored"
+
+      digest_row(sub, :owner_entry, unknown, "Unknown entry", ~U[2026-11-21 07:00:00Z])
+      digest_row(sub, :owner_entry, checkin.uri, "Morning checkin", ~U[2026-11-21 08:00:00Z])
+
+      flush_emails()
+      Notifications.deliver_digests(:daily, DateTime.utc_now())
+
+      assert_email_sent(fn email ->
+        assert summaries_in_order(email.text_body, ["Morning checkin", "Unknown entry"])
+      end)
+    end
+
+    test "sorts tagged entries by start time too", %{sub: sub} do
+      late = checkin_fixture(%{starts_at_utc: ~U[2026-11-20 18:00:00Z]})
+      early = checkin_fixture(%{starts_at_utc: ~U[2026-11-20 09:00:00Z]})
+
+      digest_row(sub, :companion_tag, late.uri, "Tagged late", ~U[2026-11-21 08:00:00Z])
+      digest_row(sub, :companion_tag, early.uri, "Tagged early", ~U[2026-11-21 08:01:00Z])
+
+      flush_emails()
+      Notifications.deliver_digests(:daily, DateTime.utc_now())
+
+      assert_email_sent(fn email ->
+        assert summaries_in_order(email.text_body, ["Tagged early", "Tagged late"])
+      end)
+    end
+
+    test "keeps likes in the order they happened", %{sub: sub} do
+      late = checkin_fixture(%{starts_at_utc: ~U[2026-11-20 18:00:00Z]})
+      early = checkin_fixture(%{starts_at_utc: ~U[2026-11-20 09:00:00Z]})
+
+      digest_row(sub, :like, late.uri, "First like", ~U[2026-11-21 08:00:00Z])
+      digest_row(sub, :like, early.uri, "Second like", ~U[2026-11-21 08:01:00Z])
+
+      flush_emails()
+      Notifications.deliver_digests(:daily, DateTime.utc_now())
+
+      assert_email_sent(fn email ->
+        assert summaries_in_order(email.text_body, ["First like", "Second like"])
+      end)
+    end
+
     test "a post deleted before the send is left out of the digest", %{sub: sub} do
       owner = owner_fixture()
       flush_emails()
@@ -1565,6 +1634,22 @@ defmodule Revix.NotificationsTest do
     after
       0 -> :ok
     end
+  end
+
+  defp digest_row(sub, type, subject_uri, summary, inserted_at) do
+    notification_fixture(%{
+      recipient_uri: sub.uri,
+      type: type,
+      subject_uri: subject_uri,
+      summary: summary,
+      inserted_at: inserted_at
+    })
+  end
+
+  # True when every summary appears in `body`, in the given order.
+  defp summaries_in_order(body, summaries) do
+    positions = Enum.map(summaries, fn s -> :binary.match(body, s) end)
+    Enum.all?(positions, &(&1 != :nomatch)) and positions == Enum.sort(positions)
   end
 
   defp body_count(body, needle) do

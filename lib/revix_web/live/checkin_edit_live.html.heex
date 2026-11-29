@@ -71,17 +71,7 @@
           saves_immediately
         />
 
-        <div :if={not @checkin_published} class="flex gap-2">
-          <button type="submit" name="action" value="draft" class="btn btn-secondary flex-1">
-            Save as Draft
-          </button>
-          <button type="submit" name="action" value="view" class="btn btn-ghost flex-1">
-            View
-          </button>
-          <button type="submit" name="action" value="publish" class="btn btn-primary flex-1">
-            Publish…
-          </button>
-        </div>
+        <.draft_submit_buttons :if={not @checkin_published} />
         <div :if={@checkin_published} class="flex gap-2">
           <.button type="submit" class="btn btn-primary flex-1">
             Save Changes

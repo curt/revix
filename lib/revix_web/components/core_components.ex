@@ -115,6 +115,39 @@ defmodule RevixWeb.CoreComponents do
   end
 
   @doc """
+  The Save as Draft / View / Publish submit row on new and draft entry forms.
+  Each submits the form with `action` set to `draft`, `view` or `publish`.
+  Labels never wrap inside a button; on a narrow screen the row wraps instead.
+  """
+  attr :publish_class, :string, default: "btn-primary"
+
+  def draft_submit_buttons(assigns) do
+    ~H"""
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="submit"
+        name="action"
+        value="draft"
+        class="btn btn-secondary flex-1 whitespace-nowrap"
+      >
+        Save as Draft
+      </button>
+      <button type="submit" name="action" value="view" class="btn btn-ghost flex-1 whitespace-nowrap">
+        View
+      </button>
+      <button
+        type="submit"
+        name="action"
+        value="publish"
+        class={["btn flex-1 whitespace-nowrap", @publish_class]}
+      >
+        Publish…
+      </button>
+    </div>
+    """
+  end
+
+  @doc """
   Renders a confirmation dialog for an action that can't be undone.
 
   The `ConfirmDialog` hook opens it with `showModal()`, so it traps focus and is

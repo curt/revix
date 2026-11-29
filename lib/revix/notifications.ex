@@ -554,7 +554,8 @@ defmodule Revix.Notifications do
     do: %{acc | skipped: acc.skipped + 1}
 
   defp deliver_one(subscriber, pending, now, notifier, mailer, deps, acc) do
-    email = notifier.build(subscriber, dedupe_by_subject(pending), run_context(now, deps))
+    notifications = pending |> dedupe_by_subject() |> sort_for_digest()
+    email = notifier.build(subscriber, notifications, run_context(now, deps))
 
     case mailer.deliver(email) do
       {:ok, _} ->
@@ -591,6 +592,36 @@ defmodule Revix.Notifications do
     |> Enum.map(fn {_subject, rows} -> Enum.min_by(rows, &type_priority(&1.type)) end)
     |> Enum.sort_by(& &1.inserted_at, {:asc, DateTime})
   end
+
+  # Entry rows read best in the order things happened: a checkin by when it
+  # started, a post (which has no start time) by when it was published. Other
+  # rows keep the order they were created in. Sections group rows by type, so
+  # the two kinds of key never mix within one section.
+  @entry_types [:owner_entry, :followed_entry, :companion_tag]
+
+  defp sort_for_digest(notifications) do
+    times =
+      notifications
+      |> Enum.filter(&(&1.type in @entry_types))
+      |> Enum.map(& &1.subject_uri)
+      |> entry_times()
+
+    Enum.sort_by(notifications, &digest_time(&1, times), {:asc, DateTime})
+  end
+
+  defp entry_times([]), do: %{}
+
+  defp entry_times(uris) do
+    from(e in Entry,
+      where: e.uri in ^uris,
+      select: {e.uri, e.starts_at_utc, e.published_at_utc}
+    )
+    |> Repo.all()
+    |> Map.new(fn {uri, starts_at, published_at} -> {uri, starts_at || published_at} end)
+  end
+
+  defp digest_time(%Notification{} = n, times),
+    do: Map.get(times, n.subject_uri) || n.inserted_at
 
   defp type_priority(:owner_entry), do: 0
   defp type_priority(:followed_entry), do: 1

@@ -30,16 +30,7 @@
           </.icon_link>
         </div>
       <% end %>
-      <%= if @place.osm_type && @place.osm_id do %>
-        <a
-          href={"https://www.openstreetmap.org/#{@place.osm_type}/#{@place.osm_id}"}
-          target="_blank"
-          rel="noopener"
-          class="badge badge-ghost my-2"
-        >
-          <.icon name="hero-map" class="w-3 h-3 mr-1" /> OSM
-        </a>
-      <% end %>
+      <.osm_link place={@place} />
       <%= if @place.content_html do %>
         <div class="content e-content">
           {raw(@place.content_html)}
