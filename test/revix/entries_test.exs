@@ -767,6 +767,17 @@ defmodule Revix.EntriesTest do
       assert {:error, :not_found} = Entries.get_local_checkin(checkin.id)
     end
 
+    test "detaches the entry's images and deletes the orphaned ones" do
+      checkin = checkin_fixture()
+      image = Revix.MediaFixtures.image_fixture()
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: checkin.id, image_id: image.id})
+
+      assert {:ok, _} = Entries.delete_entry(checkin)
+
+      assert Revix.Media.get_images_for_entry(checkin.id) == []
+      refute Repo.get(Revix.Media.Image, image.id)
+    end
+
     test "hard-deletes a post" do
       post = post_fixture()
 
@@ -879,13 +890,69 @@ defmodule Revix.EntriesTest do
       assert reloaded.tombstoned_at
     end
 
-    test "keeps the tombstoned checkin's content and images intact" do
+    test "keeps the tombstoned checkin's content intact" do
       place = Revix.PlacesFixtures.place_fixture()
       checkin = checkin_fixture(%{place_uri: place.uri, content: "Still here"})
 
       {:ok, tombstoned} = Entries.tombstone_entry(checkin)
 
       assert tombstoned.content == "Still here"
+    end
+
+    test "removes a tombstoned comment's images and deletes the orphaned files" do
+      scope = person_scope_fixture()
+      comment = comment_fixture(scope, checkin_fixture())
+      image = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri})
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: comment.id, image_id: image.id})
+
+      assert {:ok, _} = Entries.tombstone_entry(comment)
+
+      assert Revix.Media.get_images_for_entry(comment.id) == []
+      refute Repo.get(Revix.Media.Image, image.id)
+    end
+
+    test "removes a tombstoned checkin's images" do
+      checkin = checkin_fixture()
+      image = Revix.MediaFixtures.image_fixture()
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: checkin.id, image_id: image.id})
+
+      assert {:ok, _} = Entries.tombstone_entry(checkin)
+
+      assert Revix.Media.get_images_for_entry(checkin.id) == []
+      refute Repo.get(Revix.Media.Image, image.id)
+    end
+
+    test "keeps an image another entry still uses" do
+      checkin = checkin_fixture()
+      other = post_fixture()
+      image = Revix.MediaFixtures.image_fixture()
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: checkin.id, image_id: image.id})
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: other.id, image_id: image.id})
+
+      assert {:ok, _} = Entries.tombstone_entry(checkin)
+
+      assert Revix.Media.get_images_for_entry(checkin.id) == []
+      assert [%{id: id}] = Revix.Media.get_images_for_entry(other.id)
+      assert id == image.id
+    end
+
+    test "leaves an entry's images alone when tombstoning is refused" do
+      person = Revix.PeopleFixtures.person_fixture()
+      scope = Revix.People.Scope.for_person(person)
+      place = Revix.PlacesFixtures.place_fixture()
+      recent = NaiveDateTime.add(NaiveDateTime.utc_now(:second), -30, :minute)
+      attrs = %{"starts_at_local" => recent, "starts_tz" => "Etc/UTC"}
+
+      {:ok, draft} =
+        Entries.create_local_checkin(scope, place, attrs, &checkin_uri/1, &checkin_url/2,
+          mode: :draft
+        )
+
+      image = Revix.MediaFixtures.image_fixture()
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: draft.id, image_id: image.id})
+
+      assert {:error, :not_published} = Entries.tombstone_entry(draft)
+      assert [_] = Revix.Media.get_images_for_entry(draft.id)
     end
 
     test "excludes tombstoned checkins from published listings" do
@@ -1204,6 +1271,53 @@ defmodule Revix.EntriesTest do
 
       assert %{published_tz: [_ | _]} = errors_on(changeset)
     end
+
+    test "announce: false neither broadcasts nor enqueues delivery", %{
+      scope: scope,
+      checkin: checkin
+    } do
+      Entries.subscribe_to_context(checkin.context)
+      Entries.subscribe_to_feed()
+
+      assert {:ok, %Entry{}} =
+               create_comment(
+                 scope,
+                 checkin,
+                 %{"content" => "Quiet", "published_tz" => "UTC"},
+                 announce: false
+               )
+
+      refute_received {:comment_created, _}
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+
+    test "announce_comment_created/1 broadcasts and enqueues Create", %{
+      scope: scope,
+      checkin: checkin
+    } do
+      {:ok, comment} =
+        create_comment(
+          scope,
+          checkin,
+          %{"content" => "Later", "published_tz" => "UTC"},
+          announce: false
+        )
+
+      Entries.subscribe_to_context(checkin.context)
+      Entries.subscribe_to_feed()
+
+      assert {:ok, announced} = Entries.Comments.announce_comment_created(comment)
+      assert announced.author.uri == scope.person.uri
+
+      id = comment.id
+      assert_received {:comment_created, %Entry{id: ^id}}
+      assert_received {:comment_created, %Entry{id: ^id}}
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => id, "activity_type" => "Create"}
+      )
+    end
   end
 
   describe "get_comments_for_entry/1" do
@@ -1272,7 +1386,7 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  describe "update_comment/2" do
+  describe "update_comment/4" do
     setup do
       scope = person_scope_fixture()
       place = place_fixture()
@@ -1281,39 +1395,143 @@ defmodule Revix.EntriesTest do
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Original", "published_tz" => "UTC"})
 
-      %{comment: comment}
+      %{scope: scope, checkin: checkin, comment: comment}
     end
 
-    test "updates content and content_html", %{comment: comment} do
+    test "updates content and content_html", %{scope: scope, comment: comment} do
       assert {:ok, updated} =
-               Entries.Comments.update_comment(comment, %{"content" => "Updated text"})
+               Entries.Comments.update_comment(scope, comment, %{"content" => "Updated text"})
 
       assert updated.content == "Updated text"
       assert String.contains?(updated.content_html, "Updated text")
     end
 
-    test "requires content to be non-empty", %{comment: comment} do
-      assert {:error, changeset} = Entries.Comments.update_comment(comment, %{"content" => ""})
+    test "requires content to be non-empty", %{scope: scope, comment: comment} do
+      assert {:error, changeset} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => ""})
+
       assert %{content: [_ | _]} = errors_on(changeset)
     end
 
-    test "content update preserves published_at_utc", %{comment: comment} do
+    test "content update preserves published_at_utc", %{scope: scope, comment: comment} do
       original_utc = comment.published_at_utc
 
-      assert {:ok, updated} = Entries.Comments.update_comment(comment, %{"content" => "Edited"})
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => "Edited"})
 
       assert updated.published_at_utc == original_utc
     end
 
-    test "sets modified_at_utc on successful update", %{comment: comment} do
+    test "sets modified_at_utc on successful update", %{scope: scope, comment: comment} do
       assert is_nil(comment.modified_at_utc)
 
-      assert {:ok, updated} = Entries.Comments.update_comment(comment, %{"content" => "Edited"})
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => "Edited"})
+
       assert %DateTime{} = updated.modified_at_utc
     end
 
-    test "does not set modified_at_utc when content is invalid", %{comment: comment} do
-      assert {:error, _} = Entries.Comments.update_comment(comment, %{"content" => ""})
+    test "does not set modified_at_utc when content is invalid", %{scope: scope, comment: comment} do
+      assert {:error, _} = Entries.Comments.update_comment(scope, comment, %{"content" => ""})
+    end
+
+    test "enforces comment_max_length for :user role", %{scope: scope, comment: comment} do
+      max = Entries.Comments.comment_max_length(scope)
+      too_long = String.duplicate("a", max + 1)
+
+      assert {:error, changeset} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => too_long})
+
+      assert %{content: ["should be at most " <> _]} = errors_on(changeset)
+      assert Repo.get!(Entry, comment.id).content == "Original"
+    end
+
+    test "accepts content exactly at comment_max_length", %{scope: scope, comment: comment} do
+      at_limit = String.duplicate("a", Entries.Comments.comment_max_length(scope))
+
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => at_limit})
+
+      assert updated.content == at_limit
+    end
+
+    test "allows content over the limit for :owner role", %{comment: comment} do
+      {:ok, owner} = People.set_person_role(person_fixture(), :owner)
+      owner_scope = Scope.for_person(owner)
+      long = String.duplicate("a", 2001)
+
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(owner_scope, comment, %{"content" => long})
+
+      assert String.length(updated.content) == 2001
+    end
+
+    test "allow_empty_content saves an image-only comment with no text", %{
+      scope: scope,
+      checkin: checkin
+    } do
+      {:ok, comment} =
+        create_comment(scope, checkin, %{"content" => "", "published_tz" => "UTC"},
+          allow_empty_content: true
+        )
+
+      assert {:error, _} = Entries.Comments.update_comment(scope, comment, %{})
+
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(scope, comment, %{}, allow_empty_content: true)
+
+      assert %DateTime{} = updated.modified_at_utc
+    end
+
+    test "clearing the text with allow_empty_content clears content_html too", %{
+      scope: scope,
+      comment: comment
+    } do
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => ""},
+                 allow_empty_content: true
+               )
+
+      assert updated.content == nil
+      assert updated.content_html == nil
+      assert Repo.get!(Entry, comment.id).content_html == nil
+    end
+
+    test "announce: false neither broadcasts nor enqueues delivery", %{
+      scope: scope,
+      checkin: checkin,
+      comment: comment
+    } do
+      Entries.subscribe_to_context(checkin.context)
+
+      assert {:ok, _} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => "Quiet"},
+                 announce: false
+               )
+
+      refute_received {:comment_updated, _}
+
+      refute_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => comment.id, "activity_type" => "Update"}
+      )
+    end
+
+    test "announce_comment_updated/1 broadcasts and enqueues Update", %{
+      checkin: checkin,
+      comment: comment
+    } do
+      Entries.subscribe_to_context(checkin.context)
+
+      assert {:ok, ^comment} = Entries.Comments.announce_comment_updated(comment)
+
+      id = comment.id
+      assert_received {:comment_updated, %Entry{id: ^id}}
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => id, "activity_type" => "Update"}
+      )
     end
   end
 
@@ -2150,7 +2368,7 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  describe "update_comment/2 PubSub broadcast" do
+  describe "update_comment/4 PubSub broadcast" do
     setup do
       scope = person_scope_fixture()
       place = place_fixture()
@@ -2159,13 +2377,17 @@ defmodule Revix.EntriesTest do
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Original", "published_tz" => "UTC"})
 
-      %{checkin: checkin, comment: comment}
+      %{scope: scope, checkin: checkin, comment: comment}
     end
 
-    test "broadcasts :comment_updated on context topic", %{checkin: checkin, comment: comment} do
+    test "broadcasts :comment_updated on context topic", %{
+      scope: scope,
+      checkin: checkin,
+      comment: comment
+    } do
       Entries.subscribe_to_context(checkin.context)
 
-      {:ok, updated} = Entries.Comments.update_comment(comment, %{"content" => "Updated"})
+      {:ok, updated} = Entries.Comments.update_comment(scope, comment, %{"content" => "Updated"})
 
       assert_receive {:comment_updated, received}
       assert received.id == updated.id
@@ -3045,7 +3267,7 @@ defmodule Revix.EntriesTest do
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Original", "published_tz" => "UTC"})
 
-      {:ok, updated} = Entries.Comments.update_comment(comment, %{"content" => "Edited"})
+      {:ok, updated} = Entries.Comments.update_comment(scope, comment, %{"content" => "Edited"})
 
       assert_enqueued(
         worker: Revix.Workers.DeliverEntryWorker,

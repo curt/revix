@@ -1,6 +1,7 @@
 defmodule RevixWeb.CommentSectionLiveTest do
   use RevixWeb.ConnCase, async: false
 
+  import Ecto.Query, only: [from: 2]
   import Phoenix.LiveViewTest
   import Revix.PeopleFixtures
   import Revix.PlacesFixtures
@@ -30,6 +31,53 @@ defmodule RevixWeb.CommentSectionLiveTest do
     end)
 
     {:ok, lv, html}
+  end
+
+  # Uploads test.jpg into `upload_name` on the form matching `form_selector`.
+  defp upload_photo(lv, form_selector, upload_name, name \\ "photo.jpg") do
+    content = File.read!("test/support/fixtures/test.jpg")
+
+    lv
+    |> file_input(form_selector, upload_name, [
+      %{
+        last_modified: 1_594_171_879_000,
+        name: name,
+        content: content,
+        size: byte_size(content),
+        type: "image/jpeg"
+      }
+    ])
+    |> render_upload(name)
+  end
+
+  # Routes the LiveView's image writes through Revix.MediaMock (backed by the
+  # real Revix.Media) and, at each attach, tells the test which activity types
+  # already have a DeliverEntryWorker job for that entry — so a test can prove
+  # delivery is enqueued only after the images are attached.
+  defp report_delivery_jobs_at_attach(lv) do
+    test_pid = self()
+    Application.put_env(:revix, :media_impl, Revix.MediaMock)
+    on_exit(fn -> Application.delete_env(:revix, :media_impl) end)
+
+    Mox.stub(Revix.MediaMock, :create_image, &Revix.Media.create_image/1)
+    Mox.stub(Revix.MediaMock, :update_image, &Revix.Media.update_image/2)
+
+    Mox.stub(Revix.MediaMock, :attach_image_to_entry, fn entry_id, image_id, position ->
+      activity_types =
+        Revix.Repo.all(
+          from(j in Oban.Job,
+            where:
+              j.worker == "Revix.Workers.DeliverEntryWorker" and
+                fragment("?->>'entry_id'", j.args) == ^entry_id,
+            select: fragment("?->>'activity_type'", j.args)
+          )
+        )
+
+      send(test_pid, {:delivery_jobs_at_attach, activity_types})
+      Revix.Media.attach_image_to_entry(entry_id, image_id, position)
+    end)
+
+    Mox.allow(Revix.MediaMock, self(), lv.pid)
   end
 
   setup do
@@ -774,6 +822,27 @@ defmodule RevixWeb.CommentSectionLiveTest do
       assert {:ok, unchanged} = Entries.Comments.get_comment(comment.id)
       assert unchanged.content == "Original"
     end
+
+    test "an edit that's too long says so and leaves the comment unchanged", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      comment = comment_fixture(scope, checkin, %{"content" => "Original"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      lv
+      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='edit_comment']")
+      |> render_click()
+
+      too_long = String.duplicate("x", Entries.Comments.comment_max_length(scope) + 1)
+      render_click(lv, "update_comment", %{"comment_id" => comment.id, "content" => too_long})
+
+      assert render(lv) =~ "Couldn&#39;t save your edit. Content should be at most"
+      assert {:ok, unchanged} = Entries.Comments.get_comment(comment.id)
+      assert unchanged.content == "Original"
+    end
   end
 
   # ── delete comment ─────────────────────────────────────────────────────────
@@ -1472,6 +1541,30 @@ defmodule RevixWeb.CommentSectionLiveTest do
       %{conn: conn, token: token}
     end
 
+    test "enqueues the federated Create only after the image is attached", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      report_delivery_jobs_at_attach(lv)
+      Entries.subscribe_to_context(checkin.context)
+
+      upload_photo(lv, "form[phx-submit='submit_comment']", :images)
+
+      lv
+      |> form("form[phx-submit='submit_comment']", %{content: "With a photo"})
+      |> render_submit()
+
+      render(lv)
+
+      assert_received {:delivery_jobs_at_attach, []}
+      assert_received {:comment_created, %{id: id}}
+
+      assert [%{args: %{"activity_type" => "Create"}}] =
+               all_enqueued(worker: Revix.Workers.DeliverEntryWorker, args: %{"entry_id" => id})
+    end
+
     # Regression: consume_uploaded_entries was called before entries were done
     # (no auto_upload: true), so no images were ever inserted. Test verifies
     # the full upload → submit → DB path.
@@ -1588,6 +1681,489 @@ defmodule RevixWeb.CommentSectionLiveTest do
       refute cancelled =~ "upload-entry-"
       assert cancelled =~ ~r/<button[^>]*type="submit"[^>]*disabled/
       assert Entries.Comments.get_comment_tree(checkin) == []
+    end
+  end
+
+  # ── edit comment attachments ─────────────────────────────────────────────────
+
+  describe "edit comment attachments" do
+    setup %{conn: conn} do
+      person = person_fixture()
+      %{conn: conn, person: person}
+    end
+
+    defp sign_in_as(conn, person, role) do
+      {:ok, person} = People.set_person_role(person, role)
+      conn = log_in_person(conn, person)
+      scope = People.Scope.for_person(person)
+      {conn, get_session(conn, :person_token), scope}
+    end
+
+    defp attach_image(entry, position \\ 0) do
+      image = Revix.MediaFixtures.image_fixture(%{author_uri: entry.author_uri})
+
+      Revix.MediaFixtures.entry_image_fixture(%{
+        entry_id: entry.id,
+        image_id: image.id,
+        position: position
+      })
+
+      image
+    end
+
+    defp open_editor(lv, comment) do
+      lv
+      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='edit_comment']")
+      |> render_click()
+    end
+
+    defp toggle_removal(lv, image) do
+      lv
+      |> element(
+        "button[phx-click='toggle_edit_image_removal'][phx-value-image-id='#{image.id}']"
+      )
+      |> render_click()
+    end
+
+    defp save_edit(lv, comment, content) do
+      lv
+      |> form("#edit-form-#{comment.id}", %{content: content})
+      |> render_submit()
+
+      render(lv)
+    end
+
+    defp image_ids(entry), do: Enum.map(Revix.Media.get_images_for_entry(entry.id), & &1.id)
+
+    test "the author removes an image when saving, and the orphaned image is deleted", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :user)
+      comment = comment_fixture(scope, checkin, %{"content" => "Two photos"})
+      kept = attach_image(comment, 0)
+      removed = attach_image(comment, 1)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      toggle_removal(lv, removed)
+
+      assert has_element?(
+               lv,
+               "#edit-image-#{removed.id}[data-removed='true'] button",
+               "Undo"
+             )
+
+      assert image_ids(comment) == [kept.id, removed.id]
+
+      save_edit(lv, comment, "Two photos")
+
+      assert image_ids(comment) == [kept.id]
+      refute Revix.Repo.get(Revix.Media.Image, removed.id)
+      refute has_element?(lv, "#edit-form-#{comment.id}")
+      assert %DateTime{} = Revix.Repo.get!(Entries.Entry, comment.id).modified_at_utc
+    end
+
+    test "text typed in the editor survives toggling a removal", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :user)
+      comment = comment_fixture(scope, checkin, %{"content" => "Original"})
+      image = attach_image(comment)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      lv |> form("#edit-form-#{comment.id}", %{content: "Typed so far"}) |> render_change()
+      toggle_removal(lv, image)
+
+      assert lv |> element("#edit-form-#{comment.id} textarea") |> render() =~ "Typed so far"
+
+      lv |> element("#edit-form-#{comment.id} button", "Cancel") |> render_click()
+      open_editor(lv, comment)
+      assert lv |> element("#edit-form-#{comment.id} textarea") |> render() =~ "Original"
+    end
+
+    test "undoing a removal keeps the image", %{conn: conn, person: person, checkin: checkin} do
+      {conn, token, scope} = sign_in_as(conn, person, :user)
+      comment = comment_fixture(scope, checkin)
+      image = attach_image(comment)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      toggle_removal(lv, image)
+      toggle_removal(lv, image)
+
+      assert has_element?(
+               lv,
+               "#edit-image-#{image.id}[data-removed='false'] button",
+               "Remove"
+             )
+
+      save_edit(lv, comment, "Still has a photo")
+
+      assert image_ids(comment) == [image.id]
+    end
+
+    test "cancelling the edit discards staged removals", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :user)
+      comment = comment_fixture(scope, checkin)
+      image = attach_image(comment)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      toggle_removal(lv, image)
+      lv |> element("#edit-form-#{comment.id} button", "Cancel") |> render_click()
+
+      assert image_ids(comment) == [image.id]
+
+      open_editor(lv, comment)
+      assert has_element?(lv, "#edit-image-#{image.id}[data-removed='false'] button")
+    end
+
+    test "starting to edit another comment drops the first comment's staged removals", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :user)
+      first = comment_fixture(scope, checkin, %{"content" => "First"})
+      second = comment_fixture(scope, checkin, %{"content" => "Second"})
+      image = attach_image(first)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, first)
+      toggle_removal(lv, image)
+      render_click(lv, "edit_comment", %{"comment_id" => second.id})
+      render_click(lv, "edit_comment", %{"comment_id" => first.id})
+
+      assert has_element?(lv, "#edit-image-#{image.id}[data-removed='false'] button")
+    end
+
+    test "a regular user gets no file input in the editor", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :user)
+      comment = comment_fixture(scope, checkin)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+
+      assert has_element?(lv, "#edit-form-#{comment.id}")
+      refute has_element?(lv, "#edit-form-#{comment.id} input[type=file]")
+    end
+
+    test "a contributor adds an image after the existing ones", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :contributor)
+      comment = comment_fixture(scope, checkin)
+      existing = attach_image(comment)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      upload_photo(lv, "#edit-form-#{comment.id}", :edit_images)
+
+      assert has_element?(lv, "#edit-form-#{comment.id} [id^='edit-upload-entry-']")
+
+      save_edit(lv, comment, "Now with two")
+
+      existing_id = existing.id
+      assert [^existing_id, new_id] = image_ids(comment)
+      assert new_id != existing_id
+    end
+
+    test "a new image lands after the kept ones even when an earlier one is removed", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :contributor)
+      comment = comment_fixture(scope, checkin)
+      removed = attach_image(comment, 0)
+      kept = attach_image(comment, 1)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      toggle_removal(lv, removed)
+      upload_photo(lv, "#edit-form-#{comment.id}", :edit_images)
+      save_edit(lv, comment, "Swapped the first photo")
+
+      kept_id = kept.id
+      assert [^kept_id, new_id] = image_ids(comment)
+      assert new_id != removed.id
+    end
+
+    test "a file type the editor doesn't accept says so", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :contributor)
+      comment = comment_fixture(scope, checkin)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+
+      lv
+      |> file_input("#edit-form-#{comment.id}", :edit_images, [
+        %{name: "notes.txt", content: "not a photo", type: "text/plain"}
+      ])
+      |> render_upload("notes.txt")
+
+      assert render(lv) =~ "notes.txt: File type not accepted"
+    end
+
+    test "too many files at once says so", %{conn: conn, person: person, checkin: checkin} do
+      {conn, token, scope} = sign_in_as(conn, person, :contributor)
+      comment = comment_fixture(scope, checkin)
+      content = File.read!("test/support/fixtures/test.jpg")
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+
+      photos =
+        for n <- 1..5,
+            do: %{
+              name: "p#{n}.jpg",
+              content: content,
+              size: byte_size(content),
+              type: "image/jpeg"
+            }
+
+      lv
+      |> file_input("#edit-form-#{comment.id}", :edit_images, photos)
+      |> render_upload("p1.jpg")
+
+      assert render(lv) =~ "Too many files (max 4)"
+    end
+
+    test "saving a comment that disappeared while the editor was open says so", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :user)
+      comment = comment_fixture(scope, checkin)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      Revix.Repo.delete!(comment)
+
+      html = save_edit(lv, comment, "Too late")
+
+      assert html =~ "That comment is no longer available."
+    end
+
+    test "exactly four images in total is allowed", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :contributor)
+      comment = comment_fixture(scope, checkin)
+      for position <- 0..2, do: attach_image(comment, position)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      upload_photo(lv, "#edit-form-#{comment.id}", :edit_images)
+      html = save_edit(lv, comment, "Four photos")
+
+      refute html =~ "at most 4 photos"
+      assert length(image_ids(comment)) == 4
+    end
+
+    test "cancelling a pending upload drops it", %{conn: conn, person: person, checkin: checkin} do
+      {conn, token, scope} = sign_in_as(conn, person, :contributor)
+      comment = comment_fixture(scope, checkin)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      upload_photo(lv, "#edit-form-#{comment.id}", :edit_images)
+
+      lv
+      |> element("#edit-form-#{comment.id} button[phx-click='cancel_edit_upload']")
+      |> render_click()
+
+      refute has_element?(lv, "[id^='edit-upload-entry-']")
+      save_edit(lv, comment, "No photo after all")
+      assert image_ids(comment) == []
+    end
+
+    test "cancelling the edit drops pending uploads", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :contributor)
+      comment = comment_fixture(scope, checkin)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      upload_photo(lv, "#edit-form-#{comment.id}", :edit_images)
+      lv |> element("#edit-form-#{comment.id} button", "Cancel") |> render_click()
+
+      open_editor(lv, comment)
+      refute has_element?(lv, "[id^='edit-upload-entry-']")
+      save_edit(lv, comment, "Unchanged photos")
+      assert image_ids(comment) == []
+    end
+
+    test "a comment with four images offers no file input", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :contributor)
+      comment = comment_fixture(scope, checkin)
+      [first | _] = for position <- 0..3, do: attach_image(comment, position)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      refute has_element?(lv, "#edit-form-#{comment.id} input[type=file]")
+
+      toggle_removal(lv, first)
+      assert has_element?(lv, "#edit-form-#{comment.id} input[type=file]")
+    end
+
+    test "more than four images in total is refused and changes nothing", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :contributor)
+      comment = comment_fixture(scope, checkin, %{"content" => "Three photos"})
+      before = for position <- 0..2, do: attach_image(comment, position).id
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      upload_photo(lv, "#edit-form-#{comment.id}", :edit_images, "one.jpg")
+      upload_photo(lv, "#edit-form-#{comment.id}", :edit_images, "two.jpg")
+
+      html = save_edit(lv, comment, "Five photos")
+
+      assert html =~ "A comment can have at most 4 photos."
+      assert image_ids(comment) == before
+      assert Revix.Repo.get!(Entries.Entry, comment.id).content == "Three photos"
+    end
+
+    test "an image-only comment saves with blank text", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :user)
+      comment = comment_fixture(scope, checkin)
+
+      comment =
+        comment
+        |> Ecto.Changeset.change(content: nil, content_html: nil)
+        |> Revix.Repo.update!()
+
+      image = attach_image(comment)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      html = save_edit(lv, comment, "")
+
+      refute html =~ "Couldn&#39;t save your edit"
+      assert image_ids(comment) == [image.id]
+      assert %DateTime{} = Revix.Repo.get!(Entries.Entry, comment.id).modified_at_utc
+    end
+
+    test "removing every image while the text is blank is refused", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :user)
+      comment = comment_fixture(scope, checkin, %{"content" => "Hi"})
+      image = attach_image(comment)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      toggle_removal(lv, image)
+      html = save_edit(lv, comment, "")
+
+      assert html =~ "Couldn&#39;t save your edit. Content can&#39;t be blank."
+      assert image_ids(comment) == [image.id]
+      assert Revix.Repo.get!(Entries.Entry, comment.id).content == "Hi"
+    end
+
+    test "a forged save of someone else's comment removes nothing", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, _scope} = sign_in_as(conn, person, :user)
+      other_comment = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Theirs"})
+      image = attach_image(other_comment)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      render_click(lv, "edit_comment", %{"comment_id" => other_comment.id})
+      render_click(lv, "toggle_edit_image_removal", %{"image-id" => image.id})
+
+      render_click(lv, "update_comment", %{"comment_id" => other_comment.id, "content" => "Mine"})
+
+      assert render(lv) =~ "You can only edit your own comments."
+      assert image_ids(other_comment) == [image.id]
+    end
+
+    test "a staged image from another entry is left alone", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :user)
+      comment = comment_fixture(scope, checkin, %{"content" => "Mine"})
+      own = attach_image(comment)
+      other_comment = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Theirs"})
+      foreign = attach_image(other_comment)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      open_editor(lv, comment)
+      render_click(lv, "toggle_edit_image_removal", %{"image-id" => foreign.id})
+      save_edit(lv, comment, "Mine, edited")
+
+      assert image_ids(other_comment) == [foreign.id]
+      assert image_ids(comment) == [own.id]
+    end
+
+    test "enqueues exactly one Update, only after the new image is attached", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in_as(conn, person, :contributor)
+      comment = comment_fixture(scope, checkin)
+      removed = attach_image(comment)
+
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      report_delivery_jobs_at_attach(lv)
+      open_editor(lv, comment)
+      toggle_removal(lv, removed)
+      upload_photo(lv, "#edit-form-#{comment.id}", :edit_images)
+      save_edit(lv, comment, "Swapped the photo")
+
+      assert_received {:delivery_jobs_at_attach, ["Create"]}
+
+      assert [_] =
+               all_enqueued(
+                 worker: Revix.Workers.DeliverEntryWorker,
+                 args: %{"entry_id" => comment.id, "activity_type" => "Update"}
+               )
+
+      refute has_element?(lv, "#comment-#{comment.id} img[src*='#{removed.id}']")
     end
   end
 end

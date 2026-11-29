@@ -25,6 +25,9 @@
               editing_id={@editing_id}
               edit_error={@edit_error}
               comment_max_length={@comment_max_length}
+              edit_removed_image_ids={@edit_removed_image_ids}
+              edit_content={@edit_content}
+              edit_upload={if @can_upload_images, do: @uploads.edit_images}
             />
           </div>
           <%= if @reply_to_id == comment.id do %>

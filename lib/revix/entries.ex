@@ -425,11 +425,7 @@ defmodule Revix.Entries do
   end
 
   def delete_entry(%Entry{} = entry) do
-    entry = Repo.preload(entry, entry_images: [:image])
-
-    Enum.each(entry.entry_images, fn ei ->
-      Revix.Media.remove_image_from_entry(entry.id, ei.image_id)
-    end)
+    detach_all_images(entry)
 
     Repo.delete_all(from(ep in Revix.EntryPeople.EntryPerson, where: ep.entry_uri == ^entry.uri))
 
@@ -457,10 +453,19 @@ defmodule Revix.Entries do
       |> Repo.update()
 
     with {:ok, tombstoned} <- result do
+      detach_all_images(tombstoned)
       broadcast_context(tombstoned.context, {:comment_tombstoned, tombstoned.id})
       enqueue_deliver_entry(tombstoned, "Delete")
       {:ok, tombstoned}
     end
+  end
+
+  # Detaches every image from the entry; Media deletes any image no other
+  # entry still uses, file included.
+  defp detach_all_images(%Entry{id: id}) do
+    id
+    |> Revix.Media.get_images_for_entry()
+    |> Enum.each(&Revix.Media.remove_image_from_entry(id, &1.id))
   end
 
   def subscribe_to_feed do

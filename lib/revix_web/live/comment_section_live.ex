@@ -8,6 +8,14 @@ defmodule RevixWeb.CommentSectionLive do
   alias Revix.People.Scope
   alias RevixWeb.CanonicalRoutes
 
+  @max_images 4
+  @image_upload_opts [
+    accept: ~w(.jpg .jpeg .gif .png .webp),
+    max_entries: @max_images,
+    max_file_size: 20_000_000,
+    auto_upload: true
+  ]
+
   @impl true
   def mount(_params, session, socket) do
     session["checkin_uri"]
@@ -45,18 +53,16 @@ defmodule RevixWeb.CommentSectionLive do
       |> assign(comment_error: nil, reply_error: nil, edit_error: nil)
       |> assign(:reply_content, "")
       |> assign(:editing_id, nil)
+      |> assign(:edit_removed_image_ids, MapSet.new())
+      |> assign(:edit_content, nil)
       |> assign(:new_comment_content, "")
       |> assign(:can_upload_images, !!can_upload)
 
     socket =
       if can_upload do
         socket
-        |> allow_upload(:images,
-          accept: ~w(.jpg .jpeg .gif .png .webp),
-          max_entries: 4,
-          max_file_size: 20_000_000,
-          auto_upload: true
-        )
+        |> allow_upload(:images, @image_upload_opts)
+        |> allow_upload(:edit_images, @image_upload_opts)
         |> assign(:upload_captions, %{})
         |> assign(:upload_order, [])
       else
@@ -110,7 +116,8 @@ defmodule RevixWeb.CommentSectionLive do
            %{"content" => content, "published_tz" => tz},
            &CanonicalRoutes.note_uri/1,
            &CanonicalRoutes.note_url/1,
-           allow_empty_content: has_media?
+           allow_empty_content: has_media?,
+           announce: false
          ) do
       {:ok, comment} ->
         socket =
@@ -123,6 +130,8 @@ defmodule RevixWeb.CommentSectionLive do
           else
             socket
           end
+
+        Entries.Comments.announce_comment_created(comment)
 
         {:noreply, assign(socket, new_comment_content: "", comment_error: nil)}
 
@@ -207,36 +216,46 @@ defmodule RevixWeb.CommentSectionLive do
 
   @impl true
   def handle_event("edit_comment", %{"comment_id" => id}, socket) do
-    {:noreply, assign(socket, editing_id: id, edit_error: nil)}
+    {:noreply, socket |> reset_edit() |> assign(:editing_id, id)}
   end
 
   @impl true
   def handle_event("cancel_edit", _params, socket) do
-    {:noreply, assign(socket, editing_id: nil, edit_error: nil)}
+    {:noreply, reset_edit(socket)}
+  end
+
+  # Keeps the typed text so re-renders (an upload finishing, a photo being
+  # marked for removal) don't put the saved text back in the textarea.
+  @impl true
+  def handle_event("validate_edit", params, socket) do
+    {:noreply, assign(socket, :edit_content, Map.get(params, "content"))}
+  end
+
+  @impl true
+  def handle_event("toggle_edit_image_removal", %{"image-id" => image_id}, socket) do
+    {:noreply, update(socket, :edit_removed_image_ids, &toggle_member(&1, image_id))}
+  end
+
+  @impl true
+  def handle_event("cancel_edit_upload", %{"ref" => ref}, socket) do
+    {:noreply, cancel_upload(socket, :edit_images, ref)}
   end
 
   @impl true
   def handle_event("update_comment", %{"comment_id" => id, "content" => content}, socket) do
-    with {:ok, comment} <- Entries.Comments.get_comment(id),
-         :ok <- authorize_edit(comment, socket.assigns.current_scope),
-         :ok <- not_tombstoned(comment) do
-      case Entries.Comments.update_comment(comment, %{"content" => content}) do
-        {:ok, _updated} ->
-          {:noreply, assign(socket, editing_id: nil, edit_error: nil)}
+    scope = socket.assigns.current_scope
 
-        {:error, changeset} ->
-          {:noreply,
-           assign(socket, :edit_error, save_error("Couldn't save your edit.", changeset))}
-      end
+    with {:ok, comment} <- Entries.Comments.get_comment_with_author(id),
+         :ok <- authorize_edit(comment, scope),
+         :ok <- not_tombstoned(comment),
+         {:ok, plan} <- edit_image_plan(socket, comment),
+         {:ok, updated} <- save_edit(scope, comment, content, plan) do
+      Enum.each(plan.removed_ids, &Revix.Media.remove_image_from_entry(comment.id, &1))
+      consume_edit_uploads(socket, comment)
+      Entries.Comments.announce_comment_updated(updated)
+      {:noreply, reset_edit_assigns(socket)}
     else
-      {:error, :unauthorized} ->
-        {:noreply, assign(socket, :edit_error, "You can only edit your own comments.")}
-
-      {:error, :tombstoned} ->
-        {:noreply, assign(socket, :edit_error, "This comment has been deleted.")}
-
-      _ ->
-        {:noreply, assign(socket, :edit_error, "That comment is no longer available.")}
+      error -> {:noreply, assign(socket, :edit_error, edit_error_message(error))}
     end
   end
 
@@ -327,6 +346,96 @@ defmodule RevixWeb.CommentSectionLive do
     Enum.map(comment_tree, & &1.uri)
   end
 
+  # Leaving the editor without saving also drops its pending uploads. After a
+  # save they have been consumed, so only the assigns are reset.
+  defp reset_edit(socket), do: socket |> reset_edit_assigns() |> cancel_edit_uploads()
+
+  defp reset_edit_assigns(socket),
+    do:
+      assign(socket,
+        editing_id: nil,
+        edit_error: nil,
+        edit_content: nil,
+        edit_removed_image_ids: MapSet.new()
+      )
+
+  defp cancel_edit_uploads(%{assigns: %{can_upload_images: true}} = socket) do
+    Enum.reduce(socket.assigns.uploads.edit_images.entries, socket, fn entry, acc ->
+      cancel_upload(acc, :edit_images, entry.ref)
+    end)
+  end
+
+  defp cancel_edit_uploads(socket), do: socket
+
+  # The file input shows while the images the edit keeps leave room for more.
+  # Pending uploads don't hide it; saving refuses an edit over the limit.
+  defp edit_slots_left?(comment, removed_ids) do
+    kept = Enum.reject(comment.entry_images, &MapSet.member?(removed_ids, &1.image_id))
+    length(kept) < @max_images
+  end
+
+  defp toggle_member(set, value) do
+    if MapSet.member?(set, value), do: MapSet.delete(set, value), else: MapSet.put(set, value)
+  end
+
+  # Works out which of the comment's own images the edit removes, and refuses
+  # an edit that would leave the comment with more images than it may have.
+  defp edit_image_plan(socket, comment) do
+    removed_ids =
+      comment.entry_images
+      |> Enum.map(& &1.image_id)
+      |> Enum.filter(&MapSet.member?(socket.assigns.edit_removed_image_ids, &1))
+
+    total =
+      length(comment.entry_images) - length(removed_ids) + length(edit_uploads(socket))
+
+    within_image_limit(%{removed_ids: removed_ids, total: total})
+  end
+
+  defp within_image_limit(%{total: total}) when total > @max_images,
+    do: {:error, :too_many_images}
+
+  defp within_image_limit(plan), do: {:ok, plan}
+
+  # Saves the text without announcing it, so the image changes land before
+  # the broadcast and the federated Update.
+  defp save_edit(scope, comment, content, %{total: total}) do
+    Entries.Comments.update_comment(scope, comment, %{"content" => content},
+      allow_empty_content: total > 0,
+      announce: false
+    )
+  end
+
+  defp edit_uploads(%{assigns: %{can_upload_images: true}} = socket),
+    do: Enum.filter(socket.assigns.uploads.edit_images.entries, & &1.done?)
+
+  defp edit_uploads(_socket), do: []
+
+  defp consume_edit_uploads(%{assigns: %{can_upload_images: true}} = socket, comment) do
+    consume_uploads(
+      socket,
+      comment.id,
+      socket.assigns.current_scope.person.uri,
+      length(comment.entry_images),
+      upload: :edit_images,
+      order: [],
+      captions: %{}
+    )
+  end
+
+  defp consume_edit_uploads(_socket, _comment), do: []
+
+  defp edit_error_message({:error, %Ecto.Changeset{} = changeset}),
+    do: save_error("Couldn't save your edit.", changeset)
+
+  defp edit_error_message({:error, :unauthorized}), do: "You can only edit your own comments."
+  defp edit_error_message({:error, :tombstoned}), do: "This comment has been deleted."
+
+  defp edit_error_message({:error, :too_many_images}),
+    do: "A comment can have at most #{@max_images} photos."
+
+  defp edit_error_message(_error), do: "That comment is no longer available."
+
   defp authorize_edit(comment, scope) do
     if scope && comment.author_uri == scope.person.uri, do: :ok, else: {:error, :unauthorized}
   end
@@ -391,6 +500,9 @@ defmodule RevixWeb.CommentSectionLive do
   attr :editing_id, :string, default: nil
   attr :edit_error, :string, default: nil
   attr :comment_max_length, :integer, default: nil
+  attr :edit_removed_image_ids, :any, default: MapSet.new()
+  attr :edit_content, :string, default: nil, doc: "text typed in the editor, nil until changed"
+  attr :edit_upload, :any, default: nil, doc: "the :edit_images upload, nil when uploads are off"
 
   defp comment_row(%{comment: %{tombstoned_at: ts}} = assigns) when not is_nil(ts) do
     ~H"""
@@ -433,7 +545,12 @@ defmodule RevixWeb.CommentSectionLive do
     </div>
 
     <%= if @editing_id == @comment.id do %>
-      <form phx-submit="update_comment" class="mt-1">
+      <form
+        id={"edit-form-#{@comment.id}"}
+        phx-change="validate_edit"
+        phx-submit="update_comment"
+        class="mt-1"
+      >
         <input type="hidden" name="comment_id" value={@comment.id} />
         <textarea
           name="content"
@@ -444,7 +561,73 @@ defmodule RevixWeb.CommentSectionLive do
           phx-keydown="cancel_edit"
           phx-key="Escape"
           {if @comment_max_length, do: [maxlength: @comment_max_length], else: []}
-        >{@comment.content}</textarea>
+        >{@edit_content || @comment.content}</textarea>
+        <ul
+          :if={@comment.entry_images != []}
+          class="flex flex-wrap gap-2 mt-2"
+          aria-label="Photos on this comment"
+        >
+          <li
+            :for={{entry_image, index} <- Enum.with_index(@comment.entry_images, 1)}
+            id={"edit-image-#{entry_image.image.id}"}
+            class="flex flex-col items-center gap-1"
+            data-removed={to_string(MapSet.member?(@edit_removed_image_ids, entry_image.image.id))}
+          >
+            <img
+              src={Revix.Uploaders.Image.url({entry_image.image.file, entry_image.image}, :medium)}
+              alt={entry_image.image.alt || ""}
+              class={[
+                "w-20 h-20 rounded object-cover",
+                MapSet.member?(@edit_removed_image_ids, entry_image.image.id) && "opacity-30"
+              ]}
+            />
+            <button
+              type="button"
+              class="btn btn-soft btn-xs"
+              phx-click="toggle_edit_image_removal"
+              phx-value-image-id={entry_image.image.id}
+              aria-label={
+                if MapSet.member?(@edit_removed_image_ids, entry_image.image.id),
+                  do: "Keep photo #{index}",
+                  else: "Remove photo #{index}"
+              }
+            >
+              {if MapSet.member?(@edit_removed_image_ids, entry_image.image.id),
+                do: "Undo",
+                else: "Remove"}
+            </button>
+          </li>
+        </ul>
+        <div :if={@edit_upload} class="mt-2">
+          <.live_file_input
+            :if={edit_slots_left?(@comment, @edit_removed_image_ids)}
+            upload={@edit_upload}
+            aria-label="Add photos"
+            class="file-input file-input-bordered file-input-sm w-full"
+          />
+          <%= for entry <- @edit_upload.entries do %>
+            <div id={"edit-upload-entry-#{entry.ref}"} class="flex items-center gap-2 mt-1">
+              <.live_img_preview entry={entry} class="w-10 h-10 rounded object-cover" />
+              <span class="text-sm truncate grow">{entry.client_name}</span>
+              <progress value={entry.progress} max="100" class="progress progress-primary w-24" />
+              <button
+                type="button"
+                phx-click="cancel_edit_upload"
+                phx-value-ref={entry.ref}
+                class="btn btn-ghost btn-xs text-error"
+                aria-label={"Cancel upload of #{entry.client_name}"}
+              >
+                &times;
+              </button>
+            </div>
+            <p :for={err <- upload_errors(@edit_upload, entry)} class="text-error text-xs">
+              {entry.client_name}: {upload_error_to_string(err)}
+            </p>
+          <% end %>
+          <p :for={err <- upload_errors(@edit_upload)} class="text-error text-xs mt-1">
+            {upload_error_to_string(err)}
+          </p>
+        </div>
         <p :if={@edit_error} role="alert" class="text-error text-sm mt-1">{@edit_error}</p>
         <div class="flex gap-1 mt-1">
           <button type="submit" class="btn btn-primary btn-sm">Save</button>

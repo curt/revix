@@ -231,10 +231,10 @@ defmodule Revix.Entries.Entry do
     end
   end
 
-  def update_comment_changeset(entry, attrs) do
+  def update_comment_changeset(entry, attrs, opts \\ []) do
     entry
     |> cast(attrs, [:content])
-    |> validate_required([:content])
+    |> validate_required(comment_required_fields(opts) -- [:published_tz])
     |> maybe_convert_content_to_html()
     |> set_modified_at()
   end
@@ -284,18 +284,21 @@ defmodule Revix.Entries.Entry do
     end)
   end
 
-  defp maybe_convert_content_to_html(changeset) do
-    case get_change(changeset, :content) do
-      nil ->
-        changeset
+  defp maybe_convert_content_to_html(changeset),
+    do: convert_content(changeset, fetch_change(changeset, :content))
 
-      content ->
-        case Revix.Markdown.to_safe_html(content) do
-          {:ok, html} -> put_change(changeset, :content_html, html)
-          {:error, _} -> add_error(changeset, :content, "could not be converted to HTML")
-        end
-    end
-  end
+  defp convert_content(changeset, :error), do: changeset
+
+  # Clearing the text (an image-only comment) must clear the rendered copy too.
+  defp convert_content(changeset, {:ok, nil}), do: put_change(changeset, :content_html, nil)
+
+  defp convert_content(changeset, {:ok, content}),
+    do: put_content_html(changeset, Revix.Markdown.to_safe_html(content))
+
+  defp put_content_html(changeset, {:ok, html}), do: put_change(changeset, :content_html, html)
+
+  defp put_content_html(changeset, {:error, _}),
+    do: add_error(changeset, :content, "could not be converted to HTML")
 
   defp compute_starts_at_utc(%{valid?: false} = changeset), do: changeset
 
