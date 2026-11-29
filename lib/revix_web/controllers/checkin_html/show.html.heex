@@ -5,6 +5,7 @@
       <h1 class="my-4 leading-10">
         <a class="p-location" href={@place.url}>{@place.name}</a>
       </h1>
+      <.osm_link place={@place} />
       <.entry_owner_actions
         current_scope={@current_scope}
         entry_author_uri={@checkin.author_uri}

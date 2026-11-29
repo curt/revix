@@ -48,6 +48,11 @@ defmodule RevixWeb.PostNewLiveTest do
       assert html =~ "Time Zone"
     end
 
+    test "styles the post's Publish button as a warning", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/posts/new")
+      assert has_element?(view, "button[value=publish].btn-warning", "Publish")
+    end
+
     test "includes timezone select", %{conn: conn} do
       {:ok, _view, html} = live(conn, ~p"/posts/new")
       assert html =~ "America/New_York"

@@ -112,6 +112,17 @@ defmodule RevixWeb.PlaceControllerTest do
       assert html_response(conn, 200) =~ "Test Cafe"
     end
 
+    test "links to OpenStreetMap when the place has OSM data", %{conn: conn} do
+      place = place_fixture(%{slug: "test-cafe", osm_type: :way, osm_id: 678})
+
+      conn = get(conn, ~p"/places/#{place.id}/test-cafe")
+      html = html_response(conn, 200) |> LazyHTML.from_document()
+
+      assert html
+             |> LazyHTML.query(~s(a[href="https://www.openstreetmap.org/way/678"]))
+             |> LazyHTML.text() =~ "OSM"
+    end
+
     test "redirects to slug URL when slug is missing", %{conn: conn} do
       place = place_fixture(%{slug: "test-cafe"})
 

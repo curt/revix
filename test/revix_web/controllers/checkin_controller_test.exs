@@ -145,6 +145,26 @@ defmodule RevixWeb.CheckinControllerTest do
       assert response =~ place.name
     end
 
+    test "links the place to OpenStreetMap when it has OSM data", %{conn: conn} do
+      place = place_fixture(%{slug: "test-cafe", osm_type: :node, osm_id: 12345})
+      checkin = checkin_fixture(%{place_uri: place.uri})
+
+      conn = get(conn, ~p"/checkins/#{checkin.id}/test-cafe")
+      html = html_response(conn, 200) |> LazyHTML.from_document()
+
+      assert html
+             |> LazyHTML.query(~s(a[href="https://www.openstreetmap.org/node/12345"]))
+             |> LazyHTML.text() =~ "OSM"
+    end
+
+    test "has no OpenStreetMap link when the place has no OSM data", %{conn: conn} do
+      place = place_fixture(%{slug: "test-cafe"})
+      checkin = checkin_fixture(%{place_uri: place.uri})
+
+      conn = get(conn, ~p"/checkins/#{checkin.id}/test-cafe")
+      refute html_response(conn, 200) =~ "openstreetmap.org/"
+    end
+
     test "redirects to slug URL when slug is missing", %{conn: conn} do
       place = place_fixture(%{slug: "test-cafe"})
       checkin = checkin_fixture(%{place_uri: place.uri})

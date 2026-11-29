@@ -28,6 +28,58 @@ defmodule RevixWeb.CoreComponentsTest do
     end
   end
 
+  describe "draft_submit_buttons/1" do
+    defp render_draft_buttons(attrs \\ []) do
+      assigns = %{attrs: Map.new(attrs)}
+
+      html =
+        rendered_to_string(~H"""
+        <RevixWeb.CoreComponents.draft_submit_buttons {@attrs} />
+        """)
+
+      LazyHTML.from_fragment(html)
+    end
+
+    defp button_for(doc, value), do: LazyHTML.query(doc, ~s(button[value="#{value}"]))
+
+    test "renders Save as Draft, View and Publish submit buttons in order" do
+      doc = render_draft_buttons()
+      buttons = LazyHTML.query(doc, "button[type=submit][name=action]")
+
+      assert Enum.map(buttons, &(LazyHTML.attribute(&1, "value") |> hd())) ==
+               ["draft", "view", "publish"]
+
+      assert Enum.map(buttons, &String.trim(LazyHTML.text(&1))) ==
+               ["Save as Draft", "View", "Publish…"]
+    end
+
+    test "keeps each label on one line and lets the row wrap instead" do
+      doc = render_draft_buttons()
+      [row_class] = doc |> LazyHTML.query("div") |> LazyHTML.attribute("class")
+
+      assert "flex-wrap" in String.split(row_class)
+
+      for value <- ["draft", "view", "publish"] do
+        [class] = doc |> button_for(value) |> LazyHTML.attribute("class")
+        assert "whitespace-nowrap" in String.split(class)
+      end
+    end
+
+    test "styles Publish as primary by default" do
+      [class] = render_draft_buttons() |> button_for("publish") |> LazyHTML.attribute("class")
+      assert "btn-primary" in String.split(class)
+    end
+
+    test "takes the Publish button's color from publish_class" do
+      doc = render_draft_buttons(publish_class: "btn-warning")
+      [class] = doc |> button_for("publish") |> LazyHTML.attribute("class")
+      classes = String.split(class)
+
+      assert "btn-warning" in classes
+      refute "btn-primary" in classes
+    end
+  end
+
   describe "confirm_dialog/1" do
     defp render_dialog(attrs \\ []) do
       assigns =
