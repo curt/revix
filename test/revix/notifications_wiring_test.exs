@@ -310,7 +310,7 @@ defmodule Revix.NotificationsWiringTest do
 
       expect(Revix.NotificationsMock, :refresh_entry_notifications, 0, fn _ -> :ok end)
 
-      {:ok, _} = Entries.Comments.update_comment(comment, %{"content" => "edited comment"})
+      {:ok, _} = Entries.Comments.update_comment(scope, comment, %{"content" => "edited comment"})
     end
 
     test "saving a draft post does not fire refresh_entry_notifications" do

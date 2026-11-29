@@ -774,6 +774,27 @@ defmodule RevixWeb.CommentSectionLiveTest do
       assert {:ok, unchanged} = Entries.Comments.get_comment(comment.id)
       assert unchanged.content == "Original"
     end
+
+    test "an edit that's too long says so and leaves the comment unchanged", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      comment = comment_fixture(scope, checkin, %{"content" => "Original"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      lv
+      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='edit_comment']")
+      |> render_click()
+
+      too_long = String.duplicate("x", Entries.Comments.comment_max_length(scope) + 1)
+      render_click(lv, "update_comment", %{"comment_id" => comment.id, "content" => too_long})
+
+      assert render(lv) =~ "Couldn&#39;t save your edit. Content should be at most"
+      assert {:ok, unchanged} = Entries.Comments.get_comment(comment.id)
+      assert unchanged.content == "Original"
+    end
   end
 
   # ── delete comment ─────────────────────────────────────────────────────────

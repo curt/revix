@@ -132,10 +132,11 @@ defmodule Revix.Entries.Comments do
     Entry.update_comment_changeset(entry, %{})
   end
 
-  def update_comment(%Entry{} = entry, attrs) do
+  def update_comment(scope, %Entry{} = entry, attrs) do
     result =
       entry
       |> Entry.update_comment_changeset(attrs)
+      |> validate_comment_length(comment_max_length(scope))
       |> Repo.update()
 
     with {:ok, updated} <- result do

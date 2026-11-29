@@ -220,7 +220,11 @@ defmodule RevixWeb.CommentSectionLive do
     with {:ok, comment} <- Entries.Comments.get_comment(id),
          :ok <- authorize_edit(comment, socket.assigns.current_scope),
          :ok <- not_tombstoned(comment) do
-      case Entries.Comments.update_comment(comment, %{"content" => content}) do
+      case Entries.Comments.update_comment(
+             socket.assigns.current_scope,
+             comment,
+             %{"content" => content}
+           ) do
         {:ok, _updated} ->
           {:noreply, assign(socket, editing_id: nil, edit_error: nil)}
 

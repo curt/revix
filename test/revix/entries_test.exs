@@ -1272,7 +1272,7 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  describe "update_comment/2" do
+  describe "update_comment/4" do
     setup do
       scope = person_scope_fixture()
       place = place_fixture()
@@ -1281,39 +1281,75 @@ defmodule Revix.EntriesTest do
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Original", "published_tz" => "UTC"})
 
-      %{comment: comment}
+      %{scope: scope, comment: comment}
     end
 
-    test "updates content and content_html", %{comment: comment} do
+    test "updates content and content_html", %{scope: scope, comment: comment} do
       assert {:ok, updated} =
-               Entries.Comments.update_comment(comment, %{"content" => "Updated text"})
+               Entries.Comments.update_comment(scope, comment, %{"content" => "Updated text"})
 
       assert updated.content == "Updated text"
       assert String.contains?(updated.content_html, "Updated text")
     end
 
-    test "requires content to be non-empty", %{comment: comment} do
-      assert {:error, changeset} = Entries.Comments.update_comment(comment, %{"content" => ""})
+    test "requires content to be non-empty", %{scope: scope, comment: comment} do
+      assert {:error, changeset} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => ""})
+
       assert %{content: [_ | _]} = errors_on(changeset)
     end
 
-    test "content update preserves published_at_utc", %{comment: comment} do
+    test "content update preserves published_at_utc", %{scope: scope, comment: comment} do
       original_utc = comment.published_at_utc
 
-      assert {:ok, updated} = Entries.Comments.update_comment(comment, %{"content" => "Edited"})
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => "Edited"})
 
       assert updated.published_at_utc == original_utc
     end
 
-    test "sets modified_at_utc on successful update", %{comment: comment} do
+    test "sets modified_at_utc on successful update", %{scope: scope, comment: comment} do
       assert is_nil(comment.modified_at_utc)
 
-      assert {:ok, updated} = Entries.Comments.update_comment(comment, %{"content" => "Edited"})
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => "Edited"})
+
       assert %DateTime{} = updated.modified_at_utc
     end
 
-    test "does not set modified_at_utc when content is invalid", %{comment: comment} do
-      assert {:error, _} = Entries.Comments.update_comment(comment, %{"content" => ""})
+    test "does not set modified_at_utc when content is invalid", %{scope: scope, comment: comment} do
+      assert {:error, _} = Entries.Comments.update_comment(scope, comment, %{"content" => ""})
+    end
+
+    test "enforces comment_max_length for :user role", %{scope: scope, comment: comment} do
+      max = Entries.Comments.comment_max_length(scope)
+      too_long = String.duplicate("a", max + 1)
+
+      assert {:error, changeset} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => too_long})
+
+      assert %{content: ["should be at most " <> _]} = errors_on(changeset)
+      assert Repo.get!(Entry, comment.id).content == "Original"
+    end
+
+    test "accepts content exactly at comment_max_length", %{scope: scope, comment: comment} do
+      at_limit = String.duplicate("a", Entries.Comments.comment_max_length(scope))
+
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(scope, comment, %{"content" => at_limit})
+
+      assert updated.content == at_limit
+    end
+
+    test "allows content over the limit for :owner role", %{comment: comment} do
+      {:ok, owner} = People.set_person_role(person_fixture(), :owner)
+      owner_scope = Scope.for_person(owner)
+      long = String.duplicate("a", 2001)
+
+      assert {:ok, updated} =
+               Entries.Comments.update_comment(owner_scope, comment, %{"content" => long})
+
+      assert String.length(updated.content) == 2001
     end
   end
 
@@ -2150,7 +2186,7 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  describe "update_comment/2 PubSub broadcast" do
+  describe "update_comment/4 PubSub broadcast" do
     setup do
       scope = person_scope_fixture()
       place = place_fixture()
@@ -2159,13 +2195,17 @@ defmodule Revix.EntriesTest do
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Original", "published_tz" => "UTC"})
 
-      %{checkin: checkin, comment: comment}
+      %{scope: scope, checkin: checkin, comment: comment}
     end
 
-    test "broadcasts :comment_updated on context topic", %{checkin: checkin, comment: comment} do
+    test "broadcasts :comment_updated on context topic", %{
+      scope: scope,
+      checkin: checkin,
+      comment: comment
+    } do
       Entries.subscribe_to_context(checkin.context)
 
-      {:ok, updated} = Entries.Comments.update_comment(comment, %{"content" => "Updated"})
+      {:ok, updated} = Entries.Comments.update_comment(scope, comment, %{"content" => "Updated"})
 
       assert_receive {:comment_updated, received}
       assert received.id == updated.id
@@ -3045,7 +3085,7 @@ defmodule Revix.EntriesTest do
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Original", "published_tz" => "UTC"})
 
-      {:ok, updated} = Entries.Comments.update_comment(comment, %{"content" => "Edited"})
+      {:ok, updated} = Entries.Comments.update_comment(scope, comment, %{"content" => "Edited"})
 
       assert_enqueued(
         worker: Revix.Workers.DeliverEntryWorker,
