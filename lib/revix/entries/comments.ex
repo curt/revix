@@ -54,7 +54,7 @@ defmodule Revix.Entries.Comments do
     |> Entry.comment_changeset(attrs, Keyword.take(opts, [:allow_empty_content]))
     |> validate_comment_length(comment_max_length(scope))
     |> Repo.insert()
-    |> announce_local_note(context_uri)
+    |> maybe_announce_created(Keyword.get(opts, :announce, true))
   end
 
   defp validate_comment_length(changeset, nil), do: changeset
@@ -62,16 +62,23 @@ defmodule Revix.Entries.Comments do
   defp validate_comment_length(changeset, max_length),
     do: Ecto.Changeset.validate_length(changeset, :content, max: max_length)
 
-  defp announce_local_note({:ok, note}, context_uri) do
+  defp maybe_announce_created({:ok, note}, true), do: announce_comment_created(note)
+  defp maybe_announce_created(result, _announce), do: result
+
+  @doc """
+  Broadcasts a new local comment, enqueues its federated Create and notifies
+  the person it replies to. `create_comment/6` does this itself unless it is
+  given `announce: false`, which lets a caller attach images first so the
+  Create carries them.
+  """
+  def announce_comment_created(%Entry{} = note) do
     note = Repo.preload(note, :author)
-    broadcast_context(context_uri, {:comment_created, note})
+    broadcast_context(note.context, {:comment_created, note})
     broadcast_feed({:comment_created, note})
     enqueue_deliver_entry(note, "Create")
     notifications().notify_reply(note)
     {:ok, note}
   end
-
-  defp announce_local_note(error, _context_uri), do: error
 
   def comment_max_length(%{role: :owner}), do: nil
 

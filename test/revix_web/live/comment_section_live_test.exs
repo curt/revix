@@ -1,6 +1,7 @@
 defmodule RevixWeb.CommentSectionLiveTest do
   use RevixWeb.ConnCase, async: false
 
+  import Ecto.Query, only: [from: 2]
   import Phoenix.LiveViewTest
   import Revix.PeopleFixtures
   import Revix.PlacesFixtures
@@ -30,6 +31,53 @@ defmodule RevixWeb.CommentSectionLiveTest do
     end)
 
     {:ok, lv, html}
+  end
+
+  # Uploads test.jpg into `upload_name` on the form matching `form_selector`.
+  defp upload_photo(lv, form_selector, upload_name, name \\ "photo.jpg") do
+    content = File.read!("test/support/fixtures/test.jpg")
+
+    lv
+    |> file_input(form_selector, upload_name, [
+      %{
+        last_modified: 1_594_171_879_000,
+        name: name,
+        content: content,
+        size: byte_size(content),
+        type: "image/jpeg"
+      }
+    ])
+    |> render_upload(name)
+  end
+
+  # Routes the LiveView's image writes through Revix.MediaMock (backed by the
+  # real Revix.Media) and, at each attach, tells the test how many
+  # DeliverEntryWorker jobs already exist for that entry — so a test can prove
+  # delivery is enqueued only after the images are attached.
+  defp report_delivery_jobs_at_attach(lv) do
+    test_pid = self()
+    Application.put_env(:revix, :media_impl, Revix.MediaMock)
+    on_exit(fn -> Application.delete_env(:revix, :media_impl) end)
+
+    Mox.stub(Revix.MediaMock, :create_image, &Revix.Media.create_image/1)
+    Mox.stub(Revix.MediaMock, :update_image, &Revix.Media.update_image/2)
+
+    Mox.stub(Revix.MediaMock, :attach_image_to_entry, fn entry_id, image_id, position ->
+      jobs =
+        Revix.Repo.aggregate(
+          from(j in Oban.Job,
+            where:
+              j.worker == "Revix.Workers.DeliverEntryWorker" and
+                fragment("?->>'entry_id'", j.args) == ^entry_id
+          ),
+          :count
+        )
+
+      send(test_pid, {:delivery_jobs_at_attach, jobs})
+      Revix.Media.attach_image_to_entry(entry_id, image_id, position)
+    end)
+
+    Mox.allow(Revix.MediaMock, self(), lv.pid)
   end
 
   setup do
@@ -1491,6 +1539,30 @@ defmodule RevixWeb.CommentSectionLiveTest do
       conn = log_in_person(conn, person)
       token = get_session(conn, :person_token)
       %{conn: conn, token: token}
+    end
+
+    test "enqueues the federated Create only after the image is attached", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+      report_delivery_jobs_at_attach(lv)
+      Entries.subscribe_to_context(checkin.context)
+
+      upload_photo(lv, "form[phx-submit='submit_comment']", :images)
+
+      lv
+      |> form("form[phx-submit='submit_comment']", %{content: "With a photo"})
+      |> render_submit()
+
+      render(lv)
+
+      assert_received {:delivery_jobs_at_attach, 0}
+      assert_received {:comment_created, %{id: id}}
+
+      assert [%{args: %{"activity_type" => "Create"}}] =
+               all_enqueued(worker: Revix.Workers.DeliverEntryWorker, args: %{"entry_id" => id})
     end
 
     # Regression: consume_uploaded_entries was called before entries were done

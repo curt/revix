@@ -1204,6 +1204,53 @@ defmodule Revix.EntriesTest do
 
       assert %{published_tz: [_ | _]} = errors_on(changeset)
     end
+
+    test "announce: false neither broadcasts nor enqueues delivery", %{
+      scope: scope,
+      checkin: checkin
+    } do
+      Entries.subscribe_to_context(checkin.context)
+      Entries.subscribe_to_feed()
+
+      assert {:ok, %Entry{}} =
+               create_comment(
+                 scope,
+                 checkin,
+                 %{"content" => "Quiet", "published_tz" => "UTC"},
+                 announce: false
+               )
+
+      refute_received {:comment_created, _}
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+
+    test "announce_comment_created/1 broadcasts and enqueues Create", %{
+      scope: scope,
+      checkin: checkin
+    } do
+      {:ok, comment} =
+        create_comment(
+          scope,
+          checkin,
+          %{"content" => "Later", "published_tz" => "UTC"},
+          announce: false
+        )
+
+      Entries.subscribe_to_context(checkin.context)
+      Entries.subscribe_to_feed()
+
+      assert {:ok, announced} = Entries.Comments.announce_comment_created(comment)
+      assert announced.author.uri == scope.person.uri
+
+      id = comment.id
+      assert_received {:comment_created, %Entry{id: ^id}}
+      assert_received {:comment_created, %Entry{id: ^id}}
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => id, "activity_type" => "Create"}
+      )
+    end
   end
 
   describe "get_comments_for_entry/1" do

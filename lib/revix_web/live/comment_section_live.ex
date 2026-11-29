@@ -110,7 +110,8 @@ defmodule RevixWeb.CommentSectionLive do
            %{"content" => content, "published_tz" => tz},
            &CanonicalRoutes.note_uri/1,
            &CanonicalRoutes.note_url/1,
-           allow_empty_content: has_media?
+           allow_empty_content: has_media?,
+           announce: false
          ) do
       {:ok, comment} ->
         socket =
@@ -123,6 +124,8 @@ defmodule RevixWeb.CommentSectionLive do
           else
             socket
           end
+
+        Entries.Comments.announce_comment_created(comment)
 
         {:noreply, assign(socket, new_comment_content: "", comment_error: nil)}
 
