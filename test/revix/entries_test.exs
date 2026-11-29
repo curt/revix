@@ -767,6 +767,17 @@ defmodule Revix.EntriesTest do
       assert {:error, :not_found} = Entries.get_local_checkin(checkin.id)
     end
 
+    test "detaches the entry's images and deletes the orphaned ones" do
+      checkin = checkin_fixture()
+      image = Revix.MediaFixtures.image_fixture()
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: checkin.id, image_id: image.id})
+
+      assert {:ok, _} = Entries.delete_entry(checkin)
+
+      assert Revix.Media.get_images_for_entry(checkin.id) == []
+      refute Repo.get(Revix.Media.Image, image.id)
+    end
+
     test "hard-deletes a post" do
       post = post_fixture()
 
@@ -879,13 +890,69 @@ defmodule Revix.EntriesTest do
       assert reloaded.tombstoned_at
     end
 
-    test "keeps the tombstoned checkin's content and images intact" do
+    test "keeps the tombstoned checkin's content intact" do
       place = Revix.PlacesFixtures.place_fixture()
       checkin = checkin_fixture(%{place_uri: place.uri, content: "Still here"})
 
       {:ok, tombstoned} = Entries.tombstone_entry(checkin)
 
       assert tombstoned.content == "Still here"
+    end
+
+    test "removes a tombstoned comment's images and deletes the orphaned files" do
+      scope = person_scope_fixture()
+      comment = comment_fixture(scope, checkin_fixture())
+      image = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri})
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: comment.id, image_id: image.id})
+
+      assert {:ok, _} = Entries.tombstone_entry(comment)
+
+      assert Revix.Media.get_images_for_entry(comment.id) == []
+      refute Repo.get(Revix.Media.Image, image.id)
+    end
+
+    test "removes a tombstoned checkin's images" do
+      checkin = checkin_fixture()
+      image = Revix.MediaFixtures.image_fixture()
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: checkin.id, image_id: image.id})
+
+      assert {:ok, _} = Entries.tombstone_entry(checkin)
+
+      assert Revix.Media.get_images_for_entry(checkin.id) == []
+      refute Repo.get(Revix.Media.Image, image.id)
+    end
+
+    test "keeps an image another entry still uses" do
+      checkin = checkin_fixture()
+      other = post_fixture()
+      image = Revix.MediaFixtures.image_fixture()
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: checkin.id, image_id: image.id})
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: other.id, image_id: image.id})
+
+      assert {:ok, _} = Entries.tombstone_entry(checkin)
+
+      assert Revix.Media.get_images_for_entry(checkin.id) == []
+      assert [%{id: id}] = Revix.Media.get_images_for_entry(other.id)
+      assert id == image.id
+    end
+
+    test "leaves an entry's images alone when tombstoning is refused" do
+      person = Revix.PeopleFixtures.person_fixture()
+      scope = Revix.People.Scope.for_person(person)
+      place = Revix.PlacesFixtures.place_fixture()
+      recent = NaiveDateTime.add(NaiveDateTime.utc_now(:second), -30, :minute)
+      attrs = %{"starts_at_local" => recent, "starts_tz" => "Etc/UTC"}
+
+      {:ok, draft} =
+        Entries.create_local_checkin(scope, place, attrs, &checkin_uri/1, &checkin_url/2,
+          mode: :draft
+        )
+
+      image = Revix.MediaFixtures.image_fixture()
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: draft.id, image_id: image.id})
+
+      assert {:error, :not_published} = Entries.tombstone_entry(draft)
+      assert [_] = Revix.Media.get_images_for_entry(draft.id)
     end
 
     test "excludes tombstoned checkins from published listings" do
