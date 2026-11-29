@@ -780,47 +780,6 @@ defmodule Revix.ActivityPubTest do
       assert attachment["mediaType"] == "image/jpeg"
     end
 
-    test "keeps protocol-relative attachment URLs as-is" do
-      previous_asset_host = Application.get_env(:waffle, :asset_host)
-      Application.put_env(:waffle, :asset_host, "//cdn.example.test")
-
-      on_exit(fn ->
-        if is_nil(previous_asset_host) do
-          Application.delete_env(:waffle, :asset_host)
-        else
-          Application.put_env(:waffle, :asset_host, previous_asset_host)
-        end
-      end)
-
-      image = %Revix.Media.Image{
-        id: 1,
-        file: "image.jpg",
-        content_type: "image/png",
-        caption: nil,
-        caption_html: nil
-      }
-
-      post = %Revix.Entries.Entry{
-        id: "postidabcabc",
-        uri: "https://example.com/posts/abc",
-        url: "https://example.com/posts/abc",
-        author_uri: "https://example.com/users/xyz",
-        author: %Revix.People.Person{id: "authorid"},
-        published_at_utc: ~U[2026-05-10 14:00:00Z],
-        name: nil,
-        content: nil,
-        content_html: nil,
-        context: nil,
-        entry_images: [%Revix.Media.EntryImage{position: 0, image: image}],
-        entry_places: []
-      }
-
-      result = to_post_activity(post)
-      [attachment] = result["attachment"]
-
-      assert String.starts_with?(attachment["url"], "//")
-    end
-
     test "omits location and attachment when entry places/images are non-lists" do
       post = %Revix.Entries.Entry{
         id: "postidabcabc",
@@ -1068,5 +1027,58 @@ defmodule Revix.ActivityPubTest do
       result = to_tombstone_activity(entry)
       refute result["deleted"]
     end
+  end
+end
+
+defmodule Revix.ActivityPubAssetHostTest do
+  # async: false — this test mutates the global `:waffle, :asset_host` env,
+  # which other async tests (e.g. Revix.Uploaders.Image) read.
+  use ExUnit.Case, async: false
+
+  import Revix.ActivityPub
+
+  setup do
+    previous = Application.get_env(:waffle, :asset_host)
+
+    on_exit(fn ->
+      if is_nil(previous) do
+        Application.delete_env(:waffle, :asset_host)
+      else
+        Application.put_env(:waffle, :asset_host, previous)
+      end
+    end)
+
+    :ok
+  end
+
+  test "to_post_activity/1 keeps protocol-relative attachment URLs as-is" do
+    Application.put_env(:waffle, :asset_host, "//cdn.example.test")
+
+    image = %Revix.Media.Image{
+      id: 1,
+      file: "image.jpg",
+      content_type: "image/png",
+      caption: nil,
+      caption_html: nil
+    }
+
+    post = %Revix.Entries.Entry{
+      id: "postidabcabc",
+      uri: "https://example.com/posts/abc",
+      url: "https://example.com/posts/abc",
+      author_uri: "https://example.com/users/xyz",
+      author: %Revix.People.Person{id: "authorid"},
+      published_at_utc: ~U[2026-05-10 14:00:00Z],
+      name: nil,
+      content: nil,
+      content_html: nil,
+      context: nil,
+      entry_images: [%Revix.Media.EntryImage{position: 0, image: image}],
+      entry_places: []
+    }
+
+    [attachment] = to_post_activity(post)["attachment"]
+
+    assert String.starts_with?(attachment["url"], "//")
   end
 end
