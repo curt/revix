@@ -69,7 +69,8 @@ defmodule Revix.Entries.Query do
       :author,
       companions: [:person],
       entry_places: [:place],
-      entry_images: ordered_entry_images_query()
+      entry_images: ordered_entry_images_query(),
+      entry_traces: [:trace]
     ]
 
     preload(query, ^preloads)

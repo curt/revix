@@ -12,6 +12,7 @@ defmodule RevixWeb.CheckinNewLive do
   alias Revix.Entries
   alias Revix.Places
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.PlaceLookup
 
   @impl true
   def mount(_params, _session, socket) do
@@ -397,32 +398,8 @@ defmodule RevixWeb.CheckinNewLive do
   end
 
   # Resolve or create a place based on the current mode and selection.
-  defp resolve_place(_scope, :selected, %{source: :db, id: id}, _manual_params) do
-    Places.get_local_place(id)
-  end
-
-  defp resolve_place(_scope, :selected, %{source: :osm} = result, _manual_params) do
-    osm_type = result.osm_type
-    osm_id = result.osm_id
-
-    case Places.get_local_place_by_osm(osm_type, osm_id) do
-      %Revix.Places.Place{} = place ->
-        {:ok, place}
-
-      nil ->
-        Places.create_local_place(
-          %{
-            "name" => result.name,
-            "latitude" => result.lat,
-            "longitude" => result.lon,
-            "osm_type" => to_string(osm_type),
-            "osm_id" => to_string(osm_id)
-          },
-          &CanonicalRoutes.place_uri/1,
-          &CanonicalRoutes.place_url/2
-        )
-    end
-  end
+  defp resolve_place(_scope, :selected, %{source: _} = result, _manual_params),
+    do: PlaceLookup.resolve(result)
 
   defp resolve_place(scope, :manual, _selected, manual_params) do
     scope

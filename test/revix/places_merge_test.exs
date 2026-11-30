@@ -3,11 +3,13 @@ defmodule Revix.PlacesMergeTest do
 
   import Revix.PlacesFixtures
   import Revix.EntriesFixtures
+  import Revix.TracesFixtures
 
   alias Revix.Places
   alias Revix.Places.Place
   alias Revix.EntryPlaces
   alias Revix.Repo
+  alias Revix.Traces.Waypoint
 
   # ── merge_into/2 ────────────────────────────────────────────────────────────
 
@@ -83,7 +85,8 @@ defmodule Revix.PlacesMergeTest do
       checkin_fixture(%{place_uri: source.uri})
       checkin_fixture(%{place_uri: source.uri})
 
-      assert {:ok, {2, _post_place_count}} = Places.merge_into(target, [source.id])
+      assert {:ok, {2, _post_place_count, _waypoint_count}} =
+               Places.merge_into(target, [source.id])
     end
 
     test "merges checkins from multiple sources" do
@@ -94,7 +97,7 @@ defmodule Revix.PlacesMergeTest do
       checkin_fixture(%{place_uri: source1.uri})
       checkin_fixture(%{place_uri: source2.uri})
 
-      assert {:ok, {2, _}} = Places.merge_into(target, [source1.id, source2.id])
+      assert {:ok, {2, _, _}} = Places.merge_into(target, [source1.id, source2.id])
 
       assert Repo.aggregate(
                Ecto.Query.from(e in Revix.Entries.Entry,
@@ -150,7 +153,7 @@ defmodule Revix.PlacesMergeTest do
       {:ok, _} = EntryPlaces.add_place(post1.uri, source.uri)
       {:ok, _} = EntryPlaces.add_place(post2.uri, source.uri)
 
-      assert {:ok, {_checkins, 2}} = Places.merge_into(target, [source.id])
+      assert {:ok, {_checkins, 2, _waypoints}} = Places.merge_into(target, [source.id])
     end
 
     test "does not touch entry_places for unrelated places" do
@@ -191,6 +194,26 @@ defmodule Revix.PlacesMergeTest do
     end
   end
 
+  describe "merge_into/2 — trace waypoints" do
+    test "repoints waypoints from every source to the target" do
+      target = place_fixture()
+      source1 = place_fixture()
+      source2 = place_fixture()
+      trace = trace_fixture()
+      w1 = waypoint_fixture(trace, %{place_uri: source1.uri})
+      w2 = waypoint_fixture(trace, %{place_uri: source2.uri})
+      untouched = waypoint_fixture(trace, %{place_uri: place_fixture().uri})
+      unlinked = waypoint_fixture(trace)
+
+      assert {:ok, {0, 0, 2}} = Places.merge_into(target, [source1.id, source2.id])
+
+      assert Repo.get!(Waypoint, w1.id).place_uri == target.uri
+      assert Repo.get!(Waypoint, w2.id).place_uri == target.uri
+      refute Repo.get!(Waypoint, untouched.id).place_uri == target.uri
+      assert Repo.get!(Waypoint, unlinked.id).place_uri == nil
+    end
+  end
+
   describe "merge_into/2 — source deletion" do
     test "deletes source places after merge" do
       target = place_fixture()
@@ -225,7 +248,7 @@ defmodule Revix.PlacesMergeTest do
       target = place_fixture()
       source = place_fixture()
 
-      assert {:ok, {0, 0}} = Places.merge_into(target, [source.id])
+      assert {:ok, {0, 0, 0}} = Places.merge_into(target, [source.id])
 
       assert {:error, :not_found} = Places.get_local_place(source.id)
     end

@@ -37,7 +37,10 @@
         </div>
       <% end %>
     </article>
-    <.map />
+    <.map traces={map_traces(Enum.take(@traces, @map_trace_limit))} />
+    <div :if={@traces != []} id="traces">
+      <.trace_list traces={@traces} title="Traces" />
+    </div>
     <%= if @posts != [] do %>
       <div id="posts">
         <.inline_list :let={post} title="Posts" entries={@posts}>

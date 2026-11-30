@@ -61,6 +61,23 @@ defmodule RevixWeb.Plugs.ContentSecurityPolicyTest do
              "ws://localhost:4000"
   end
 
+  test "media_origin/1 turns the media asset host into a CSP source" do
+    assert ContentSecurityPolicy.media_origin(nil) == nil
+    assert ContentSecurityPolicy.media_origin("") == nil
+
+    assert ContentSecurityPolicy.media_origin("https://bucket.s3.us-east-1.amazonaws.com") ==
+             "https://bucket.s3.us-east-1.amazonaws.com"
+
+    assert ContentSecurityPolicy.media_origin("https://cdn.example.test:8443/media") ==
+             "https://cdn.example.test:8443"
+
+    assert ContentSecurityPolicy.media_origin("//cdn.example.test") == "cdn.example.test"
+    assert ContentSecurityPolicy.media_origin("//cdn.example.test/media") == "cdn.example.test"
+
+    assert ContentSecurityPolicy.media_origin("http://media.example.test") ==
+             "http://media.example.test"
+  end
+
   # In prod, Plug.Builder runs init/1 at compile time and escapes the result
   # into the router, so the default options must be escapable.
   test "default options can be embedded in a compiled pipeline" do
@@ -76,5 +93,57 @@ defmodule RevixWeb.Plugs.ContentSecurityPolicyTest do
     ws = if scheme == "https", do: "wss", else: "ws"
 
     assert List.last(directives(conn)["connect-src"]) == "#{ws}://#{host}:#{port}"
+  end
+end
+
+defmodule RevixWeb.Plugs.ContentSecurityPolicyMediaTest do
+  # async: false — these tests mutate the global `:waffle, :asset_host` env.
+  use ExUnit.Case, async: false
+
+  import Plug.Conn
+  import Plug.Test
+
+  alias RevixWeb.Plugs.ContentSecurityPolicy
+
+  setup do
+    previous = Application.get_env(:waffle, :asset_host)
+
+    on_exit(fn ->
+      if is_nil(previous) do
+        Application.delete_env(:waffle, :asset_host)
+      else
+        Application.put_env(:waffle, :asset_host, previous)
+      end
+    end)
+
+    :ok
+  end
+
+  defp connect_src do
+    opts = ContentSecurityPolicy.init(socket_origin: fn -> "wss://revix.example" end)
+
+    [policy] =
+      conn(:get, "/")
+      |> ContentSecurityPolicy.call(opts)
+      |> get_resp_header("content-security-policy")
+
+    [directive] = policy |> String.split(";") |> Enum.filter(&String.contains?(&1, "connect-src"))
+    directive |> String.trim() |> String.split(" ") |> tl()
+  end
+
+  test "allows fetching media, such as trace GPX files, from the asset host" do
+    Application.put_env(:waffle, :asset_host, "https://bucket.s3.us-east-1.amazonaws.com")
+
+    assert connect_src() == [
+             "'self'",
+             "wss://revix.example",
+             "https://bucket.s3.us-east-1.amazonaws.com"
+           ]
+  end
+
+  test "adds nothing when media is served locally" do
+    Application.delete_env(:waffle, :asset_host)
+
+    assert connect_src() == ["'self'", "wss://revix.example"]
   end
 end

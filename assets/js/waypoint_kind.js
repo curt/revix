@@ -1,0 +1,13 @@
+// How a waypoint is named on the map: its own name, else its kind.
+
+export const KIND_LABELS = { start: "Start", end: "End", stop: "Stop", marked: "Waypoint" }
+
+/** The label for a waypoint's kind; an unknown kind is a plain waypoint. */
+export function kindLabel(kind) {
+  return KIND_LABELS[kind] ?? KIND_LABELS.marked
+}
+
+/** The waypoint's name, or its kind's label when it has none. */
+export function waypointName(waypoint) {
+  return waypoint.name ?? kindLabel(waypoint.kind)
+}

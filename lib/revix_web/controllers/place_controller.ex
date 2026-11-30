@@ -4,10 +4,14 @@ defmodule RevixWeb.PlaceController do
   alias Revix.Entries
   alias Revix.Likes
   alias Revix.Places
+  alias Revix.Traces
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.StructuredData
 
   action_fallback RevixWeb.FallbackController
+
+  # Trace lines drawn on a place's map; the page still lists them all.
+  @map_trace_limit 5
 
   def index(conn, _) do
     places = Places.get_local_places()
@@ -78,6 +82,8 @@ defmodule RevixWeb.PlaceController do
         checkins: checkins,
         posts: posts,
         nearby: nearby,
+        traces: Traces.list_traces_for_place(place),
+        map_trace_limit: @map_trace_limit,
         like_counts: like_counts,
         page_title: "#{place.name} · #{conn.assigns.site.title}"
       )

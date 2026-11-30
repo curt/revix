@@ -13,12 +13,28 @@ defmodule RevixWeb.Live.EntryForm do
     `{:edit, on_change}` also tracks existing images and calls `on_change` after each
     change, so the page can update its unsaved-changes state.
   - `attach_dialogs/1` — `cancel_publish`, `request_delete`, `cancel_delete`.
+  - `attach_traces/2` — `add_trace`, `remove_trace`, `cancel_trace_upload`. `:draft` keeps
+    chosen traces in memory until `save_traces/3` attaches them; `{:saved, assign_key}`
+    attaches and detaches at once on the entry in that assign. Only contributors and
+    owners may choose or upload traces, and only their own; anyone editing the entry
+    may detach one.
   """
   import Phoenix.Component, only: [assign: 2, assign: 3]
-  import Phoenix.LiveView, only: [attach_hook: 4]
+
+  import Phoenix.LiveView,
+    only: [
+      allow_upload: 3,
+      attach_hook: 4,
+      cancel_upload: 3,
+      consume_uploaded_entries: 3,
+      put_flash: 3
+    ]
+
   import RevixWeb.Live.EntryHelpers
 
   alias Revix.EntryPeople
+  alias Revix.People.Scope
+  alias Revix.Traces
 
   @blank_companion %{display_name: nil, username: nil, avatar_url: nil}
 
@@ -208,4 +224,134 @@ defmodule RevixWeb.Live.EntryForm do
     do: {:halt, assign(socket, :pending_delete, false)}
 
   defp dialog_event(_event, _params, socket), do: {:cont, socket}
+
+  # ── Traces ─────────────────────────────────────────────────────────────────
+
+  def attach_traces(socket, mode) do
+    scope = socket.assigns.current_scope
+    can_add = Scope.contributor?(scope)
+
+    socket
+    |> assign(:can_add_traces, can_add)
+    |> assign(:available_traces, available_traces(can_add, scope))
+    |> assign(:selected_traces, initial_traces(socket, mode))
+    |> allow_trace_uploads(can_add)
+    |> attach_hook(:entry_form_traces, :handle_event, fn event, params, socket ->
+      trace_event(event, params, socket, mode)
+    end)
+  end
+
+  defp available_traces(true, scope), do: Traces.list_traces_for_author(scope.person.uri)
+  defp available_traces(false, _scope), do: []
+
+  defp initial_traces(_socket, :draft), do: []
+
+  defp initial_traces(socket, {:saved, key}),
+    do: Traces.list_traces_for_entry(Map.fetch!(socket.assigns, key).id)
+
+  defp allow_trace_uploads(socket, true),
+    do: allow_upload(socket, :gpx, accept: ~w(.gpx), max_entries: 3, max_file_size: 20_000_000)
+
+  defp allow_trace_uploads(socket, false), do: socket
+
+  defp trace_event("add_trace", %{"id" => id}, socket, mode) do
+    {:halt, socket |> addable_trace(id) |> add_trace(socket, mode)}
+  end
+
+  defp trace_event("remove_trace", %{"id" => id}, socket, mode) do
+    trace = Enum.find(socket.assigns.selected_traces, &(&1.id == id))
+    {:halt, remove_trace(trace, socket, mode)}
+  end
+
+  defp trace_event("cancel_trace_upload", %{"ref" => ref}, socket, _mode),
+    do: {:halt, cancel_upload(socket, :gpx, ref)}
+
+  defp trace_event(_event, _params, socket, _mode), do: {:cont, socket}
+
+  # Only the person's own traces (the offered list), and each once.
+  defp addable_trace(socket, id) do
+    socket.assigns.selected_traces
+    |> Enum.any?(&(&1.id == id))
+    |> offered_trace(socket.assigns.available_traces, id)
+  end
+
+  defp offered_trace(true = _already_selected, _available, _id), do: nil
+  defp offered_trace(false, available, id), do: Enum.find(available, &(&1.id == id))
+
+  defp add_trace(nil, socket, _mode), do: socket
+
+  defp add_trace(trace, socket, :draft),
+    do: assign(socket, :selected_traces, socket.assigns.selected_traces ++ [trace])
+
+  defp add_trace(trace, socket, {:saved, key}) do
+    entry = Map.fetch!(socket.assigns, key)
+    Traces.attach_trace_to_entry(entry, trace, length(socket.assigns.selected_traces))
+    assign(socket, :selected_traces, Traces.list_traces_for_entry(entry.id))
+  end
+
+  defp remove_trace(nil, socket, _mode), do: socket
+
+  defp remove_trace(trace, socket, :draft),
+    do:
+      assign(
+        socket,
+        :selected_traces,
+        Enum.reject(socket.assigns.selected_traces, &(&1.id == trace.id))
+      )
+
+  defp remove_trace(trace, socket, {:saved, key}) do
+    entry = Map.fetch!(socket.assigns, key)
+    Traces.detach_trace_from_entry(entry, trace)
+    assign(socket, :selected_traces, Traces.list_traces_for_entry(entry.id))
+  end
+
+  @doc """
+  After `entry` is saved: attaches the traces chosen on a new entry, then
+  creates a trace from each uploaded GPX file and attaches it after them.
+  Puts an error flash naming any file that could not be read. `timezone` is
+  the entry's, used for the new traces' local times.
+  """
+  def save_traces(socket, entry, timezone) do
+    chosen = socket.assigns.selected_traces
+    attach_chosen(entry, chosen)
+
+    socket
+    |> consume_trace_uploads(timezone)
+    |> Enum.with_index(length(chosen))
+    |> Enum.reduce([], &attach_uploaded(&1, &2, entry))
+    |> flash_unreadable(socket)
+  end
+
+  # On an edit page these are already attached; attaching again keeps them as they are.
+  defp attach_chosen(entry, chosen) do
+    chosen
+    |> Enum.with_index()
+    |> Enum.each(fn {trace, position} -> Traces.attach_trace_to_entry(entry, trace, position) end)
+  end
+
+  defp consume_trace_uploads(%{assigns: %{uploads: %{gpx: _}}} = socket, timezone) do
+    scope = socket.assigns.current_scope
+
+    consume_uploaded_entries(socket, :gpx, fn %{path: path}, upload_entry ->
+      upload = %Plug.Upload{path: path, filename: upload_entry.client_name}
+
+      {:ok,
+       {upload_entry.client_name, Traces.create_trace(scope, upload, %{"timezone" => timezone})}}
+    end)
+  end
+
+  defp consume_trace_uploads(_socket, _timezone), do: []
+
+  defp attach_uploaded({{_name, {:ok, trace}}, position}, unreadable, entry) do
+    Traces.attach_trace_to_entry(entry, trace, position)
+    unreadable
+  end
+
+  defp attach_uploaded({{name, {:error, _reason}}, _position}, unreadable, _entry),
+    do: unreadable ++ [name]
+
+  defp flash_unreadable([], socket), do: socket
+
+  defp flash_unreadable(names, socket),
+    do: put_flash(socket, :error, "These GPX files couldn't be read: #{Enum.join(names, ", ")}")
 end

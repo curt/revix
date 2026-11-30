@@ -62,6 +62,8 @@ defmodule Revix.Entries.Entry do
 
     has_many :entry_images, Revix.Media.EntryImage
     has_many :images, through: [:entry_images, :image]
+    has_many :entry_traces, Revix.Traces.EntryTrace, preload_order: [asc: :position]
+    has_many :traces, through: [:entry_traces, :trace]
 
     timestamps()
   end

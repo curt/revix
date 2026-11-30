@@ -101,8 +101,12 @@
         entry_author_uri={@post.author_uri}
         person_token={@person_token}
       />
-      <%= if Enum.any?(@post.entry_places, & &1.place.coordinates) do %>
-        <.map />
+      <% traces = Enum.map(@post.entry_traces, & &1.trace) %>
+      <div :if={traces != []} id="traces">
+        <.trace_list traces={traces} title="Traces" />
+      </div>
+      <%= if traces != [] or Enum.any?(@post.entry_places, & &1.place.coordinates) do %>
+        <.map traces={map_traces(traces)} />
       <% end %>
     </article>
   </div>

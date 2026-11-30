@@ -8,13 +8,15 @@ defmodule Revix.Places do
   alias Revix.EntryPlaces.EntryPlace
   alias Revix.Likes.Like
   alias Revix.EntryPeople.EntryPerson
+  alias Revix.Traces.Waypoint
 
   @doc """
   Returns listed local places, ordered by name.
 
   A place is listed when it has at least one local, published,
-  non-tombstoned checkin or post. Unlisted places stay reachable by URL
-  and through place search, but are left out of lists.
+  non-tombstoned checkin or post, or a trace waypoint linked to it.
+  Unlisted places stay reachable by URL and through place search, but are
+  left out of lists.
   """
   def get_local_places() do
     from(p in Place, as: :place, where: p.origin == :local, order_by: p.name)
@@ -100,7 +102,9 @@ defmodule Revix.Places do
         where: not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at)
       )
 
-    where(query, [], exists(checkins) or exists(posts))
+    waypoints = from(w in Waypoint, where: w.place_uri == parent_as(:place).uri)
+
+    where(query, [], exists(checkins) or exists(posts) or exists(waypoints))
   end
 
   def get_local_place(id) do
@@ -406,11 +410,12 @@ defmodule Revix.Places do
   @doc """
   Merges one or more source places into `target`.
 
-  All checkins (`entries.place_uri`) and post-place associations
-  (`entry_places.place_uri`) that reference any source place are
-  reassigned to `target`. Source places are then deleted.
+  All checkins (`entries.place_uri`), post-place associations
+  (`entry_places.place_uri`), and trace waypoints (`waypoints.place_uri`)
+  that reference any source place are reassigned to `target`. Source places
+  are then deleted.
 
-  Returns `{:ok, {checkin_count, post_place_count}}` where the counts
+  Returns `{:ok, {checkin_count, post_place_count, waypoint_count}}` where the counts
   reflect the number of rows updated. Returns `{:error, :invalid_sources}`
   when `source_ids` is empty, contains the target's own ID, or contains
   an ID that does not correspond to a local place.
@@ -428,9 +433,15 @@ defmodule Revix.Places do
 
         {post_place_count, _deleted} = reassign_entry_places(source_uris, target.uri)
 
+        {waypoint_count, _} =
+          Repo.update_all(
+            from(w in Waypoint, where: w.place_uri in ^source_uris),
+            set: [place_uri: target.uri]
+          )
+
         Repo.delete_all(from(p in Place, where: p.id in ^source_ids))
 
-        {checkin_count, post_place_count}
+        {checkin_count, post_place_count, waypoint_count}
       end)
     end
   end

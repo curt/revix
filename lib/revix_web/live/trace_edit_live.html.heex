@@ -1,0 +1,175 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+  <div class="mx-auto max-w-xl">
+    <.header>
+      {@trace.name}
+      <:subtitle>
+        {Calendar.strftime(@trace.starts_at_local, "%Y-%m-%d")} · {format_distance(
+          @trace.distance_meters
+        )}
+      </:subtitle>
+      <:actions>
+        <.icon_link navigate={~p"/traces/#{@trace.id}"} icon="hero-eye">View</.icon_link>
+      </:actions>
+    </.header>
+
+    <.form for={@form} id="trace-form" phx-submit="save">
+      <.input field={@form[:name]} type="text" label="Name" />
+      <.input field={@form[:starts_tz]} type="select" label="Time Zone" options={@timezones} />
+      <p class="-mt-1 mb-3 text-sm text-base-content/70">
+        Where the trace was recorded. Changing it keeps the recorded times and shows them in this zone.
+      </p>
+      <.button type="submit" class="btn btn-primary">Save</.button>
+    </.form>
+
+    <h2 class="text-lg font-semibold mt-6 mb-2">Waypoints</h2>
+    <p class="text-sm text-base-content/70 mb-3">
+      Link a waypoint to a place to show the trace on that place's page, or delete one that
+      doesn't belong, such as a waypoint marked by mistake.
+    </p>
+    <ul class="space-y-3">
+      <li
+        :for={waypoint <- waypoints_by_time(@trace.waypoints)}
+        id={"waypoint-#{waypoint.id}"}
+        class="p-2 border border-base-300 rounded"
+      >
+        <div class="flex items-center gap-2">
+          <span class="font-medium">{waypoint.name || kind_label(waypoint.kind)}</span>
+          <span :if={waypoint.time_utc} class="text-sm text-base-content/60">
+            {format_local_datetime(
+              DateTime.to_naive(waypoint.time_utc),
+              @trace.starts_tz,
+              waypoint.time_utc
+            )}
+          </span>
+          <span class="grow"></span>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost"
+            phx-click="edit_waypoint_name"
+            phx-value-id={waypoint.id}
+            aria-label={"Rename #{waypoint.name || kind_label(waypoint.kind)}"}
+          >
+            Rename
+          </button>
+          <%= if waypoint.place do %>
+            <a href={waypoint.place.url} class="text-sm">{waypoint.place.name}</a>
+            <button
+              type="button"
+              class="btn btn-xs"
+              phx-click="unlink_place"
+              phx-value-id={waypoint.id}
+            >
+              Unlink
+            </button>
+          <% else %>
+            <button
+              type="button"
+              class="btn btn-xs"
+              phx-click="find_place"
+              phx-value-id={waypoint.id}
+            >
+              Find place
+            </button>
+          <% end %>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost text-error"
+            phx-click="request_delete_waypoint"
+            phx-value-id={waypoint.id}
+            aria-label={"Delete #{waypoint.name || kind_label(waypoint.kind)}"}
+          >
+            Delete
+          </button>
+        </div>
+
+        <.form
+          :if={@renaming_waypoint && @renaming_waypoint.id == waypoint.id}
+          for={@name_form}
+          id="waypoint-name-form"
+          phx-submit="rename_waypoint"
+          class="mt-2"
+        >
+          <.input
+            field={@name_form[:name]}
+            type="text"
+            label="Waypoint name"
+            phx-mounted={JS.focus()}
+          />
+          <p class="-mt-1 mb-2 text-sm text-base-content/70">
+            Leave it blank to call it {kind_label(waypoint.kind)}.
+          </p>
+          <div class="flex gap-2">
+            <.button type="submit" class="btn btn-primary btn-sm">Save</.button>
+            <button type="button" class="btn btn-sm" phx-click="cancel_waypoint_name">
+              Cancel
+            </button>
+          </div>
+        </.form>
+
+        <div
+          :if={@lookup_waypoint && @lookup_waypoint.id == waypoint.id}
+          id="place-results"
+          class="mt-2"
+        >
+          <p :if={@place_search_error} class="text-sm text-warning">{@place_search_error}</p>
+          <ul :if={@place_results != []} class="menu bg-base-200 rounded-box w-full">
+            <li :for={{result, index} <- Enum.with_index(@place_results)}>
+              <button type="button" phx-click="select_place" phx-value-index={index}>
+                {result.preferred_name || result.name}
+                <span class="text-base-content/60">
+                  — {round(result.distance)}m{if result.source == :osm, do: " · OpenStreetMap"}
+                </span>
+              </button>
+            </li>
+          </ul>
+          <p :if={@place_loading} class="text-sm text-base-content/60 mt-1">
+            <span class="loading loading-spinner loading-xs"></span> Searching OpenStreetMap…
+          </p>
+          <p
+            :if={!@place_loading && @place_results == []}
+            class="text-sm text-base-content/60 mt-1"
+          >
+            No places nearby.
+          </p>
+          <button type="button" class="btn btn-xs btn-ghost mt-1" phx-click="close_lookup">
+            Close
+          </button>
+        </div>
+      </li>
+    </ul>
+
+    <div class="mt-8">
+      <button type="button" class="btn btn-error btn-outline" phx-click="request_delete">
+        Delete trace
+      </button>
+    </div>
+
+    <.confirm_dialog
+      id="delete-waypoint-modal"
+      show={@pending_waypoint != nil}
+      title="Delete this waypoint?"
+      on_cancel="cancel_delete_waypoint"
+      on_confirm="confirm_delete_waypoint"
+      confirm_label="Delete"
+      confirm_class="btn-error"
+    >
+      <p :if={@pending_waypoint} class="py-4">
+        This removes “{@pending_waypoint.name || kind_label(@pending_waypoint.kind)}” from the trace and its map. The track itself is kept. It cannot be undone.
+      </p>
+    </.confirm_dialog>
+
+    <.confirm_dialog
+      id="delete-trace-modal"
+      show={@pending_delete}
+      title="Delete this trace?"
+      on_cancel="cancel_delete"
+      on_confirm="confirm_delete"
+      confirm_label="Delete"
+      confirm_class="btn-error"
+    >
+      <p class="py-4">
+        This removes the trace and its GPX files, and takes it off any posts. It cannot be undone.
+      </p>
+    </.confirm_dialog>
+  </div>
+</Layouts.app>

@@ -132,12 +132,14 @@ config :mime, :types, %{
   "application/activity+json" => ["activity"],
   "application/ld+json" => ["activity"],
   "application/geo+json" => ["geo"],
-  "application/atom+xml" => ["atom"]
+  "application/atom+xml" => ["atom"],
+  "application/gpx+xml" => ["gpx"]
 }
 
 config :mime, :extensions, %{
   "activity" => "application/activity+json",
-  "atom" => "application/atom+xml"
+  "atom" => "application/atom+xml",
+  "gpx" => "application/gpx+xml"
 }
 
 config :waffle,

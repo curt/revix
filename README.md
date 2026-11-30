@@ -11,6 +11,7 @@ A personal location journal with ActivityPub federation. Check in to places, wri
 - **Posts** — standalone entries not tied to a place, for freeform writing
 - **Drafts** — save check-ins and posts as drafts before publishing; the editor's View button saves a draft before opening it, and waits for unsaved edits to be saved on published entries
 - **Places** — backed by a local PostGIS database with live search via the OpenStreetMap Overpass API; results lead with a place's English (or `int_name`) name when it differs from the local one (language configurable)
+- **Traces** — upload GPX recordings; each is thinned and its stops detected, and the normalized GPX is served from media storage, never stored point by point. Link start, stop, and end waypoints to existing or OpenStreetMap places, then attach traces to posts. Traces appear on their post and place maps, and a slider on each trace's page follows it with time, elevation, and distance (contributors and owners upload)
 - **Activity feeds** — site-wide Atom 1.0 and RSS 2.0 feeds of public check-ins, posts, and likes, plus a per-person Atom and RSS feed linked from every profile
 - **Sitemap** — XML sitemap of public places, posts, and profiles
 - **Likes and comments** — like any check-in; leave short notes as comments, with up to four photos that the author can remove or add to when editing

@@ -29,6 +29,7 @@ defmodule RevixWeb.PostNewLive do
       |> EntryForm.attach_companions(:draft)
       |> EntryForm.attach_photos(:new)
       |> EntryForm.attach_dialogs()
+      |> EntryForm.attach_traces(:draft)
       |> assign(:pending_publish_params, nil)
       |> allow_upload(:images,
         accept: ~w(.jpg .jpeg .gif .png .webp),
@@ -138,6 +139,10 @@ defmodule RevixWeb.PostNewLive do
          ) do
       {:ok, post} ->
         consume_uploads(socket, post.id, scope.person.uri)
+
+        socket =
+          EntryForm.save_traces(socket, post, post.published_tz || post_params["published_tz"])
+
         if mode == :publish, do: Entries.enqueue_delivery(post, "Create")
 
         flash = if mode == :publish, do: "Post published.", else: "Draft saved."

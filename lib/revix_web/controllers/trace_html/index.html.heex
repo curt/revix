@@ -1,0 +1,13 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+  <div class="mx-auto max-w-7xl">
+    <.header>
+      Traces
+      <:actions :if={@can_upload}>
+        <.icon_link href={~p"/traces/new"} icon="hero-arrow-up-tray">Upload</.icon_link>
+      </:actions>
+    </.header>
+    <p :if={@traces == []} class="my-4 text-base-content/60">No traces yet.</p>
+    <.map :if={@traces != []} class="my-4" />
+    <.trace_list traces={@traces} />
+  </div>
+</Layouts.app>

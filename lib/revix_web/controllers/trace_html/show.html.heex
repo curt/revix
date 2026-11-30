@@ -1,0 +1,69 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+  <div class="mx-auto max-w-7xl">
+    <.header>
+      {@trace.name}
+      <:subtitle>
+        {Calendar.strftime(@trace.starts_at_local, "%Y-%m-%d")}
+        {format_local_datetime(@trace.starts_at_local, @trace.starts_tz, @trace.starts_at_utc)} – {format_local_datetime(
+          @trace.ends_at_local,
+          @trace.ends_tz,
+          @trace.ends_at_utc
+        )} · {format_distance(@trace.distance_meters)}
+      </:subtitle>
+      <:actions>
+        <.icon_link
+          href={Revix.Uploaders.Gpx.public_url(@trace, :file)}
+          icon="hero-arrow-down-tray"
+        >
+          GPX
+        </.icon_link>
+        <.icon_link :if={@can_edit} navigate={~p"/traces/#{@trace.id}/edit"} icon="hero-pencil">
+          Edit
+        </.icon_link>
+      </:actions>
+    </.header>
+
+    <.map traces={map_traces([@trace])} />
+
+    <div id="trace-scrubber" class="my-2">
+      <label for="trace-slider" class="label text-sm">Position along the trace</label>
+      <input
+        id="trace-slider"
+        type="range"
+        min="0"
+        max="1000"
+        step="1"
+        value="0"
+        class="range range-sm w-full"
+        data-timezone={@trace.starts_tz}
+        disabled
+      />
+      <p id="trace-position" class="min-h-5 text-sm text-base-content/70" aria-live="polite"></p>
+    </div>
+
+    <div :if={@trace.waypoints != []} id="waypoints" class="my-4 text-sm">
+      <h2 class="mt-0 mb-1 text-sm font-semibold text-base-content">Waypoints</h2>
+      <ul class="space-y-1">
+        <li :for={waypoint <- waypoints_by_time(@trace.waypoints)} id={"waypoint-#{waypoint.id}"}>
+          <span class="font-medium">{waypoint.name || kind_label(waypoint.kind)}</span>
+          <span :if={waypoint.time_utc} class="text-base-content/60">
+            {format_local_datetime(
+              DateTime.to_naive(waypoint.time_utc),
+              @trace.starts_tz,
+              waypoint.time_utc
+            )}
+          </span>
+          <a :if={waypoint.place} href={waypoint.place.url} class="ml-1">
+            {waypoint.place.name}
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <div :if={@entries != []} id="entries">
+      <.inline_list :let={entry} title="Posts" entries={@entries}>
+        <a href={entry.url} class="inline-block py-1 -my-1">{entry.name || "Post"}</a>
+      </.inline_list>
+    </div>
+  </div>
+</Layouts.app>
