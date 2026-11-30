@@ -69,6 +69,7 @@ defmodule RevixWeb.PostEditLive do
               |> EntryForm.attach_companions({:saved, :post})
               |> EntryForm.attach_photos({:edit, &track_pending_edits/1})
               |> EntryForm.attach_dialogs()
+              |> EntryForm.attach_traces({:saved, :post})
               |> assign(:pending_publish_params, nil)
               |> assign(:pending_delete, false)
               |> assign(:upload_captions, %{})
@@ -208,6 +209,14 @@ defmodule RevixWeb.PostEditLive do
          ) do
       {:ok, updated} ->
         consume_uploads(socket, updated.id, scope.person.uri, next_position)
+
+        socket =
+          EntryForm.save_traces(
+            socket,
+            updated,
+            updated.published_tz || post_params["published_tz"]
+          )
+
         Entries.enqueue_delivery(updated, "Create")
 
         {:noreply,
@@ -321,6 +330,13 @@ defmodule RevixWeb.PostEditLive do
       {:ok, updated} ->
         consume_uploads(socket, updated.id, scope.person.uri, next_position)
 
+        socket =
+          EntryForm.save_traces(
+            socket,
+            updated,
+            updated.published_tz || post_params["published_tz"]
+          )
+
         {:noreply,
          socket
          |> put_flash(:info, "Draft saved.")
@@ -342,6 +358,14 @@ defmodule RevixWeb.PostEditLive do
          ) do
       {:ok, updated} ->
         consume_uploads(socket, updated.id, scope.person.uri, next_position)
+
+        socket =
+          EntryForm.save_traces(
+            socket,
+            updated,
+            updated.published_tz || post_params["published_tz"]
+          )
+
         Entries.enqueue_delivery(updated, "Update")
 
         {:noreply,

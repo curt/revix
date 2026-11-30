@@ -1,0 +1,40 @@
+defmodule RevixWeb.TraceComponentsTest do
+  use ExUnit.Case, async: true
+
+  import Phoenix.LiveViewTest
+  import RevixWeb.TraceComponents
+
+  test "format_distance/1 uses meters under a kilometer" do
+    assert format_distance(0.0) == "0 m"
+    assert format_distance(999.4) == "999 m"
+    assert format_distance(1000.0) == "1.0 km"
+    assert format_distance(12_345.0) == "12.3 km"
+  end
+
+  test "upload_error_message/1 explains each refusal" do
+    assert upload_error_message(:too_large) =~ "too large"
+    assert upload_error_message(:too_many_files) =~ "Too many"
+    assert upload_error_message(:not_accepted) =~ "GPX"
+    assert upload_error_message(:external_client_failure) =~ "external_client_failure"
+  end
+
+  test "trace_list/1 renders nothing for no traces" do
+    assert render_component(&trace_list/1, traces: [], title: "Traces") == ""
+  end
+
+  test "trace_list/1 links each trace with its date and distance" do
+    trace = %{
+      id: "abc12345678",
+      name: "Mesa Loop",
+      starts_at_local: ~N[2026-05-08 08:00:00],
+      distance_meters: 850.0
+    }
+
+    html = render_component(&trace_list/1, traces: [trace], title: "Traces")
+
+    assert html =~ "Traces"
+    assert html =~ ~s(href="/traces/abc12345678")
+    assert html =~ "Mesa Loop"
+    assert html =~ "2026-05-08 · 850 m"
+  end
+end

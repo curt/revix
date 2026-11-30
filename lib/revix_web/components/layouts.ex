@@ -87,6 +87,14 @@ defmodule RevixWeb.Layouts do
                 </ul>
               <% end %>
             </li>
+            <li>
+              <.link href={~p"/traces"}>Traces</.link>
+              <%= if Scope.contributor?(@current_scope) do %>
+                <ul>
+                  <li><.link href={~p"/traces/new"}>Upload Trace</.link></li>
+                </ul>
+              <% end %>
+            </li>
             <%= if @current_scope do %>
               <li>
                 <.link href={~p"/following"}>Following</.link>

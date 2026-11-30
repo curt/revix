@@ -92,6 +92,7 @@ defmodule Revix.MixProject do
       {:ex_aws_s3, "~> 2.0"},
       {:hackney, "~> 1.9"},
       {:sweet_xml, "~> 0.6"},
+      {:haversine, "~> 0.1.0"},
       {:geo_postgis, "~> 3.7"},
       {:timex, "~> 3.7"},
       {:earmark, "~> 1.4"},

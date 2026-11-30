@@ -100,6 +100,10 @@ defmodule RevixWeb.Router do
       live "/places/:id/checkins/new", CheckinFromPlaceLive, :new
       live "/following", FollowingLive, :index
       live "/posts/:id/edit", PostEditLive, :edit
+      # Contributors and owners only; TraceNewLive and TraceEditLive check the
+      # role, and TraceEditLive the authorship, when they mount.
+      live "/traces/new", TraceNewLive, :new
+      live "/traces/:id/edit", TraceEditLive, :edit
       live "/settings/notifications", NotificationSettingsLive, :edit
     end
   end
@@ -161,6 +165,7 @@ defmodule RevixWeb.Router do
     get "/places", PlaceController, :index
     get "/checkins", CheckinController, :index
     get "/posts", PostController, :index
+    get "/traces", TraceController, :index
 
     get "/places/:id", PlaceController, :show
     get "/places/:id/:slug", PlaceController, :show
@@ -174,6 +179,7 @@ defmodule RevixWeb.Router do
     get "/checkins/:id/:country/:secondary/:city/:slug", CheckinController, :show
     get "/posts/:id", PostController, :show
     get "/posts/:id/:year/:month/:day/:slug", PostController, :show
+    get "/traces/:id", TraceController, :show
   end
 
   scope "/", RevixWeb do

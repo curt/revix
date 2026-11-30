@@ -16,6 +16,20 @@ describe("buildPopupContent", () => {
     expect(link.getAttribute("href")).toBe("https://revix.example/places/1")
   })
 
+  it("uses the feature's own link text when it has one", () => {
+    const el = buildPopupContent(feature({ name: "Lunch", url: "/traces/abc", link_text: "Mesa Loop" }))
+
+    const link = el.querySelector("a")
+    expect(link.textContent).toBe("Mesa Loop")
+    expect(link.getAttribute("href")).toBe("/traces/abc")
+  })
+
+  it("falls back to Details for link text that isn't a non-empty string", () => {
+    for (const link_text of ["", 5, null]) {
+      expect(buildPopupContent(feature({ name: "X", url: "/p", link_text })).querySelector("a").textContent).toBe("Details")
+    }
+  })
+
   it("renders a hostile name as text, not markup", () => {
     const el = buildPopupContent(feature({ name: '<img src=x onerror="alert(1)">', url: "/p" }))
 

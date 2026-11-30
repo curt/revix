@@ -571,9 +571,24 @@ defmodule RevixWeb.CoreComponents do
   attr :class, :string, default: nil
   attr :geo_url, :string, default: "?geo"
 
+  attr :traces, :list,
+    default: [],
+    doc: """
+    traces the map also draws, as `%{url, timezone, waypoints}`: the GPX
+    file's URL, the zone to show its times in, and `%{id, place}` for each
+    waypoint, with its linked place's URL or nil
+    """
+
   def map(assigns) do
     ~H"""
-    <div id="map" class={["rounded", @class]} data-geo-url={@geo_url} phx-update="ignore"></div>
+    <div
+      id="map"
+      class={["rounded", @class]}
+      data-geo-url={@geo_url}
+      data-traces={@traces != [] && Jason.encode!(@traces)}
+      phx-update="ignore"
+    >
+    </div>
     """
   end
 

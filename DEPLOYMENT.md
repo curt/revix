@@ -2,6 +2,12 @@
 
 Prerequisites: Docker with Compose, an ARM64 host (CI produces ARM64-only images), two S3 buckets (media and database backups), and AWS SES (default) or any SMTP relay for outbound email.
 
+Maps fetch trace GPX files straight from the media bucket, so give it a CORS rule that allows `GET` from your site's origin, for example:
+
+```json
+[{ "AllowedOrigins": ["https://revix.example.com"], "AllowedMethods": ["GET"], "AllowedHeaders": ["*"] }]
+```
+
 ## Docker
 
 Create a `.env` file alongside `docker-compose.yml`:

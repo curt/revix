@@ -7,6 +7,8 @@ defmodule RevixWeb.Plugs.ContentSecurityPolicy do
   injected markup can't run inline handlers or `javascript:` URLs. Images may
   come from any https host because Markdown and federated posts embed remote
   images (custom emoji, for example), and images can't run script.
+  Connections may also reach the media asset host, where maps fetch trace
+  GPX files from.
   """
   @behaviour Plug
 
@@ -35,7 +37,7 @@ defmodule RevixWeb.Plugs.ContentSecurityPolicy do
       "script-src 'self' 'nonce-#{nonce}'",
       "style-src 'self'",
       "img-src 'self' data: blob: https:",
-      "connect-src 'self' #{socket_origin}",
+      Enum.join(["connect-src 'self'", socket_origin | media_sources()], " "),
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -43,6 +45,26 @@ defmodule RevixWeb.Plugs.ContentSecurityPolicy do
     ]
     |> Enum.join("; ")
   end
+
+  defp media_sources,
+    do: :waffle |> Application.get_env(:asset_host) |> media_origin() |> List.wrap()
+
+  @doc """
+  The CSP source for the media asset host: its origin, or its bare host when
+  the asset host is protocol-relative. Nil when media is served locally.
+  """
+  def media_origin(nil), do: nil
+  def media_origin(""), do: nil
+  def media_origin("//" <> rest), do: rest |> String.split("/") |> hd()
+
+  def media_origin(asset_host) do
+    %URI{scheme: scheme, host: host, port: port} = URI.parse(asset_host)
+    "#{scheme}://#{host}#{port_suffix(scheme, port)}"
+  end
+
+  defp port_suffix("https", 443), do: ""
+  defp port_suffix("http", 80), do: ""
+  defp port_suffix(_scheme, port), do: ":#{port}"
 
   @doc "The websocket origin (scheme, host, and port) for an endpoint URL."
   def socket_origin(%URI{scheme: scheme, host: host, port: port}),

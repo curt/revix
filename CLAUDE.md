@@ -70,6 +70,7 @@ Domain contexts under `lib/revix/`:
 - **EntryPeople** — join table for companions (`:companion` type, hard delete)
 - **Media** — image uploads via Waffle + S3; orphan cleanup when last entry detaches
 - **Overpass** — HTTP wrapper for OSM Overpass API with Req.Test mocking support
+- **Traces** — GPX uploads normalized by `Traces.Processor` (Klaxon's algorithm, pinned by a golden test) and stored as raw and normalized GPX in media storage; only the trace row, its waypoints (linkable to places by `place_uri`), and `entry_traces` live in the DB. Upload is contributor/owner-only; changes are author-only (`Traces.can_edit?/2`)
 
 Web layer under `lib/revix_web/`:
 - Controllers for HTML, GeoJSON (`:geo`), and ActivityPub (`:activity`) formats

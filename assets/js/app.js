@@ -122,6 +122,8 @@ import L from "leaflet";
 import { setupCooperativeTouch } from "./map_touch.js";
 import { fitBoundsAndLockZoom, setupResizeRelock } from "./map_zoom.js";
 import { buildPopupContent } from "./map_popup.js";
+import { combinedBounds, loadGpxLayers, parseMapTraces } from "./gpx_layer.js";
+import { setupTraceSlider } from "./trace_slider.js";
 
 // Fix for default marker icons in webpack/esbuild environments
 delete L.Icon.Default.prototype._getIconUrl;
@@ -154,16 +156,16 @@ document.addEventListener("DOMContentLoaded", () => {
       shadowSize: [41, 41],
     });
 
-    // Fetch GeoJSON data and add to map
+    // Fetch GeoJSON data and the trace GPX files, then fit the map to both.
     const geoUrl = mapElement.dataset.geoUrl || "?geo";
-    fetch(geoUrl, {
+    const geoLayer = fetch(geoUrl, {
       headers: {
         Accept: "application/geo+json",
       },
     })
       .then((response) => response.json())
-      .then((data) => {
-        const geoJsonLayer = L.geoJSON(data, {
+      .then((data) =>
+        L.geoJSON(data, {
           pointToLayer: function (feature, latlng) {
             // Use red marker for focus features
             if (feature.properties.focus) {
@@ -175,15 +177,38 @@ document.addEventListener("DOMContentLoaded", () => {
           onEachFeature: function (feature, layer) {
             layer.bindPopup(buildPopupContent(feature));
           },
-        }).addTo(map);
+        }).addTo(map),
+      )
+      .catch((error) => {
+        console.error("Error loading GeoJSON:", error);
+        return null;
+      });
 
-        // Fit map bounds to show all markers, and lock zoom-out past that fit
-        if (data.features.length > 0) {
-          const fitOptions = { padding: [50, 50] };
-          fitBoundsAndLockZoom(map, geoJsonLayer.getBounds(), fitOptions);
-          setupResizeRelock(map, () => geoJsonLayer.getBounds(), fitOptions);
-        }
-      })
-      .catch((error) => console.error("Error loading GeoJSON:", error));
+    const traceLayers = loadGpxLayers(L, map, parseMapTraces(mapElement.dataset.traces));
+
+    // Fit map bounds to show all markers and traces, and lock zoom-out past that fit
+    Promise.all([geoLayer, traceLayers]).then(([geo, traces]) => {
+      const layers = [geo, ...traces.map((trace) => trace.layer)];
+      const bounds = combinedBounds(L, layers);
+      if (bounds.isValid()) {
+        const fitOptions = { padding: [50, 50] };
+        fitBoundsAndLockZoom(map, bounds, fitOptions);
+        setupResizeRelock(map, () => combinedBounds(L, layers), fitOptions);
+      }
+
+      // A trace's own page has a slider for moving along it.
+      const slider = document.getElementById("trace-slider");
+      if (slider && traces.length === 1) {
+        setupTraceSlider({
+          L,
+          map,
+          slider,
+          info: document.getElementById("trace-position"),
+          segments: traces[0].parsed.segments,
+          waypoints: traces[0].parsed.waypoints,
+          timezone: slider.dataset.timezone,
+        });
+      }
+    });
   }
 });

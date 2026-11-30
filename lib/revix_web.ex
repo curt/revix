@@ -95,6 +95,8 @@ defmodule RevixWeb do
       import RevixWeb.ImageHelpers
       # View helpers
       import RevixWeb.View.Helpers
+      # Trace lists and formatting
+      import RevixWeb.TraceComponents
       # Canonical routes
       import RevixWeb.CanonicalRoutes
 

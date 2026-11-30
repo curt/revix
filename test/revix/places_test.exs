@@ -9,6 +9,7 @@ defmodule Revix.PlacesTest do
   import Revix.PlacesFixtures
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures
+  import Revix.TracesFixtures
   import RevixWeb.CanonicalRoutes
 
   defp listed_place_fixture(attrs \\ %{}) do
@@ -120,6 +121,24 @@ defmodule Revix.PlacesTest do
       attach_post(place, %{origin: :remote})
 
       assert [] = Places.get_local_places()
+    end
+
+    test "includes a place linked from a trace waypoint" do
+      place = place_fixture()
+      _unlinked = place_fixture()
+      waypoint_fixture(trace_fixture(), %{place_uri: place.uri})
+
+      assert [found] = Places.get_local_places()
+      assert found.id == place.id
+    end
+
+    test "lists a place once even with several waypoints, checkins, and posts" do
+      place = listed_place_fixture()
+      trace = trace_fixture()
+      waypoint_fixture(trace, %{place_uri: place.uri})
+      waypoint_fixture(trace, %{place_uri: place.uri, position: 1})
+
+      assert [_] = Places.get_local_places()
     end
 
     test "excludes a place linked through entry_places to a checkin" do

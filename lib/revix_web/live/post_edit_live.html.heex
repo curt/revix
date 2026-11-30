@@ -85,6 +85,15 @@
         </div>
 
         <%!-- Photos Section --%>
+        <.traces_section
+          can_add={@can_add_traces}
+          available={@available_traces}
+          selected={@selected_traces}
+          uploads={@uploads[:gpx]}
+          saves_immediately={true}
+        />
+
+        <%!-- Photos Section --%>
         <RevixWeb.PhotosComponent.photos_section
           uploads={@uploads.images}
           upload_captions={@upload_captions}
