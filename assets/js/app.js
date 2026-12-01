@@ -119,10 +119,13 @@ document.querySelectorAll("[role=alert][data-flash]").forEach((el) => {
 });
 
 import L from "leaflet";
+// The plugin's UMD build extends the global L that Leaflet sets.
+import "leaflet.markercluster";
 import { setupCooperativeTouch } from "./map_touch.js";
 import { fitBoundsAndLockZoom, setupResizeRelock } from "./map_zoom.js";
 import { buildPopupContent } from "./map_popup.js";
 import { combinedBounds, loadGpxLayers, parseMapTraces } from "./gpx_layer.js";
+import { addGeoFeatures, clustersWaypoints, createPinLayers } from "./map_cluster.js";
 import { setupTraceSlider } from "./trace_slider.js";
 
 // Fix for default marker icons in webpack/esbuild environments
@@ -157,38 +160,26 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // Fetch GeoJSON data and the trace GPX files, then fit the map to both.
+    const pins = createPinLayers(L, map);
     const geoUrl = mapElement.dataset.geoUrl || "?geo";
-    const geoLayer = fetch(geoUrl, {
+    const geoLoaded = fetch(geoUrl, {
       headers: {
         Accept: "application/geo+json",
       },
     })
       .then((response) => response.json())
-      .then((data) =>
-        L.geoJSON(data, {
-          pointToLayer: function (feature, latlng) {
-            // Use red marker for focus features
-            if (feature.properties.focus) {
-              return L.marker(latlng, { icon: redIcon, zIndexOffset: 1000 });
-            }
-            // Return default blue marker for non-center features
-            return L.marker(latlng);
-          },
-          onEachFeature: function (feature, layer) {
-            layer.bindPopup(buildPopupContent(feature));
-          },
-        }).addTo(map),
-      )
+      .then((data) => addGeoFeatures(L, data, pins, { focusIcon: redIcon, popup: buildPopupContent }))
       .catch((error) => {
         console.error("Error loading GeoJSON:", error);
-        return null;
       });
 
-    const traceLayers = loadGpxLayers(L, map, parseMapTraces(mapElement.dataset.traces));
+    const mapTraces = parseMapTraces(mapElement.dataset.traces);
+    const waypointGroup = clustersWaypoints(mapTraces) ? pins.cluster : null;
+    const traceLayers = loadGpxLayers(L, map, mapTraces, fetch, waypointGroup);
 
     // Fit map bounds to show all markers and traces, and lock zoom-out past that fit
-    Promise.all([geoLayer, traceLayers]).then(([geo, traces]) => {
-      const layers = [geo, ...traces.map((trace) => trace.layer)];
+    Promise.all([geoLoaded, traceLayers]).then(([, traces]) => {
+      const layers = [pins.cluster, pins.focus, ...traces.map((trace) => trace.layer)];
       const bounds = combinedBounds(L, layers);
       if (bounds.isValid()) {
         const fitOptions = { padding: [50, 50] };
