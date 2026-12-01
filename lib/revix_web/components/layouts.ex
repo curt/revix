@@ -62,7 +62,6 @@ defmodule RevixWeb.Layouts do
             tabindex="-1"
             class="menu dropdown-content bg-base-200 rounded-box z-1 mt-3 w-52 p-2 shadow"
           >
-            <li><.link href={~p"/"}>Home</.link></li>
             <li>
               <.link href={~p"/posts"}>Posts</.link>
               <%= if Scope.owner?(@current_scope) do %>

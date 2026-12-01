@@ -33,6 +33,12 @@ defmodule RevixWeb.LayoutsTest do
     assert doc |> LazyHTML.query("nav a[href='/']") |> LazyHTML.text() =~ "Trail Log"
   end
 
+  test "the menu has no Home link, since the site title links home" do
+    doc = render_app(nil)
+    assert doc |> LazyHTML.query(".menu a[href='/']") |> Enum.to_list() == []
+    assert doc |> LazyHTML.query("nav a[href='/']") |> LazyHTML.text() == "Trail Log"
+  end
+
   test "the header names you by display name, never your email" do
     html = render_app(scope(display_name: "Ada", username: "ada")) |> LazyHTML.to_html()
     assert html =~ "Ada"
