@@ -20,7 +20,7 @@ config :revix, :scopes,
     test_setup_helper: :register_and_log_in_person
   ]
 
-config :revix, :person, display_name_max_length: 20
+config :revix, :person, display_name_max_length: 20, summary_max_length: 160
 
 # The domain builds absolute URLs through Revix.URLs, implemented by the web layer.
 config :revix, :urls, RevixWeb.CanonicalRoutes

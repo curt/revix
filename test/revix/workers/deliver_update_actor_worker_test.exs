@@ -1,0 +1,131 @@
+defmodule Revix.Workers.DeliverUpdateActorWorkerTest do
+  use Revix.DataCase, async: false
+
+  alias Revix.Workers.DeliverUpdateActorWorker
+  alias Revix.Follows.Follow
+
+  import Revix.PeopleFixtures
+  import Revix.FederationFixtures
+
+  setup do
+    stub_remote_server()
+    :ok
+  end
+
+  defp insert_accepted_follow(follower_uri, following_uri) do
+    id = Revix.Ecto.Base58Id.autogenerate()
+
+    %Follow{id: id}
+    |> Follow.create_changeset(%{
+      uri: "tag:revix,2026-05-14:follow:#{id}",
+      follower_uri: follower_uri,
+      following_uri: following_uri,
+      origin: :remote,
+      accepted_at: DateTime.utc_now(:second)
+    })
+    |> Repo.insert!()
+  end
+
+  defp local_person_with_key(attrs \\ %{}) do
+    person = person_fixture(attrs)
+
+    Repo.update!(
+      Ecto.Changeset.change(Repo.get!(Revix.People.Person, person.id),
+        private_key: private_key_pem()
+      )
+    )
+  end
+
+  defp perform(person_id) do
+    perform_job(DeliverUpdateActorWorker, %{"person_id" => person_id})
+  end
+
+  describe "perform/1" do
+    test "delivers an Update{Person} activity with the tagline as summary to each follower" do
+      delivered = Agent.start_link(fn -> [] end) |> elem(1)
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.method do
+          "POST" ->
+            {:ok, body, conn} = Plug.Conn.read_body(conn)
+            Agent.update(delivered, fn list -> [Jason.decode!(body) | list] end)
+
+            conn
+            |> Plug.Conn.put_resp_header("content-type", "text/plain")
+            |> Plug.Conn.send_resp(202, "")
+
+          "GET" ->
+            Req.Test.json(conn, remote_actor_map())
+        end
+      end)
+
+      person = local_person_with_key()
+
+      {:ok, person} =
+        Revix.People.update_person_summary(person, %{summary: "**Coffee** and maps."})
+
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+
+      assert :ok = perform(person.id)
+
+      assert [activity] = Agent.get(delivered, & &1)
+      assert activity["type"] == "Update"
+      assert activity["actor"] == person.uri
+      assert String.starts_with?(activity["id"], person.uri <> "#update-")
+      assert activity["object"]["type"] == "Person"
+      assert activity["object"]["id"] == person.uri
+      assert activity["object"]["summary"] == person.summary_html
+      assert activity["object"]["summary"] =~ "<strong>Coffee</strong>"
+      assert "https://www.w3.org/ns/activitystreams#Public" in activity["to"]
+      assert [followers_url] = activity["cc"]
+      assert String.ends_with?(followers_url, "/people/#{person.id}/followers")
+    end
+
+    test "omits summary from the actor object when the summary is blank" do
+      delivered = Agent.start_link(fn -> [] end) |> elem(1)
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.method do
+          "POST" ->
+            {:ok, body, conn} = Plug.Conn.read_body(conn)
+            Agent.update(delivered, fn list -> [Jason.decode!(body) | list] end)
+
+            conn
+            |> Plug.Conn.put_resp_header("content-type", "text/plain")
+            |> Plug.Conn.send_resp(202, "")
+
+          "GET" ->
+            Req.Test.json(conn, remote_actor_map())
+        end
+      end)
+
+      person = local_person_with_key()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+
+      assert :ok = perform(person.id)
+
+      assert [activity] = Agent.get(delivered, & &1)
+      refute Map.has_key?(activity["object"], "summary")
+    end
+
+    test "returns :ok with no delivery when the person has no followers" do
+      person = local_person_with_key()
+
+      assert :ok = perform(person.id)
+    end
+
+    test "returns :ok when inbox delivery fails for a follower" do
+      Req.Test.stub(:federation, fn conn ->
+        case conn.method do
+          "POST" -> Req.Test.transport_error(conn, :timeout)
+          "GET" -> Req.Test.json(conn, remote_actor_map())
+        end
+      end)
+
+      person = local_person_with_key()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+
+      assert :ok = perform(person.id)
+    end
+  end
+end

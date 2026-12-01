@@ -124,6 +124,23 @@ defmodule Revix.ActivityPubTest do
       assert String.contains?(url, @base_person.id)
       assert String.starts_with?(url, "http")
     end
+
+    test "federates summary_html as the actor summary" do
+      person = %{@base_person | summary_html: "<p>Coffee and <strong>maps</strong>.</p>"}
+      result = to_person_activity(person)
+      assert result["summary"] == "<p>Coffee and <strong>maps</strong>.</p>"
+    end
+
+    test "omits summary when summary_html is nil" do
+      result = to_person_activity(@base_person)
+      refute Map.has_key?(result, "summary")
+    end
+
+    test "omits summary when summary_html is blank" do
+      person = %{@base_person | summary_html: ""}
+      result = to_person_activity(person)
+      refute Map.has_key?(result, "summary")
+    end
   end
 
   describe "to_checkin_activity/1" do

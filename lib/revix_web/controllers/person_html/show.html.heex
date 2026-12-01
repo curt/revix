@@ -1,6 +1,9 @@
 <Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
   <div class="mx-auto max-w-7xl">
     <h1 class="my-4 leading-10">{@person.display_name || "Someone"}</h1>
+    <p :if={@person.summary_html} class="my-4 text-lg text-base-content/70">
+      {raw(@person.summary_html)}
+    </p>
     <div class="my-4 flex flex-wrap gap-2">
       <.icon_link href={person_feed_rss_url(@person.id)} icon="hero-rss" icon_class="w-4 h-4">
         RSS

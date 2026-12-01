@@ -128,6 +128,64 @@ defmodule RevixWeb.PersonSettingsControllerTest do
     end
   end
 
+  describe "PUT /people/settings (change tagline form)" do
+    test "renders the tagline form on the settings page", %{conn: conn} do
+      html = conn |> get(~p"/people/settings") |> html_response(200)
+      assert html =~ ~s(id="update_summary")
+    end
+
+    test "updates the person summary and renders summary_html", %{conn: conn, person: person} do
+      conn =
+        put(conn, ~p"/people/settings", %{
+          "action" => "update_summary",
+          "person" => %{"summary" => "**Coffee** and maps."}
+        })
+
+      assert redirected_to(conn) == ~p"/people/settings"
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Tagline updated successfully"
+
+      updated = People.get_person!(person.id)
+      assert updated.summary == "**Coffee** and maps."
+      assert updated.summary_html =~ "<strong>Coffee</strong>"
+    end
+
+    test "enqueues an Update{Person} delivery to followers", %{conn: conn, person: person} do
+      put(conn, ~p"/people/settings", %{
+        "action" => "update_summary",
+        "person" => %{"summary" => "Coffee and maps."}
+      })
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverUpdateActorWorker,
+        args: %{"person_id" => person.id}
+      )
+    end
+
+    test "allows clearing the tagline", %{conn: conn, person: person} do
+      conn =
+        put(conn, ~p"/people/settings", %{
+          "action" => "update_summary",
+          "person" => %{"summary" => ""}
+        })
+
+      assert redirected_to(conn) == ~p"/people/settings"
+      assert is_nil(People.get_person!(person.id).summary)
+    end
+
+    test "does not update summary when too long", %{conn: conn} do
+      conn =
+        put(conn, ~p"/people/settings", %{
+          "action" => "update_summary",
+          "person" => %{"summary" => String.duplicate("a", 161)}
+        })
+
+      response = html_response(conn, 200)
+      assert response =~ "Settings"
+      assert response =~ "should be at most 160 character(s)"
+    end
+  end
+
   describe "PUT /people/settings (change password form)" do
     test "disconnects live sockets for the person's other sessions", %{conn: conn, person: person} do
       other_token = People.generate_person_session_token(person)

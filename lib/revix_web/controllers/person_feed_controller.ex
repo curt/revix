@@ -39,7 +39,11 @@ defmodule RevixWeb.PersonFeedController do
 
     %{
       feed_title: "#{name} — #{site.title}",
-      feed_subtitle: "Posts, check-ins, and likes by #{name}",
+      # The tagline's Markdown source is the feed's subtitle (Atom) /
+      # description (RSS) when present; otherwise the feed describes its
+      # contents. (Person feeds are local-only, so `summary` is always the
+      # source text here — never remote HTML.)
+      feed_subtitle: person.summary || "Posts, check-ins, and likes by #{name}",
       feed_id: feed_url,
       feed_self_url: feed_url,
       feed_alternate_url: CanonicalRoutes.person_url(person)

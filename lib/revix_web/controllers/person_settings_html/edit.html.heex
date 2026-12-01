@@ -21,6 +21,27 @@
 
   <div class="divider" />
 
+  <.form
+    :let={f}
+    for={@summary_changeset}
+    action={~p"/people/settings"}
+    id="update_summary"
+  >
+    <input type="hidden" name="action" value="update_summary" />
+
+    <.input
+      field={f[:summary]}
+      type="text"
+      label="Tagline"
+      maxlength="160"
+      placeholder="A short line about you, shown on your profile and feed (Markdown allowed)"
+    />
+
+    <.button variant="primary" phx-disable-with="Saving...">Save Tagline</.button>
+  </.form>
+
+  <div class="divider" />
+
   <%= if @sudo_mode do %>
     <.form :let={f} for={@email_changeset} action={~p"/people/settings"} id="update_email">
       <input type="hidden" name="action" value="update_email" />

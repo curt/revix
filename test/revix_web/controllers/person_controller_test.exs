@@ -79,6 +79,35 @@ defmodule RevixWeb.PersonControllerTest do
       assert html_response(conn, 200) =~ "Diana"
     end
 
+    test "displays the person tagline as rendered HTML, not escaped literals", %{conn: conn} do
+      person = person_fixture()
+
+      {:ok, person} =
+        Revix.People.update_person_summary(person, %{summary: "**Coffee** and maps."})
+
+      _person = set_username(person, "tagged")
+
+      response = get(conn, "/@tagged") |> html_response(200)
+      assert response =~ "<strong>Coffee</strong> and maps."
+      refute response =~ "&lt;strong&gt;"
+    end
+
+    test "omits the tagline element when the summary is blank", %{conn: conn} do
+      _person = person_fixture() |> set_username("notag")
+
+      conn = get(conn, "/@notag")
+      refute html_response(conn, 200) =~ "text-lg text-base-content/70"
+    end
+
+    test "includes summary_html as summary in the ActivityPub actor document", %{conn: conn} do
+      person = person_fixture()
+      {:ok, person} = Revix.People.update_person_summary(person, %{summary: "**Coffee**"})
+
+      conn = get(conn, "/people/#{person.id}?_format=activity")
+      assert %{"summary" => summary, "type" => "Person"} = json_response(conn, 200)
+      assert summary == person.summary_html
+    end
+
     test "sets the page title to the display name when present", %{conn: conn} do
       person = person_fixture()
       {:ok, person} = Revix.People.update_person_display_name(person, %{display_name: "Diana"})
