@@ -170,9 +170,11 @@ export function buildWaypointPopup(waypoint, { timezone = null, placeUrl = null 
 /**
  * Adds the parsed trace's lines and waypoint markers to `map` as one group.
  * `trace` (from `parseMapTraces`) gives the zone for waypoint times and the
- * place each waypoint links to.
+ * place each waypoint links to. Given a `waypointGroup` (a marker cluster
+ * group, say), the waypoint markers go there instead and the returned group
+ * holds only the lines.
  */
-export function addGpxLayers(L, map, parsed, trace = { timezone: null, waypoints: [] }) {
+export function addGpxLayers(L, map, parsed, trace = { timezone: null, waypoints: [] }, waypointGroup = null) {
   const placeOf = placeFinder(trace.waypoints)
   const lines = parsed.segments.map((points) =>
     L.polyline(
@@ -185,22 +187,29 @@ export function addGpxLayers(L, map, parsed, trace = { timezone: null, waypoints
       buildWaypointPopup(waypoint, { timezone: trace.timezone, placeUrl: placeOf(waypoint, index) }),
     ),
   )
-  return L.featureGroup([...lines, ...markers]).addTo(map)
+  return L.featureGroup(traceLayers(lines, markers, waypointGroup)).addTo(map)
+}
+
+function traceLayers(lines, markers, waypointGroup) {
+  if (!waypointGroup) return [...lines, ...markers]
+  waypointGroup.addLayers(markers)
+  return lines
 }
 
 /**
- * Fetches each trace's GPX (from `parseMapTraces`) and draws it. Resolves to
- * `{layer, parsed}` for each trace drawn; a trace that can't be fetched or
- * read is logged and left off.
+ * Fetches each trace's GPX (from `parseMapTraces`) and draws it, with its
+ * waypoints in `waypointGroup` when one is given (see `addGpxLayers`).
+ * Resolves to `{layer, parsed}` for each trace drawn; a trace that can't be
+ * fetched or read is logged and left off.
  */
-export function loadGpxLayers(L, map, traces, fetchImpl = fetch) {
+export function loadGpxLayers(L, map, traces, fetchImpl = fetch, waypointGroup = null) {
   return Promise.all(
     traces.map((trace) =>
       fetchImpl(trace.url)
         .then((response) => (response.ok ? response.text() : Promise.reject(new Error(`${response.status} ${trace.url}`))))
         .then((text) => {
           const parsed = parseGpx(text)
-          return { layer: addGpxLayers(L, map, parsed, trace), parsed }
+          return { layer: addGpxLayers(L, map, parsed, trace, waypointGroup), parsed }
         })
         .catch((error) => {
           console.error("Error loading GPX:", error)

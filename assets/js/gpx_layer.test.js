@@ -273,6 +273,18 @@ describe("addGpxLayers", () => {
 
     expect(group.layers.slice(2).map((layer) => layer.popup.querySelector("a"))).toEqual([null, null, null])
   })
+
+  it("puts waypoint markers in the given group and keeps only lines in the trace's group", () => {
+    const L = fakeLeaflet()
+    const waypointGroup = { addLayers: vi.fn() }
+    const group = addGpxLayers(L, {}, parseGpx(GPX), { url: "/a.gpx", timezone: null, waypoints: [] }, waypointGroup)
+
+    expect(group.layers.map((layer) => layer.kind)).toEqual(["polyline", "polyline"])
+    expect(waypointGroup.addLayers).toHaveBeenCalledTimes(1)
+    const markers = waypointGroup.addLayers.mock.calls[0][0]
+    expect(markers.map((layer) => layer.kind)).toEqual(["circleMarker", "circleMarker", "circleMarker"])
+    expect(markers[0].popup.querySelector("strong").textContent).toBe("Start")
+  })
 })
 
 describe("loadGpxLayers", () => {
@@ -299,6 +311,17 @@ describe("loadGpxLayers", () => {
     expect(groups[0].parsed).toEqual(parseGpx(GPX))
     expect(groups[0].layer.layers[2].popup.querySelector("a").getAttribute("href")).toBe("/places/abc")
     expect(errors).toHaveBeenCalledTimes(2)
+  })
+
+  it("passes the waypoint group on to each trace", async () => {
+    const L = fakeLeaflet()
+    const waypointGroup = { addLayers: vi.fn() }
+    const fetchImpl = vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve(GPX) }))
+    const traces = [{ url: "/ok.gpx", timezone: null, waypoints: [] }]
+    const groups = await loadGpxLayers(L, {}, traces, fetchImpl, waypointGroup)
+
+    expect(groups[0].layer.layers).toHaveLength(2)
+    expect(waypointGroup.addLayers.mock.calls[0][0]).toHaveLength(3)
   })
 
   it("draws nothing when there are no traces", async () => {
