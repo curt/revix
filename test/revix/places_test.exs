@@ -5,6 +5,7 @@ defmodule Revix.PlacesTest do
   alias Revix.Places.Place
   alias Revix.Repo
   alias Revix.EntryPlaces.EntryPlace
+  alias Revix.People.Scope
 
   import Revix.PlacesFixtures
   import Revix.PeopleFixtures
@@ -23,6 +24,15 @@ defmodule Revix.PlacesTest do
     Repo.insert!(%EntryPlace{entry_uri: post.uri, place_uri: place.uri})
     post
   end
+
+  defp draft_checkin_fixture(attrs) do
+    checkin_fixture(
+      Map.merge(%{published_at_utc: nil, published_at_local: nil, published_tz: nil}, attrs)
+    )
+  end
+
+  defp person_ids(person, scope),
+    do: person |> Places.get_places_for_person(scope) |> Enum.map(& &1.id) |> Enum.sort()
 
   describe "get_local_places/0" do
     test "returns local places ordered by name" do
@@ -920,19 +930,19 @@ defmodule Revix.PlacesTest do
     end
   end
 
-  describe "get_places_for_person/1" do
+  describe "get_places_for_person/2" do
     test "returns only places the person checked in to" do
       person = person_fixture()
       place = place_fixture()
       checkin_fixture(%{author_uri: person.uri, place_uri: place.uri})
 
-      assert [found] = Places.get_places_for_person(person)
+      assert [found] = Places.get_places_for_person(person, nil)
       assert found.id == place.id
     end
 
     test "returns empty list when person has no checkins" do
       person = person_fixture()
-      assert [] = Places.get_places_for_person(person)
+      assert [] = Places.get_places_for_person(person, nil)
     end
 
     test "excludes places checked in to only by other people" do
@@ -941,17 +951,25 @@ defmodule Revix.PlacesTest do
       place = place_fixture()
       checkin_fixture(%{author_uri: other_person.uri, place_uri: place.uri})
 
-      assert [] = Places.get_places_for_person(person)
+      assert [] = Places.get_places_for_person(person, nil)
     end
 
     test "excludes remote checkins (non-local origin)" do
       person = person_fixture()
       place = place_fixture()
-
-      # Insert a remote-origin checkin directly via the fixture override
       checkin_fixture(%{author_uri: person.uri, place_uri: place.uri, origin: :remote})
 
-      assert [] = Places.get_places_for_person(person)
+      assert [] = Places.get_places_for_person(person, nil)
+    end
+
+    test "excludes remote places" do
+      person = person_fixture()
+      place = place_fixture(%{origin: :remote})
+      checkin_fixture(%{author_uri: person.uri, place_uri: place.uri})
+      trace = trace_fixture(%{author_uri: person.uri})
+      waypoint_fixture(trace, %{place_uri: place.uri})
+
+      assert [] = Places.get_places_for_person(person, nil)
     end
 
     test "returns each place at most once even with multiple checkins there" do
@@ -960,7 +978,106 @@ defmodule Revix.PlacesTest do
       checkin_fixture(%{author_uri: person.uri, place_uri: place.uri})
       checkin_fixture(%{author_uri: person.uri, place_uri: place.uri})
 
-      assert [_single] = Places.get_places_for_person(person)
+      assert [_single] = Places.get_places_for_person(person, nil)
+    end
+
+    test "includes places from the person's published posts" do
+      person = person_fixture()
+      place = place_fixture()
+      attach_post(place, %{author_uri: person.uri})
+
+      assert person_ids(person, nil) == [place.id]
+    end
+
+    test "excludes places from other people's posts" do
+      person = person_fixture()
+      place = place_fixture()
+      attach_post(place, %{author_uri: person_fixture().uri})
+
+      assert person_ids(person, nil) == []
+    end
+
+    test "excludes a place linked through entry_places to a checkin" do
+      person = person_fixture()
+      place = place_fixture()
+      checkin = checkin_fixture(%{author_uri: person.uri, place_uri: place_fixture().uri})
+      Repo.insert!(%EntryPlace{entry_uri: checkin.uri, place_uri: place.uri})
+
+      refute place.id in person_ids(person, nil)
+    end
+
+    test "excludes places from remote posts" do
+      person = person_fixture()
+      place = place_fixture()
+      attach_post(place, %{author_uri: person.uri, origin: :remote})
+
+      assert person_ids(person, nil) == []
+    end
+
+    test "includes places linked from waypoints on the person's traces" do
+      person = person_fixture()
+      place = place_fixture()
+      trace = trace_fixture(%{author_uri: person.uri})
+      waypoint_fixture(trace, %{place_uri: place.uri})
+
+      assert person_ids(person, nil) == [place.id]
+    end
+
+    test "excludes places linked from waypoints on other people's traces" do
+      person = person_fixture()
+      place = place_fixture()
+      trace = trace_fixture()
+      waypoint_fixture(trace, %{place_uri: place.uri})
+
+      assert person_ids(person, nil) == []
+    end
+
+    test "excludes drafts when signed out or viewed by someone else" do
+      person = person_fixture()
+      checkin_place = place_fixture()
+      post_place = place_fixture()
+      draft_checkin_fixture(%{author_uri: person.uri, place_uri: checkin_place.uri})
+      draft = draft_post_fixture(%{author_uri: person.uri})
+      Repo.insert!(%EntryPlace{entry_uri: draft.uri, place_uri: post_place.uri})
+
+      assert person_ids(person, nil) == []
+      assert person_ids(person, Scope.for_person(person_fixture())) == []
+    end
+
+    test "includes drafts on the person's own map" do
+      person = person_fixture()
+      checkin_place = place_fixture()
+      post_place = place_fixture()
+      draft_checkin_fixture(%{author_uri: person.uri, place_uri: checkin_place.uri})
+      draft = draft_post_fixture(%{author_uri: person.uri})
+      Repo.insert!(%EntryPlace{entry_uri: draft.uri, place_uri: post_place.uri})
+
+      assert person_ids(person, Scope.for_person(person)) ==
+               Enum.sort([checkin_place.id, post_place.id])
+    end
+
+    test "excludes tombstoned entries even on the person's own map" do
+      person = person_fixture()
+      checkin_place = place_fixture()
+      post_place = place_fixture()
+      now = DateTime.utc_now(:second)
+      checkin_fixture(%{author_uri: person.uri, place_uri: checkin_place.uri, tombstoned_at: now})
+      attach_post(post_place, %{author_uri: person.uri, tombstoned_at: now})
+
+      assert person_ids(person, Scope.for_person(person)) == []
+      assert person_ids(person, nil) == []
+    end
+
+    test "returns a place once when reached by checkin, post, and waypoint" do
+      person = person_fixture()
+      place = place_fixture()
+      checkin_fixture(%{author_uri: person.uri, place_uri: place.uri})
+      attach_post(place, %{author_uri: person.uri})
+      trace = trace_fixture(%{author_uri: person.uri})
+      waypoint_fixture(trace, %{place_uri: place.uri})
+      waypoint_fixture(trace, %{place_uri: place.uri, position: 1})
+
+      assert person_ids(person, nil) == [place.id]
     end
   end
 

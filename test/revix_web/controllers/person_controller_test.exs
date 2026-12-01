@@ -5,6 +5,7 @@ defmodule RevixWeb.PersonControllerTest do
   import Revix.PlacesFixtures
   import Revix.EntriesFixtures
   import Revix.LikesFixtures
+  import Revix.TracesFixtures
 
   alias Revix.Repo
 
@@ -408,6 +409,42 @@ defmodule RevixWeb.PersonControllerTest do
       response = json_response(conn, 200)
       assert response["type"] == "FeatureCollection"
       assert response["features"] == []
+    end
+
+    test "includes places from the person's posts and trace waypoints", %{conn: conn} do
+      person = person_fixture()
+      post_place = place_fixture(%{name: "Post Place"})
+      trace_place = place_fixture(%{name: "Trace Place"})
+      post = post_fixture(%{author_uri: person.uri})
+      Repo.insert!(%Revix.EntryPlaces.EntryPlace{entry_uri: post.uri, place_uri: post_place.uri})
+      trace = trace_fixture(%{author_uri: person.uri})
+      waypoint_fixture(trace, %{place_uri: trace_place.uri})
+
+      conn = get(conn, "/people/#{person.id}?_format=geo")
+      names = Enum.map(json_response(conn, 200)["features"], & &1["properties"]["name"])
+      assert Enum.sort(names) == ["Post Place", "Trace Place"]
+    end
+
+    test "shows a draft checkin's place only to its author", %{conn: conn} do
+      person = person_fixture()
+      place = place_fixture()
+
+      checkin_fixture(%{
+        author_uri: person.uri,
+        place_uri: place.uri,
+        published_at_utc: nil,
+        published_at_local: nil,
+        published_tz: nil
+      })
+
+      signed_out = get(conn, "/people/#{person.id}?_format=geo")
+      assert json_response(signed_out, 200)["features"] == []
+
+      other = conn |> log_in_person(person_fixture()) |> get("/people/#{person.id}?_format=geo")
+      assert json_response(other, 200)["features"] == []
+
+      own = conn |> log_in_person(person) |> get("/people/#{person.id}?_format=geo")
+      assert length(json_response(own, 200)["features"]) == 1
     end
 
     test "GET /@:username also returns GeoJSON", %{conn: conn} do

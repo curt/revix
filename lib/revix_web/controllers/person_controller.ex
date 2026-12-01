@@ -28,7 +28,7 @@ defmodule RevixWeb.PersonController do
     do: activity(conn, to_person_activity(person))
 
   defp show_by_format(conn, person, _username, "geo") do
-    places = Places.get_places_for_person(person)
+    places = Places.get_places_for_person(person, conn.assigns.current_scope)
     geo(conn, geo_features(places))
   end
 
