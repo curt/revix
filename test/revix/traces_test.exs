@@ -209,6 +209,14 @@ defmodule Revix.TracesTest do
       assert loaded_second.place == nil
     end
 
+    test "loads the trace's author" do
+      scope = scope_fixture(:contributor)
+      trace = trace_fixture(%{author_uri: scope.person.uri})
+
+      assert {:ok, %Trace{author: author}} = Traces.get_trace(trace.id)
+      assert author.uri == scope.person.uri
+    end
+
     test "not found for an unknown or malformed id" do
       assert {:error, :not_found} = Traces.get_trace(Revix.Ecto.Base58Id.autogenerate())
       assert {:error, :not_found} = Traces.get_trace("not-an-id!")
@@ -221,6 +229,13 @@ defmodule Revix.TracesTest do
       newer = trace_fixture(%{starts_at_utc: ~U[2026-02-01 00:00:00Z]})
 
       assert Enum.map(Traces.list_traces(), & &1.id) == [newer.id, older.id]
+    end
+
+    test "list_traces/0 loads each trace's author" do
+      trace = trace_fixture()
+
+      assert [%Trace{author: %{uri: uri}}] = Traces.list_traces()
+      assert uri == trace.author_uri
     end
 
     test "list_traces_for_author/1 keeps one author's traces, newest first" do
@@ -253,6 +268,15 @@ defmodule Revix.TracesTest do
       waypoint_fixture(unlinked, %{place_uri: place_fixture().uri})
 
       assert Enum.map(Traces.list_traces_for_place(place), & &1.id) == [newer.id, older.id]
+    end
+
+    test "list_traces_for_place/1 loads each trace's author" do
+      place = place_fixture()
+      trace = trace_fixture()
+      waypoint_fixture(trace, %{place_uri: place.uri})
+
+      assert [%Trace{author: %{uri: uri}}] = Traces.list_traces_for_place(place)
+      assert uri == trace.author_uri
     end
 
     test "list_traces_for_entry/1 follows the entry's order" do

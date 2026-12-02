@@ -2,6 +2,7 @@ defmodule RevixWeb.TraceComponents do
   @moduledoc "Lists and formatting shared by the pages that show traces."
   use Phoenix.Component
   import RevixWeb.CoreComponents, only: [icon: 1]
+  import RevixWeb.ActivityComponents, only: [avatar_image: 1]
   use RevixWeb, :verified_routes
 
   alias Revix.Traces
@@ -56,7 +57,10 @@ defmodule RevixWeb.TraceComponents do
   attr :traces, :list, required: true
   attr :title, :string, default: nil
 
-  @doc "An inline list of traces: name, start date, and distance, each linking to its page."
+  @doc """
+  An inline list of traces: author avatar, name, start date, and distance,
+  each linking to its page.
+  """
   def trace_list(assigns) do
     ~H"""
     <div :if={@traces != []} class="my-4 text-sm">
@@ -64,7 +68,11 @@ defmodule RevixWeb.TraceComponents do
       <p class="leading-8">
         <span :for={trace <- @traces} class="inline-block mr-4">
           <a href={~p"/traces/#{trace.id}"} class="inline-block py-1 -my-1">
-            {trace.name}
+            <.avatar_image
+              :if={trace.author}
+              person={trace.author}
+              class="inline-block w-5 h-5 rounded-full align-middle mr-1"
+            />{trace.name}
             <span class="text-base-content/60">
               {Calendar.strftime(trace.starts_at_local, "%Y-%m-%d")} · {format_distance(
                 trace.distance_meters

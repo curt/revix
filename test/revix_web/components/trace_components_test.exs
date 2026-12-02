@@ -27,7 +27,8 @@ defmodule RevixWeb.TraceComponentsTest do
       id: "abc12345678",
       name: "Mesa Loop",
       starts_at_local: ~N[2026-05-08 08:00:00],
-      distance_meters: 850.0
+      distance_meters: 850.0,
+      author: nil
     }
 
     html = render_component(&trace_list/1, traces: [trace], title: "Traces")
@@ -36,5 +37,26 @@ defmodule RevixWeb.TraceComponentsTest do
     assert html =~ ~s(href="/traces/abc12345678")
     assert html =~ "Mesa Loop"
     assert html =~ "2026-05-08 · 850 m"
+    refute html =~ "<img"
+  end
+
+  test "trace_list/1 shows each trace's author avatar" do
+    author = %Revix.People.Person{id: "abc12345678", display_name: "Ada Walker", avatar: nil}
+
+    trace = %{
+      id: "def12345678",
+      name: "Mesa Loop",
+      starts_at_local: ~N[2026-05-08 08:00:00],
+      distance_meters: 850.0,
+      author: author
+    }
+
+    [img] =
+      render_component(&trace_list/1, traces: [trace])
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(~s(a[href="/traces/def12345678"] img))
+      |> Enum.to_list()
+
+    assert LazyHTML.attribute(img, "alt") == ["Ada Walker"]
   end
 end

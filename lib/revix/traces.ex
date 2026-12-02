@@ -167,7 +167,7 @@ defmodule Revix.Traces do
   def get_trace(id) do
     Trace
     |> Repo.get(id)
-    |> Repo.preload(waypoints: :place)
+    |> Repo.preload([:author, waypoints: :place])
     |> trace_ok_or_not_found()
   rescue
     Ecto.Query.CastError -> {:error, :not_found}
@@ -176,7 +176,7 @@ defmodule Revix.Traces do
   defp trace_ok_or_not_found(%Trace{} = trace), do: {:ok, trace}
   defp trace_ok_or_not_found(nil), do: {:error, :not_found}
 
-  def list_traces, do: Repo.all(newest_first(Trace))
+  def list_traces, do: Trace |> newest_first() |> preload(:author) |> Repo.all()
 
   def list_traces_for_author(author_uri) do
     Trace |> where([t], t.author_uri == ^author_uri) |> newest_first() |> Repo.all()
@@ -189,6 +189,7 @@ defmodule Revix.Traces do
 
     from(t in Trace, as: :trace, where: exists(linked))
     |> newest_first()
+    |> preload(:author)
     |> Repo.all()
   end
 

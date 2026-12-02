@@ -23,6 +23,29 @@
       </:actions>
     </.header>
 
+    <div id="byline" class="my-4 flex items-start gap-2">
+      <div class="shrink-0">
+        <.activity_avatar author={@trace.author} />
+      </div>
+      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline gap-1 sm:gap-x-1">
+        <span>
+          <span :if={@trace.author} class="p-author h-card">
+            <a class="u-url p-name" href={@trace.author.url}>
+              {@trace.author.display_name || @trace.author.username}
+            </a>
+          </span>
+          recorded
+        </span>
+        <time datetime={DateTime.to_iso8601(@trace.ends_at_utc)}>
+          {Calendar.strftime(@trace.ends_at_local, "%Y-%m-%d")} {format_local_datetime(
+            @trace.ends_at_local,
+            @trace.ends_tz,
+            @trace.ends_at_utc
+          )}
+        </time>
+      </div>
+    </div>
+
     <.map traces={map_traces([@trace])} />
 
     <div id="trace-scrubber" class="my-2">
