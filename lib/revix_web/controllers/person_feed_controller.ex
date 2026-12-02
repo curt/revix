@@ -11,8 +11,11 @@ defmodule RevixWeb.PersonFeedController do
   alias Revix.ActivityFeed
   alias Revix.People
   alias Revix.Sites
+  alias Revix.Snippet
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.FeedController
+
+  @subtitle_max Application.compile_env(:revix, :person)[:summary_max_length]
 
   def atom(conn, %{"id" => id}), do: render_person_feed(conn, id, :atom)
 
@@ -39,11 +42,7 @@ defmodule RevixWeb.PersonFeedController do
 
     %{
       feed_title: "#{name} — #{site.title}",
-      # The tagline's Markdown source is the feed's subtitle (Atom) /
-      # description (RSS) when present; otherwise the feed describes its
-      # contents. (Person feeds are local-only, so `summary` is always the
-      # source text here — never remote HTML.)
-      feed_subtitle: person.summary || "Posts, check-ins, and likes by #{name}",
+      feed_subtitle: feed_subtitle(person.summary, name),
       feed_id: feed_url,
       feed_self_url: feed_url,
       feed_alternate_url: CanonicalRoutes.person_url(person)
@@ -52,4 +51,17 @@ defmodule RevixWeb.PersonFeedController do
 
   defp person_feed_url(id, :atom), do: CanonicalRoutes.person_feed_atom_url(id)
   defp person_feed_url(id, :rss), do: CanonicalRoutes.person_feed_rss_url(id)
+
+  # The tagline, as plain text, is the feed's subtitle (Atom) / description
+  # (RSS) when it has any; otherwise the feed describes its contents. Person
+  # feeds are local-only, so `summary` is always Markdown source, never remote
+  # HTML.
+  # `snippify/2` turns a nil summary into "", which falls back too.
+  defp feed_subtitle(summary, name),
+    do: summary |> Snippet.snippify(@subtitle_max) |> plain_subtitle(name)
+
+  defp plain_subtitle("", name), do: default_subtitle(name)
+  defp plain_subtitle(text, _name), do: Snippet.smarten(text)
+
+  defp default_subtitle(name), do: "Posts, check-ins, and likes by #{name}"
 end
