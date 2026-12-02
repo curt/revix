@@ -14,7 +14,12 @@
   >
     <input type="hidden" name="action" value="update_display_name" />
 
-    <.input field={f[:display_name]} type="text" label="Display name" maxlength="20" />
+    <.input
+      field={f[:display_name]}
+      type="text"
+      label="Display name"
+      maxlength={Person.display_name_max_length()}
+    />
 
     <.button variant="primary" phx-disable-with="Saving...">Save Display Name</.button>
   </.form>
@@ -33,7 +38,7 @@
       field={f[:summary]}
       type="text"
       label="Tagline"
-      maxlength="160"
+      maxlength={Person.summary_max_length()}
       placeholder="A short line about you, shown on your profile and feed (Markdown allowed)"
     />
 
