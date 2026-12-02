@@ -2,6 +2,15 @@
   <div class="mx-auto max-w-7xl">
     <.header>Checkins</.header>
     <.map />
+    <.inline_list :let={checkin} title="Drafts" entries={@draft_checkins}>
+      <a href={checkin_path(checkin)} class="inline-block py-1 -my-1 align-middle">
+        {(checkin.place && checkin.place.name) || checkin.name || "Untitled Draft"}
+        <span class="badge badge-warning badge-sm ml-1">Draft</span>
+        <span class="text-base-content/60">
+          Updated {Calendar.strftime(checkin.updated_at, "%Y-%m-%d")}
+        </span>
+      </a>
+    </.inline_list>
     <.inline_list :let={checkin} entries={@checkins}>
       <a href={checkin_path(checkin)} class="inline-block py-1 -my-1">
         <.avatar_image

@@ -1035,4 +1035,59 @@ defmodule RevixWeb.CheckinControllerTest do
       assert get(conn, "/checkins/#{checkin.id}?_format=geo").status == 200
     end
   end
+
+  describe "draft checkin visibility on index" do
+    defp index_draft(author, place) do
+      checkin_fixture(Map.merge(@draft_fields, %{place_uri: place.uri, author_uri: author.uri}))
+    end
+
+    test "hides drafts from anonymous visitors", %{conn: conn} do
+      place = place_fixture(%{name: "Secret Bakery"})
+      index_draft(person_fixture(), place)
+
+      html = html_response(get(conn, ~p"/checkins"), 200)
+      refute html =~ "Secret Bakery"
+      refute html =~ "Drafts"
+    end
+
+    test "shows the author's drafts with a badge and a link", %{conn: conn} do
+      author = person_fixture()
+      place = place_fixture(%{name: "Secret Bakery"})
+      draft = index_draft(author, place)
+
+      html = html_response(get(log_in_person(conn, author), ~p"/checkins"), 200)
+      assert html =~ "Drafts"
+      assert html =~ "Secret Bakery"
+      assert html =~ "badge-warning"
+      assert html =~ ~s(href="/checkins/#{draft.id})
+    end
+
+    test "hides another person's drafts", %{conn: conn} do
+      place = place_fixture(%{name: "Secret Bakery"})
+      index_draft(person_fixture(), place)
+
+      html = html_response(get(log_in_person(conn, person_fixture()), ~p"/checkins"), 200)
+      refute html =~ "Secret Bakery"
+      refute html =~ "Drafts"
+    end
+
+    test "leaves drafts out of the map data", %{conn: conn} do
+      author = person_fixture()
+      index_draft(author, place_fixture(%{name: "Secret Bakery"}))
+
+      response = json_response(get(log_in_person(conn, author), "/checkins?_format=geo"), 200)
+      refute Enum.any?(response["features"], &(&1["properties"]["name"] == "Secret Bakery"))
+    end
+
+    test "lists a draft separately from a published checkin at the same place", %{conn: conn} do
+      author = person_fixture()
+      place = place_fixture(%{name: "Shared Cafe"})
+      published = checkin_fixture(%{place_uri: place.uri, author_uri: author.uri})
+      draft = index_draft(author, place)
+
+      html = html_response(get(log_in_person(conn, author), ~p"/checkins"), 200)
+      assert html =~ published.id
+      assert html =~ draft.id
+    end
+  end
 end

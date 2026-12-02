@@ -4,6 +4,7 @@ defmodule RevixWeb.CheckinController do
   alias Revix.Entries
   alias Revix.EntryPeople
   alias Revix.Likes
+  alias Revix.People.Scope
   alias Revix.Places
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.StructuredData
@@ -12,12 +13,17 @@ defmodule RevixWeb.CheckinController do
 
   def index(conn, _) do
     checkins = Entries.get_local_checkins()
-    index_by_format(conn, checkins, get_format(conn))
+    drafts = author_drafts(conn.assigns.current_scope)
+    index_by_format(conn, checkins, drafts, get_format(conn))
   end
 
-  defp index_by_format(conn, checkins, "geo"), do: geo(conn, index_geo_features(checkins))
+  defp author_drafts(%Scope{person: person}), do: Entries.get_draft_checkins_for_person(person)
+  defp author_drafts(_), do: []
 
-  defp index_by_format(conn, checkins, _) do
+  defp index_by_format(conn, checkins, _drafts, "geo"),
+    do: geo(conn, index_geo_features(checkins))
+
+  defp index_by_format(conn, checkins, drafts, _) do
     unique = index_unique_checkins(checkins)
     uris = Enum.map(unique, & &1.uri)
     like_counts = Likes.count_active_likes_by_object_uris(uris)
@@ -29,6 +35,7 @@ defmodule RevixWeb.CheckinController do
     |> assign_social_meta(og)
     |> render(
       checkins: unique,
+      draft_checkins: drafts,
       like_counts: like_counts,
       page_title: "Checkins · #{site_title}",
       meta_description: StructuredData.index_description(:checkins, site_title)
