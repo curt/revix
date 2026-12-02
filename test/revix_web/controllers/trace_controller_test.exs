@@ -20,7 +20,29 @@ defmodule RevixWeb.TraceControllerTest do
     Revix.Uploaders.Gpx.public_url(stored, :file)
   end
 
+  defp named_person(name) do
+    Revix.PeopleFixtures.person_fixture()
+    |> Ecto.Changeset.change(display_name: name)
+    |> Revix.Repo.update!()
+  end
+
+  defp avatar_alts(html, selector) do
+    html
+    |> LazyHTML.from_document()
+    |> LazyHTML.query(selector <> " img")
+    |> LazyHTML.attribute("alt")
+  end
+
   describe "GET /traces" do
+    test "shows each trace's author avatar", %{conn: conn} do
+      author = named_person("Ada Walker")
+      trace = trace_fixture(%{author_uri: author.uri})
+
+      html = conn |> get(~p"/traces") |> html_response(200)
+
+      assert avatar_alts(html, ~s(a[href="/traces/#{trace.id}"])) == ["Ada Walker"]
+    end
+
     test "lists traces newest first with their date and distance", %{conn: conn} do
       older =
         trace_fixture(%{
@@ -106,6 +128,63 @@ defmodule RevixWeb.TraceControllerTest do
   end
 
   describe "GET /traces/:id" do
+    test "has a byline with the author and the trace's end time", %{conn: conn} do
+      author = named_person("Ada Walker")
+
+      trace =
+        trace_fixture(%{
+          author_uri: author.uri,
+          starts_at_utc: ~U[2026-05-08 04:00:00Z],
+          starts_at_local: ~N[2026-05-07 22:00:00],
+          ends_at_utc: ~U[2026-05-08 17:30:00Z],
+          ends_at_local: ~N[2026-05-08 11:30:00],
+          ends_tz: "America/Denver"
+        })
+
+      html = conn |> get(~p"/traces/#{trace.id}") |> html_response(200)
+      doc = LazyHTML.from_document(html)
+
+      assert doc |> LazyHTML.query("#byline .p-author a.u-url") |> LazyHTML.attribute("href") ==
+               [author.url]
+
+      assert doc |> LazyHTML.query("#byline .p-author") |> LazyHTML.text() =~ "Ada Walker"
+      assert doc |> LazyHTML.query("#byline") |> LazyHTML.text() =~ "recorded"
+      assert avatar_alts(html, "#byline") == ["Ada Walker"]
+
+      time = LazyHTML.query(doc, "#byline time")
+      assert LazyHTML.attribute(time, "datetime") == ["2026-05-08T17:30:00Z"]
+      assert LazyHTML.text(time) =~ "2026-05-08"
+      refute LazyHTML.text(time) =~ "2026-05-07"
+      assert LazyHTML.text(time) =~ "11:30"
+    end
+
+    test "names the author by username when they have no display name", %{conn: conn} do
+      author =
+        Revix.PeopleFixtures.person_fixture()
+        |> Ecto.Changeset.change(display_name: nil, username: "adawalks")
+        |> Revix.Repo.update!()
+
+      trace = trace_fixture(%{author_uri: author.uri})
+
+      html = conn |> get(~p"/traces/#{trace.id}") |> html_response(200)
+
+      assert html
+             |> LazyHTML.from_document()
+             |> LazyHTML.query("#byline .p-author")
+             |> LazyHTML.text() =~
+               "adawalks"
+    end
+
+    test "still has a byline when the author is gone", %{conn: conn} do
+      trace = trace_fixture(%{author_uri: "https://gone.example/people/nobody"})
+
+      html = conn |> get(~p"/traces/#{trace.id}") |> html_response(200)
+      doc = LazyHTML.from_document(html)
+
+      assert doc |> LazyHTML.query("#byline .p-author") |> Enum.to_list() == []
+      assert doc |> LazyHTML.query("#byline") |> LazyHTML.text() =~ "recorded"
+    end
+
     test "shows the trace, its waypoints, places, and posts", %{conn: conn} do
       place = place_fixture(%{name: "Summit Cafe"})
       trace = trace_fixture(%{name: "Mesa Loop", distance_meters: 850.0})

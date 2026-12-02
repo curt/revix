@@ -21,6 +21,13 @@ defmodule RevixWeb.TracePagesTest do
     |> then(fn [json] -> Jason.decode!(json) end)
   end
 
+  defp avatar_alts(html, trace) do
+    html
+    |> LazyHTML.from_document()
+    |> LazyHTML.query(~s(#traces a[href="/traces/#{trace.id}"] img))
+    |> LazyHTML.attribute("alt")
+  end
+
   defp post_page(conn, post) do
     {:ok, post} = Revix.Entries.get_local_post(post.id)
     conn |> get(CanonicalRoutes.post_path(post)) |> html_response(200)
@@ -55,6 +62,19 @@ defmodule RevixWeb.TracePagesTest do
 
       assert Enum.map(map_traces(html), & &1["timezone"]) == ["Europe/Paris", "America/Denver"]
       refute html =~ ~s(id="trace-slider")
+    end
+
+    test "shows the author avatar on each trace", %{conn: conn} do
+      author =
+        Revix.PeopleFixtures.person_fixture()
+        |> Ecto.Changeset.change(display_name: "Ada Walker")
+        |> Revix.Repo.update!()
+
+      post = post_fixture(%{author_uri: author.uri})
+      trace = trace_fixture(%{author_uri: author.uri})
+      entry_trace_fixture(post, trace)
+
+      assert avatar_alts(post_page(conn, post), trace) == ["Ada Walker"]
     end
 
     test "has no traces section or map without traces or places", %{conn: conn} do
@@ -101,6 +121,21 @@ defmodule RevixWeb.TracePagesTest do
                Enum.map(trace["waypoints"], & &1["place"])
              end) ==
                List.duplicate([place.url], 5)
+    end
+
+    test "shows the author avatar on each trace", %{conn: conn} do
+      author =
+        Revix.PeopleFixtures.person_fixture()
+        |> Ecto.Changeset.change(display_name: "Ada Walker")
+        |> Revix.Repo.update!()
+
+      place = place_fixture(%{slug: "summit"})
+      trace = trace_fixture(%{author_uri: author.uri})
+      waypoint_fixture(trace, %{place_uri: place.uri})
+
+      html = conn |> get(~p"/places/#{place.id}/summit") |> html_response(200)
+
+      assert avatar_alts(html, trace) == ["Ada Walker"]
     end
 
     test "has no traces section without linked traces", %{conn: conn} do
