@@ -356,3 +356,36 @@ defmodule RevixWeb.PersonSettingsControllerTest do
     end
   end
 end
+
+defmodule RevixWeb.PersonSettingsMaxlengthTest do
+  # Changes the global :revix, :person config, so it can't run alongside the
+  # async settings tests.
+  use RevixWeb.ConnCase, async: false
+
+  setup :register_and_log_in_person
+
+  setup do
+    original = Application.get_env(:revix, :person)
+
+    Application.put_env(:revix, :person,
+      display_name_max_length: 7,
+      summary_max_length: 42
+    )
+
+    on_exit(fn -> Application.put_env(:revix, :person, original) end)
+  end
+
+  test "settings form maxlength attributes come from config", %{conn: conn} do
+    doc = conn |> get(~p"/people/settings") |> html_response(200) |> LazyHTML.from_document()
+
+    assert doc
+           |> LazyHTML.query("#update_display_name input[type=text]")
+           |> LazyHTML.attribute("maxlength") ==
+             ["7"]
+
+    assert doc
+           |> LazyHTML.query("#update_summary input[type=text]")
+           |> LazyHTML.attribute("maxlength") ==
+             ["42"]
+  end
+end

@@ -98,6 +98,18 @@ defmodule RevixWeb.PersonFeedLiveTest do
       assert doc |> LazyHTML.query("div.text-lg > p") |> LazyHTML.text() == "Coffee first."
       assert doc |> LazyHTML.query("p.text-lg") |> Enum.empty?()
     end
+
+    test "clamps a long tagline to three lines", %{conn: conn} do
+      person = person_fixture()
+      {:ok, person} = Revix.People.update_person_summary(person, %{summary: "Coffee first."})
+      conn = log_in_person(conn, person)
+
+      {:ok, _view, html} = live(conn, ~p"/people/#{person.id}")
+      doc = LazyHTML.from_document(html)
+
+      assert doc |> LazyHTML.query("div.text-lg.line-clamp-3 > p") |> LazyHTML.text() ==
+               "Coffee first."
+    end
   end
 
   # ── Person activity ───────────────────────────────────────────────────────

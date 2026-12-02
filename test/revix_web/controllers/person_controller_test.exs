@@ -103,6 +103,17 @@ defmodule RevixWeb.PersonControllerTest do
       assert doc |> LazyHTML.query("p.text-lg") |> Enum.empty?()
     end
 
+    test "clamps a long tagline to three lines", %{conn: conn} do
+      person = person_fixture()
+      {:ok, person} = Revix.People.update_person_summary(person, %{summary: "Coffee first."})
+      _person = set_username(person, "clamped")
+
+      doc = get(conn, "/@clamped") |> html_response(200) |> LazyHTML.from_document()
+
+      assert doc |> LazyHTML.query("div.text-lg.line-clamp-3 > p") |> LazyHTML.text() ==
+               "Coffee first."
+    end
+
     test "omits the tagline element when the summary is blank", %{conn: conn} do
       _person = person_fixture() |> set_username("notag")
 

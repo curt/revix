@@ -11,6 +11,12 @@ defmodule Revix.ActivityPub do
     Map.put(map, "@context", [@as_context, @schema_context])
   end
 
+  # A fresh random suffix per call: a timestamp id collides when two updates
+  # land in the same second, and receiving servers drop duplicates by id.
+  def update_activity_id(object_uri) when is_binary(object_uri) do
+    object_uri <> "#update-" <> Revix.Ecto.Base58Id.autogenerate()
+  end
+
   def to_person_activity(%Person{} = person) do
     %{
       "followers" => Revix.URLs.person_followers_url(person.id),

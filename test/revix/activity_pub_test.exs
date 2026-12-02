@@ -3,6 +3,21 @@ defmodule Revix.ActivityPubTest do
 
   import Revix.ActivityPub
 
+  describe "update_activity_id/1" do
+    test "suffixes the object URI with #update- and an 11-character Base58 id" do
+      uri = "https://example.com/people/abc"
+
+      assert "https://example.com/people/abc#update-" <> suffix = update_activity_id(uri)
+      assert suffix =~ ~r/\A[1-9A-HJ-NP-Za-km-z]{11}\z/
+    end
+
+    test "returns a different id on each call" do
+      uri = "https://example.com/people/abc"
+
+      refute update_activity_id(uri) == update_activity_id(uri)
+    end
+  end
+
   describe "to_place_activity/1" do
     test "returns a Place object with required fields" do
       place = %Revix.Places.Place{

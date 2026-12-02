@@ -326,10 +326,11 @@ defmodule Revix.People do
   delivery to their followers so the new tagline federates.
   """
   def update_person_summary(%Person{origin: :local} = person, attrs) do
-    person
-    |> Person.summary_changeset(attrs)
+    changeset = Person.summary_changeset(person, attrs)
+
+    changeset
     |> Repo.update()
-    |> tap_ok(&enqueue_deliver_update_actor/1)
+    |> tap_ok(&maybe_enqueue_deliver_update_actor(&1, changeset.changes))
   end
 
   def update_person_summary(person, attrs) do
@@ -337,6 +338,12 @@ defmodule Revix.People do
     |> Person.summary_changeset(attrs)
     |> Repo.update()
   end
+
+  # Only a changed tagline federates; clearing it (`summary: nil`) is a change.
+  defp maybe_enqueue_deliver_update_actor(person, %{summary: _}),
+    do: enqueue_deliver_update_actor(person)
+
+  defp maybe_enqueue_deliver_update_actor(_person, _changes), do: :ok
 
   defp enqueue_deliver_update_actor(person) do
     %{"person_id" => person.id}

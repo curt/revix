@@ -197,12 +197,14 @@ defmodule Revix.People.Person do
     |> validate_inclusion(:notification_schedule, Revix.Ecto.NotificationSchedule.values())
   end
 
-  def display_name_changeset(person, attrs) do
-    max = Application.get_env(:revix, :person)[:display_name_max_length]
+  # Read at runtime so the changesets and the settings form share one limit.
+  def display_name_max_length, do: Application.get_env(:revix, :person)[:display_name_max_length]
+  def summary_max_length, do: Application.get_env(:revix, :person)[:summary_max_length]
 
+  def display_name_changeset(person, attrs) do
     person
     |> cast(attrs, [:display_name])
-    |> validate_length(:display_name, max: max)
+    |> validate_length(:display_name, max: display_name_max_length())
   end
 
   @doc """
@@ -213,11 +215,9 @@ defmodule Revix.People.Person do
   pair `content` with `content_html`.
   """
   def summary_changeset(person, attrs) do
-    max = Application.get_env(:revix, :person)[:summary_max_length]
-
     person
     |> cast(attrs, [:summary])
-    |> validate_length(:summary, max: max)
+    |> validate_length(:summary, max: summary_max_length())
     |> convert_summary_to_html()
   end
 

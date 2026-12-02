@@ -81,6 +81,36 @@ defmodule Revix.Workers.DeliverUpdateActorWorkerTest do
       assert String.ends_with?(followers_url, "/people/#{person.id}/followers")
     end
 
+    test "gives each delivery its own Update id, even within the same second" do
+      delivered = Agent.start_link(fn -> [] end) |> elem(1)
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.method do
+          "POST" ->
+            {:ok, body, conn} = Plug.Conn.read_body(conn)
+            Agent.update(delivered, &[Jason.decode!(body) | &1])
+
+            conn
+            |> Plug.Conn.put_resp_header("content-type", "text/plain")
+            |> Plug.Conn.send_resp(202, "")
+
+          "GET" ->
+            Req.Test.json(conn, remote_actor_map())
+        end
+      end)
+
+      person = local_person_with_key()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+
+      assert :ok = perform(person.id)
+      assert :ok = perform(person.id)
+
+      assert [second, first] = Agent.get(delivered, & &1)
+      assert String.starts_with?(first["id"], person.uri <> "#update-")
+      assert String.starts_with?(second["id"], person.uri <> "#update-")
+      refute first["id"] == second["id"]
+    end
+
     test "omits summary from the actor object when the summary is blank" do
       delivered = Agent.start_link(fn -> [] end) |> elem(1)
 
