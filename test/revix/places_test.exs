@@ -189,6 +189,49 @@ defmodule Revix.PlacesTest do
     end
   end
 
+  describe "merge_place_results/2" do
+    defp db_result(id, distance, osm \\ {nil, nil}),
+      do: %{source: :db, id: id, distance: distance, osm_type: elem(osm, 0), osm_id: elem(osm, 1)}
+
+    defp osm_result(osm_id, distance),
+      do: %{source: :osm, distance: distance, osm_type: :node, osm_id: osm_id}
+
+    test "lists DB places before closer OSM places" do
+      merged = Places.merge_place_results([db_result("far-db", 150.0)], [osm_result(1, 10.0)])
+
+      assert Enum.map(merged, & &1.source) == [:db, :osm]
+    end
+
+    test "sorts each group by distance" do
+      db = [db_result("db-b", 300.0), db_result("db-a", 120.0)]
+      osm = [osm_result(2, 80.0), osm_result(1, 5.0)]
+
+      merged = Places.merge_place_results(db, osm)
+
+      assert Enum.map(merged, &(&1[:id] || &1.osm_id)) == ["db-a", "db-b", 1, 2]
+    end
+
+    test "drops OSM duplicates of local places" do
+      merged =
+        Places.merge_place_results([db_result("db", 50.0, {:node, 7})], [
+          osm_result(7, 50.0),
+          osm_result(8, 60.0)
+        ])
+
+      assert Enum.map(merged, &(&1[:id] || &1.osm_id)) == ["db", 8]
+    end
+
+    test "drops OSM places first when DB places fill the limit" do
+      limit = Application.get_env(:revix, :places)[:nearby_result_limit] || 20
+      db = for i <- 1..limit, do: db_result("db-#{i}", 500.0 + i)
+
+      merged = Places.merge_place_results(db, [osm_result(1, 1.0)])
+
+      assert length(merged) == limit
+      assert Enum.all?(merged, &(&1.source == :db))
+    end
+  end
+
   describe "get_local_places_near/2" do
     test "returns nearby local places ordered by distance" do
       # Denver, CO

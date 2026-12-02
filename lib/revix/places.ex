@@ -412,6 +412,9 @@ defmodule Revix.Places do
 
   @doc """
   Merges DB and OSM results, deduplicating OSM entries that already exist locally.
+
+  DB places come first, so an existing place is never pushed down or past the
+  result limit by an unimported OSM entry; each group is sorted by distance.
   """
   def merge_place_results(db_results, osm_results) do
     limit = Application.get_env(:revix, :places)[:nearby_result_limit] || 20
@@ -429,8 +432,7 @@ defmodule Revix.Places do
         r.osm_type && r.osm_id && MapSet.member?(db_osm_keys, {r.osm_type, r.osm_id})
       end)
 
-    (db_results ++ deduplicated_osm)
-    |> Enum.sort_by(& &1.distance)
+    Enum.sort_by(db_results, & &1.distance) ++ Enum.sort_by(deduplicated_osm, & &1.distance)
   end
 
   @doc """
