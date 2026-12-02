@@ -86,6 +86,18 @@ defmodule RevixWeb.PersonFeedLiveTest do
       {:ok, _view, html} = live(conn, ~p"/people/#{person.id}")
       assert html =~ "<strong>Coffee</strong>"
     end
+
+    test "wraps the tagline's block HTML in a styled div, not a paragraph", %{conn: conn} do
+      person = person_fixture()
+      {:ok, person} = Revix.People.update_person_summary(person, %{summary: "Coffee first."})
+      conn = log_in_person(conn, person)
+
+      {:ok, _view, html} = live(conn, ~p"/people/#{person.id}")
+      doc = LazyHTML.from_document(html)
+
+      assert doc |> LazyHTML.query("div.text-lg > p") |> LazyHTML.text() == "Coffee first."
+      assert doc |> LazyHTML.query("p.text-lg") |> Enum.empty?()
+    end
   end
 
   # ── Person activity ───────────────────────────────────────────────────────

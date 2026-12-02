@@ -92,6 +92,17 @@ defmodule RevixWeb.PersonControllerTest do
       refute response =~ "&lt;strong&gt;"
     end
 
+    test "wraps the tagline's block HTML in a styled div, not a paragraph", %{conn: conn} do
+      person = person_fixture()
+      {:ok, person} = Revix.People.update_person_summary(person, %{summary: "Coffee first."})
+      _person = set_username(person, "blocktag")
+
+      doc = get(conn, "/@blocktag") |> html_response(200) |> LazyHTML.from_document()
+
+      assert doc |> LazyHTML.query("div.text-lg > p") |> LazyHTML.text() == "Coffee first."
+      assert doc |> LazyHTML.query("p.text-lg") |> Enum.empty?()
+    end
+
     test "omits the tagline element when the summary is blank", %{conn: conn} do
       _person = person_fixture() |> set_username("notag")
 
