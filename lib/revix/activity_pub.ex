@@ -26,6 +26,16 @@ defmodule Revix.ActivityPub do
     }
     |> maybe_add_public_key(person)
     |> maybe_add_icon(person)
+    |> maybe_add_summary(person)
+  end
+
+  # The tagline federates as the actor's `summary` — the HTML rendering, since
+  # that's what remote servers expect in the field they render as a profile bio.
+  defp maybe_add_summary(map, %Person{summary_html: nil}), do: map
+  defp maybe_add_summary(map, %Person{summary_html: ""}), do: map
+
+  defp maybe_add_summary(map, %Person{summary_html: html}) do
+    Map.put(map, "summary", html)
   end
 
   def to_place_activity(%Revix.Places.Place{} = place) do

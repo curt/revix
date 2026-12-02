@@ -41,6 +41,21 @@ defmodule RevixWeb.PersonSettingsController do
     end
   end
 
+  def update(conn, %{"action" => "update_summary"} = params) do
+    %{"person" => person_params} = params
+    person = conn.assigns.current_scope.person
+
+    case People.update_person_summary(person, person_params) do
+      {:ok, _} ->
+        conn
+        |> put_flash(:info, "Tagline updated successfully.")
+        |> redirect(to: ~p"/people/settings")
+
+      {:error, changeset} ->
+        render(conn, :edit, summary_changeset: changeset)
+    end
+  end
+
   def update(conn, %{"action" => "update_email"} = params) do
     %{"person" => person_params} = params
     person = conn.assigns.current_scope.person
@@ -119,6 +134,7 @@ defmodule RevixWeb.PersonSettingsController do
     conn
     |> assign(:sudo_mode, People.sudo_mode?(person, -10))
     |> assign(:display_name_changeset, People.change_person_display_name(person))
+    |> assign(:summary_changeset, People.change_person_summary(person))
     |> assign(:email_changeset, People.change_person_email(person))
     |> assign(:password_changeset, People.change_person_password(person))
     |> assign(:avatar_changeset, People.change_person_avatar(person, %{avatar: nil}))

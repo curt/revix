@@ -315,6 +315,42 @@ defmodule Revix.People do
     |> Repo.update()
   end
 
+  def change_person_summary(person, attrs \\ %{}) do
+    Person.summary_changeset(person, attrs)
+  end
+
+  @doc """
+  Updates the person tagline (`summary`, with `summary_html` rendered from it).
+
+  When the person is local, an `Update{Person}` activity is enqueued for
+  delivery to their followers so the new tagline federates.
+  """
+  def update_person_summary(%Person{origin: :local} = person, attrs) do
+    person
+    |> Person.summary_changeset(attrs)
+    |> Repo.update()
+    |> tap_ok(&enqueue_deliver_update_actor/1)
+  end
+
+  def update_person_summary(person, attrs) do
+    person
+    |> Person.summary_changeset(attrs)
+    |> Repo.update()
+  end
+
+  defp enqueue_deliver_update_actor(person) do
+    %{"person_id" => person.id}
+    |> Revix.Workers.DeliverUpdateActorWorker.new()
+    |> Oban.insert()
+  end
+
+  defp tap_ok({:ok, value} = result, fun) do
+    fun.(value)
+    result
+  end
+
+  defp tap_ok(result, _fun), do: result
+
   def change_person_avatar(person, attrs \\ %{}) do
     Person.avatar_changeset(person, attrs)
   end

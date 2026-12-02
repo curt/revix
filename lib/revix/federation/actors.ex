@@ -42,6 +42,7 @@ defmodule Revix.Federation.Actors do
         url: actor["url"],
         username: actor["preferredUsername"],
         display_name: actor["name"],
+        summary_html: extract_summary(actor),
         public_key: extract_public_key(actor),
         icon_url: extract_icon_url(actor)
       }
@@ -64,6 +65,14 @@ defmodule Revix.Federation.Actors do
   defp extract_public_key(%{"publicKey" => %{"publicKeyPem" => pem}}), do: pem
   defp extract_public_key(_), do: nil
 
+  # Inbound summaries arrive as HTML; keep them HTML but sanitize, the same
+  # treatment entries give `content` → `content_html`. The Markdown source
+  # (`summary`) stays local-only and is never populated for remote actors.
+  defp extract_summary(%{"summary" => summary}) when is_binary(summary),
+    do: Revix.Markdown.sanitize(summary)
+
+  defp extract_summary(_), do: nil
+
   defp extract_icon_url(%{"icon" => %{"url" => url}}) when is_binary(url), do: url
   defp extract_icon_url(%{"icon" => url}) when is_binary(url), do: url
   defp extract_icon_url(_), do: nil
@@ -75,7 +84,8 @@ defmodule Revix.Federation.Actors do
       %Person{}
       |> Person.remote_changeset(Map.put_new(attrs, :id, id))
       |> Repo.insert(
-        on_conflict: {:replace, [:display_name, :username, :public_key, :url, :updated_at]},
+        on_conflict:
+          {:replace, [:display_name, :summary_html, :username, :public_key, :url, :updated_at]},
         conflict_target: :uri
       )
 

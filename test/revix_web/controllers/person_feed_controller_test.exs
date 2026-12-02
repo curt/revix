@@ -81,6 +81,33 @@ defmodule RevixWeb.PersonFeedControllerTest do
       assert conn.status == 404
     end
 
+    test "uses the tagline as plain text for the feed subtitle", %{conn: conn} do
+      person =
+        person_fixture()
+        |> Ecto.Changeset.change(summary: "**Coffee** & [maps](https://osm.org) -- it's good.")
+        |> Revix.Repo.update!()
+
+      body = conn |> get("/people/#{person.id}/feed.atom") |> response(200)
+      assert body =~ "<subtitle>Coffee &amp; maps – it’s good.</subtitle>"
+    end
+
+    test "falls back to the default subtitle when the tagline has no plain text", %{conn: conn} do
+      person =
+        person_fixture()
+        |> Ecto.Changeset.change(summary: "# Heading only")
+        |> Revix.Repo.update!()
+
+      body = conn |> get("/people/#{person.id}/feed.atom") |> response(200)
+      assert body =~ "<subtitle>Posts, check-ins, and likes by"
+    end
+
+    test "falls back to the default subtitle when the summary is blank", %{conn: conn} do
+      person = person_fixture()
+
+      body = conn |> get("/people/#{person.id}/feed.atom") |> response(200)
+      assert body =~ "<subtitle>Posts, check-ins, and likes by"
+    end
+
     test "returns 404 for a remote person", %{conn: conn} do
       {:ok, remote} =
         Revix.Federation.Actors.upsert_remote_person(%{
@@ -123,6 +150,33 @@ defmodule RevixWeb.PersonFeedControllerTest do
     test "returns 404 for an unknown id", %{conn: conn} do
       conn = get(conn, "/people/doesnotexist/feed.rss")
       assert conn.status == 404
+    end
+
+    test "uses the tagline as plain text for the channel description", %{conn: conn} do
+      person =
+        person_fixture()
+        |> Ecto.Changeset.change(summary: "**Coffee** & [maps](https://osm.org) -- it's good.")
+        |> Revix.Repo.update!()
+
+      body = conn |> get("/people/#{person.id}/feed.rss") |> response(200)
+      assert body =~ "<description>Coffee &amp; maps – it’s good.</description>"
+    end
+
+    test "falls back to the default description when the tagline has no plain text", %{conn: conn} do
+      person =
+        person_fixture()
+        |> Ecto.Changeset.change(summary: "# Heading only")
+        |> Revix.Repo.update!()
+
+      body = conn |> get("/people/#{person.id}/feed.rss") |> response(200)
+      assert body =~ "<description>Posts, check-ins, and likes by"
+    end
+
+    test "falls back to the default description when the summary is blank", %{conn: conn} do
+      person = person_fixture()
+
+      body = conn |> get("/people/#{person.id}/feed.rss") |> response(200)
+      assert body =~ "<description>Posts, check-ins, and likes by"
     end
   end
 end

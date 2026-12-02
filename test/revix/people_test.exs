@@ -602,6 +602,75 @@ defmodule Revix.PeopleTest do
     end
   end
 
+  describe "update_person_summary/2" do
+    setup do
+      %{person: person_fixture()}
+    end
+
+    test "stores the Markdown source in summary and renders summary_html", %{person: person} do
+      assert {:ok, updated} =
+               People.update_person_summary(person, %{summary: "**Coffee** first."})
+
+      assert updated.summary == "**Coffee** first."
+      assert updated.summary_html =~ "<strong>Coffee</strong>"
+      assert Repo.get!(Person, person.id).summary_html == updated.summary_html
+    end
+
+    test "sanitizes dangerous HTML in the Markdown source", %{person: person} do
+      assert {:ok, updated} =
+               People.update_person_summary(
+                 person,
+                 %{summary: "hi <script>alert(1)</script>"}
+               )
+
+      assert updated.summary_html
+      refute updated.summary_html =~ "<script>"
+    end
+
+    test "keeps summary and summary_html when attrs omit summary", %{person: person} do
+      {:ok, updated} = People.update_person_summary(person, %{summary: "Coffee first."})
+      assert {:ok, kept} = People.update_person_summary(updated, %{})
+      assert kept.summary == "Coffee first."
+      assert kept.summary_html == updated.summary_html
+      assert Repo.get!(Person, person.id).summary_html == updated.summary_html
+    end
+
+    test "clears summary and summary_html with an empty string", %{person: person} do
+      {:ok, updated} = People.update_person_summary(person, %{summary: "Coffee first."})
+      assert {:ok, cleared} = People.update_person_summary(updated, %{summary: ""})
+      assert is_nil(cleared.summary)
+      assert is_nil(cleared.summary_html)
+    end
+
+    test "rejects a summary longer than the configured maximum", %{person: person} do
+      max = Application.get_env(:revix, :person)[:summary_max_length]
+
+      assert {:error, changeset} =
+               People.update_person_summary(person, %{summary: String.duplicate("a", max + 1)})
+
+      assert %{summary: [msg]} = errors_on(changeset)
+      assert msg =~ "should be at most #{max} character(s)"
+    end
+
+    test "enqueues a DeliverUpdateActorWorker for a local person", %{person: person} do
+      assert {:ok, _} = People.update_person_summary(person, %{summary: "Coffee first."})
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverUpdateActorWorker,
+        args: %{"person_id" => person.id}
+      )
+    end
+
+    test "does not enqueue a delivery when the changeset is invalid", %{person: person} do
+      max = Application.get_env(:revix, :person)[:summary_max_length]
+
+      assert {:error, _} =
+               People.update_person_summary(person, %{summary: String.duplicate("a", max + 1)})
+
+      refute_enqueued(worker: Revix.Workers.DeliverUpdateActorWorker)
+    end
+  end
+
   describe "upsert_remote_person/1" do
     test "creates the remote person with notification_schedule :none" do
       assert {:ok, person} =
