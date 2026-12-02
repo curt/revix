@@ -18,6 +18,11 @@ defmodule RevixWeb.TraceEditLiveTest do
     "tags" => %{"name" => "Trailside Cafe", "amenity" => "cafe"}
   }
 
+  defp position(html, text) do
+    {index, _length} = :binary.match(html, text)
+    index
+  end
+
   defp mount_edit(conn, trace) do
     {:ok, view, html} = live(conn, ~p"/traces/#{trace.id}/edit")
     Req.Test.allow(:overpass, self(), view.pid)
@@ -160,6 +165,27 @@ defmodule RevixWeb.TraceEditLiveTest do
       assert Repo.get!(Waypoint, stop.id).place_uri == place.uri
       assert has_element?(view, "#waypoint-#{stop.id}", "Mesa Trailhead")
       refute has_element?(view, "#place-results")
+    end
+
+    test "lists existing places before closer OpenStreetMap results", %{
+      conn: conn,
+      trace: trace,
+      stop: stop
+    } do
+      # ~110 m from the waypoint; the OSM cafe is ~55 m away
+      place_fixture(%{
+        name: "Mesa Trailhead",
+        coordinates: %Geo.Point{coordinates: {-105.0, 40.001}, srid: 4326}
+      })
+
+      {view, _html} = mount_edit(conn, trace)
+
+      view |> element("#waypoint-#{stop.id} button", "Find place") |> render_click()
+      wait_for_text(view, "Trailside Cafe")
+
+      html = view |> element("#place-results") |> render()
+
+      assert position(html, "Mesa Trailhead") < position(html, "Trailside Cafe")
     end
 
     test "creates a place from an OpenStreetMap result", %{conn: conn, trace: trace, stop: stop} do

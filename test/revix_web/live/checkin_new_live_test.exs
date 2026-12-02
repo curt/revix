@@ -1090,7 +1090,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
       assert assigns.selected_place == nil
     end
 
-    test "DB selection is preserved when OSM results push it past the result limit", %{
+    test "DB selection stays first when a full page of closer OSM results arrives", %{
       conn: conn
     } do
       limit = Application.get_env(:revix, :places)[:nearby_result_limit] || 20
@@ -1139,13 +1139,15 @@ defmodule RevixWeb.CheckinNewLiveTest do
       assert_receive {^blocker, osm_pid}, 5000
       render_click(view, "select_place", %{"index" => "0"})
 
-      # Release the OSM stub to return `limit` closer results, pushing DB place off the list
+      # Release the OSM stub to return `limit` closer results; DB places come first,
+      # so the DB place stays in the list ahead of them
       send(osm_pid, {:proceed, blocker})
       _html = wait_for_place_search(view)
 
       assigns = :sys.get_state(view.pid).socket.assigns
       assert assigns.place_mode == :selected
       assert assigns.selected_place.id == place.id
+      assert hd(assigns.place_results).id == place.id
     end
   end
 
