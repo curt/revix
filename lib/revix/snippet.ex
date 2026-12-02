@@ -1,7 +1,9 @@
 defmodule Revix.Snippet do
   @moduledoc false
 
-  @tags ~w(p em strong ol ul li)
+  # Paragraph and list text plus inline markup inside it. Block tags outside
+  # this list (headings, code blocks under `pre`, quotes) are dropped whole.
+  @tags ~w(p em strong ol ul li a code del)
 
   def snippify(markdown, max) when is_binary(markdown) and is_integer(max) and max > 0 do
     with {:ok, ast, _} <- Earmark.as_ast(preprocess(markdown)) do
@@ -91,8 +93,9 @@ defmodule Revix.Snippet do
   end
 
   defp reduce({tag, _attrs, inner, _}, acc) when tag in @tags do
-    # Maintainer note: we intentionally drop text from non-content tags
-    # (e.g. code blocks, links, headings) to keep short snippets clean.
+    # Maintainer note: we intentionally drop text from block tags (e.g. code
+    # blocks, headings, quotes) to keep short snippets clean; inline tags keep
+    # their text so sentences stay whole.
     reduce(inner, acc)
   end
 

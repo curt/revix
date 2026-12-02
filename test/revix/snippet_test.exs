@@ -55,16 +55,30 @@ defmodule Revix.SnippetTest do
                "Paragraph with emphasis and strong. item one item two"
     end
 
-    test "drops text from non-allowed tags like headings and links" do
+    test "drops text from block tags like headings, code blocks, and quotes" do
       markdown = """
       # Hidden heading
 
-      [Hidden link text](https://example.com)
+      ```
+      hidden code block
+      ```
+
+      > Hidden quote
 
       Visible paragraph
       """
 
       assert Snippet.snippify(markdown, 300) == "Visible paragraph"
+    end
+
+    test "keeps the text of inline links, code, and strikethrough" do
+      markdown = "Lunch with [Ana](https://example.com), ran `mix test`, ~~old~~ new."
+
+      assert Snippet.snippify(markdown, 300) == "Lunch with Ana, ran mix test, old new."
+    end
+
+    test "keeps a link that stands alone in its paragraph" do
+      assert Snippet.snippify("[Link text](https://example.com)", 300) == "Link text"
     end
 
     test "normalizes excessive whitespace in output" do
