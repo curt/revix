@@ -627,6 +627,14 @@ defmodule Revix.PeopleTest do
       refute updated.summary_html =~ "<script>"
     end
 
+    test "keeps summary and summary_html when attrs omit summary", %{person: person} do
+      {:ok, updated} = People.update_person_summary(person, %{summary: "Coffee first."})
+      assert {:ok, kept} = People.update_person_summary(updated, %{})
+      assert kept.summary == "Coffee first."
+      assert kept.summary_html == updated.summary_html
+      assert Repo.get!(Person, person.id).summary_html == updated.summary_html
+    end
+
     test "clears summary and summary_html with an empty string", %{person: person} do
       {:ok, updated} = People.update_person_summary(person, %{summary: "Coffee first."})
       assert {:ok, cleared} = People.update_person_summary(updated, %{summary: ""})

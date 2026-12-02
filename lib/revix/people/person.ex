@@ -221,18 +221,14 @@ defmodule Revix.People.Person do
     |> convert_summary_to_html()
   end
 
-  defp convert_summary_to_html(changeset) do
-    case fetch_change(changeset, :summary) do
-      :error ->
-        changeset
+  defp convert_summary_to_html(changeset),
+    do: put_summary_from(changeset, fetch_change(changeset, :summary))
 
-      {:ok, nil} ->
-        put_change(changeset, :summary_html, nil)
+  defp put_summary_from(changeset, :error), do: changeset
+  defp put_summary_from(changeset, {:ok, nil}), do: put_change(changeset, :summary_html, nil)
 
-      {:ok, summary} ->
-        put_summary_html(changeset, Revix.Markdown.to_safe_html(summary))
-    end
-  end
+  defp put_summary_from(changeset, {:ok, summary}),
+    do: put_summary_html(changeset, Revix.Markdown.to_safe_html(summary))
 
   defp put_summary_html(changeset, {:ok, html}), do: put_change(changeset, :summary_html, html)
 
