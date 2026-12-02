@@ -661,6 +661,26 @@ defmodule Revix.PeopleTest do
       )
     end
 
+    test "does not enqueue a delivery when the tagline is saved unchanged", %{person: person} do
+      {:ok, person} = People.update_person_summary(person, %{summary: "Coffee first."})
+      assert {:ok, _} = People.update_person_summary(person, %{summary: "Coffee first."})
+
+      assert [_only_the_first] = all_enqueued(worker: Revix.Workers.DeliverUpdateActorWorker)
+    end
+
+    test "does not enqueue a delivery when attrs omit summary", %{person: person} do
+      assert {:ok, _} = People.update_person_summary(person, %{})
+
+      refute_enqueued(worker: Revix.Workers.DeliverUpdateActorWorker)
+    end
+
+    test "enqueues a delivery when the tagline is cleared", %{person: person} do
+      {:ok, person} = People.update_person_summary(person, %{summary: "Coffee first."})
+      assert {:ok, _} = People.update_person_summary(person, %{summary: ""})
+
+      assert [_set, _cleared] = all_enqueued(worker: Revix.Workers.DeliverUpdateActorWorker)
+    end
+
     test "does not enqueue a delivery when the changeset is invalid", %{person: person} do
       max = Application.get_env(:revix, :person)[:summary_max_length]
 
