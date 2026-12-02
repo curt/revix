@@ -61,7 +61,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
     %{
       "type" => "Update",
-      "id" => entry.uri <> "#update-" <> DateTime.to_iso8601(modified_at),
+      "id" => Revix.ActivityPub.update_activity_id(entry.uri),
       "actor" => entry.author_uri,
       "published" => format_datetime(modified_at),
       "object" => build_object(entry),

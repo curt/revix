@@ -25,7 +25,7 @@ defmodule Revix.Workers.DeliverUpdateActorWorker do
 
     %{
       "type" => "Update",
-      "id" => actor.uri <> "#update-" <> DateTime.to_iso8601(now),
+      "id" => Revix.ActivityPub.update_activity_id(actor.uri),
       "actor" => actor.uri,
       "published" => DateTime.to_iso8601(now),
       "object" => Revix.ActivityPub.to_person_activity(actor),
