@@ -172,16 +172,24 @@ defmodule Revix.Places do
 
   @doc """
   Form params updated from an OpenStreetMap element (see
-  `Revix.Overpass.fetch_element/2`) or search result: its name and coordinates replace the
-  form's, each address field it has replaces the form's, and its country,
-  city, and secondary fill only the ones left blank, so a hand-picked URL
-  part is kept.
+  `Revix.Overpass.fetch_element/2`) or search result: its name and
+  coordinates replace the form's; its address, when it has one, replaces the
+  form's whole address, so no part of an earlier one is left behind; and its
+  country, city, and secondary fill only the ones left blank, so a
+  hand-picked URL part is kept.
   """
   def merge_osm_sync(params, osm) do
     params
     |> Map.merge(%{"name" => osm.name, "latitude" => osm.lat, "longitude" => osm.lon})
-    |> Map.merge(string_keys(Map.get(osm, :address, %{})))
+    |> merge_address(Map.get(osm, :address, %{}))
     |> Map.merge(string_keys(Map.get(osm, :situation, %{})), &keep_present/3)
+  end
+
+  defp merge_address(params, address) when map_size(address) == 0, do: params
+
+  defp merge_address(params, address) do
+    blank = Map.new(Place.address_fields(), &{to_string(&1), ""})
+    Map.merge(params, Map.merge(blank, string_keys(address)))
   end
 
   defp string_keys(map), do: Map.new(map, fn {key, value} -> {to_string(key), value} end)

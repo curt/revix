@@ -467,12 +467,29 @@ defmodule Revix.PlacesTest do
                %{"name" => "New", "latitude" => 40.0, "longitude" => -105.0}
     end
 
-    test "overwrites only the address fields OSM returned" do
+    test "replaces the whole address when OSM has one, blanking what it lacks" do
       osm = %{name: "N", lat: 0.0, lon: 0.0, address: %{street_address: "1 Pearl St"}}
       merged = Places.merge_osm_sync(@form, osm)
 
-      assert merged["street_address"] == "1 Pearl St"
-      assert merged["locality"] == "Kept"
+      assert Map.take(merged, Enum.map(Place.address_fields(), &to_string/1)) == %{
+               "street_address" => "1 Pearl St",
+               "locality" => "",
+               "region" => "",
+               "postal_code" => "",
+               "country_name" => ""
+             }
+    end
+
+    test "keeps the form's address when OSM has none" do
+      for osm <- [
+            %{name: "N", lat: 0.0, lon: 0.0, address: %{}},
+            %{name: "N", lat: 0.0, lon: 0.0}
+          ] do
+        merged = Places.merge_osm_sync(@form, osm)
+
+        assert {merged["street_address"], merged["locality"]} == {"Hand-entered", "Kept"}
+        refute Map.has_key?(merged, "region")
+      end
     end
 
     test "fills blank situation fields and keeps ones already set" do

@@ -580,7 +580,7 @@ defmodule RevixWeb.PlaceEditLiveTest do
 
       assert has_element?(view, ~s|input[name="place[street_address]"][value="1 Pearl St"]|)
       assert has_element?(view, ~s|input[name="place[region]"][value="CO"]|)
-      assert has_element?(view, ~s|input[name="place[postal_code]"][value="80301"]|)
+      refute has_element?(view, ~s|input[name="place[postal_code]"][value="80301"]|)
       assert has_element?(view, ~s|input[name="place[city]"][value="gunbarrel"]|)
       assert has_element?(view, ~s|input[name="place[secondary]"][value="co"]|)
     end
