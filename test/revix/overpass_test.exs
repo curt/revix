@@ -757,6 +757,30 @@ defmodule Revix.OverpassFetchTest do
                Overpass.fetch_element(:node, 1)
     end
 
+    test "gives the boundary lookup a 5 second timeout" do
+      stub_fetch_with_boundaries(
+        %{"type" => "node", "id" => 1, "lat" => 52.5, "lon" => 13.4, "tags" => %{"name" => "Cafe"}},
+        {:ok, []}
+      )
+
+      Overpass.fetch_element(:node, 1)
+
+      assert_received {:boundary_query, query}
+      assert String.starts_with?(query, "[out:json][timeout:5][maxsize:67108864];")
+    end
+
+    test "does not retry a failed boundary lookup" do
+      calls = :counters.new(1, [])
+
+      Req.Test.stub(:overpass, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        count_boundary_lookup(conn, URI.decode_query(raw)["data"], calls)
+      end)
+
+      assert {:ok, %{name: "Cafe", situation: %{}}} = Overpass.fetch_element(:node, 1)
+      assert :counters.get(calls, 1) == 1
+    end
+
     test "skips the boundary lookup when the element is not found" do
       stub_fetch_with_boundaries(nil, {:ok, []})
 
@@ -1264,6 +1288,19 @@ defmodule Revix.OverpassFetchTest do
   defp respond_with_boundaries(conn, {:ok, tags_list}) do
     elements = Enum.map(tags_list, &%{"type" => "relation", "id" => 1, "tags" => &1})
     Req.Test.json(conn, %{"elements" => elements})
+  end
+
+  defp count_boundary_lookup(conn, query, calls) do
+    if query =~ "is_in(" do
+      :counters.add(calls, 1, 1)
+      Plug.Conn.send_resp(conn, 504, "Gateway Timeout")
+    else
+      Req.Test.json(conn, %{
+        "elements" => [
+          %{"type" => "node", "id" => 1, "lat" => 52.5, "lon" => 13.4, "tags" => %{"name" => "Cafe"}}
+        ]
+      })
+    end
   end
 
   # The boundary lookup that follows a found element is not a fetch attempt.

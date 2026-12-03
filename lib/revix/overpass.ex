@@ -7,6 +7,9 @@ defmodule Revix.Overpass do
   # The nearby search is interactive, so it gives up sooner than a sync.
   @search_limits [query_timeout: 10, receive_timeout: 13_000, max_retries: 1]
   @fetch_limits [query_timeout: 15, receive_timeout: 20_000, max_retries: 2]
+  # A sync falls back to the element's addr tags when the boundary lookup
+  # fails, so it is not worth waiting long or retrying.
+  @boundary_limits [query_timeout: 5, receive_timeout: 8_000, max_retries: 0]
   @log_excerpt_length 500
 
   def search_nearby(lat, lon, radius)
@@ -81,7 +84,7 @@ defmodule Revix.Overpass do
 
   defp limits(:search_nearby), do: @search_limits
   defp limits({:fetch, _osm_type, _osm_id}), do: @fetch_limits
-  defp limits({:boundaries, _lat, _lon}), do: @fetch_limits
+  defp limits({:boundaries, _lat, _lon}), do: @boundary_limits
 
   defp query_settings(kind) do
     "[out:json][timeout:#{limits(kind)[:query_timeout]}][maxsize:#{@max_size}];"
