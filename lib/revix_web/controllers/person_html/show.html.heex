@@ -1,7 +1,13 @@
 <Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
-  <div class="mx-auto max-w-7xl">
-    <h1 class="my-4 leading-10">{@person.display_name || "Someone"}</h1>
-    <div :if={@person.summary_html} class="my-4 text-lg text-base-content/70 line-clamp-3">
+  <div class="mx-auto max-w-7xl h-card">
+    <h1 class="my-4 leading-10 p-name">
+      {@person.display_name || @person.username || "Someone"}
+    </h1>
+    <data :if={@person.username} class="p-nickname" value={@person.username}></data>
+    <data class="u-url" value={@person.url}></data>
+    <data class="u-uid" value={@person.uri}></data>
+    <data class="u-photo" value={RevixWeb.CanonicalRoutes.avatar_url(@person)}></data>
+    <div :if={@person.summary_html} class="my-4 text-lg text-base-content/70 line-clamp-3 p-note">
       {raw(@person.summary_html)}
     </div>
     <div class="my-4 flex flex-wrap gap-2">
@@ -10,6 +16,9 @@
       </.icon_link>
     </div>
     <.map />
-    <.activity_feed activities={@activities} />
+    <.activity_feed
+      activities={@activities}
+      name={@person.display_name || @person.username}
+    />
   </div>
 </Layouts.app>

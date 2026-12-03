@@ -629,13 +629,15 @@ defmodule RevixWeb.CoreComponents do
   slot :inner_block, required: true
   attr :title, :string, default: nil
   attr :entries, :list, default: []
+  attr :class, :string, default: nil, doc: ~s(extra classes, e.g. "h-feed")
+  attr :item_class, :string, default: nil, doc: ~s(extra classes for each entry, e.g. "h-entry")
 
   def inline_list(assigns) do
     ~H"""
-    <div :if={@entries != []} class="my-4 text-sm">
+    <div :if={@entries != []} class={["my-4 text-sm", @class]}>
       <h2 :if={@title} class="mt-0 mb-1 text-sm font-semibold text-base-content">{@title}</h2>
       <p class="leading-8">
-        <span :for={entry <- @entries} class="inline-block mr-4">
+        <span :for={entry <- @entries} class={["inline-block mr-4", @item_class]}>
           {render_slot(@inner_block, entry)}
         </span>
       </p>

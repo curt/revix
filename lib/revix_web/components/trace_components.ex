@@ -56,6 +56,8 @@ defmodule RevixWeb.TraceComponents do
 
   attr :traces, :list, required: true
   attr :title, :string, default: nil
+  attr :class, :string, default: nil, doc: ~s(extra classes, e.g. "h-feed")
+  attr :item_class, :string, default: nil, doc: ~s(extra classes for each trace, e.g. "h-entry")
 
   @doc """
   An inline list of traces: author avatar, name, start date, and distance,
@@ -63,16 +65,16 @@ defmodule RevixWeb.TraceComponents do
   """
   def trace_list(assigns) do
     ~H"""
-    <div :if={@traces != []} class="my-4 text-sm">
+    <div :if={@traces != []} class={["my-4 text-sm", @class]}>
       <h2 :if={@title} class="mt-0 mb-1 text-sm font-semibold text-base-content">{@title}</h2>
       <p class="leading-8">
-        <span :for={trace <- @traces} class="inline-block mr-4">
-          <a href={~p"/traces/#{trace.id}"} class="inline-block py-1 -my-1">
+        <span :for={trace <- @traces} class={["inline-block mr-4", @item_class]}>
+          <a href={~p"/traces/#{trace.id}"} class="inline-block py-1 -my-1 u-url">
             <.avatar_image
               :if={trace.author}
               person={trace.author}
               class="inline-block w-5 h-5 rounded-full align-middle mr-1"
-            />{trace.name}
+            /><span class="p-name">{trace.name}</span>
             <span class="text-base-content/60">
               {Calendar.strftime(trace.starts_at_local, "%Y-%m-%d")} · {format_distance(
                 trace.distance_meters

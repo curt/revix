@@ -1088,7 +1088,7 @@ defmodule RevixWeb.PostControllerTest do
       Revix.EntryPlaces.add_place(post.uri, place.uri)
 
       conn = get(conn, "/posts/#{post.id}/2026/05/10/my-post")
-      assert html_response(conn, 200) =~ ~s(class="p-location")
+      assert html_response(conn, 200) =~ ~s(class="p-location h-card")
     end
   end
 

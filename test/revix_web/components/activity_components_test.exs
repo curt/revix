@@ -372,6 +372,8 @@ defmodule RevixWeb.ActivityComponentsTest do
 
       assert html =~ "Draft"
       assert html =~ "Updated 2026-05-26"
+      refute html =~ "h-entry"
+      refute html =~ "p-author"
     end
   end
 
