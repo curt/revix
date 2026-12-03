@@ -251,6 +251,24 @@ defmodule Revix.Overpass do
 
   def parse_elements(_, _, _), do: []
 
+  # The search's boundaries enclose the search point, not each result, so a
+  # result gets them only when its addr:city names the search point's city.
+  defp boundaries_shared(tags, boundaries) do
+    shared_city?(city_key(first_tag(tags, ~w(addr:city))), boundaries)
+    |> shared_boundaries(boundaries)
+  end
+
+  defp shared_city?(nil, _boundaries), do: false
+
+  defp shared_city?(city, boundaries),
+    do: city == city_key(boundary_tag(boundaries, "8", "name"))
+
+  defp shared_boundaries(true, boundaries), do: boundaries
+  defp shared_boundaries(false, _boundaries), do: []
+
+  defp city_key(nil), do: nil
+  defp city_key(name), do: String.downcase(name)
+
   defp parse_element(el, origin_lat, origin_lon, boundaries) do
     name = get_in(el, ["tags", "name"])
     type = el["type"]
@@ -268,7 +286,7 @@ defmodule Revix.Overpass do
         osm_type: String.to_existing_atom(type),
         osm_id: el["id"],
         address: parse_address(el["tags"]),
-        situation: parse_situation(el["tags"], boundaries)
+        situation: parse_situation(el["tags"], boundaries_shared(el["tags"], boundaries))
       }
     end
   end

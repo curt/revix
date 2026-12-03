@@ -201,13 +201,38 @@ defmodule Revix.OverpassTest do
       assert Enum.map(results, & &1.name) == ["Cafe", "Boulder"]
     end
 
-    test "gives every result the situation of the enclosing boundaries" do
+    test "gives a result in the search point's city the situation of its boundaries" do
+      cafe = put_in(@cafe, ["tags", "addr:city"], " boulder ")
+
+      assert %{situation: situation} =
+               %{"elements" => [@country, @state, @city, cafe]}
+               |> Overpass.parse_elements(40.0, -105.0)
+               |> Enum.find(&(&1.name == "Cafe"))
+
+      assert situation == %{country: "us", city: "boulder", secondary: "co"}
+    end
+
+    test "does not give a result without addr:city the search point's situation" do
       results =
         Overpass.parse_elements(%{"elements" => [@country, @state, @city, @cafe]}, 40.0, -105.0)
 
       for result <- results do
-        assert result.situation == %{country: "us", city: "Boulder", secondary: "co"}
+        assert result.situation == %{}
       end
+    end
+
+    test "gives a result in another city only its own addr tags" do
+      cafe =
+        @cafe
+        |> put_in(["tags", "addr:city"], "Louisville")
+        |> put_in(["tags", "addr:country"], "US")
+
+      assert %{situation: situation} =
+               %{"elements" => [@country, @state, @city, cafe]}
+               |> Overpass.parse_elements(40.0, -105.0)
+               |> Enum.find(&(&1.name == "Cafe"))
+
+      assert situation == %{country: "us", city: "Louisville"}
     end
 
     test "ignores relations that are not administrative boundaries" do
@@ -217,14 +242,16 @@ defmodule Revix.OverpassTest do
         "tags" => %{"name" => "Ward 3", "boundary" => "political", "admin_level" => "8"}
       }
 
+      cafe = put_in(@cafe, ["tags", "addr:city"], "Ward 3")
+
       assert [%{situation: situation}] =
                Overpass.parse_elements(
-                 %{"elements" => [@country, political, @cafe]},
+                 %{"elements" => [@country, political, cafe]},
                  40.0,
                  -105.0
                )
 
-      assert situation == %{country: "us"}
+      assert situation == %{}
     end
 
     test "has an empty situation and address without boundaries or addr tags" do
