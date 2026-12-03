@@ -6,15 +6,19 @@ defmodule Revix.Snippet do
   @tags ~w(p em strong ol ul li a code del)
 
   def snippify(markdown, max) when is_binary(markdown) and is_integer(max) and max > 0 do
-    with {:ok, ast, _} <- Earmark.as_ast(preprocess(markdown)) do
-      ast |> reduce() |> Enum.reverse() |> take(max) |> postprocess()
-    end
+    markdown |> preprocess() |> Earmark.as_ast() |> ast_snippet(max)
   end
 
   def snippify(markdown, _max) when is_binary(markdown), do: ""
 
   def snippify(markdown, max) do
     snippify(to_string(markdown), max)
+  end
+
+  # Earmark returns :error alongside a usable AST when it only warns, as for
+  # an unclosed backquote, so the status is ignored.
+  defp ast_snippet({_status, ast, _messages}, max) do
+    ast |> reduce() |> Enum.reverse() |> take(max) |> postprocess()
   end
 
   # Plain-text equivalent of Earmark's smartypants, which only runs in its HTML

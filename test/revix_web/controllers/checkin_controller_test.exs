@@ -579,6 +579,15 @@ defmodule RevixWeb.CheckinControllerTest do
       assert response =~ "2026-02-14"
     end
 
+    test "renders content with an unclosed backquote", %{conn: conn} do
+      place = place_fixture(%{name: "Test Cafe", slug: "test-cafe"})
+      checkin = checkin_fixture(%{place_uri: place.uri, content: "I love `code"})
+
+      response = conn |> get(~p"/checkins/#{checkin.id}/test-cafe") |> html_response(200)
+
+      assert response =~ ~s("text":"I love `code")
+    end
+
     test "JSON-LD cannot close its script tag", %{conn: conn} do
       place = place_fixture(%{slug: "test-cafe", name: "</script><script>alert(1)</script>"})
       checkin = checkin_fixture(%{place_uri: place.uri})
