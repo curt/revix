@@ -759,7 +759,13 @@ defmodule Revix.OverpassFetchTest do
 
     test "gives the boundary lookup a 5 second timeout" do
       stub_fetch_with_boundaries(
-        %{"type" => "node", "id" => 1, "lat" => 52.5, "lon" => 13.4, "tags" => %{"name" => "Cafe"}},
+        %{
+          "type" => "node",
+          "id" => 1,
+          "lat" => 52.5,
+          "lon" => 13.4,
+          "tags" => %{"name" => "Cafe"}
+        },
         {:ok, []}
       )
 
@@ -1297,7 +1303,13 @@ defmodule Revix.OverpassFetchTest do
     else
       Req.Test.json(conn, %{
         "elements" => [
-          %{"type" => "node", "id" => 1, "lat" => 52.5, "lon" => 13.4, "tags" => %{"name" => "Cafe"}}
+          %{
+            "type" => "node",
+            "id" => 1,
+            "lat" => 52.5,
+            "lon" => 13.4,
+            "tags" => %{"name" => "Cafe"}
+          }
         ]
       })
     end

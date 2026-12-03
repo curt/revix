@@ -172,7 +172,7 @@ defmodule Revix.Places do
 
   @doc """
   Form params updated from an OpenStreetMap element (see
-  `Revix.Overpass.fetch_element/2`): its name and coordinates replace the
+  `Revix.Overpass.fetch_element/2`) or search result: its name and coordinates replace the
   form's, each address field it has replaces the form's, and its country,
   city, and secondary fill only the ones left blank, so a hand-picked URL
   part is kept.

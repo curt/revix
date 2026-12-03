@@ -7,6 +7,7 @@ defmodule RevixWeb.PlaceNewLive do
   alias Revix.Places
   alias Revix.Places.Place
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.PlaceForm
 
   @search_radius 500
 
@@ -253,23 +254,5 @@ defmodule RevixWeb.PlaceNewLive do
   defp parse_osm_type("relation"), do: {:ok, :relation}
   defp parse_osm_type(_), do: :error
 
-  defp form_params(form) do
-    %{
-      "name" => Phoenix.HTML.Form.input_value(form, :name) |> to_string(),
-      "latitude" => Phoenix.HTML.Form.input_value(form, :latitude) |> to_string(),
-      "longitude" => Phoenix.HTML.Form.input_value(form, :longitude) |> to_string(),
-      "osm_type" => Phoenix.HTML.Form.input_value(form, :osm_type) |> to_string(),
-      "osm_id" => Phoenix.HTML.Form.input_value(form, :osm_id) |> to_string(),
-      "country" => Phoenix.HTML.Form.input_value(form, :country) |> to_string(),
-      "city" => Phoenix.HTML.Form.input_value(form, :city) |> to_string(),
-      "secondary" => Phoenix.HTML.Form.input_value(form, :secondary) |> to_string()
-    }
-    |> Map.merge(address_params(form))
-  end
-
-  defp address_params(form) do
-    Map.new(Place.address_fields(), fn field ->
-      {to_string(field), Phoenix.HTML.Form.input_value(form, field) |> to_string()}
-    end)
-  end
+  defp form_params(form), do: PlaceForm.params(form)
 end

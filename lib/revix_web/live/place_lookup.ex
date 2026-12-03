@@ -22,19 +22,12 @@ defmodule RevixWeb.Live.PlaceLookup do
 
   defp existing_or_create(nil, result) do
     Places.create_local_place(
-      %{
-        "name" => result.name,
-        "latitude" => result.lat,
-        "longitude" => result.lon,
-        "osm_type" => to_string(result.osm_type),
-        "osm_id" => to_string(result.osm_id)
-      }
-      |> Map.merge(string_keys(Map.get(result, :address, %{})))
-      |> Map.merge(string_keys(Map.get(result, :situation, %{}))),
+      Places.merge_osm_sync(
+        %{"osm_type" => to_string(result.osm_type), "osm_id" => to_string(result.osm_id)},
+        result
+      ),
       &CanonicalRoutes.place_uri/1,
       &CanonicalRoutes.place_url/1
     )
   end
-
-  defp string_keys(map), do: Map.new(map, fn {key, value} -> {to_string(key), value} end)
 end
