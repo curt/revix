@@ -16,6 +16,9 @@ defmodule Revix.Entries.Events do
   # here exactly once (LiveView flows call it after their transaction commits via
   # `enqueue_delivery/2`; simpler flows via `maybe_enqueue_create/3`), so the
   # subscriber-notification trigger lives here too.
+  # Private entries are never federated nor announced to subscribers.
+  def enqueue_deliver_entry(%Entry{visibility: :private}, _type), do: :ok
+
   def enqueue_deliver_entry(entry, type) do
     %{"entry_id" => entry.id, "activity_type" => type}
     |> Revix.Workers.DeliverEntryWorker.new()

@@ -45,6 +45,21 @@ defmodule RevixWeb.CheckinNewLiveTest do
       assert html =~ "Europe/London"
     end
 
+    test "includes visibility toggle with all four options", %{conn: conn} do
+      {:ok, _view, html} = live(conn, ~p"/checkins/new")
+      assert html =~ ~s(name="checkin[visibility]")
+      assert html =~ ~s(data-visibility="public")
+      assert html =~ ~s(data-visibility-option="public")
+      assert html =~ ~s(data-visibility-option="instance")
+      assert html =~ ~s(data-visibility-option="followers")
+      assert html =~ ~s(data-visibility-option="private")
+
+      # The hidden input must live inside the phx-hook element, otherwise the
+      # hook cannot sync its value when an option is clicked.
+      assert html =~
+               ~r/<div[^>]*phx-hook="VisibilityToggle".*?<input type="hidden"[^>]*name="checkin\[visibility\]"[^>]*\/>/s
+    end
+
     test "does not show manual place entry for non-owner", %{conn: conn} do
       {:ok, _view, html} = live(conn, ~p"/checkins/new")
       # Owner-only manual place entry should not appear before geolocation runs
@@ -489,6 +504,34 @@ defmodule RevixWeb.CheckinNewLiveTest do
       checkins = Revix.Entries.get_local_checkins_for_place(place)
       assert length(checkins) == 1
       assert hd(checkins).place_uri == place.uri
+    end
+
+    test "creates checkin with the chosen visibility", %{conn: conn, person: person} do
+      People.set_person_role(person, :owner)
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+      render_click(view, "select_manual", %{})
+
+      render_submit(view, "submit", %{
+        "checkin" => %{
+          "starts_at_local" => "2026-02-26T10:00",
+          "starts_tz" => "America/New_York",
+          "content" => "Hidden gem",
+          "visibility" => "private"
+        },
+        "place_manual" => %{
+          "name" => "Secret Cafe",
+          "latitude" => "40.0",
+          "longitude" => "-105.0"
+        },
+        "action" => "publish"
+      })
+
+      {:error, {:redirect, %{to: _path}}} = render_click(view, "confirm_publish", %{})
+
+      [checkin] = Revix.Repo.all(Revix.Entries.Entry)
+      assert checkin.visibility == :private
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
     end
 
     test "creates checkin with new manual place for owner", %{conn: conn, person: person} do
