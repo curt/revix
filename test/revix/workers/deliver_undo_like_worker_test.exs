@@ -2,6 +2,7 @@ defmodule Revix.Workers.DeliverUndoLikeWorkerTest do
   use Revix.DataCase, async: false
 
   alias Revix.Workers.DeliverUndoLikeWorker
+  alias Revix.Follows.Follow
   alias Revix.Likes.Like
   alias Revix.People.Person
 
@@ -10,6 +11,49 @@ defmodule Revix.Workers.DeliverUndoLikeWorkerTest do
   import Revix.FederationFixtures
 
   @remote_object_uri "https://remote.example.com/entries/abc"
+  @bob_uri "https://remote.example.com/users/bob"
+  @carol_uri "https://remote.example.com/users/carol"
+  @missing_uri "https://remote.example.com/users/missing"
+
+  defp insert_accepted_follow(follower_uri, following_uri) do
+    id = Revix.Ecto.Base58Id.autogenerate()
+
+    %Follow{id: id}
+    |> Follow.create_changeset(%{
+      uri: "tag:revix,2026-12-03:follow:#{id}",
+      follower_uri: follower_uri,
+      following_uri: following_uri,
+      origin: :remote,
+      accepted_at: DateTime.utc_now(:second)
+    })
+    |> Repo.insert!()
+  end
+
+  # Serves actors for alice, bob and carol (404 for anything else) and records
+  # each inbox POST as %{path => decoded_activity}.
+  defp capture_inbox_posts do
+    {:ok, agent} = Agent.start_link(fn -> %{} end)
+
+    Req.Test.stub(:federation, fn conn ->
+      case {conn.method, conn.request_path} do
+        {"GET", "/users/" <> name} when name in ["alice", "bob", "carol"] ->
+          Req.Test.json(conn, remote_actor_map("https://remote.example.com/users/#{name}"))
+
+        {"POST", path} ->
+          {:ok, body, conn} = Plug.Conn.read_body(conn)
+          Agent.update(agent, &Map.put(&1, path, Jason.decode!(body)))
+
+          conn
+          |> Plug.Conn.put_resp_header("content-type", "text/plain")
+          |> Plug.Conn.send_resp(202, "")
+
+        _ ->
+          Plug.Conn.send_resp(conn, 404, "not found")
+      end
+    end)
+
+    agent
+  end
 
   defp insert_unliked(author_uri, object_uri) do
     id = Revix.Ecto.Base58Id.autogenerate()
@@ -106,7 +150,33 @@ defmodule Revix.Workers.DeliverUndoLikeWorkerTest do
   end
 
   describe "perform/1 with local object" do
-    test "returns :ok without making any HTTP requests" do
+    test "delivers the Undo{Like} to each follower of the entry's author" do
+      inboxes = capture_inbox_posts()
+
+      author = person_fixture()
+      liker = person_fixture()
+      set_private_key(liker)
+      checkin = checkin_fixture(%{author_uri: author.uri})
+      insert_accepted_follow(remote_actor_uri(), author.uri)
+      insert_accepted_follow(@bob_uri, author.uri)
+      insert_accepted_follow(@carol_uri, liker.uri)
+      like = insert_unliked(liker.uri, checkin.uri)
+
+      assert :ok = perform_job(DeliverUndoLikeWorker, %{"like_id" => like.id})
+
+      posts = Agent.get(inboxes, & &1)
+      assert posts |> Map.keys() |> Enum.sort() == ["/users/alice/inbox", "/users/bob/inbox"]
+
+      for {_path, activity} <- posts do
+        assert activity["type"] == "Undo"
+        assert activity["actor"] == liker.uri
+        assert activity["object"]["type"] == "Like"
+        assert activity["object"]["id"] == like.like_uri
+        assert activity["object"]["object"] == checkin.uri
+      end
+    end
+
+    test "returns :ok without HTTP requests when the author has no followers" do
       Req.Test.stub(:federation, fn conn ->
         flunk("Unexpected HTTP call: #{conn.method} #{conn.request_path}")
       end)
@@ -117,6 +187,58 @@ defmodule Revix.Workers.DeliverUndoLikeWorkerTest do
       like = insert_unliked(liker.uri, checkin.uri)
 
       assert :ok = perform_job(DeliverUndoLikeWorker, %{"like_id" => like.id})
+    end
+
+    test "returns :ok when delivery to a follower fails" do
+      Req.Test.stub(:federation, fn conn ->
+        case conn.method do
+          "GET" -> Req.Test.json(conn, remote_actor_map())
+          "POST" -> Req.Test.transport_error(conn, :timeout)
+        end
+      end)
+
+      author = person_fixture()
+      liker = person_fixture()
+      set_private_key(liker)
+      checkin = checkin_fixture(%{author_uri: author.uri})
+      insert_accepted_follow(remote_actor_uri(), author.uri)
+      like = insert_unliked(liker.uri, checkin.uri)
+
+      assert :ok = perform_job(DeliverUndoLikeWorker, %{"like_id" => like.id})
+    end
+
+    test "skips followers whose inbox cannot be resolved" do
+      inboxes = capture_inbox_posts()
+
+      author = person_fixture()
+      liker = person_fixture()
+      set_private_key(liker)
+      checkin = checkin_fixture(%{author_uri: author.uri})
+      insert_accepted_follow(@missing_uri, author.uri)
+      insert_accepted_follow(remote_actor_uri(), author.uri)
+      like = insert_unliked(liker.uri, checkin.uri)
+
+      assert :ok = perform_job(DeliverUndoLikeWorker, %{"like_id" => like.id})
+      assert Agent.get(inboxes, &Map.keys/1) == ["/users/alice/inbox"]
+    end
+
+    test "does not deliver when the liker is not a local person" do
+      Req.Test.stub(:federation, fn conn ->
+        flunk("Unexpected HTTP call: #{conn.method} #{conn.request_path}")
+      end)
+
+      author = person_fixture()
+      checkin = checkin_fixture(%{author_uri: author.uri})
+      insert_accepted_follow(remote_actor_uri(), author.uri)
+
+      %Person{}
+      |> Person.remote_changeset(%{id: Revix.Ecto.Base58Id.autogenerate(), uri: @bob_uri})
+      |> Repo.insert!()
+      |> set_private_key()
+
+      like = insert_unliked(@bob_uri, checkin.uri)
+
+      assert {:error, :not_found} = perform_job(DeliverUndoLikeWorker, %{"like_id" => like.id})
     end
   end
 end
