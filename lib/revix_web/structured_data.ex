@@ -73,10 +73,13 @@ defmodule RevixWeb.StructuredData do
   end
 
   def trace_description(%Revix.Traces.Trace{} = trace) do
-    distance = TraceComponents.format_distance(trace.distance_meters)
-    day = Calendar.strftime(trace.ends_at_local, "%Y-%m-%d")
-    "A #{distance} trace recorded#{recorded_by(trace.author)} on #{day}."
+    day = Calendar.strftime(trace.starts_at_local, "%Y-%m-%d")
+
+    "A #{distance_phrase(trace.distance_meters)}trace recorded#{recorded_by(trace.author)} on #{day}."
   end
+
+  defp distance_phrase(meters) when meters == 0, do: ""
+  defp distance_phrase(meters), do: "#{TraceComponents.format_distance(meters)} "
 
   defp recorded_by(author), do: author |> author_name() |> by_name()
 

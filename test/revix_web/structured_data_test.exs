@@ -549,7 +549,7 @@ defmodule RevixWeb.StructuredDataTest do
     end
 
     test "describes the distance, author, and day recorded" do
-      trace = trace(%{distance_meters: 12_345.0, ends_at_local: ~N[2026-11-30 16:00:00]})
+      trace = trace(%{distance_meters: 12_345.0, starts_at_local: ~N[2026-11-30 16:00:00]})
 
       assert StructuredData.trace_description(trace) ==
                "A 12.3 km trace recorded by A Person on 2026-11-30."
@@ -572,9 +572,31 @@ defmodule RevixWeb.StructuredDataTest do
 
     test "leaves out the author when there is none" do
       trace =
-        trace(%{author: nil, distance_meters: 800.0, ends_at_local: ~N[2026-11-30 16:00:00]})
+        trace(%{author: nil, distance_meters: 800.0, starts_at_local: ~N[2026-11-30 16:00:00]})
 
       assert StructuredData.trace_description(trace) == "A 800 m trace recorded on 2026-11-30."
+    end
+
+    test "dates an overnight trace by the day it started" do
+      trace =
+        trace(%{
+          starts_at_local: ~N[2026-11-29 22:00:00],
+          ends_at_local: ~N[2026-11-30 02:00:00]
+        })
+
+      assert StructuredData.trace_description(trace) =~ "on 2026-11-29."
+    end
+
+    test "leaves out the distance of a trace with none" do
+      trace = trace(%{distance_meters: 0.0, starts_at_local: ~N[2026-11-30 16:00:00]})
+
+      assert StructuredData.trace_description(trace) ==
+               "A trace recorded by A Person on 2026-11-30."
+    end
+
+    test "keeps the distance of a trace under a meter" do
+      trace = trace(%{distance_meters: 0.4})
+      assert StructuredData.trace_description(trace) =~ ~r/^A 0 m trace/
     end
   end
 
@@ -618,6 +640,7 @@ defmodule RevixWeb.StructuredDataTest do
       name: "A Trace",
       author: person(%{}),
       distance_meters: 5000.0,
+      starts_at_local: ~N[2026-01-01 11:00:00],
       ends_at_local: ~N[2026-01-01 12:00:00]
     }
 
