@@ -59,6 +59,30 @@
           </div>
         </div>
 
+        <div id="place-address">
+          <h2 class="text-lg font-semibold mb-3">Address</h2>
+          <p class="text-sm text-base-content/60 mb-3">
+            Optional. Shown on the place page; syncing a linked OpenStreetMap element fills it in.
+          </p>
+          <.input field={@form[:street_address]} type="text" label="Street address" />
+          <div class="sm:flex sm:gap-4">
+            <div class="sm:w-1/2">
+              <.input field={@form[:locality]} type="text" label="City or town" />
+            </div>
+            <div class="sm:w-1/2">
+              <.input field={@form[:region]} type="text" label="State / Province" />
+            </div>
+          </div>
+          <div class="sm:flex sm:gap-4">
+            <div class="sm:w-1/2">
+              <.input field={@form[:postal_code]} type="text" label="Postal code" />
+            </div>
+            <div class="sm:w-1/2">
+              <.input field={@form[:country_name]} type="text" label="Country" />
+            </div>
+          </div>
+        </div>
+
         <div>
           <h2 class="text-lg font-semibold mb-3">OpenStreetMap</h2>
 

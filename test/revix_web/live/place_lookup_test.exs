@@ -48,4 +48,23 @@ defmodule RevixWeb.Live.PlaceLookupTest do
     assert place.coordinates.coordinates == {-105.001, 40.001}
     assert place.uri == RevixWeb.CanonicalRoutes.place_uri(place)
   end
+
+  test "a new place from an OSM result keeps its address and location" do
+    result =
+      osm_result(%{
+        address: %{street_address: "1 Pearl St", postal_code: "80302"},
+        situation: %{country: "us", city: "Boulder", secondary: "co"}
+      })
+
+    assert {:ok, place} = PlaceLookup.resolve(result)
+
+    assert {place.street_address, place.postal_code} == {"1 Pearl St", "80302"}
+    assert {place.country, place.city, place.secondary} == {"us", "boulder", "co"}
+    assert place.url == RevixWeb.CanonicalRoutes.place_url(place)
+    assert place.url =~ "/us/co/boulder/osm-cafe"
+  end
+
+  test "an OSM result without address or location still creates a place" do
+    assert {:ok, %Place{country: nil, street_address: nil}} = PlaceLookup.resolve(osm_result())
+  end
 end

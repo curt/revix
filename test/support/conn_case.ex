@@ -139,6 +139,34 @@ defmodule RevixWeb.ConnCase do
   end
 
   @doc """
+  Stubs Overpass so an element fetch returns `element` and the boundary
+  lookup that follows returns relations with the given `boundary_tags`.
+  """
+  def stub_overpass_element(element, boundary_tags \\ []) do
+    Req.Test.stub(:overpass, fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+      Req.Test.json(conn, %{"elements" => overpass_elements(raw, element, boundary_tags)})
+    end)
+  end
+
+  defp overpass_elements(raw, element, boundary_tags) do
+    if URI.decode_query(raw)["data"] =~ "is_in(" do
+      Enum.map(boundary_tags, &%{"type" => "relation", "id" => 1, "tags" => &1})
+    else
+      [element]
+    end
+  end
+
+  @us_boundaries [
+    %{"boundary" => "administrative", "admin_level" => "2", "ISO3166-1:alpha2" => "US"},
+    %{"boundary" => "administrative", "admin_level" => "4", "ISO3166-2" => "US-CO"},
+    %{"boundary" => "administrative", "admin_level" => "8", "name" => "Boulder"}
+  ]
+
+  @doc "Boundary tags for a point in Boulder, Colorado."
+  def us_boundaries, do: @us_boundaries
+
+  @doc """
   Polls a LiveView until `text` appears in rendered HTML.
   """
   def wait_for_text(view, text, attempts \\ 30) do

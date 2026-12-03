@@ -7,6 +7,7 @@ defmodule RevixWeb.PlaceNewLive do
   alias Revix.Places
   alias Revix.Places.Place
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.PlaceForm
 
   @search_radius 500
 
@@ -65,7 +66,7 @@ defmodule RevixWeb.PlaceNewLive do
     case Places.create_local_place(
            params,
            &CanonicalRoutes.place_uri/1,
-           &CanonicalRoutes.place_url/2
+           &CanonicalRoutes.place_url/1
          ) do
       {:ok, new_place} ->
         {:noreply,
@@ -170,17 +171,9 @@ defmodule RevixWeb.PlaceNewLive do
       Process.demonitor(ref, [:flush])
 
       case result do
-        {:ok, %{name: name, lat: lat, lon: lon}} ->
-          current_params = form_params(socket.assigns.form)
-
-          form =
-            Place.create_changeset(%Place{}, %{
-              current_params
-              | "name" => name,
-                "latitude" => lat,
-                "longitude" => lon
-            })
-            |> to_form(as: :place)
+        {:ok, osm} ->
+          params = socket.assigns.form |> form_params() |> Places.merge_osm_sync(osm)
+          form = Place.create_changeset(%Place{}, params) |> to_form(as: :place)
 
           {:noreply,
            socket
@@ -261,16 +254,5 @@ defmodule RevixWeb.PlaceNewLive do
   defp parse_osm_type("relation"), do: {:ok, :relation}
   defp parse_osm_type(_), do: :error
 
-  defp form_params(form) do
-    %{
-      "name" => Phoenix.HTML.Form.input_value(form, :name) |> to_string(),
-      "latitude" => Phoenix.HTML.Form.input_value(form, :latitude) |> to_string(),
-      "longitude" => Phoenix.HTML.Form.input_value(form, :longitude) |> to_string(),
-      "osm_type" => Phoenix.HTML.Form.input_value(form, :osm_type) |> to_string(),
-      "osm_id" => Phoenix.HTML.Form.input_value(form, :osm_id) |> to_string(),
-      "country" => Phoenix.HTML.Form.input_value(form, :country) |> to_string(),
-      "city" => Phoenix.HTML.Form.input_value(form, :city) |> to_string(),
-      "secondary" => Phoenix.HTML.Form.input_value(form, :secondary) |> to_string()
-    }
-  end
+  defp form_params(form), do: PlaceForm.params(form)
 end

@@ -148,13 +148,14 @@ defmodule Revix.Places do
   end
 
   @doc """
-  The changeset for a new local place: name, coordinates, OSM link, and its
-  country, city, and secondary area. The new-place form validates with this and
+  The changeset for a new local place: name, coordinates, OSM link, postal
+  address, and its country, city, and secondary area. The new-place form validates with this and
   `create_local_place/3` saves with it, so what the form checks is what is saved.
   """
   def change_new_place(place \\ %Place{}, attrs) do
     place
     |> Place.create_changeset(attrs)
+    |> Place.address_changeset(attrs)
     |> Place.update_situation_changeset(attrs)
   end
 
@@ -168,6 +169,34 @@ defmodule Revix.Places do
     |> change_new_place(attrs)
     |> Place.update_slug_changeset(attrs)
   end
+
+  @doc """
+  Form params updated from an OpenStreetMap element (see
+  `Revix.Overpass.fetch_element/2`) or search result: its name and
+  coordinates replace the form's; its address, when it has one, replaces the
+  form's whole address, so no part of an earlier one is left behind; and its
+  country, city, and secondary fill only the ones left blank, so a
+  hand-picked URL part is kept.
+  """
+  def merge_osm_sync(params, osm) do
+    params
+    |> Map.merge(%{"name" => osm.name, "latitude" => osm.lat, "longitude" => osm.lon})
+    |> merge_address(Map.get(osm, :address, %{}))
+    |> Map.merge(string_keys(Map.get(osm, :situation, %{})), &keep_present/3)
+  end
+
+  defp merge_address(params, address) when map_size(address) == 0, do: params
+
+  defp merge_address(params, address) do
+    blank = Map.new(Place.address_fields(), &{to_string(&1), ""})
+    Map.merge(params, Map.merge(blank, string_keys(address)))
+  end
+
+  defp string_keys(map), do: Map.new(map, fn {key, value} -> {to_string(key), value} end)
+
+  defp keep_present(_key, "", osm_value), do: osm_value
+  defp keep_present(_key, nil, osm_value), do: osm_value
+  defp keep_present(_key, form_value, _osm_value), do: form_value
 
   def change_place_for_edit(%Place{} = place) do
     {lon, lat} = place.coordinates.coordinates
@@ -323,19 +352,24 @@ defmodule Revix.Places do
     place |> Ecto.Changeset.change(osm_type: nil, osm_id: nil) |> Repo.update()
   end
 
+  @doc """
+  Creates a local place. `uri_fn` gets its id; `url_fn` gets its id, slug,
+  country, secondary, and city, so the stored URL is the canonical one.
+  """
   def create_local_place(attrs, uri_fn, url_fn) do
     id = Revix.Ecto.Base58Id.autogenerate()
-    name = attrs["name"] || attrs[:name] || ""
-    slug = Place.slugify(name)
 
-    %Place{
-      id: id,
-      origin: :local,
-      uri: uri_fn.(id),
-      url: url_fn.(id, slug)
-    }
+    %Place{id: id, origin: :local, uri: uri_fn.(id)}
     |> change_new_place(attrs)
+    |> put_canonical_url(url_fn)
     |> Repo.insert()
+  end
+
+  defp put_canonical_url(changeset, url_fn) do
+    fields =
+      Map.new(~w(id slug country secondary city)a, &{&1, Ecto.Changeset.get_field(changeset, &1)})
+
+    Ecto.Changeset.put_change(changeset, :url, url_fn.(fields))
   end
 
   def upsert_remote_place(attrs) do

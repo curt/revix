@@ -424,7 +424,7 @@ defmodule RevixWeb.CheckinNewLive do
     Places.create_local_place(
       manual_params,
       &CanonicalRoutes.place_uri/1,
-      &CanonicalRoutes.place_url/2
+      &CanonicalRoutes.place_url/1
     )
   end
 

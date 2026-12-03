@@ -545,6 +545,97 @@ defmodule RevixWeb.PlaceEditLiveTest do
       assert html =~ "-0.1"
     end
 
+    test "fills the address and blank location fields from OSM", %{conn: conn, person: _} do
+      place =
+        place_fixture(%{
+          osm_type: :node,
+          osm_id: 777,
+          country: "us",
+          city: "gunbarrel",
+          street_address: "Old street",
+          postal_code: "80301"
+        })
+
+      stub_overpass_element(
+        %{
+          "type" => "node",
+          "id" => 777,
+          "lat" => 40.0,
+          "lon" => -105.25,
+          "tags" => %{
+            "name" => "Pearl Cafe",
+            "addr:housenumber" => "1",
+            "addr:street" => "Pearl St",
+            "addr:state" => "CO"
+          }
+        },
+        us_boundaries()
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      Req.Test.allow(:overpass, self(), view.pid)
+
+      render_click(view, "sync_osm")
+      wait_for_osm_sync(view)
+
+      assert has_element?(view, ~s|input[name="place[street_address]"][value="1 Pearl St"]|)
+      assert has_element?(view, ~s|input[name="place[region]"][value="CO"]|)
+      refute has_element?(view, ~s|input[name="place[postal_code]"][value="80301"]|)
+      assert has_element?(view, ~s|input[name="place[city]"][value="gunbarrel"]|)
+      assert has_element?(view, ~s|input[name="place[secondary]"][value="co"]|)
+    end
+
+    test "keeps the sync button after editing a linked place's form", %{conn: conn} do
+      place = place_fixture(%{osm_type: :node, osm_id: 780})
+
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      view |> form("#place-edit-form", place: %{locality: "Edited Town"}) |> render_change()
+
+      assert has_element?(view, ~s|button[phx-click="sync_osm"]|)
+    end
+
+    test "keeps an unsaved address edit OSM does not have", %{conn: conn} do
+      place = place_fixture(%{osm_type: :node, osm_id: 779, locality: "Saved Town"})
+
+      stub_overpass_element(%{
+        "type" => "node",
+        "id" => 779,
+        "lat" => 40.0,
+        "lon" => -105.25,
+        "tags" => %{"name" => "Pearl Cafe"}
+      })
+
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      Req.Test.allow(:overpass, self(), view.pid)
+
+      view |> form("#place-edit-form", place: %{locality: "Edited Town"}) |> render_change()
+      render_click(view, "sync_osm")
+      wait_for_osm_sync(view)
+
+      assert has_element?(view, ~s|input[name="place[locality]"][value="Edited Town"]|)
+    end
+
+    test "saves the synced address", %{conn: conn} do
+      place = place_fixture(%{osm_type: :node, osm_id: 778})
+
+      stub_overpass_element(%{
+        "type" => "node",
+        "id" => 778,
+        "lat" => 40.0,
+        "lon" => -105.25,
+        "tags" => %{"name" => "Pearl Cafe", "addr:postcode" => "80302"}
+      })
+
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_click(view, "sync_osm")
+      wait_for_osm_sync(view)
+
+      view |> form("#place-edit-form") |> render_submit()
+
+      assert Revix.Repo.get!(Revix.Places.Place, place.id).postal_code == "80302"
+    end
+
     test "shows inline error when OSM element not found", %{conn: conn, place: place} do
       Req.Test.stub(:overpass, fn conn ->
         Req.Test.json(conn, %{"elements" => []})

@@ -7,6 +7,7 @@ defmodule RevixWeb.PlaceEditLive do
   alias Revix.Places
   alias Revix.Places.Place
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.PlaceForm
 
   @search_radius 500
 
@@ -41,6 +42,8 @@ defmodule RevixWeb.PlaceEditLive do
   end
 
   @impl true
+  # A linked place's form has no OSM type and ID inputs, so its params leave
+  # them out; keep the linked element rather than hiding Sync.
   def handle_event("validate", %{"place" => params}, socket) do
     form =
       socket.assigns.place
@@ -51,8 +54,8 @@ defmodule RevixWeb.PlaceEditLive do
     {:noreply,
      socket
      |> assign(:form, form)
-     |> assign(:osm_form_type, params["osm_type"])
-     |> assign(:osm_form_id, params["osm_id"])}
+     |> assign(:osm_form_type, Map.get(params, "osm_type", socket.assigns.osm_form_type))
+     |> assign(:osm_form_id, Map.get(params, "osm_id", socket.assigns.osm_form_id))}
   end
 
   def handle_event("save", %{"place" => params}, socket) do
@@ -189,17 +192,9 @@ defmodule RevixWeb.PlaceEditLive do
       place = socket.assigns.place
 
       case result do
-        {:ok, %{name: name, lat: lat, lon: lon}} ->
-          current_params = form_params(socket.assigns.form)
-
-          form =
-            Place.create_changeset(place, %{
-              current_params
-              | "name" => name,
-                "latitude" => lat,
-                "longitude" => lon
-            })
-            |> to_form(as: :place)
+        {:ok, osm} ->
+          params = socket.assigns.form |> form_params() |> Places.merge_osm_sync(osm)
+          form = Place.create_changeset(place, params) |> to_form(as: :place)
 
           {:noreply,
            socket
@@ -258,19 +253,7 @@ defmodule RevixWeb.PlaceEditLive do
     Logger.warning("[#{inspect(__MODULE__)}] task exited: #{inspect(reason)}")
   end
 
-  defp form_params(form) do
-    %{
-      "name" => Phoenix.HTML.Form.input_value(form, :name) |> to_string(),
-      "latitude" => Phoenix.HTML.Form.input_value(form, :latitude) |> to_string(),
-      "longitude" => Phoenix.HTML.Form.input_value(form, :longitude) |> to_string(),
-      "osm_type" => Phoenix.HTML.Form.input_value(form, :osm_type) |> to_string(),
-      "osm_id" => Phoenix.HTML.Form.input_value(form, :osm_id) |> to_string(),
-      "slug" => Phoenix.HTML.Form.input_value(form, :slug) |> to_string(),
-      "country" => Phoenix.HTML.Form.input_value(form, :country) |> to_string(),
-      "city" => Phoenix.HTML.Form.input_value(form, :city) |> to_string(),
-      "secondary" => Phoenix.HTML.Form.input_value(form, :secondary) |> to_string()
-    }
-  end
+  defp form_params(form), do: PlaceForm.params(form, [:slug])
 
   defp parse_index(value) do
     case Integer.parse(value) do

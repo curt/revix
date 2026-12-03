@@ -19,6 +19,11 @@ defmodule Revix.Places.Place do
     field :country, :string
     field :city, :string
     field :secondary, :string
+    field :street_address, :string
+    field :locality, :string
+    field :region, :string
+    field :postal_code, :string
+    field :country_name, :string
 
     timestamps(type: :utc_datetime)
   end
@@ -63,6 +68,14 @@ defmodule Revix.Places.Place do
       message: "use only lowercase letters, digits, and hyphens"
     )
     |> validate_length(:slug, max: 200)
+  end
+
+  @address_fields [:street_address, :locality, :region, :postal_code, :country_name]
+
+  def address_fields, do: @address_fields
+
+  def address_changeset(place_or_changeset, attrs) do
+    cast(place_or_changeset, attrs, @address_fields)
   end
 
   def update_situation_changeset(place, attrs) do

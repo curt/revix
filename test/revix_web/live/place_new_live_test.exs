@@ -374,6 +374,69 @@ defmodule RevixWeb.PlaceNewLiveTest do
 
   # ── Task DOWN handler ─────────────────────────────────────────────────────────
 
+  describe "sync_osm address and location" do
+    setup :register_and_log_in_person
+
+    setup %{person: person} do
+      Revix.People.set_person_role(person, :owner)
+      :ok
+    end
+
+    test "fills the address and location fields from OSM", %{conn: conn} do
+      stub_overpass_element(
+        %{
+          "type" => "node",
+          "id" => 12345,
+          "lat" => 40.0,
+          "lon" => -105.25,
+          "tags" => %{"name" => "Pearl Cafe", "addr:street" => "Pearl St"}
+        },
+        us_boundaries()
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/places/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+
+      view
+      |> form("#place-new-form",
+        place: %{name: "", latitude: "", longitude: "", osm_type: "node", osm_id: "12345"}
+      )
+      |> render_change()
+
+      render_click(view, "sync_osm")
+      wait_for_osm_sync(view)
+
+      assert has_element?(view, ~s|input[name="place[street_address]"][value="Pearl St"]|)
+      assert has_element?(view, ~s|input[name="place[country]"][value="us"]|)
+      assert has_element?(view, ~s|input[name="place[city]"][value="Boulder"]|)
+      assert has_element?(view, ~s|input[name="place[secondary]"][value="co"]|)
+    end
+
+    test "keeps typed address fields OSM does not have", %{conn: conn} do
+      stub_overpass_element(%{
+        "type" => "node",
+        "id" => 12345,
+        "lat" => 40.0,
+        "lon" => -105.25,
+        "tags" => %{"name" => "Pearl Cafe"}
+      })
+
+      {:ok, view, _html} = live(conn, ~p"/places/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+
+      view
+      |> form("#place-new-form",
+        place: %{name: "", osm_type: "node", osm_id: "12345", locality: "Typed Town"}
+      )
+      |> render_change()
+
+      render_click(view, "sync_osm")
+      wait_for_osm_sync(view)
+
+      assert has_element?(view, ~s|input[name="place[locality]"][value="Typed Town"]|)
+    end
+  end
+
   describe "task DOWN handler" do
     setup :register_and_log_in_person
 

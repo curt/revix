@@ -149,6 +149,118 @@ defmodule Revix.OverpassTest do
     end
   end
 
+  describe "parse_elements/3 address and situation" do
+    @country %{
+      "type" => "relation",
+      "id" => 148_838,
+      "tags" => %{
+        "name" => "United States",
+        "boundary" => "administrative",
+        "admin_level" => "2",
+        "ISO3166-1:alpha2" => "US"
+      }
+    }
+    @state %{
+      "type" => "relation",
+      "id" => 161_961,
+      "tags" => %{
+        "name" => "Colorado",
+        "boundary" => "administrative",
+        "admin_level" => "4",
+        "ISO3166-2" => "US-CO"
+      }
+    }
+    @city %{
+      "type" => "relation",
+      "id" => 112_311,
+      "center" => %{"lat" => 40.02, "lon" => -105.25},
+      "tags" => %{"name" => "Boulder", "boundary" => "administrative", "admin_level" => "8"}
+    }
+    @cafe %{
+      "type" => "node",
+      "id" => 1,
+      "lat" => 40.0,
+      "lon" => -105.0,
+      "tags" => %{
+        "name" => "Cafe",
+        "amenity" => "cafe",
+        "addr:housenumber" => "1",
+        "addr:street" => "Pearl St"
+      }
+    }
+
+    test "gives each result its address" do
+      assert [%{address: %{street_address: "1 Pearl St"}}] =
+               Overpass.parse_elements(%{"elements" => [@cafe]}, 40.0, -105.0)
+    end
+
+    test "keeps country and state boundaries out of the results" do
+      results =
+        Overpass.parse_elements(%{"elements" => [@country, @state, @city, @cafe]}, 40.0, -105.0)
+
+      assert Enum.map(results, & &1.name) == ["Cafe", "Boulder"]
+    end
+
+    test "gives a result in the search point's city the situation of its boundaries" do
+      cafe = put_in(@cafe, ["tags", "addr:city"], " boulder ")
+
+      assert %{situation: situation} =
+               %{"elements" => [@country, @state, @city, cafe]}
+               |> Overpass.parse_elements(40.0, -105.0)
+               |> Enum.find(&(&1.name == "Cafe"))
+
+      assert situation == %{country: "us", city: "boulder", secondary: "co"}
+    end
+
+    test "does not give a result without addr:city the search point's situation" do
+      results =
+        Overpass.parse_elements(%{"elements" => [@country, @state, @city, @cafe]}, 40.0, -105.0)
+
+      for result <- results do
+        assert result.situation == %{}
+      end
+    end
+
+    test "gives a result in another city only its own addr tags" do
+      cafe =
+        @cafe
+        |> put_in(["tags", "addr:city"], "Louisville")
+        |> put_in(["tags", "addr:country"], "US")
+
+      assert %{situation: situation} =
+               %{"elements" => [@country, @state, @city, cafe]}
+               |> Overpass.parse_elements(40.0, -105.0)
+               |> Enum.find(&(&1.name == "Cafe"))
+
+      assert situation == %{country: "us", city: "Louisville"}
+    end
+
+    test "ignores relations that are not administrative boundaries" do
+      political = %{
+        "type" => "relation",
+        "id" => 7,
+        "tags" => %{"name" => "Ward 3", "boundary" => "political", "admin_level" => "8"}
+      }
+
+      cafe = put_in(@cafe, ["tags", "addr:city"], "Ward 3")
+
+      assert [%{situation: situation}] =
+               Overpass.parse_elements(
+                 %{"elements" => [@country, political, cafe]},
+                 40.0,
+                 -105.0
+               )
+
+      assert situation == %{}
+    end
+
+    test "has an empty situation and address without boundaries or addr tags" do
+      assert [%{situation: %{}, address: %{}}] = parse_one_list(%{"name" => "Cafe"})
+    end
+  end
+
+  defp parse_one_list(tags), do: [parse_one(tags)]
+
   defp parse_one(tags) do
     [result] =
       Overpass.parse_elements(
@@ -162,6 +274,129 @@ defmodule Revix.OverpassTest do
       )
 
     result
+  end
+
+  describe "parse_address/1" do
+    test "maps OSM addr tags to postal address fields" do
+      tags = %{
+        "addr:housenumber" => "1600",
+        "addr:street" => "Pennsylvania Avenue NW",
+        "addr:city" => "Washington",
+        "addr:state" => "DC",
+        "addr:postcode" => "20500",
+        "addr:country" => "US"
+      }
+
+      assert Overpass.parse_address(tags) == %{
+               street_address: "1600 Pennsylvania Avenue NW",
+               locality: "Washington",
+               region: "DC",
+               postal_code: "20500",
+               country_name: "US"
+             }
+    end
+
+    test "uses the street alone when there is no house number" do
+      assert Overpass.parse_address(%{"addr:street" => "Pearl Street"}) ==
+               %{street_address: "Pearl Street"}
+    end
+
+    test "falls back to addr:full when there is no street" do
+      assert Overpass.parse_address(%{"addr:full" => "Km 3, Ruta 40", "addr:housenumber" => "9"}) ==
+               %{street_address: "Km 3, Ruta 40"}
+    end
+
+    test "prefers the street over addr:full" do
+      tags = %{
+        "addr:full" => "Whole thing",
+        "addr:street" => "Main St",
+        "addr:housenumber" => "5"
+      }
+
+      assert Overpass.parse_address(tags) == %{street_address: "5 Main St"}
+    end
+
+    test "falls back to town, village, then place for the locality" do
+      assert Overpass.parse_address(%{"addr:town" => "Nederland", "addr:village" => "V"}) ==
+               %{locality: "Nederland"}
+
+      assert Overpass.parse_address(%{"addr:village" => "Ward", "addr:place" => "P"}) ==
+               %{locality: "Ward"}
+
+      assert Overpass.parse_address(%{"addr:place" => "Eldora"}) == %{locality: "Eldora"}
+    end
+
+    test "falls back to the province for the region" do
+      assert Overpass.parse_address(%{"addr:province" => "Ontario"}) == %{region: "Ontario"}
+
+      assert Overpass.parse_address(%{"addr:state" => "CO", "addr:province" => "P"}) ==
+               %{region: "CO"}
+    end
+
+    test "ignores blank tags" do
+      assert Overpass.parse_address(%{"addr:city" => "  ", "addr:postcode" => ""}) == %{}
+    end
+
+    test "is empty without addr tags or tags at all" do
+      assert Overpass.parse_address(%{"name" => "Somewhere"}) == %{}
+      assert Overpass.parse_address(nil) == %{}
+    end
+  end
+
+  describe "parse_situation/2" do
+    @us [%{"admin_level" => "2", "ISO3166-1:alpha2" => "US", "name" => "United States"}]
+    @colorado [%{"admin_level" => "4", "ISO3166-2" => "US-CO", "name" => "Colorado"}]
+    @boulder [%{"admin_level" => "8", "name" => "Boulder"}]
+
+    test "takes country, city, and US state from the enclosing boundaries" do
+      assert Overpass.parse_situation(%{}, @us ++ @colorado ++ @boulder) ==
+               %{country: "us", city: "Boulder", secondary: "co"}
+    end
+
+    test "prefers addr:city over the city boundary" do
+      assert Overpass.parse_situation(%{"addr:city" => "Gunbarrel"}, @us ++ @boulder) ==
+               %{country: "us", city: "Gunbarrel"}
+    end
+
+    test "prefers the country boundary over addr:country" do
+      assert Overpass.parse_situation(%{"addr:country" => "CA"}, @us) == %{country: "us"}
+    end
+
+    test "falls back to addr:country without a country boundary" do
+      assert Overpass.parse_situation(%{"addr:country" => "DE", "addr:city" => "Berlin"}, []) ==
+               %{country: "de", city: "Berlin"}
+    end
+
+    test "rejects a country that is not two letters" do
+      assert Overpass.parse_situation(%{"addr:country" => "USA", "addr:city" => "X"}, []) == %{}
+    end
+
+    test "has no secondary outside the United States" do
+      boundaries = [
+        %{"admin_level" => "2", "ISO3166-1:alpha2" => "FR"},
+        %{"admin_level" => "4", "ISO3166-2" => "FR-IDF"},
+        %{"admin_level" => "8", "name" => "Paris"}
+      ]
+
+      assert Overpass.parse_situation(%{}, boundaries) == %{country: "fr", city: "Paris"}
+    end
+
+    test "has no city without a country" do
+      assert Overpass.parse_situation(%{"addr:city" => "Boulder"}, @colorado ++ @boulder) == %{}
+    end
+
+    test "has no secondary without a city" do
+      assert Overpass.parse_situation(%{}, @us ++ @colorado) == %{country: "us"}
+    end
+
+    test "ignores a state code from another country" do
+      boundaries = @us ++ [%{"admin_level" => "4", "ISO3166-2" => "MX-BCN"}] ++ @boulder
+      assert Overpass.parse_situation(%{}, boundaries) == %{country: "us", city: "Boulder"}
+    end
+
+    test "is empty without tags or boundaries" do
+      assert Overpass.parse_situation(nil, []) == %{}
+    end
   end
 end
 
@@ -323,6 +558,16 @@ defmodule Revix.OverpassSearchTest do
                ~s|rel(pivot.containing)[name][boundary=administrative][admin_level~"^([6-9]\|10)$"];|
     end
 
+    test "outputs the enclosing country and state boundaries after the results" do
+      stub_capturing_query()
+      Overpass.search_nearby(40.0, -105.0, 500)
+
+      assert_received {:query, query}
+
+      assert query =~
+               ~s|out tags center;\nrel(pivot.containing)[boundary=administrative][admin_level~"^(2\|4)$"];\nout tags;|
+    end
+
     test "runs the spatial search once without a regex key filter" do
       stub_capturing_query()
       Overpass.search_nearby(40.0, -105.0, 500)
@@ -454,6 +699,101 @@ defmodule Revix.OverpassFetchTest do
                Overpass.fetch_element(:node, 123)
     end
 
+    test "returns the address and the situation of the enclosing boundaries" do
+      stub_fetch_with_boundaries(
+        %{
+          "type" => "node",
+          "id" => 123,
+          "lat" => 40.0,
+          "lon" => -105.25,
+          "tags" => %{"name" => "Cafe", "addr:street" => "Pearl St", "addr:postcode" => "80302"}
+        },
+        {:ok,
+         [
+           %{"admin_level" => "2", "ISO3166-1:alpha2" => "US", "boundary" => "administrative"},
+           %{"admin_level" => "4", "ISO3166-2" => "US-CO", "boundary" => "administrative"},
+           %{"admin_level" => "8", "name" => "Boulder", "boundary" => "administrative"}
+         ]}
+      )
+
+      assert {:ok, result} = Overpass.fetch_element(:node, 123)
+      assert result.address == %{street_address: "Pearl St", postal_code: "80302"}
+      assert result.situation == %{country: "us", city: "Boulder", secondary: "co"}
+    end
+
+    test "looks up the boundaries enclosing the element's center" do
+      stub_fetch_with_boundaries(
+        %{
+          "type" => "way",
+          "id" => 9,
+          "center" => %{"lat" => 51.5, "lon" => -0.1},
+          "tags" => %{"name" => "Some Hall"}
+        },
+        {:ok, []}
+      )
+
+      Overpass.fetch_element(:way, 9)
+
+      assert_received {:boundary_query, query}
+      assert query =~ "is_in(51.5,-0.1)->.a;"
+
+      assert query =~
+               ~s|rel(pivot.a)[boundary=administrative][admin_level~"^(2\|4\|8)$"];\nout tags;|
+    end
+
+    test "falls back to addr tags when the boundary lookup fails" do
+      stub_fetch_with_boundaries(
+        %{
+          "type" => "node",
+          "id" => 1,
+          "lat" => 52.5,
+          "lon" => 13.4,
+          "tags" => %{"name" => "Cafe", "addr:city" => "Berlin", "addr:country" => "DE"}
+        },
+        :error
+      )
+
+      assert {:ok, %{name: "Cafe", situation: %{country: "de", city: "Berlin"}}} =
+               Overpass.fetch_element(:node, 1)
+    end
+
+    test "gives the boundary lookup a 5 second timeout" do
+      stub_fetch_with_boundaries(
+        %{
+          "type" => "node",
+          "id" => 1,
+          "lat" => 52.5,
+          "lon" => 13.4,
+          "tags" => %{"name" => "Cafe"}
+        },
+        {:ok, []}
+      )
+
+      Overpass.fetch_element(:node, 1)
+
+      assert_received {:boundary_query, query}
+      assert String.starts_with?(query, "[out:json][timeout:5][maxsize:67108864];")
+    end
+
+    test "does not retry a failed boundary lookup" do
+      calls = :counters.new(1, [])
+
+      Req.Test.stub(:overpass, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        count_boundary_lookup(conn, URI.decode_query(raw)["data"], calls)
+      end)
+
+      assert {:ok, %{name: "Cafe", situation: %{}}} = Overpass.fetch_element(:node, 1)
+      assert :counters.get(calls, 1) == 1
+    end
+
+    test "skips the boundary lookup when the element is not found" do
+      stub_fetch_with_boundaries(nil, {:ok, []})
+
+      assert {:error, :not_found} = Overpass.fetch_element(:node, 404)
+      refute_received {:boundary_query, _}
+    end
+
     test "returns center coordinates for a way" do
       Req.Test.stub(:overpass, fn conn ->
         Req.Test.json(conn, %{
@@ -535,9 +875,8 @@ defmodule Revix.OverpassFetchTest do
       calls = :counters.new(1, [])
 
       Req.Test.stub(:overpass, fn conn ->
-        :counters.add(calls, 1, 1)
-        attempt = :counters.get(calls, 1)
-        respond_after_transient(conn, attempt)
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        count_element_fetch(conn, URI.decode_query(raw)["data"], calls)
       end)
 
       assert {:ok, %{name: "Some Cafe"}} = Overpass.fetch_element(:node, 123)
@@ -929,5 +1268,60 @@ defmodule Revix.OverpassFetchTest do
         }
       ]
     })
+  end
+
+  defp stub_fetch_with_boundaries(element, boundaries) do
+    test_pid = self()
+
+    Req.Test.stub(:overpass, fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+      query = URI.decode_query(raw)["data"]
+      respond_to_fetch(conn, query, element, boundaries, test_pid)
+    end)
+  end
+
+  defp respond_to_fetch(conn, query, element, boundaries, test_pid) do
+    if query =~ "is_in(" do
+      send(test_pid, {:boundary_query, query})
+      respond_with_boundaries(conn, boundaries)
+    else
+      Req.Test.json(conn, %{"elements" => List.wrap(element)})
+    end
+  end
+
+  defp respond_with_boundaries(conn, :error), do: Plug.Conn.send_resp(conn, 400, "bad")
+
+  defp respond_with_boundaries(conn, {:ok, tags_list}) do
+    elements = Enum.map(tags_list, &%{"type" => "relation", "id" => 1, "tags" => &1})
+    Req.Test.json(conn, %{"elements" => elements})
+  end
+
+  defp count_boundary_lookup(conn, query, calls) do
+    if query =~ "is_in(" do
+      :counters.add(calls, 1, 1)
+      Plug.Conn.send_resp(conn, 504, "Gateway Timeout")
+    else
+      Req.Test.json(conn, %{
+        "elements" => [
+          %{
+            "type" => "node",
+            "id" => 1,
+            "lat" => 52.5,
+            "lon" => 13.4,
+            "tags" => %{"name" => "Cafe"}
+          }
+        ]
+      })
+    end
+  end
+
+  # The boundary lookup that follows a found element is not a fetch attempt.
+  defp count_element_fetch(conn, query, calls) do
+    if query =~ "is_in(" do
+      Req.Test.json(conn, %{"elements" => []})
+    else
+      :counters.add(calls, 1, 1)
+      respond_after_transient(conn, :counters.get(calls, 1))
+    end
   end
 end
