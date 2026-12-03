@@ -113,6 +113,47 @@ defmodule RevixWeb.TraceControllerTest do
     end
   end
 
+  describe "GET /traces metadata" do
+    test "has a canonical link, meta description, and Open Graph tags", %{conn: conn} do
+      html = conn |> get(~p"/traces") |> html_response(200) |> LazyHTML.from_document()
+      url = RevixWeb.CanonicalRoutes.traces_index_url()
+
+      assert html |> LazyHTML.query(~s(link[rel="canonical"])) |> LazyHTML.attribute("href") == [
+               url
+             ]
+
+      assert meta_content(html, ~s(meta[property="og:url"])) == [url]
+      assert meta_content(html, ~s(meta[property="og:title"])) == ["Traces"]
+      assert [description] = meta_content(html, ~s(meta[name="description"]))
+      assert description =~ "GPS traces recorded on"
+      assert meta_content(html, ~s(meta[name="twitter:card"])) == ["summary"]
+    end
+  end
+
+  describe "GET /traces/:id metadata" do
+    test "has a canonical link, meta description, and Open Graph tags", %{conn: conn} do
+      trace = trace_fixture(%{name: "Flagstaff loop"})
+
+      html =
+        conn |> get(~p"/traces/#{trace.id}") |> html_response(200) |> LazyHTML.from_document()
+
+      url = RevixWeb.CanonicalRoutes.trace_url(trace)
+
+      assert html |> LazyHTML.query(~s(link[rel="canonical"])) |> LazyHTML.attribute("href") == [
+               url
+             ]
+
+      assert meta_content(html, ~s(meta[property="og:url"])) == [url]
+      assert meta_content(html, ~s(meta[property="og:title"])) == ["Flagstaff loop"]
+      assert [description] = meta_content(html, ~s(meta[name="description"]))
+      assert description =~ ~r/^A .+ trace recorded/
+      assert meta_content(html, ~s(meta[property="og:description"])) == [description]
+    end
+  end
+
+  defp meta_content(html, selector),
+    do: html |> LazyHTML.query(selector) |> LazyHTML.attribute("content")
+
   describe "the site menu" do
     test "links to traces for everyone and to uploading for contributors", %{conn: conn} do
       html = conn |> get(~p"/") |> html_response(200)

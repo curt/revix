@@ -3,9 +3,12 @@ defmodule RevixWeb.StructuredData do
   alias Revix.Snippet
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.ImageHelpers
+  alias RevixWeb.TraceComponents
 
   @og_title_max 60
   @og_description_max 160
+  @headline_max 110
+  @text_max 5000
 
   def place_og(%Place{} = place) do
     [{"og:type", "place"}, {"og:url", CanonicalRoutes.place_url(place)}]
@@ -43,6 +46,7 @@ defmodule RevixWeb.StructuredData do
   def index_description(:places, site_title), do: "Browse places on #{site_title}."
   def index_description(:checkins, site_title), do: "Recent check-ins on #{site_title}."
   def index_description(:posts, site_title), do: "Posts from the #{site_title} community."
+  def index_description(:traces, site_title), do: "GPS traces recorded on #{site_title}."
 
   def places_index_og(site_title) do
     [{"og:type", "website"}, {"og:url", CanonicalRoutes.places_index_url()}]
@@ -60,6 +64,29 @@ defmodule RevixWeb.StructuredData do
     [{"og:type", "website"}, {"og:url", CanonicalRoutes.posts_index_url()}]
     |> maybe_append_og_title("Posts")
     |> maybe_append_og_description(index_description(:posts, site_title))
+  end
+
+  def trace_og(%Revix.Traces.Trace{} = trace) do
+    [{"og:type", "article"}, {"og:url", CanonicalRoutes.trace_url(trace)}]
+    |> maybe_append_og_title(trace.name)
+    |> maybe_append_og_description(trace_description(trace))
+  end
+
+  def trace_description(%Revix.Traces.Trace{} = trace) do
+    distance = TraceComponents.format_distance(trace.distance_meters)
+    day = Calendar.strftime(trace.ends_at_local, "%Y-%m-%d")
+    "A #{distance} trace recorded#{recorded_by(trace.author)} on #{day}."
+  end
+
+  defp recorded_by(author), do: author |> author_name() |> by_name()
+
+  defp by_name(nil), do: ""
+  defp by_name(name), do: " by #{name}"
+
+  def traces_index_og(site_title) do
+    [{"og:type", "website"}, {"og:url", CanonicalRoutes.traces_index_url()}]
+    |> maybe_append_og_title("Traces")
+    |> maybe_append_og_description(index_description(:traces, site_title))
   end
 
   def credits_og do
@@ -97,30 +124,47 @@ defmodule RevixWeb.StructuredData do
       "mainEntity" =>
         %{"@type" => "Person", "name" => name, "url" => CanonicalRoutes.person_url(person)}
         |> maybe_put("image", CanonicalRoutes.avatar_url(person))
+        |> maybe_put("alternateName", handle(person.username))
+        |> maybe_put("description", person.summary)
     }
   end
+
+  defp handle(nil), do: nil
+  defp handle(username), do: "@#{username}"
 
   def place_json_ld(%Place{} = place) do
     %{
       "@context" => "https://schema.org",
-      "@type" => "TouristAttraction",
+      "@type" => "Place",
       "name" => place.name,
       "url" => CanonicalRoutes.place_url(place)
     }
+    |> maybe_put("description", place_description(place))
     |> maybe_put("geo", geo_coordinates(place.coordinates))
+    |> maybe_put("address", postal_address(place))
     |> maybe_put("sameAs", osm_url(place))
   end
 
+  # A checkin is a post about being somewhere, not an event others can
+  # attend, so it is a SocialMediaPosting rather than an Event.
+  def checkin_json_ld(%Revix.Entries.Entry{published_at_utc: nil}), do: nil
+
   def checkin_json_ld(%Revix.Entries.Entry{} = checkin) do
+    url = CanonicalRoutes.checkin_url(checkin)
+
     %{
       "@context" => "https://schema.org",
-      "@type" => "Event",
-      "name" => checkin_name(checkin.place),
-      "startDate" => DateTime.to_iso8601(checkin.starts_at_utc),
-      "url" => CanonicalRoutes.checkin_url(checkin)
+      "@type" => "SocialMediaPosting",
+      "headline" => checkin_name(checkin.place),
+      "datePublished" => DateTime.to_iso8601(checkin.published_at_utc),
+      "url" => url,
+      "mainEntityOfPage" => url
     }
-    |> maybe_put("location", place_location(checkin.place))
-    |> maybe_put("organizer", author_person(checkin.author))
+    |> maybe_put("dateModified", iso8601(checkin.modified_at_utc))
+    |> maybe_put("text", plain_text(checkin.content))
+    |> maybe_put("author", author_person(checkin.author))
+    |> maybe_put("contentLocation", place_location(checkin.place))
+    |> maybe_put("image", image_urls(checkin.entry_images))
   end
 
   def home_json_ld(title, description) do
@@ -136,13 +180,18 @@ defmodule RevixWeb.StructuredData do
   def post_json_ld(%Revix.Entries.Entry{published_at_utc: nil}), do: nil
 
   def post_json_ld(%Revix.Entries.Entry{} = post) do
+    url = CanonicalRoutes.post_url(post)
+
     %{
       "@context" => "https://schema.org",
       "@type" => "BlogPosting",
       "datePublished" => DateTime.to_iso8601(post.published_at_utc),
-      "url" => CanonicalRoutes.post_url(post)
+      "url" => url,
+      "mainEntityOfPage" => url
     }
-    |> maybe_put("headline", post.name)
+    |> maybe_put("headline", truncate_og_value(post.name, @headline_max))
+    |> maybe_put("dateModified", iso8601(post.modified_at_utc))
+    |> maybe_put("image", image_urls(post.entry_images))
     |> maybe_put("author", author_person(post.author))
     |> maybe_put("description", post.summary)
     |> maybe_put("contentLocation", post_locations(post.entry_places))
@@ -157,10 +206,39 @@ defmodule RevixWeb.StructuredData do
   defp place_location(%Place{} = place) do
     %{"@type" => "Place", "name" => place.name}
     |> maybe_put("geo", geo_coordinates(place.coordinates))
+    |> maybe_put("address", postal_address(place))
     |> maybe_put("sameAs", osm_url(place))
   end
 
   defp place_location(nil), do: nil
+
+  @postal_address_keys [
+    street_address: "streetAddress",
+    locality: "addressLocality",
+    region: "addressRegion",
+    postal_code: "postalCode",
+    country_name: "addressCountry"
+  ]
+
+  defp postal_address(%Place{} = place) do
+    @postal_address_keys
+    |> Enum.reduce(%{}, fn {field, key}, acc -> maybe_put(acc, key, Map.get(place, field)) end)
+    |> typed_address()
+  end
+
+  defp typed_address(address) when map_size(address) == 0, do: nil
+  defp typed_address(address), do: Map.put(address, "@type", "PostalAddress")
+
+  defp image_urls([]), do: nil
+  defp image_urls(entry_images), do: Enum.map(entry_images, &large_image_url/1)
+
+  defp large_image_url(ei), do: Revix.Uploaders.Image.public_url(ei.image, :large)
+
+  # Markdown content as plain paragraph text, for a schema.org `text`.
+  defp plain_text(content), do: Snippet.snippify(content, @text_max)
+
+  defp iso8601(nil), do: nil
+  defp iso8601(datetime), do: DateTime.to_iso8601(datetime)
 
   defp post_locations([]), do: nil
 
@@ -180,18 +258,16 @@ defmodule RevixWeb.StructuredData do
   def post_description(%Revix.Entries.Entry{} = post),
     do: blank_to_nil(truncate_og_value(post.summary, @og_description_max))
 
-  defp author_person(%{display_name: name, url: url}) when is_binary(name) and name != "" do
-    %{"@type" => "Person", "name" => name}
-    |> maybe_put("url", url)
-  end
+  defp author_person(author), do: author |> author_name() |> person_ref(author)
 
-  defp author_person(%{username: username, url: url})
-       when is_binary(username) and username != "" do
-    %{"@type" => "Person", "name" => username}
-    |> maybe_put("url", url)
-  end
+  defp person_ref(nil, _author), do: nil
 
-  defp author_person(_), do: nil
+  defp person_ref(name, author),
+    do: maybe_put(%{"@type" => "Person", "name" => name}, "url", author.url)
+
+  defp author_name(%{display_name: name}) when is_binary(name) and name != "", do: name
+  defp author_name(%{username: name}) when is_binary(name) and name != "", do: name
+  defp author_name(_author), do: nil
 
   defp osm_url(%Place{osm_type: osm_type, osm_id: osm_id})
        when not is_nil(osm_type) and not is_nil(osm_id) do
@@ -203,7 +279,7 @@ defmodule RevixWeb.StructuredData do
   defp append_og_image(list, []), do: list
 
   defp append_og_image(list, [ei | _]) do
-    (list ++ [{"og:image", Revix.Uploaders.Image.public_url(ei.image, :large)}])
+    (list ++ [{"og:image", large_image_url(ei)}])
     |> append_og_image_size(ImageHelpers.dimension_attrs(ei.image, :large))
   end
 

@@ -21,6 +21,11 @@ defmodule RevixWeb.CanonicalRoutes do
 
   def credits_url, do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/credits")
 
+  def traces_index_url, do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/traces")
+
+  def trace_url(%{id: id}),
+    do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/traces/#{id}")
+
   # People
   def person_path(%{id: id, username: username}), do: person_path(id, username)
 

@@ -559,7 +559,7 @@ defmodule RevixWeb.CheckinControllerTest do
   end
 
   describe "GET /checkins/:id JSON-LD" do
-    test "includes unencoded Event JSON-LD in head", %{conn: conn} do
+    test "includes unencoded SocialMediaPosting JSON-LD in head", %{conn: conn} do
       place = place_fixture(%{name: "Test Cafe", slug: "test-cafe"})
 
       checkin =
@@ -574,8 +574,8 @@ defmodule RevixWeb.CheckinControllerTest do
       response = html_response(conn, 200)
 
       assert response =~ ~s(type="application/ld+json")
-      assert response =~ ~s("@type":"Event")
-      assert response =~ ~s("name":"Checkin at Test Cafe")
+      assert response =~ ~s("@type":"SocialMediaPosting")
+      assert response =~ ~s("headline":"Checkin at Test Cafe")
       assert response =~ "2026-02-14"
     end
 

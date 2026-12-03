@@ -3,6 +3,8 @@ defmodule RevixWeb.TraceController do
 
   alias Revix.People.Scope
   alias Revix.Traces
+  alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.StructuredData
   alias RevixWeb.TraceComponents
 
   action_fallback RevixWeb.FallbackController
@@ -12,10 +14,16 @@ defmodule RevixWeb.TraceController do
   defp index_by_format(conn, "geo"), do: geo(conn, waypoint_features(Traces.list_waypoints()))
 
   defp index_by_format(conn, _format) do
-    render(conn,
+    site_title = conn.assigns.site.title
+
+    conn
+    |> assign(:head_links, [%{rel: "canonical", href: CanonicalRoutes.traces_index_url()}])
+    |> assign_social_meta(StructuredData.traces_index_og(site_title))
+    |> render(
       traces: Traces.list_traces(),
       can_upload: Scope.contributor?(conn.assigns.current_scope),
-      page_title: "Traces · #{conn.assigns.site.title}"
+      page_title: "Traces · #{site_title}",
+      meta_description: StructuredData.index_description(:traces, site_title)
     )
   end
 
@@ -28,7 +36,11 @@ defmodule RevixWeb.TraceController do
   defp show_by_format(conn, trace, "geo"), do: geo(conn, place_features(trace))
 
   defp show_by_format(conn, trace, _format) do
-    render(conn,
+    conn
+    |> assign(:head_links, [%{rel: "canonical", href: CanonicalRoutes.trace_url(trace)}])
+    |> assign_social_meta(StructuredData.trace_og(trace))
+    |> assign(:meta_description, StructuredData.trace_description(trace))
+    |> render(
       trace: trace,
       entries: Traces.list_entries_for_trace(trace),
       can_edit: Traces.can_edit?(conn.assigns.current_scope, trace),
