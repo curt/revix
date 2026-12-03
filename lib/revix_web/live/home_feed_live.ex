@@ -89,20 +89,16 @@ defmodule RevixWeb.HomeFeedLive do
   def handle_info({:comment_created, comment}, socket) do
     scope = socket.assigns.current_scope
 
-    if show_comment?(comment, scope) do
-      case Entries.Comments.get_comment_for_feed(comment.id) do
-        {:ok, full_comment} ->
-          if ActivityFeed.comment_visible?(full_comment, scope) do
-            {:noreply, prepend_activity(socket, {:comment, full_comment})}
-          else
-            {:noreply, socket}
-          end
-
-        _ ->
+    case Entries.Comments.get_comment_for_feed(comment.id) do
+      {:ok, full_comment} ->
+        if ActivityFeed.comment_visible?(full_comment, scope) do
+          {:noreply, prepend_activity(socket, {:comment, full_comment})}
+        else
           {:noreply, socket}
-      end
-    else
-      {:noreply, socket}
+        end
+
+      _ ->
+        {:noreply, socket}
     end
   end
 

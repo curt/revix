@@ -150,7 +150,7 @@ defmodule RevixWeb.PersonFeedLive do
   def handle_info({:comment_created, comment}, socket) do
     scope = socket.assigns.current_scope
 
-    if comment.author_uri == socket.assigns.person.uri and show_comment?(comment, scope) do
+    if comment.author_uri == socket.assigns.person.uri do
       case Entries.Comments.get_comment_for_feed(comment.id) do
         {:ok, full_comment} ->
           if ActivityFeed.comment_visible?(full_comment, scope) do
