@@ -97,19 +97,24 @@ tag:
 	@git tag -a v$(FULL_VERSION) -m "Release v$(FULL_VERSION)"
 	@git push origin v$(FULL_VERSION)
 
+dump-db: SHELL := /bin/bash
 dump-db: require-compose-env require-s3-env
-	@timestamp=$$(date +%Y%m%d-%H%M%S); \
+	@set -euo pipefail; \
+	timestamp=$$(date +%Y%m%d-%H%M%S); \
 	container_name=$$(docker compose ps -q db | xargs docker inspect --format '{{.Name}}' | sed 's|/||'); \
 	short_hostname=$$(hostname | cut -d. -f1); \
 	filename="db-dump-$$short_hostname-$$container_name-$$timestamp.sql.gz"; \
+	trap 'rm -f "$$filename"' EXIT; \
 	echo "Dumping and compressing database to $$filename..."; \
 	docker compose exec -T db \
-	  env PGPASSWORD=$$POSTGRES_PASSWORD \
+	  env "PGPASSWORD=$$POSTGRES_PASSWORD" \
 	  pg_dump -U revix revix \
-	  | gzip > $$filename; \
+	  | gzip > "$$filename"; \
+	trap - EXIT; \
 	echo "Uploading $$filename to s3://$$AWS_S3_DUMP_BUCKET/"; \
-	aws s3 cp $$filename s3://$$AWS_S3_DUMP_BUCKET/; \
-	rm $$filename; \
+	aws s3 cp "$$filename" "s3://$$AWS_S3_DUMP_BUCKET/" \
+	  || { echo "❌ Upload failed; dump kept at $$filename" >&2; exit 1; }; \
+	rm -f "$$filename"; \
 	echo "✅ Backup complete: $$filename uploaded and removed locally."
 
 precommit:
