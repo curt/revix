@@ -34,6 +34,8 @@ defmodule Revix.Overpass do
       rel(pivot.containing)[name][boundary=administrative][admin_level~"^([6-9]|10)$"];
     );
     out tags center;
+    rel(pivot.containing)[boundary=administrative][admin_level~"^(2|4)$"];
+    out tags;
     """
   end
 
@@ -47,19 +49,45 @@ defmodule Revix.Overpass do
     out tags center;
     """
 
-    with {:ok, body} <- post_query(kind, query) do
-      first_element(body)
+    with {:ok, body} <- post_query(kind, query),
+         {:ok, element} <- first_element(body),
+         {:ok, place} <- parse_single_element(element) do
+      {:ok, Map.put(place, :situation, parse_situation(element["tags"], boundaries_at(place)))}
     end
+  end
+
+  # The country, state, and city boundaries around a point. A failed lookup
+  # leaves the situation to the element's own addr tags.
+  defp boundaries_at(%{lat: lat, lon: lon}) do
+    kind = {:boundaries, lat, lon}
+
+    query = """
+    #{query_settings(kind)}
+    is_in(#{lat},#{lon})->.a;
+    rel(pivot.a)[boundary=administrative][admin_level~"^(2|4|8)$"];
+    out tags;
+    """
+
+    kind |> post_query(query) |> boundary_tags()
+  end
+
+  defp boundary_tags({:ok, %{"elements" => elements}}), do: boundary_tags(elements)
+  defp boundary_tags({:error, _reason}), do: []
+
+  defp boundary_tags(elements) when is_list(elements) do
+    for %{"type" => "relation", "tags" => %{"boundary" => "administrative"} = tags} <- elements,
+        do: tags
   end
 
   defp limits(:search_nearby), do: @search_limits
   defp limits({:fetch, _osm_type, _osm_id}), do: @fetch_limits
+  defp limits({:boundaries, _lat, _lon}), do: @fetch_limits
 
   defp query_settings(kind) do
     "[out:json][timeout:#{limits(kind)[:query_timeout]}][maxsize:#{@max_size}];"
   end
 
-  defp first_element(%{"elements" => [element | _]}), do: parse_single_element(element)
+  defp first_element(%{"elements" => [element | _]}), do: {:ok, element}
   defp first_element(_), do: {:error, :not_found}
 
   defp post_query(kind, query) do
@@ -137,22 +165,93 @@ defmodule Revix.Overpass do
     {lat, lon} = element_coordinates(element)
 
     if name && lat && lon do
-      {:ok, %{name: name, lat: lat, lon: lon}}
+      {:ok, %{name: name, lat: lat, lon: lon, address: parse_address(element["tags"])}}
     else
       {:error, :not_found}
     end
   end
 
+  @doc """
+  The postal address in an element's `addr:*` tags, keyed like the place's
+  address fields. Only the fields OSM has are present.
+  """
+  def parse_address(tags) do
+    %{
+      street_address: street_address(tags),
+      locality: first_tag(tags, ~w(addr:city addr:town addr:village addr:place)),
+      region: first_tag(tags, ~w(addr:state addr:province)),
+      postal_code: first_tag(tags, ~w(addr:postcode)),
+      country_name: first_tag(tags, ~w(addr:country))
+    }
+    |> compact()
+  end
+
+  defp street_address(tags) do
+    street_line(first_tag(tags, ~w(addr:housenumber)), first_tag(tags, ~w(addr:street)), tags)
+  end
+
+  defp street_line(_number, nil, tags), do: first_tag(tags, ~w(addr:full))
+  defp street_line(nil, street, _tags), do: street
+  defp street_line(number, street, _tags), do: "#{number} #{street}"
+
+  @doc """
+  The country, city, and (in the United States) state for a place, taken from
+  the administrative boundaries enclosing it (the tags of admin_level 2, 4, and
+  8 relations) and its own `addr:*` tags. A city needs a country and a
+  secondary needs a city, as on `Revix.Places.Place`. Only the fields found
+  are present.
+  """
+  def parse_situation(tags, boundaries) do
+    tags = tags || %{}
+    country = country_code(boundary_tag(boundaries, "2", "ISO3166-1:alpha2"), tags)
+    city = first_tag(tags, ~w(addr:city)) || boundary_tag(boundaries, "8", "name")
+    state = boundary_tag(boundaries, "4", "ISO3166-2")
+
+    situation(country, city, us_state(country, state))
+  end
+
+  defp country_code(nil, tags), do: tags |> first_tag(~w(addr:country)) |> two_letter_code()
+  defp country_code(code, _tags), do: two_letter_code(code)
+
+  defp two_letter_code(nil), do: nil
+
+  defp two_letter_code(code) do
+    code = String.downcase(code)
+    if code =~ ~r/\A[a-z]{2}\z/, do: code
+  end
+
+  defp us_state("us", "US-" <> state), do: String.downcase(state)
+  defp us_state(_country, _state), do: nil
+
+  defp situation(nil, _city, _secondary), do: %{}
+  defp situation(country, nil, _secondary), do: %{country: country}
+
+  defp situation(country, city, secondary),
+    do: compact(%{country: country, city: city, secondary: secondary})
+
+  defp boundary_tag(boundaries, level, key) do
+    Enum.find_value(boundaries, fn tags -> tags["admin_level"] == level && present(tags[key]) end)
+  end
+
+  defp first_tag(tags, keys), do: Enum.find_value(keys, &present(tags[&1]))
+
+  defp present(nil), do: nil
+  defp present(value), do: value |> String.trim() |> empty_to_nil()
+
+  defp compact(map), do: map |> Enum.reject(fn {_k, v} -> is_nil(v) end) |> Map.new()
+
   def parse_elements(%{"elements" => elements}, origin_lat, origin_lon) do
+    boundaries = boundary_tags(elements)
+
     elements
-    |> Enum.map(fn el -> parse_element(el, origin_lat, origin_lon) end)
+    |> Enum.map(fn el -> parse_element(el, origin_lat, origin_lon, boundaries) end)
     |> Enum.reject(&is_nil/1)
     |> Enum.sort_by(& &1.distance)
   end
 
   def parse_elements(_, _, _), do: []
 
-  defp parse_element(el, origin_lat, origin_lon) do
+  defp parse_element(el, origin_lat, origin_lon, boundaries) do
     name = get_in(el, ["tags", "name"])
     type = el["type"]
     {lat, lon} = element_coordinates(el)
@@ -167,7 +266,9 @@ defmodule Revix.Overpass do
         lon: lon,
         distance: haversine(origin_lat, origin_lon, lat, lon),
         osm_type: String.to_existing_atom(type),
-        osm_id: el["id"]
+        osm_id: el["id"],
+        address: parse_address(el["tags"]),
+        situation: parse_situation(el["tags"], boundaries)
       }
     end
   end

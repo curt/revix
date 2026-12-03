@@ -573,6 +573,56 @@ defmodule RevixWeb.PlaceControllerTest do
       assert html_response(conn, 200) =~ ~s(class="u-url")
     end
 
+    test "shows the address as an h-adr", %{conn: conn} do
+      place =
+        place_fixture(%{
+          slug: "test-cafe",
+          street_address: "1 Pearl St",
+          locality: "Boulder",
+          region: "CO",
+          postal_code: "80302",
+          country_name: "US"
+        })
+
+      conn = get(conn, ~p"/places/#{place.id}/test-cafe")
+
+      adr =
+        html_response(conn, 200)
+        |> LazyHTML.from_document()
+        |> LazyHTML.query(".h-card .p-adr.h-adr")
+
+      for {class, value} <- [
+            {"p-street-address", "1 Pearl St"},
+            {"p-locality", "Boulder"},
+            {"p-region", "CO"},
+            {"p-postal-code", "80302"},
+            {"p-country-name", "US"}
+          ] do
+        assert adr |> LazyHTML.query(".#{class}") |> LazyHTML.text() == value
+      end
+
+      assert adr |> LazyHTML.text() |> String.split() |> Enum.join(" ") ==
+               "1 Pearl St, Boulder, CO, 80302, US"
+    end
+
+    test "leaves out the parts of an address the place lacks", %{conn: conn} do
+      place = place_fixture(%{slug: "test-cafe", locality: "Boulder"})
+
+      conn = get(conn, ~p"/places/#{place.id}/test-cafe")
+      adr = html_response(conn, 200) |> LazyHTML.from_document() |> LazyHTML.query(".h-adr")
+
+      assert adr |> LazyHTML.query(".p-locality") |> LazyHTML.text() == "Boulder"
+      assert adr |> LazyHTML.query(".p-street-address") |> Enum.count() == 0
+      assert adr |> LazyHTML.text() |> String.trim() == "Boulder"
+    end
+
+    test "has no h-adr without an address", %{conn: conn} do
+      place = place_fixture(%{slug: "test-cafe"})
+
+      conn = get(conn, ~p"/places/#{place.id}/test-cafe")
+      refute html_response(conn, 200) =~ "h-adr"
+    end
+
     test "p-latitude and p-longitude data elements present when coordinates exist", %{conn: conn} do
       place =
         place_fixture(%{

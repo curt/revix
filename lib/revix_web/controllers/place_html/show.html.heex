@@ -4,6 +4,7 @@
     <a class="u-url" href={@place.url} hidden></a>
     <article>
       <h1 class="my-4 leading-10 p-name">{@place.name}</h1>
+      <.place_address place={@place} class="my-2 text-base-content/70" />
       <%= if @place.coordinates do %>
         <% {lon, lat} = @place.coordinates.coordinates %>
         <data class="p-latitude" value={lat}></data>

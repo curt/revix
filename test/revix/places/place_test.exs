@@ -100,6 +100,44 @@ defmodule Revix.Places.PlaceTest do
     end
   end
 
+  describe "address_changeset/2" do
+    @address %{
+      "street_address" => "1600 Pennsylvania Avenue NW",
+      "locality" => "Washington",
+      "region" => "DC",
+      "postal_code" => "20500",
+      "country_name" => "US"
+    }
+
+    test "casts every address field" do
+      changeset = Place.address_changeset(%Place{}, @address)
+
+      assert changeset.valid?
+
+      assert changeset.changes == %{
+               street_address: "1600 Pennsylvania Avenue NW",
+               locality: "Washington",
+               region: "DC",
+               postal_code: "20500",
+               country_name: "US"
+             }
+    end
+
+    test "turns blank values into nil" do
+      place = %Place{locality: "Washington", postal_code: "20500"}
+      changeset = Place.address_changeset(place, %{"locality" => "", "postal_code" => "  "})
+
+      assert Ecto.Changeset.get_field(changeset, :locality) == nil
+      assert Ecto.Changeset.get_field(changeset, :postal_code) == nil
+    end
+
+    test "does not cast other fields" do
+      changeset = Place.address_changeset(%Place{}, %{"name" => "Sneaky", "slug" => "sneaky"})
+
+      assert changeset.changes == %{}
+    end
+  end
+
   describe "update_situation_changeset/2" do
     setup do
       place = %Place{

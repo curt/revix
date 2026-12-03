@@ -360,7 +360,7 @@ defmodule Revix.PlacesTest do
       attrs = %{"name" => "New Coffee Shop", "latitude" => 40.0, "longitude" => -105.0}
 
       assert {:ok, %Place{} = place} =
-               Places.create_local_place(attrs, &place_uri/1, &place_url/2)
+               Places.create_local_place(attrs, &place_uri/1, &place_url/1)
 
       assert place.name == "New Coffee Shop"
       assert place.origin == :local
@@ -380,14 +380,47 @@ defmodule Revix.PlacesTest do
         "city" => "scottsdale"
       }
 
-      assert {:ok, place} = Places.create_local_place(attrs, &place_uri/1, &place_url/2)
+      assert {:ok, place} = Places.create_local_place(attrs, &place_uri/1, &place_url/1)
       assert {place.country, place.city} == {"us", "scottsdale"}
+    end
+
+    test "builds the URL from the country, secondary, and city given on create" do
+      attrs = %{
+        "name" => "Desert Cafe",
+        "latitude" => 33.5,
+        "longitude" => -111.9,
+        "country" => "US",
+        "secondary" => "AZ",
+        "city" => "Scottsdale"
+      }
+
+      assert {:ok, place} = Places.create_local_place(attrs, &place_uri/1, &place_url/1)
+      assert place.url == place_url(place)
+      assert place.url =~ "/places/#{place.id}/us/az/scottsdale/desert-cafe"
+    end
+
+    test "stores the address given on create" do
+      attrs = %{
+        "name" => "Desert Cafe",
+        "latitude" => 33.5,
+        "longitude" => -111.9,
+        "street_address" => "7014 E Camelback Rd",
+        "locality" => "Scottsdale",
+        "region" => "AZ",
+        "postal_code" => "85251",
+        "country_name" => "US"
+      }
+
+      assert {:ok, place} = Places.create_local_place(attrs, &place_uri/1, &place_url/1)
+
+      assert {place.street_address, place.locality, place.region, place.postal_code,
+              place.country_name} == {"7014 E Camelback Rd", "Scottsdale", "AZ", "85251", "US"}
     end
 
     test "rejects a city without a country on create, as the form says" do
       attrs = %{"name" => "Nowhere", "latitude" => 1.0, "longitude" => 1.0, "city" => "x"}
 
-      assert {:error, changeset} = Places.create_local_place(attrs, &place_uri/1, &place_url/2)
+      assert {:error, changeset} = Places.create_local_place(attrs, &place_uri/1, &place_url/1)
       refute changeset.valid?
     end
 
@@ -401,7 +434,7 @@ defmodule Revix.PlacesTest do
       }
 
       assert {:ok, %Place{} = place} =
-               Places.create_local_place(attrs, &place_uri/1, &place_url/2)
+               Places.create_local_place(attrs, &place_uri/1, &place_url/1)
 
       assert place.osm_type == :node
       assert place.osm_id == 98765
@@ -409,9 +442,63 @@ defmodule Revix.PlacesTest do
 
     test "returns error changeset with invalid attributes" do
       assert {:error, changeset} =
-               Places.create_local_place(%{"name" => ""}, &place_uri/1, &place_url/2)
+               Places.create_local_place(%{"name" => ""}, &place_uri/1, &place_url/1)
 
       assert "can't be blank" in errors_on(changeset).name
+    end
+  end
+
+  describe "merge_osm_sync/2" do
+    @form %{
+      "name" => "Old",
+      "latitude" => "1.0",
+      "longitude" => "2.0",
+      "street_address" => "Hand-entered",
+      "locality" => "Kept",
+      "country" => "",
+      "city" => "boulder-city",
+      "secondary" => ""
+    }
+
+    test "replaces the name and coordinates" do
+      merged = Places.merge_osm_sync(@form, %{name: "New", lat: 40.0, lon: -105.0})
+
+      assert Map.take(merged, ~w(name latitude longitude)) ==
+               %{"name" => "New", "latitude" => 40.0, "longitude" => -105.0}
+    end
+
+    test "overwrites only the address fields OSM returned" do
+      osm = %{name: "N", lat: 0.0, lon: 0.0, address: %{street_address: "1 Pearl St"}}
+      merged = Places.merge_osm_sync(@form, osm)
+
+      assert merged["street_address"] == "1 Pearl St"
+      assert merged["locality"] == "Kept"
+    end
+
+    test "fills blank situation fields and keeps ones already set" do
+      osm = %{
+        name: "N",
+        lat: 0.0,
+        lon: 0.0,
+        situation: %{country: "us", city: "Boulder", secondary: "co"}
+      }
+
+      merged = Places.merge_osm_sync(@form, osm)
+
+      assert Map.take(merged, ~w(country city secondary)) ==
+               %{"country" => "us", "city" => "boulder-city", "secondary" => "co"}
+    end
+
+    test "treats a nil situation field as blank" do
+      osm = %{name: "N", lat: 0.0, lon: 0.0, situation: %{city: "Boulder"}}
+
+      assert Places.merge_osm_sync(%{"city" => nil}, osm)["city"] == "Boulder"
+    end
+
+    test "treats a missing situation field as blank" do
+      osm = %{name: "N", lat: 0.0, lon: 0.0, situation: %{country: "us"}}
+
+      assert Places.merge_osm_sync(%{"name" => "x"}, osm)["country"] == "us"
     end
   end
 
@@ -446,6 +533,16 @@ defmodule Revix.PlacesTest do
       assert Ecto.Changeset.get_field(changeset, :osm_id) == 54321
     end
 
+    test "pre-populates the address" do
+      place = place_fixture(%{street_address: "1 Main St", locality: "Boulder", region: "CO"})
+      changeset = Places.change_place_for_edit(place)
+
+      assert Ecto.Changeset.get_field(changeset, :street_address) == "1 Main St"
+      assert Ecto.Changeset.get_field(changeset, :locality) == "Boulder"
+      assert Ecto.Changeset.get_field(changeset, :region) == "CO"
+      assert changeset.changes |> Map.take(Place.address_fields()) == %{}
+    end
+
     test "handles nil osm_type and osm_id" do
       place = place_fixture()
       changeset = Places.change_place_for_edit(place)
@@ -459,6 +556,31 @@ defmodule Revix.PlacesTest do
     defp place_url_fn(place), do: place_url(place)
     defp checkin_uri_fn(checkin), do: checkin_uri(checkin)
     defp checkin_url_fn(checkin), do: checkin_url(checkin)
+
+    test "updates and clears address fields" do
+      place = place_fixture(%{locality: "Boulder", postal_code: "80302"})
+
+      assert {:ok, updated} =
+               Places.update_local_place(
+                 place,
+                 %{
+                   "name" => place.name,
+                   "latitude" => 40.0,
+                   "longitude" => -105.0,
+                   "street_address" => "1 Main St",
+                   "postal_code" => ""
+                 },
+                 &place_uri_fn/1,
+                 &place_url_fn/1,
+                 &checkin_uri_fn/1,
+                 &checkin_url_fn/1
+               )
+
+      reloaded = Repo.get!(Place, updated.id)
+
+      assert {reloaded.street_address, reloaded.locality, reloaded.postal_code} ==
+               {"1 Main St", "Boulder", nil}
+    end
 
     test "updates the name and regenerates the slug" do
       place = place_fixture(%{name: "Old Name"})

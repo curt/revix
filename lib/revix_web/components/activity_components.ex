@@ -493,4 +493,42 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   def osm_link(assigns), do: ~H""
+
+  @address_parts [
+    street_address: "p-street-address",
+    locality: "p-locality",
+    region: "p-region",
+    postal_code: "p-postal-code",
+    country_name: "p-country-name"
+  ]
+
+  @doc """
+  A place's postal address as an `h-adr`, its parts separated by commas.
+  Renders nothing when the place has no address.
+  """
+  attr :place, :map, required: true
+  attr :class, :string, default: nil
+
+  def place_address(assigns) do
+    assigns = assign(assigns, :parts, address_parts(assigns.place))
+
+    ~H"""
+    <p :if={@parts != []} class={["p-adr h-adr", @class]}>
+      <span :for={{class, value, separator} <- @parts}><span class={class}>{value}</span>{separator}</span>
+    </p>
+    """
+  end
+
+  # Each part but the last is followed by ", ", outside its p-* element so
+  # the separator is not part of the property's value.
+  defp address_parts(place) do
+    parts =
+      for {field, class} <- @address_parts, value = Map.get(place, field), do: {class, value}
+
+    last = length(parts) - 1
+
+    parts
+    |> Enum.with_index()
+    |> Enum.map(fn {{class, value}, i} -> {class, value, if(i < last, do: ", ")} end)
+  end
 end

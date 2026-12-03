@@ -65,7 +65,7 @@ defmodule RevixWeb.PlaceNewLive do
     case Places.create_local_place(
            params,
            &CanonicalRoutes.place_uri/1,
-           &CanonicalRoutes.place_url/2
+           &CanonicalRoutes.place_url/1
          ) do
       {:ok, new_place} ->
         {:noreply,
@@ -170,17 +170,9 @@ defmodule RevixWeb.PlaceNewLive do
       Process.demonitor(ref, [:flush])
 
       case result do
-        {:ok, %{name: name, lat: lat, lon: lon}} ->
-          current_params = form_params(socket.assigns.form)
-
-          form =
-            Place.create_changeset(%Place{}, %{
-              current_params
-              | "name" => name,
-                "latitude" => lat,
-                "longitude" => lon
-            })
-            |> to_form(as: :place)
+        {:ok, osm} ->
+          params = socket.assigns.form |> form_params() |> Places.merge_osm_sync(osm)
+          form = Place.create_changeset(%Place{}, params) |> to_form(as: :place)
 
           {:noreply,
            socket
@@ -272,5 +264,12 @@ defmodule RevixWeb.PlaceNewLive do
       "city" => Phoenix.HTML.Form.input_value(form, :city) |> to_string(),
       "secondary" => Phoenix.HTML.Form.input_value(form, :secondary) |> to_string()
     }
+    |> Map.merge(address_params(form))
+  end
+
+  defp address_params(form) do
+    Map.new(Place.address_fields(), fn field ->
+      {to_string(field), Phoenix.HTML.Form.input_value(form, field) |> to_string()}
+    end)
   end
 end
