@@ -51,7 +51,7 @@ defmodule RevixWeb.SitemapController do
 
   def traces(conn, _params) do
     entries =
-      Enum.map(Traces.list_traces(), fn trace ->
+      Enum.map(Traces.list_trace_sitemap_entries(), fn trace ->
         {RevixWeb.CanonicalRoutes.trace_url(trace), trace.updated_at}
       end)
 
