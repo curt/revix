@@ -470,6 +470,47 @@ defmodule RevixWeb.StructuredDataTest do
     test "keeps a short headline whole" do
       assert StructuredData.post_json_ld(post(%{name: "My Post"}))["headline"] == "My Post"
     end
+
+    test "ends a cut headline at a word with an ellipsis" do
+      name = String.duplicate("word ", 40) |> String.trim()
+      headline = StructuredData.post_json_ld(post(%{name: name}))["headline"]
+
+      assert headline == String.duplicate("word ", 21) <> "..."
+    end
+
+    test "keeps a 110-character headline whole" do
+      name = String.duplicate("abcdefghi ", 11) |> String.trim() |> Kernel.<>("j")
+      assert String.length(name) == 110
+      assert StructuredData.post_json_ld(post(%{name: name}))["headline"] == name
+    end
+
+    test "fills a cut headline to exactly 110 characters with the ellipsis" do
+      words = String.duplicate("a", 100) <> " bcdef"
+      headline = StructuredData.post_json_ld(post(%{name: words <> " g tail"}))["headline"]
+
+      assert headline == words <> " ..."
+      assert String.length(headline) == 110
+    end
+
+    test "drops a word that would push a cut headline past 110 characters" do
+      name = String.duplicate("a", 100) <> " bcdefg tail"
+
+      assert StructuredData.post_json_ld(post(%{name: name}))["headline"] ==
+               String.duplicate("a", 100) <> " ..."
+    end
+
+    test "cuts a first word too long for the headline mid-word" do
+      name = String.duplicate("a", 120) <> " tail"
+      headline = StructuredData.post_json_ld(post(%{name: name}))["headline"]
+
+      assert headline == String.duplicate("a", 106) <> " ..."
+    end
+
+    test "keeps a headline that looks like Markdown as written" do
+      for name <- ["1. Intro", "> quoted", "a_b_c and *x*", "I love `code"] do
+        assert StructuredData.post_json_ld(post(%{name: name}))["headline"] == name
+      end
+    end
   end
 
   describe "person_json_ld/1" do
@@ -478,6 +519,13 @@ defmodule RevixWeb.StructuredDataTest do
 
       assert result["mainEntity"]["alternateName"] == "@alice"
       assert result["mainEntity"]["description"] == "Hiker."
+    end
+
+    test "gives the Markdown summary as plain text" do
+      person = person(%{summary: "**Hiker** in [Boulder](https://example.com)."})
+      result = StructuredData.person_json_ld(person)
+
+      assert result["mainEntity"]["description"] == "Hiker in Boulder."
     end
 
     test "omits alternateName and description when absent" do

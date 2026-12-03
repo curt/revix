@@ -125,7 +125,7 @@ defmodule RevixWeb.StructuredData do
         %{"@type" => "Person", "name" => name, "url" => CanonicalRoutes.person_url(person)}
         |> maybe_put("image", CanonicalRoutes.avatar_url(person))
         |> maybe_put("alternateName", handle(person.username))
-        |> maybe_put("description", person.summary)
+        |> maybe_put("description", plain_text(person.summary))
     }
   end
 
@@ -189,7 +189,7 @@ defmodule RevixWeb.StructuredData do
       "url" => url,
       "mainEntityOfPage" => url
     }
-    |> maybe_put("headline", truncate_og_value(post.name, @headline_max))
+    |> maybe_put("headline", headline(post.name))
     |> maybe_put("dateModified", iso8601(post.modified_at_utc))
     |> maybe_put("image", image_urls(post.entry_images))
     |> maybe_put("author", author_person(post.author))
@@ -236,6 +236,34 @@ defmodule RevixWeb.StructuredData do
 
   # Markdown content as plain paragraph text, for a schema.org `text`.
   defp plain_text(content), do: Snippet.snippify(content, @text_max)
+
+  # A post title is plain text, not Markdown, so it is cut at a word rather
+  # than run through Snippet, which would rewrite "1. Intro" as "Intro".
+  defp headline(nil), do: nil
+  defp headline(name), do: fit_headline(name, String.length(name) <= @headline_max)
+
+  defp fit_headline(name, true), do: name
+
+  defp fit_headline(name, false) do
+    name |> String.split() |> take_words(@headline_max - 4) |> ellipsize(name)
+  end
+
+  defp take_words(words, max) do
+    Enum.reduce_while(words, "", fn word, acc ->
+      next = join_word(acc, word)
+      word_step(String.length(next) <= max, next, acc)
+    end)
+  end
+
+  defp join_word("", word), do: word
+  defp join_word(acc, word), do: acc <> " " <> word
+
+  defp word_step(true, next, _acc), do: {:cont, next}
+  defp word_step(false, _next, acc), do: {:halt, acc}
+
+  # A first word too long to fit is cut mid-word instead of leaving only "...".
+  defp ellipsize("", name), do: String.slice(name, 0, @headline_max - 4) <> " ..."
+  defp ellipsize(words, _name), do: words <> " ..."
 
   defp iso8601(nil), do: nil
   defp iso8601(datetime), do: DateTime.to_iso8601(datetime)
