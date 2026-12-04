@@ -1071,6 +1071,27 @@ defmodule RevixWeb.CheckinControllerTest do
       assert html =~ ~s(href="/checkins/#{draft.id})
     end
 
+    test "shows a draft's updated date in its own time zone", %{conn: conn} do
+      author = person_fixture()
+
+      draft =
+        checkin_fixture(
+          Map.merge(@draft_fields, %{
+            place_uri: place_fixture().uri,
+            author_uri: author.uri,
+            starts_tz: "America/Denver"
+          })
+        )
+
+      Revix.Repo.update!(Ecto.Changeset.change(draft, updated_at: ~U[2026-05-27 03:00:00Z]))
+
+      html = html_response(get(log_in_person(conn, author), ~p"/checkins"), 200)
+      [time] = html |> LazyHTML.from_document() |> LazyHTML.query("time") |> Enum.to_list()
+
+      assert LazyHTML.text(time) =~ "2026-05-26"
+      assert LazyHTML.attribute(time, "data-local-date") == []
+    end
+
     test "hides another person's drafts", %{conn: conn} do
       place = place_fixture(%{name: "Secret Bakery"})
       index_draft(person_fixture(), place)

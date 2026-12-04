@@ -2166,4 +2166,92 @@ defmodule RevixWeb.CommentSectionLiveTest do
       refute has_element?(lv, "#comment-#{comment.id} img[src*='#{removed.id}']")
     end
   end
+
+  # ── browser time zone ───────────────────────────────────────────────────────
+
+  describe "browser time zone from connect params" do
+    setup %{conn: conn} do
+      person = person_fixture()
+      conn = log_in_person(conn, person)
+      token = get_session(conn, :person_token)
+      %{conn: conn, token: token, other_scope: person_scope_fixture()}
+    end
+
+    defp authored_comment(checkin, content) do
+      checkin
+      |> Entries.Comments.get_comment_tree()
+      |> Enum.find(&(&1.content == content))
+    end
+
+    test "a comment takes the browser zone without a set_timezone event", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      conn = put_connect_params(conn, %{"timezone" => "America/Denver"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      lv |> form("#comment-form", %{content: "Mountain time"}) |> render_submit()
+      render(lv)
+
+      comment = authored_comment(checkin, "Mountain time")
+      assert comment.published_tz == "America/Denver"
+
+      assert comment.published_at_local ==
+               comment.published_at_utc
+               |> DateTime.shift_zone!("America/Denver")
+               |> DateTime.to_naive()
+    end
+
+    test "a reply takes the browser zone", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      other_scope: other_scope
+    } do
+      parent = comment_fixture(other_scope, checkin, %{"content" => "Parent"})
+      conn = put_connect_params(conn, %{"timezone" => "Europe/Paris"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      render_hook(lv, "submit_reply", %{"comment_id" => parent.id, "content" => "Paris reply"})
+      render(lv)
+
+      assert authored_comment(checkin, "Paris reply").published_tz == "Europe/Paris"
+    end
+
+    test "a comment like takes the browser zone", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      other_scope: other_scope
+    } do
+      comment = comment_fixture(other_scope, checkin)
+      conn = put_connect_params(conn, %{"timezone" => "Asia/Tokyo"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      render_hook(lv, "like_comment", %{"comment_uri" => comment.uri})
+      render(lv)
+
+      assert [%{published_tz: "Asia/Tokyo"}] = Likes.get_active_likes_for_entry(comment.uri)
+    end
+
+    test "an unknown zone falls back to Etc/UTC", %{conn: conn, checkin: checkin, token: token} do
+      conn = put_connect_params(conn, %{"timezone" => "Mars/Olympus_Mons"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      lv |> form("#comment-form", %{content: "Nowhere time"}) |> render_submit()
+      render(lv)
+
+      assert authored_comment(checkin, "Nowhere time").published_tz == "Etc/UTC"
+    end
+
+    test "no zone falls back to Etc/UTC", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      lv |> form("#comment-form", %{content: "No zone"}) |> render_submit()
+      render(lv)
+
+      assert authored_comment(checkin, "No zone").published_tz == "Etc/UTC"
+    end
+  end
 end

@@ -31,6 +31,8 @@ import { createCompanionPickerHook } from "./companion_picker.js"
 import { createConfirmDialogHook } from "./confirm_dialog.js"
 import { preserveTextareaSize } from "./textarea_resize.js"
 import { installLiveViewHold, preserveHeldState } from "./liveview_hold.js"
+import { connectParams, createTimezoneHook } from "./browser_timezone.js"
+import { createLocalDateHook, localizeDates } from "./local_date.js"
 
 const Hooks = {}
 
@@ -41,15 +43,12 @@ Hooks.InfiniteScroll = createInfiniteScrollHook()
 Hooks.CompanionPicker = createCompanionPickerHook()
 Hooks.ConfirmDialog = createConfirmDialogHook()
 
-Hooks.Timezone = {
-  mounted() {
-    this.pushEvent("set_timezone", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
-  }
-}
+Hooks.Timezone = createTimezoneHook()
+Hooks.LocalDate = createLocalDateHook()
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
-  params: {_csrf_token: csrfToken},
+  params: connectParams(csrfToken),
   hooks: Hooks,
   dom: {
     onBeforeElUpdated(fromEl, toEl) {
@@ -66,6 +65,9 @@ window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
 // Hold button clicks until their LiveView is connected and idle, then replay them
 installLiveViewHold(document)
+
+// Show author-only dates (e.g. draft "Updated") in the browser's zone
+localizeDates(document)
 
 // connect if there are any LiveViews on the page
 liveSocket.connect()

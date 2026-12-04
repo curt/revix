@@ -72,4 +72,18 @@ defmodule RevixWeb.View.HelpersTest do
              ) == "10:30 EDT"
     end
   end
+
+  describe "format_local_date/2" do
+    test "gives the date in the given zone, not UTC" do
+      assert format_local_date(~U[2026-05-27 03:00:00Z], "America/Denver") == "2026-05-26"
+    end
+
+    test "gives the date ahead of UTC in an eastern zone" do
+      assert format_local_date(~U[2026-05-26 20:00:00Z], "Asia/Tokyo") == "2026-05-27"
+    end
+
+    test "keeps the UTC date when there is no zone" do
+      assert format_local_date(~U[2026-05-27 03:00:00Z], nil) == "2026-05-27"
+    end
+  end
 end

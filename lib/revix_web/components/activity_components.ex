@@ -3,7 +3,7 @@ defmodule RevixWeb.ActivityComponents do
 
   import Phoenix.HTML, only: [raw: 1]
   import RevixWeb.CoreComponents, only: [icon: 1, icon_link: 1]
-  import RevixWeb.View.Helpers, only: [format_local_datetime: 3]
+  import RevixWeb.View.Helpers, only: [format_local_date: 2, format_local_datetime: 3]
 
   alias Revix.Snippet
 
@@ -119,7 +119,7 @@ defmodule RevixWeb.ActivityComponents do
 
     ~H"""
     <span class="badge badge-warning badge-sm">Draft</span>
-    Updated {Calendar.strftime(@entry.updated_at, "%Y-%m-%d")}
+    <.draft_updated entry={@entry} />
     """
   end
 
@@ -506,6 +506,45 @@ defmodule RevixWeb.ActivityComponents do
   defp place_name(_), do: nil
 
   defp has_place_name?(entry), do: not is_nil(place_name(entry))
+
+  @doc """
+  Renders a draft's "Updated" date. A draft with a zone (a checkin's
+  `starts_tz`) shows the date in that zone. One without (a draft post) shows
+  the UTC date, which the `LocalDate` hook, or `localizeDates` on a
+  controller page, rewrites to the browser's zone; only the author sees drafts.
+  """
+  attr :entry, :map, required: true
+
+  def draft_updated(assigns) do
+    assigns = assign(assigns, :tz, Map.get(assigns.entry, :starts_tz))
+
+    ~H"""
+    Updated <.draft_updated_time entry={@entry} tz={@tz} />
+    """
+  end
+
+  attr :entry, :map, required: true
+  attr :tz, :string, required: true
+
+  defp draft_updated_time(%{tz: nil} = assigns) do
+    ~H"""
+    <time
+      id={"draft-updated-#{@entry.id}"}
+      datetime={DateTime.to_iso8601(@entry.updated_at)}
+      data-local-date
+      phx-hook="LocalDate"
+    >{format_local_date(@entry.updated_at, nil)}</time>
+    """
+  end
+
+  defp draft_updated_time(assigns) do
+    ~H"""
+    <time datetime={DateTime.to_iso8601(@entry.updated_at)}>{format_local_date(
+      @entry.updated_at,
+      @tz
+    )}</time>
+    """
+  end
 
   @doc """
   Renders the Likes and Comments sections for a show-entity page.

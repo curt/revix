@@ -215,4 +215,45 @@ defmodule RevixWeb.EntryLikeLiveTest do
       refute html =~ liker_scope.person.id
     end
   end
+
+  describe "browser time zone from connect params" do
+    setup %{conn: conn} do
+      conn = log_in_person(conn, person_fixture())
+      %{conn: conn, token: get_session(conn, :person_token)}
+    end
+
+    test "a like takes the browser zone without a set_timezone event", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      conn = put_connect_params(conn, %{"timezone" => "America/Denver"})
+      {:ok, lv, _html} = mount_entry_like(conn, checkin, token)
+
+      lv |> element("button[phx-click='like']") |> render_click()
+      render(lv)
+
+      assert [like] = Likes.get_active_likes_for_entry(checkin.uri)
+      assert like.published_tz == "America/Denver"
+
+      assert like.published_at_local ==
+               like.published_at_utc
+               |> DateTime.shift_zone!("America/Denver")
+               |> DateTime.to_naive()
+    end
+
+    test "an unknown zone falls back to Etc/UTC instead of crashing", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      conn = put_connect_params(conn, %{"timezone" => "Not/A_Zone"})
+      {:ok, lv, _html} = mount_entry_like(conn, checkin, token)
+
+      lv |> element("button[phx-click='like']") |> render_click()
+      render(lv)
+
+      assert [%{published_tz: "Etc/UTC"}] = Likes.get_active_likes_for_entry(checkin.uri)
+    end
+  end
 end

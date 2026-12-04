@@ -7,6 +7,7 @@ defmodule RevixWeb.CommentSectionLive do
   alias Revix.Likes
   alias Revix.People.Scope
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.BrowserTimezone
 
   @max_images 4
   @image_upload_opts [
@@ -48,7 +49,7 @@ defmodule RevixWeb.CommentSectionLive do
       |> assign(:comment_max_length, Entries.Comments.comment_max_length(scope))
       |> assign(:comment_tree, comment_tree)
       |> assign_like_state(comment_tree)
-      |> assign(:timezone, nil)
+      |> assign(:timezone, BrowserTimezone.from_connect_params(socket))
       |> assign(:reply_to_id, nil)
       |> assign(comment_error: nil, reply_error: nil, edit_error: nil)
       |> assign(:reply_content, "")
@@ -70,11 +71,6 @@ defmodule RevixWeb.CommentSectionLive do
       end
 
     {:ok, socket}
-  end
-
-  @impl true
-  def handle_event("set_timezone", %{"timezone" => tz}, socket) do
-    {:noreply, assign(socket, :timezone, tz)}
   end
 
   @impl true
@@ -107,7 +103,7 @@ defmodule RevixWeb.CommentSectionLive do
   def handle_event("submit_comment", %{"content" => content}, socket) do
     scope = socket.assigns.current_scope
     checkin = socket.assigns.checkin
-    tz = socket.assigns.timezone || "Etc/UTC"
+    tz = socket.assigns.timezone
     has_media? = socket.assigns.can_upload_images and socket.assigns.uploads.images.entries != []
 
     case Entries.Comments.create_comment(
@@ -144,7 +140,7 @@ defmodule RevixWeb.CommentSectionLive do
   @impl true
   def handle_event("submit_reply", %{"comment_id" => parent_id, "content" => content}, socket) do
     scope = socket.assigns.current_scope
-    tz = socket.assigns.timezone || "Etc/UTC"
+    tz = socket.assigns.timezone
 
     with {:ok, parent} <- Entries.Comments.get_comment(parent_id),
          :ok <- in_thread(parent, socket.assigns.checkin) do
@@ -173,7 +169,7 @@ defmodule RevixWeb.CommentSectionLive do
   @impl true
   def handle_event("like_comment", %{"comment_uri" => comment_uri}, socket) do
     scope = socket.assigns.current_scope
-    tz = socket.assigns.timezone || "Etc/UTC"
+    tz = socket.assigns.timezone
     context_uri = socket.assigns.checkin.context
 
     case Likes.like_entry(scope, comment_uri, tz, context_uri) do
