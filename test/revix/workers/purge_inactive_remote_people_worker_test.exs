@@ -105,6 +105,16 @@ defmodule Revix.Workers.PurgeInactiveRemotePeopleWorkerTest do
       assert Repo.get(Person, person.id)
     end
 
+    test "does not delete old remote person who authored a tag" do
+      person = create_remote_person()
+      Revix.TagsFixtures.tag_fixture(%{author_uri: person.uri, origin: :remote})
+      backdate_person(person, 25)
+
+      assert :ok = perform_job(PurgeInactiveRemotePeopleWorker, %{})
+
+      assert Repo.get(Person, person.id)
+    end
+
     test "does not delete old remote person with an active like" do
       person = create_remote_person()
       insert_like(person.uri)

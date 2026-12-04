@@ -579,7 +579,8 @@ defmodule Revix.People do
       &has_like?/1,
       &is_entry_person?/1,
       &is_ping_actor?/1,
-      &is_follow_actor?/1
+      &is_follow_actor?/1,
+      &authored_tag?/1
     ]
   end
 
@@ -597,4 +598,7 @@ defmodule Revix.People do
 
   defp is_follow_actor?(uri),
     do: Repo.exists?(from f in Follow, where: f.follower_uri == ^uri or f.following_uri == ^uri)
+
+  defp authored_tag?(uri),
+    do: Repo.exists?(from t in Revix.Tags.Tag, where: t.author_uri == ^uri)
 end

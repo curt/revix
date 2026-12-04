@@ -64,6 +64,8 @@ defmodule Revix.Entries.Entry do
     has_many :images, through: [:entry_images, :image]
     has_many :entry_traces, Revix.Traces.EntryTrace, preload_order: [asc: :position]
     has_many :traces, through: [:entry_traces, :trace]
+    has_many :entry_tags, Revix.Tags.EntryTag
+    many_to_many :tags, Revix.Tags.Tag, join_through: Revix.Tags.EntryTag
 
     timestamps()
   end
