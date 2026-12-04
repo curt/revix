@@ -84,6 +84,12 @@ defmodule Revix.TagsTest do
       assert %{slug: ["has already been taken"]} = errors_on(changeset)
     end
 
+    test "rejects a name whose hashtag the author already uses", %{scope: scope} do
+      tag_fixture(%{author_uri: scope.person.uri, name: "Coffee Walks"})
+      assert {:error, changeset} = Tags.create_tag(scope, %{"name" => "CoffeeWalks"}, uri_fn())
+      assert %{name: ["you already have this tag"]} = errors_on(changeset)
+    end
+
     test "allows a slug another author uses", %{scope: scope} do
       tag_fixture(%{name: "Hiking"})
       assert {:ok, %Tag{slug: "hiking"}} = Tags.create_tag(scope, %{"name" => "Hiking"}, uri_fn())
@@ -95,6 +101,21 @@ defmodule Revix.TagsTest do
       tag = tag_fixture(%{author_uri: scope.person.uri, name: "Camino de Santiago"})
       assert {:ok, found} = Tags.find_or_create_tag(scope, " camino DE santiago ", uri_fn())
       assert found.id == tag.id
+    end
+
+    test "returns the author's tag with the same hashtag", %{scope: scope} do
+      tag = tag_fixture(%{author_uri: scope.person.uri, name: "Coffee Walks"})
+      assert {:ok, found} = Tags.find_or_create_tag(scope, "coffeewalks", uri_fn())
+      assert found.id == tag.id
+    end
+
+    test "prefers the tag with the same hashtag over one with the same slug", %{scope: scope} do
+      # Inserted first, so it would win if the lookup didn't prefer the hashtag.
+      _by_slug = tag_fixture(%{author_uri: scope.person.uri, name: "Tea", slug: "coffeewalks"})
+      by_hashtag = tag_fixture(%{author_uri: scope.person.uri, name: "Coffee Walks"})
+
+      assert {:ok, found} = Tags.find_or_create_tag(scope, "CoffeeWalks", uri_fn())
+      assert found.id == by_hashtag.id
     end
 
     test "creates the tag when the author has none with that slug", %{scope: scope} do
@@ -150,6 +171,16 @@ defmodule Revix.TagsTest do
         worker: Revix.Workers.DeliverEntryWorker,
         args: %{"entry_id" => entry.id, "activity_type" => "Update"}
       )
+    end
+
+    test "rejects a name another of the author's tags has as its hashtag", %{scope: scope} do
+      tag_fixture(%{author_uri: scope.person.uri, name: "Coffee Walks"})
+      tag = tag_fixture(%{author_uri: scope.person.uri, name: "Tea"})
+
+      assert {:error, changeset} =
+               Tags.update_tag(scope, tag, %{"name" => "COFFEE WALKS"}, capture_changed())
+
+      assert %{name: ["you already have this tag"]} = errors_on(changeset)
     end
 
     test "is unauthorized for anyone but the author", %{scope: scope} do
@@ -354,6 +385,17 @@ defmodule Revix.TagsTest do
                ["Camino de Santiago"]
     end
 
+    test "matches by hashtag, ignoring spaces and case", %{scope: scope} do
+      tag_fixture(%{author_uri: scope.person.uri, name: "Coffee Walks"})
+      tag_fixture(%{author_uri: scope.person.uri, name: "Tea"})
+
+      assert Enum.map(Tags.search_own_tags(scope, "COFFEEWALK"), & &1.name) == ["Coffee Walks"]
+      assert Enum.map(Tags.search_own_tags(scope, "feewal"), & &1.name) == ["Coffee Walks"]
+      assert Enum.map(Tags.search_own_tags(scope, "Coffee W"), & &1.name) == ["Coffee Walks"]
+      assert Enum.map(Tags.search_own_tags(scope, "coffeew"), & &1.name) == ["Coffee Walks"]
+      assert Enum.map(Tags.search_own_tags(scope, "coffee walks!"), & &1.name) == ["Coffee Walks"]
+    end
+
     test "is empty for a blank query", %{scope: scope} do
       tag_fixture(%{author_uri: scope.person.uri, name: "Hiking"})
       assert Tags.search_own_tags(scope, "  ") == []
@@ -386,6 +428,37 @@ defmodule Revix.TagsTest do
       assert tag.uri == "https://remote.example/tags/camino"
     end
 
+    test "keys remote tags by hashtag, so names with the same slug stay apart" do
+      note = remote_note()
+
+      Tags.sync_remote_entry_tags(note, [%{name: "Café", href: "h1"}, %{name: "cafe", href: "h2"}])
+
+      assert note |> Tags.list_tags_for_entry() |> Enum.map(&{&1.slug, &1.hashtag}) |> Enum.sort() ==
+               [{"cafe", "cafe"}, {"cafe", "café"}]
+    end
+
+    test "reuses the author's tag with the same hashtag, under any spelling" do
+      existing = tag_fixture(%{author_uri: @remote_author, name: "Coffee Walks", origin: :remote})
+      note = remote_note()
+      Tags.sync_remote_entry_tags(note, [%{name: "CoffeeWalks", href: "h"}])
+
+      assert [%Tag{id: id, name: "CoffeeWalks", slug: "coffeewalks"}] =
+               Tags.list_tags_for_entry(note)
+
+      assert id == existing.id
+
+      other = remote_note()
+      Tags.sync_remote_entry_tags(other, [%{name: "Coffee-Walks", href: "h"}])
+      assert [%Tag{id: ^id, slug: "coffee-walks"}] = Tags.list_tags_for_entry(other)
+    end
+
+    test "cuts names longer than a tag name may be" do
+      note = remote_note()
+      Tags.sync_remote_entry_tags(note, [%{name: String.duplicate("a", 5000), href: "h"}])
+      assert [%Tag{name: name}] = Tags.list_tags_for_entry(note)
+      assert String.length(name) == 100
+    end
+
     test "reuses the author's tag with the same slug, keeping its latest name and link" do
       existing =
         tag_fixture(%{author_uri: @remote_author, name: "hiking", origin: :remote, uri: "old"})
@@ -414,16 +487,17 @@ defmodule Revix.TagsTest do
       refute Repo.get_by(Tag, author_uri: @remote_author, slug: "old")
     end
 
-    test "skips names with no slug and repeats" do
+    test "skips names with no hashtag and repeats" do
       note = remote_note()
 
       Tags.sync_remote_entry_tags(note, [
         %{name: "!!!", href: "h"},
+        %{name: "☕", href: "h"},
         %{name: "A", href: "h"},
         %{name: "a", href: "h"}
       ])
 
-      assert Enum.map(Tags.list_tags_for_entry(note), & &1.slug) == ["a"]
+      assert Enum.map(Tags.list_tags_for_entry(note), & &1.hashtag) == ["a"]
     end
 
     test "leaves local entries alone", %{scope: scope} do

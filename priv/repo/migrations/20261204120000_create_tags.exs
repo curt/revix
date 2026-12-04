@@ -8,6 +8,8 @@ defmodule Revix.Repo.Migrations.CreateTags do
       add :author_uri, :text, null: false
       add :name, :text, null: false
       add :slug, :text, null: false
+      # The name's hashtag, lowercased: the key for matching across servers.
+      add :hashtag, :text
       add :content, :text
       add :content_html, :text
       add :origin, :text, null: false, default: "local"
@@ -15,8 +17,11 @@ defmodule Revix.Repo.Migrations.CreateTags do
       timestamps(type: :utc_datetime)
     end
 
-    create unique_index(:tags, [:author_uri, :slug])
+    # Remote tags are reached by id, so only local slugs must be unique.
+    create unique_index(:tags, [:author_uri, :slug], where: "origin = 'local'")
+    create unique_index(:tags, [:author_uri, :hashtag])
     create index(:tags, [:slug])
+    create index(:tags, [:hashtag])
     create index(:tags, [:uri])
 
     create table(:entry_tags, primary_key: false) do

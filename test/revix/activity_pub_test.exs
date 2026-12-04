@@ -751,6 +751,22 @@ defmodule Revix.ActivityPubTest do
              ]
     end
 
+    test "sends a tag's hashtag in its compatibility form" do
+      post = %Revix.Entries.Entry{
+        id: "postidabc124",
+        uri: "https://example.com/posts/abc124",
+        url: "https://example.com/posts/abc124",
+        author_uri: "https://example.com/users/xyz",
+        author: %Revix.People.Person{id: "authorid"},
+        published_at_utc: ~U[2026-05-10 14:00:00Z],
+        entry_images: [],
+        entry_places: [],
+        tags: [%Revix.Tags.Tag{name: "ＣＯＦＦＥＥ Walks", uri: "https://example.com/tags/t2"}]
+      }
+
+      assert [%{"name" => "#COFFEEWalks"}] = to_post_activity(post)["tag"]
+    end
+
     test "includes name when set" do
       post = %Revix.Entries.Entry{
         id: "postidabcabc",

@@ -27,7 +27,7 @@ defmodule RevixWeb.TagPage do
       can_edit: Tags.can_edit?(scope, tag),
       traces: traces,
       places: places,
-      others: Tags.list_same_slug_tags(tag),
+      others: Tags.list_matching_tags(tag),
       map_traces: traces |> Enum.take(@map_trace_limit) |> map_traces(),
       show_map: places != [] or traces != []
     }

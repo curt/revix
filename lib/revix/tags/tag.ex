@@ -11,6 +11,7 @@ defmodule Revix.Tags.Tag do
     field :author_uri, :string
     field :name, :string
     field :slug, :string
+    field :hashtag, :string
     field :content, :string
     field :content_html, :string
     field :origin, Revix.Ecto.Origin, default: :local
@@ -21,15 +22,22 @@ defmodule Revix.Tags.Tag do
   end
 
   @slug_format ~r/^[a-z0-9]+(?:-[a-z0-9]+)*$/
+  @name_max 100
+
+  @doc "The longest a tag name may be."
+  def name_max, do: @name_max
 
   @doc "A new local tag. The slug comes from the name and is never cast."
   def create_changeset(tag, attrs) do
     tag
     |> cast(attrs, [:author_uri, :name, :content])
     |> validate_required([:author_uri, :name])
+    |> validate_length(:name, max: @name_max)
     |> put_slug_from_name()
     |> validate_required([:slug])
+    |> put_hashtag_from_name()
     |> unique_constraint([:author_uri, :slug], error_key: :slug)
+    |> unique_hashtag()
     |> convert_content()
   end
 
@@ -38,6 +46,9 @@ defmodule Revix.Tags.Tag do
     tag
     |> cast(attrs, [:name, :content])
     |> validate_required([:name])
+    |> validate_length(:name, max: @name_max)
+    |> put_hashtag_from_name()
+    |> unique_hashtag()
     |> convert_content()
   end
 
@@ -53,14 +64,30 @@ defmodule Revix.Tags.Tag do
     |> unique_constraint([:author_uri, :slug], error_key: :slug)
   end
 
-  @doc "A tag received over ActivityPub, as sent: no content, slug given by the caller."
+  @doc "A tag received over ActivityPub, as sent: no content; slug and hashtag given by the caller."
   def remote_changeset(tag, attrs) do
     tag
-    |> cast(attrs, [:uri, :author_uri, :name, :slug])
-    |> validate_required([:author_uri, :name, :slug])
+    |> cast(attrs, [:uri, :author_uri, :name, :slug, :hashtag])
+    |> validate_required([:author_uri, :name, :slug, :hashtag])
     |> put_change(:origin, :remote)
-    |> unique_constraint([:author_uri, :slug], error_key: :slug)
   end
+
+  @doc """
+  The name as a hashtag: NFKC-normalized, keeping only letters, digits and
+  underscores, which is what Mastodon reads as a hashtag. Sent as `#` plus this.
+  """
+  def hashtag_name(name) when is_binary(name),
+    do: name |> :unicode.characters_to_nfkc_binary() |> String.replace(~r/[^\p{L}\p{N}_]/u, "")
+
+  @doc """
+  The hashtag name lowercased, or nil if nothing is left: the key that matches
+  tags across authors and servers, unique per author.
+  """
+  def hashtag_key(name) when is_binary(name), do: name |> hashtag_name() |> downcase_or_nil()
+  def hashtag_key(_name), do: nil
+
+  defp downcase_or_nil(""), do: nil
+  defp downcase_or_nil(hashtag), do: String.downcase(hashtag)
 
   @doc "The slug for a tag name."
   def slugify(name) when is_binary(name), do: Slug.slugify(name) || ""
@@ -71,6 +98,19 @@ defmodule Revix.Tags.Tag do
 
   defp put_slug(changeset, nil), do: changeset
   defp put_slug(changeset, name), do: put_change(changeset, :slug, blank_to_nil(slugify(name)))
+
+  defp put_hashtag_from_name(changeset),
+    do: put_hashtag(changeset, fetch_change(changeset, :name))
+
+  defp put_hashtag(changeset, {:ok, name}), do: put_change(changeset, :hashtag, hashtag_key(name))
+  defp put_hashtag(changeset, :error), do: changeset
+
+  defp unique_hashtag(changeset),
+    do:
+      unique_constraint(changeset, [:author_uri, :hashtag],
+        error_key: :name,
+        message: "you already have this tag"
+      )
 
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value

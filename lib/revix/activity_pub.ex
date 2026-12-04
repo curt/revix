@@ -100,18 +100,22 @@ defmodule Revix.ActivityPub do
 
   # `fixed` hashtags come first, then one per tag, each linking to its page.
   # Mastodon reads a hashtag's name only up to the first character that isn't
-  # a letter, digit or underscore, so the name drops those.
+  # a letter, digit or underscore, so the name drops those (`Tag.hashtag_name/1`).
   defp add_tags(map, fixed, entry), do: put_tag(map, fixed ++ hashtags(entry))
 
   defp put_tag(map, []), do: map
   defp put_tag(map, tags), do: Map.put(map, "tag", tags)
 
   defp hashtags(%{tags: tags}) when is_list(tags),
-    do: for(tag <- tags, name = hashtag_name(tag.name), name != "", do: hashtag(name, tag.uri))
+    do:
+      for(
+        tag <- tags,
+        name = Revix.Tags.Tag.hashtag_name(tag.name),
+        name != "",
+        do: hashtag(name, tag.uri)
+      )
 
   defp hashtags(_entry), do: []
-
-  defp hashtag_name(name), do: String.replace(name, ~r/[^\p{L}\p{N}_]/u, "")
 
   defp hashtag(name, href), do: %{"type" => "Hashtag", "name" => "#" <> name, "href" => href}
 

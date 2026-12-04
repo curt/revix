@@ -20,6 +20,7 @@ defmodule Revix.TagsFixtures do
           author_uri: author_uri,
           name: name,
           slug: Tag.slugify(name),
+          hashtag: Tag.hashtag_key(name),
           origin: :local
         },
         attrs

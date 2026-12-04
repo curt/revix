@@ -94,11 +94,21 @@ defmodule RevixWeb.TagsComponent do
     """
   end
 
-  # Offer to create a tag unless the typed name's slug is already offered or chosen.
+  # Offer to create a tag unless one with the typed name's slug or hashtag is
+  # already offered or chosen.
   defp create_name(%{tag_query: query, tag_results: results, tags: tags}) do
     name = String.trim(query || "")
-    slug = Tag.slugify(name)
-    taken = Enum.any?(results ++ tags, &(&1.slug == slug))
-    if slug != "" and not taken, do: name
+    offer_name(name, Tag.slugify(name), Tag.hashtag_key(name), results ++ tags)
   end
+
+  defp offer_name(_name, "", _hashtag, _offered), do: nil
+
+  defp offer_name(name, slug, hashtag, offered),
+    do: unless_taken(name, Enum.any?(offered, &(&1.slug == slug or same_hashtag?(&1, hashtag))))
+
+  defp same_hashtag?(_tag, nil), do: false
+  defp same_hashtag?(tag, hashtag), do: tag.hashtag == hashtag
+
+  defp unless_taken(name, false), do: name
+  defp unless_taken(_name, true), do: nil
 end

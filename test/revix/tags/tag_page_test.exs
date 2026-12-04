@@ -159,14 +159,36 @@ defmodule Revix.Tags.TagPageTest do
     end
   end
 
-  describe "list_same_slug_tags/1" do
+  describe "list_matching_tags/1" do
     test "lists other authors' tags with the slug, local first, with authors", %{tag: tag} do
       remote = tag_fixture(%{name: "Hiking", origin: :remote})
       local = tag_fixture(%{name: "Hiking"})
       _different = tag_fixture(%{name: "Biking"})
 
-      assert ids(Tags.list_same_slug_tags(tag)) == [local.id, remote.id]
-      assert [%{author: %Revix.People.Person{}} | _] = Tags.list_same_slug_tags(tag)
+      assert ids(Tags.list_matching_tags(tag)) == [local.id, remote.id]
+      assert [%{author: %Revix.People.Person{}} | _] = Tags.list_matching_tags(tag)
+    end
+
+    test "matches by slug alone when the tag has no hashtag" do
+      tag = tag_fixture(%{name: "€"})
+      same_slug = tag_fixture(%{name: "€"})
+      _no_hashtag_either = tag_fixture(%{name: "©"})
+
+      assert tag.hashtag == nil
+      assert ids(Tags.list_matching_tags(tag)) == [same_slug.id]
+    end
+
+    test "also lists tags whose hashtag matches though the slug differs" do
+      tag = tag_fixture(%{name: "Coffee Walks"})
+      by_hashtag = tag_fixture(%{name: "CoffeeWalks", origin: :remote})
+      by_slug = tag_fixture(%{name: "coffee_walks"})
+      _different = tag_fixture(%{name: "Coffee"})
+
+      assert by_slug.hashtag != tag.hashtag
+      assert by_hashtag.slug != tag.slug
+
+      assert Enum.sort(ids(Tags.list_matching_tags(tag))) ==
+               Enum.sort([by_hashtag.id, by_slug.id])
     end
   end
 

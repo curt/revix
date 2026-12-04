@@ -89,6 +89,53 @@ defmodule Revix.Tags.TagTest do
     end
   end
 
+  describe "hashtag_name/1 and hashtag_key/1" do
+    test "keep letters, digits and underscores, after NFKC" do
+      assert Tag.hashtag_name("Coffee Walks") == "CoffeeWalks"
+      assert Tag.hashtag_name("Camino-de-Santiago!") == "CaminodeSantiago"
+      assert Tag.hashtag_name("coffee_walks") == "coffee_walks"
+      assert Tag.hashtag_name("咖啡 散步") == "咖啡散步"
+      assert Tag.hashtag_name("ＣＯＦＦＥＥ ２") == "COFFEE2"
+    end
+
+    test "the key is the name, lowercased" do
+      assert Tag.hashtag_key("Coffee Walks") == "coffeewalks"
+      assert Tag.hashtag_key("Café") == "café"
+      assert Tag.hashtag_key("ＣＯＦＦＥＥ") == "coffee"
+    end
+
+    test "the key is nil when nothing is left" do
+      assert Tag.hashtag_key("☕ !!") == nil
+      assert Tag.hashtag_key(nil) == nil
+    end
+
+    test "the key is always the lowercased hashtag name" do
+      for name <- ["Coffee Walks", "ÉTÉ à Paris", "C++", "x_Y-z 9", "ＡＢＣ"] do
+        assert Tag.hashtag_key(name) == String.downcase(Tag.hashtag_name(name))
+      end
+    end
+  end
+
+  describe "the hashtag key in changesets" do
+    test "create_changeset sets it from the name" do
+      changeset = Tag.create_changeset(%Tag{}, @base)
+      assert get_change(changeset, :hashtag) == "caminodesantiago"
+    end
+
+    test "update_changeset follows a new name and leaves it otherwise" do
+      tag = %Tag{name: "Old", slug: "old", hashtag: "old"}
+      assert get_change(Tag.update_changeset(tag, %{name: "New Name"}), :hashtag) == "newname"
+      refute Map.has_key?(Tag.update_changeset(tag, %{content: "x"}).changes, :hashtag)
+    end
+
+    test "names are at most 100 characters" do
+      long = String.duplicate("a", 101)
+      assert %{name: [_]} = errors_on(Tag.create_changeset(%Tag{}, %{@base | name: long}))
+      assert %{name: [_]} = errors_on(Tag.update_changeset(%Tag{name: "x"}, %{name: long}))
+      assert Tag.create_changeset(%Tag{}, %{@base | name: String.duplicate("a", 100)}).valid?
+    end
+  end
+
   describe "remote_changeset/2" do
     test "marks the tag remote and keeps the given slug and uri" do
       changeset =
@@ -96,12 +143,19 @@ defmodule Revix.Tags.TagTest do
           author_uri: "https://remote.example/users/b",
           name: "Hiking",
           slug: "hiking",
+          hashtag: "hiking",
           uri: "https://remote.example/tags/hiking"
         })
 
       assert changeset.valid?
+      assert get_change(changeset, :hashtag) == "hiking"
       assert get_change(changeset, :origin) == :remote
       assert get_change(changeset, :uri) == "https://remote.example/tags/hiking"
+    end
+
+    test "requires a hashtag" do
+      attrs = %{author_uri: "https://remote.example/users/b", name: "☕", slug: "x"}
+      assert %{hashtag: ["can't be blank"]} = errors_on(Tag.remote_changeset(%Tag{}, attrs))
     end
   end
 end

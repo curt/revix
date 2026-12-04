@@ -52,6 +52,23 @@ defmodule RevixWeb.Live.TagFormTest do
       assert has_element?(view, "[data-tag-create][phx-value-name=Hik]")
     end
 
+    test "two names with no hashtag don't count as the same tag", %{person: person} do
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri, author_uri: person.uri})
+      entry_tag_fixture(checkin, tag_fixture(%{author_uri: person.uri, name: "€"}))
+      {:ok, view, _html} = live(build_conn_for(person), ~p"/checkins/#{checkin.id}/edit")
+
+      render_change(view, "search_tags", %{"tag_query" => "©"})
+      assert has_element?(view, "[data-tag-create]")
+    end
+
+    test "offers no tag whose hashtag a result already has", %{view: view, person: person} do
+      tag_fixture(%{author_uri: person.uri, name: "Coffee Walks"})
+
+      render_change(view, "search_tags", %{"tag_query" => "coffeewalks"})
+      assert has_element?(view, "button[phx-click=add_tag]", "Coffee Walks")
+      refute has_element?(view, "[data-tag-create]")
+    end
+
     test "adding a tag saves it at once", %{view: view, person: person, checkin: checkin} do
       tag = tag_fixture(%{author_uri: person.uri, name: "Hiking"})
 

@@ -75,17 +75,23 @@ defmodule Revix.Tags do
 
   defp search_own("", _author_uri), do: []
 
+  # The hashtag pattern is the query's own key, so "Coffee W" finds "coffeewalks".
   defp search_own(query, author_uri) do
-    pattern = "%" <> escape_like(query) <> "%"
+    pattern = like_pattern(query)
+    hashtag_pattern = like_pattern(Tag.hashtag_key(query) || query)
 
     Repo.all(
       from t in Tag,
         where: t.author_uri == ^author_uri,
-        where: ilike(t.name, ^pattern) or ilike(t.slug, ^pattern),
+        where:
+          ilike(t.name, ^pattern) or ilike(t.slug, ^pattern) or
+            ilike(t.hashtag, ^hashtag_pattern),
         order_by: ^by_name(),
         limit: @search_limit
     )
   end
+
+  defp like_pattern(text), do: "%" <> escape_like(text) <> "%"
 
   defp escape_like(text), do: String.replace(text, ~r/[\\%_]/, "\\\\\\0")
 
@@ -165,11 +171,15 @@ defmodule Revix.Tags do
       where: not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at)
   end
 
-  @doc "Other authors' tags with the same slug: local ones first, then remote, with authors."
-  def list_same_slug_tags(%Tag{id: id, slug: slug}) do
+  @doc """
+  Other tags with the same slug or the same hashtag key, from any author or
+  server: local ones first, then remote, with authors.
+  """
+  def list_matching_tags(%Tag{id: id, slug: slug, hashtag: hashtag}) do
     Repo.all(
       from t in Tag,
-        where: t.slug == ^slug and t.id != ^id,
+        where: t.id != ^id,
+        where: ^same_slug_or_hashtag(slug, hashtag),
         order_by: [
           desc: t.origin == :local,
           asc: fragment("lower(?)", t.name),
@@ -178,6 +188,11 @@ defmodule Revix.Tags do
         preload: [:author]
     )
   end
+
+  defp same_slug_or_hashtag(slug, nil), do: dynamic([t], t.slug == ^slug)
+
+  defp same_slug_or_hashtag(slug, hashtag),
+    do: dynamic([t], t.slug == ^slug or t.hashtag == ^hashtag)
 
   @doc "Every local tag's id, slug and update time, for the sitemap."
   def list_tag_sitemap_entries do
@@ -214,15 +229,28 @@ defmodule Revix.Tags do
     end
   end
 
-  @doc "The scope's own tag whose slug matches `name`'s, or a new one with that name."
+  @doc """
+  The scope's own tag whose hashtag key or slug matches `name`'s, or a new one
+  with that name.
+  """
   def find_or_create_tag(scope, name, uri_fn) when is_binary(name) do
     name = String.trim(name)
 
     with :ok <- authorize(can_create?(scope)) do
-      Tag
-      |> Repo.get_by(author_uri: scope.person.uri, slug: Tag.slugify(name))
+      scope.person.uri
+      |> own_tag_like(name)
       |> found_or_create(scope, name, uri_fn)
     end
+  end
+
+  defp own_tag_like(author_uri, name) do
+    Repo.one(
+      from t in Tag,
+        where: t.author_uri == ^author_uri,
+        where: ^same_slug_or_hashtag(Tag.slugify(name), Tag.hashtag_key(name)),
+        order_by: [desc: t.hashtag == ^(Tag.hashtag_key(name) || "")],
+        limit: 1
+    )
   end
 
   defp found_or_create(%Tag{} = tag, _scope, _name, _uri_fn), do: {:ok, tag}
@@ -311,15 +339,16 @@ defmodule Revix.Tags do
 
   @doc """
   Makes a remote entry's tags match the hashtags it was sent with
-  (`%{name, href}` maps), as tags of the entry's author keyed by slug, then
+  (`%{name, href}` maps), as tags of the entry's author keyed by hashtag, then
   deletes that author's remote tags nothing uses any more. Local entries are
   left alone: their tags are set here.
   """
   def sync_remote_entry_tags(%Entry{origin: :remote} = entry, hashtags) do
     tag_ids =
       hashtags
-      |> Enum.uniq_by(&Tag.slugify(&1.name))
-      |> Enum.reject(&(Tag.slugify(&1.name) == ""))
+      |> Enum.map(&%{&1 | name: String.slice(&1.name, 0, Tag.name_max())})
+      |> Enum.reject(&is_nil(Tag.hashtag_key(&1.name)))
+      |> Enum.uniq_by(&Tag.hashtag_key(&1.name))
       |> Enum.map(&upsert_remote_tag(entry.author_uri, &1).id)
 
     Repo.delete_all(
@@ -344,11 +373,12 @@ defmodule Revix.Tags do
       author_uri: author_uri,
       name: name,
       slug: Tag.slugify(name),
+      hashtag: Tag.hashtag_key(name),
       uri: href
     })
     |> Repo.insert!(
-      on_conflict: {:replace, [:name, :uri, :updated_at]},
-      conflict_target: [:author_uri, :slug],
+      on_conflict: {:replace, [:name, :slug, :uri, :updated_at]},
+      conflict_target: [:author_uri, :hashtag],
       returning: true
     )
   end
