@@ -1,39 +1,54 @@
 /**
- * CompanionPicker LiveView hook — keyboard support for the companion search.
+ * Picker LiveView hooks — keyboard support for the companion and tag searches.
  *
- * The search box sits inside the checkin or post form, so a bare Enter would
- * submit that form with its first button (Save as Draft). Enter in the box
- * instead picks the first result by clicking its button, and never submits.
- * It only picks results found for the text now in the box: the search waits
- * for typing to pause, so Enter can arrive before the results catch up.
+ * Each search box sits inside the checkin, post or trace form, so a bare
+ * Enter would submit that form with its first button (Save as Draft). Enter
+ * in the box instead picks the first result by clicking its button, and never
+ * submits. It only picks results found for the text now in the box: the
+ * search waits for typing to pause, so Enter can arrive before the results
+ * catch up.
  *
  * ArrowDown moves from the box into the results; ArrowDown/ArrowUp move
  * between them; ArrowUp on the first result or Escape returns to the box.
  * Enter or Space on a focused result is the button's own click.
  *
- * Listens on the hook element, so results LiveView re-renders keep working.
+ * A picker named `name` finds its parts by `data-<name>-search`,
+ * `data-<name>-result` and `data-<name>-query`. Listens on the hook element,
+ * so results LiveView re-renders keep working.
  */
 export function createCompanionPickerHook() {
+  return createPickerHook("companion")
+}
+
+export function createTagPickerHook() {
+  return createPickerHook("tag")
+}
+
+function createPickerHook(name) {
+  const search = `[data-${name}-search]`
+  const result = `[data-${name}-result]`
+  const queryAttr = `data-${name}-query`
+
   return {
     mounted() {
       this.el.addEventListener("keydown", e => {
-        const results = [...this.el.querySelectorAll("[data-companion-result]")]
+        const results = [...this.el.querySelectorAll(result)]
 
-        if (e.target.matches("[data-companion-search]")) {
-          onSearchKey(e, currentResults(this.el, e.target, results))
-        } else if (e.target.matches("[data-companion-result]")) {
-          onResultKey(e, results, this.el.querySelector("[data-companion-search]"))
+        if (e.target.matches(search)) {
+          onSearchKey(e, currentResults(this.el, queryAttr, e.target, results))
+        } else if (e.target.matches(result)) {
+          onResultKey(e, results, this.el.querySelector(search))
         }
       })
     }
   }
 }
 
-// Results are tagged with the query they answer (data-companion-query); none
+// Results are tagged with the query they answer (data-<name>-query); none
 // count while they're for older text.
-function currentResults(el, search, results) {
-  const list = el.querySelector("[data-companion-query]")
-  return list && list.dataset.companionQuery === search.value ? results : []
+function currentResults(el, queryAttr, search, results) {
+  const list = el.querySelector(`[${queryAttr}]`)
+  return list && list.getAttribute(queryAttr) === search.value ? results : []
 }
 
 function onSearchKey(e, results) {

@@ -2,6 +2,7 @@ defmodule RevixWeb.PostEditLive do
   use RevixWeb, :live_view
 
   alias RevixWeb.Live.EntryForm
+  alias RevixWeb.Live.TagForm
 
   alias Revix.People.Scope
 
@@ -67,6 +68,7 @@ defmodule RevixWeb.PostEditLive do
               |> assign(:post_published, not is_nil(post.published_at_utc))
               |> assign(:show_publish_modal, false)
               |> EntryForm.attach_companions({:saved, :post})
+              |> TagForm.attach_tags({:saved, :post})
               |> EntryForm.attach_photos({:edit, &track_pending_edits/1})
               |> EntryForm.attach_dialogs()
               |> EntryForm.attach_traces({:saved, :post})

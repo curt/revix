@@ -90,6 +90,30 @@ defmodule Revix.TagsTest do
     end
   end
 
+  describe "find_or_create_tag/3" do
+    test "returns the author's tag with the same slug", %{scope: scope} do
+      tag = tag_fixture(%{author_uri: scope.person.uri, name: "Camino de Santiago"})
+      assert {:ok, found} = Tags.find_or_create_tag(scope, " camino DE santiago ", uri_fn())
+      assert found.id == tag.id
+    end
+
+    test "creates the tag when the author has none with that slug", %{scope: scope} do
+      tag_fixture(%{name: "Hiking"})
+      assert {:ok, tag} = Tags.find_or_create_tag(scope, "Hiking", uri_fn())
+      assert tag.author_uri == scope.person.uri
+      assert Repo.aggregate(Tag, :count) == 2
+    end
+
+    test "is unauthorized for plain users" do
+      assert Tags.find_or_create_tag(scope_fixture(:user), "Hiking", uri_fn()) ==
+               {:error, :unauthorized}
+    end
+
+    test "returns the changeset for a name with no slug", %{scope: scope} do
+      assert {:error, %Ecto.Changeset{}} = Tags.find_or_create_tag(scope, "!!!", uri_fn())
+    end
+  end
+
   describe "update_tag/4" do
     test "changes the name and content and re-delivers published local entries", %{
       scope: scope

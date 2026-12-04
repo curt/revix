@@ -177,6 +177,7 @@ defmodule RevixWeb.ActivityComponents do
       </div>
     <% end %>
     <.entry_snippet entry={@checkin} />
+    <RevixWeb.TagComponents.tag_chips tags={Map.get(@checkin, :tags)} class="mt-1" />
     """
   end
 
@@ -192,6 +193,7 @@ defmodule RevixWeb.ActivityComponents do
       {@post.name || "a post"}
     </a>
     <.entry_snippet entry={@post} />
+    <RevixWeb.TagComponents.tag_chips tags={Map.get(@post, :tags)} class="mt-1" />
     """
   end
 

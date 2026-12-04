@@ -21,6 +21,15 @@
       <.button type="submit" class="btn btn-primary">Save</.button>
     </.form>
 
+    <div :if={@can_tag} class="mt-6">
+      <RevixWeb.TagsComponent.tags_section
+        tags={@tags}
+        tag_query={@tag_query}
+        tag_results={@tag_results}
+        saves_immediately
+      />
+    </div>
+
     <h2 class="text-lg font-semibold mt-6 mb-2">Waypoints</h2>
     <p class="text-sm text-base-content/70 mb-3">
       Link a waypoint to a place to show the trace on that place's page, or delete one that

@@ -112,6 +112,14 @@
           saves_immediately
         />
 
+        <RevixWeb.TagsComponent.tags_section
+          :if={@can_tag}
+          tags={@tags}
+          tag_query={@tag_query}
+          tag_results={@tag_results}
+          saves_immediately
+        />
+
         <%= if @post_published do %>
           <div class="flex gap-3">
             <.button type="submit" class="btn btn-primary flex-1">

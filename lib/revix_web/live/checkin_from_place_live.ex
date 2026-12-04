@@ -2,6 +2,7 @@ defmodule RevixWeb.CheckinFromPlaceLive do
   use RevixWeb, :live_view
 
   alias RevixWeb.Live.EntryForm
+  alias RevixWeb.Live.TagForm
 
   alias Revix.People.Scope
 
@@ -36,6 +37,7 @@ defmodule RevixWeb.CheckinFromPlaceLive do
       |> assign(:upload_order, [])
       |> assign(:show_publish_modal, false)
       |> EntryForm.attach_companions(:draft)
+      |> TagForm.attach_tags(:draft)
       |> EntryForm.attach_photos(:new)
       |> EntryForm.attach_dialogs()
       |> assign(:pending_publish_params, nil)
@@ -135,6 +137,7 @@ defmodule RevixWeb.CheckinFromPlaceLive do
          ) do
       {:ok, checkin} ->
         consume_uploads(socket, checkin.id, scope.person.uri)
+        TagForm.save_tags(socket, checkin)
         if mode == :publish, do: Entries.enqueue_delivery(checkin, "Create")
 
         flash = if mode == :publish, do: "Checkin published.", else: "Draft saved."

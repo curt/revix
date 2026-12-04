@@ -114,6 +114,20 @@ defmodule Revix.Tags do
     end
   end
 
+  @doc "The scope's own tag whose slug matches `name`'s, or a new one with that name."
+  def find_or_create_tag(scope, name, uri_fn) when is_binary(name) do
+    name = String.trim(name)
+
+    with :ok <- authorize(can_create?(scope)) do
+      Tag
+      |> Repo.get_by(author_uri: scope.person.uri, slug: Tag.slugify(name))
+      |> found_or_create(scope, name, uri_fn)
+    end
+  end
+
+  defp found_or_create(%Tag{} = tag, _scope, _name, _uri_fn), do: {:ok, tag}
+  defp found_or_create(nil, scope, name, uri_fn), do: create_tag(scope, %{"name" => name}, uri_fn)
+
   def update_tag(scope, %Tag{} = tag, attrs, opts \\ []),
     do: edit(scope, tag, &Tag.update_changeset(&1, attrs), opts)
 

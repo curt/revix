@@ -2,6 +2,7 @@ defmodule RevixWeb.CheckinEditLive do
   use RevixWeb, :live_view
 
   alias RevixWeb.Live.EntryForm
+  alias RevixWeb.Live.TagForm
 
   alias Revix.People.Scope
 
@@ -63,6 +64,7 @@ defmodule RevixWeb.CheckinEditLive do
               |> assign(:pending_remove_image_id, nil)
               |> assign(:show_publish_modal, false)
               |> EntryForm.attach_companions({:saved, :checkin})
+              |> TagForm.attach_tags({:saved, :checkin})
               |> EntryForm.attach_photos({:edit, &track_pending_edits/1})
               |> EntryForm.attach_dialogs()
               |> assign(:pending_publish_params, nil)

@@ -26,6 +26,25 @@ defmodule RevixWeb.CanonicalRoutes do
   def trace_url(%{id: id}),
     do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/traces/#{id}")
 
+  # Tags
+  def tag_path(%{id: id, slug: slug}), do: tag_path(id, slug)
+  def tag_path(id), do: ~p"/tags/#{id}"
+
+  def tag_url(tag), do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, tag_path(tag))
+  def tag_uri(id), do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/tags/#{id}")
+
+  def tag_feed_atom_url(id),
+    do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/tags/#{id}/feed.atom")
+
+  def tag_feed_rss_url(id),
+    do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/tags/#{id}/feed.rss")
+
+  # "/tags/:id/edit" is the edit page, so that slug stays out of the path.
+  defp tag_path(id, slug) when is_binary(slug) and slug not in ["", "edit"],
+    do: ~p"/tags/#{id}/#{slug}"
+
+  defp tag_path(id, _slug), do: tag_path(id)
+
   # People
   def person_path(%{id: id, username: username}), do: person_path(id, username)
 

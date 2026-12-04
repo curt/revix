@@ -4,7 +4,7 @@
  * Run with: npm test (from assets/ directory)
  */
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { createCompanionPickerHook } from "./companion_picker.js"
+import { createCompanionPickerHook, createTagPickerHook } from "./companion_picker.js"
 
 function mountHook(resultNames = [], { query = "", typed = query } = {}) {
   const el = document.createElement("div")
@@ -174,3 +174,51 @@ describe("CompanionPicker hook — results that are out of date", () => {
   })
 })
 
+
+describe("TagPicker hook — the same keyboard support on the tag search", () => {
+  function mountTagHook(resultNames, query = "") {
+    const el = document.createElement("div")
+    el.innerHTML = `
+      <input type="text" data-tag-search value="${query}" />
+      <ul data-tag-query="${query}">
+        ${resultNames.map(n => `<li><button type="button" data-tag-result>${n}</button></li>`).join("")}
+      </ul>
+      <input type="text" data-companion-search value="${query}" />
+    `
+    document.body.appendChild(el)
+    const hook = createTagPickerHook()
+    hook.el = el
+    hook.mounted()
+    return { input: el.querySelector("[data-tag-search]"), results: [...el.querySelectorAll("[data-tag-result]")], el }
+  }
+
+  it("picks the first tag on Enter", () => {
+    const { input, results } = mountTagHook(["Hiking", "Hills"], "hi")
+    const click = vi.fn()
+    results[0].addEventListener("click", click)
+
+    const event = press(input, "Enter")
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(click).toHaveBeenCalledTimes(1)
+  })
+
+  it("moves into the tag results with ArrowDown", () => {
+    const { input, results } = mountTagHook(["Hiking"], "hi")
+
+    press(input, "ArrowDown")
+
+    expect(document.activeElement).toBe(results[0])
+  })
+
+  it("ignores keys in a companion search box", () => {
+    const { el, results } = mountTagHook(["Hiking"], "hi")
+    const click = vi.fn()
+    results[0].addEventListener("click", click)
+
+    const event = press(el.querySelector("[data-companion-search]"), "Enter")
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(click).not.toHaveBeenCalled()
+  })
+})

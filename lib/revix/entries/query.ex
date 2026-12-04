@@ -54,7 +54,8 @@ defmodule Revix.Entries.Query do
       :author,
       :place,
       companions: [:person],
-      entry_images: ordered_entry_images_query()
+      entry_images: ordered_entry_images_query(),
+      tags: ordered_tags_query()
     ]
 
     preload(query, ^preloads)
@@ -70,10 +71,15 @@ defmodule Revix.Entries.Query do
       companions: [:person],
       entry_places: [:place],
       entry_images: ordered_entry_images_query(),
-      entry_traces: [trace: :author]
+      entry_traces: [trace: :author],
+      tags: ordered_tags_query()
     ]
 
     preload(query, ^preloads)
+  end
+
+  def ordered_tags_query do
+    from(t in Revix.Tags.Tag, order_by: [asc: fragment("lower(?)", t.name), asc: t.id])
   end
 
   def ordered_entry_images_query do
