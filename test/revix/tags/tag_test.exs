@@ -27,6 +27,11 @@ defmodule Revix.Tags.TagTest do
       assert get_change(changeset, :content_html) =~ "<em>long</em>"
     end
 
+    test "reports content that can't be rendered" do
+      changeset = Tag.create_changeset(%Tag{}, Map.put(@base, :content, "```\nunclosed fence"))
+      assert %{content: ["could not be converted to HTML"]} = errors_on(changeset)
+    end
+
     test "ignores fields it does not permit" do
       attrs = Map.merge(@base, %{slug: "chosen", origin: :remote, content_html: "<b>x</b>"})
       changeset = Tag.create_changeset(%Tag{}, attrs)
@@ -74,6 +79,13 @@ defmodule Revix.Tags.TagTest do
     test "rejects a blank slug" do
       changeset = Tag.slug_changeset(%Tag{slug: "old"}, %{slug: ""})
       assert %{slug: ["can't be blank"]} = errors_on(changeset)
+    end
+  end
+
+  describe "slugify/1" do
+    test "is empty for anything but text" do
+      assert Tag.slugify(nil) == ""
+      assert Tag.slugify("Camino de Santiago") == "camino-de-santiago"
     end
   end
 

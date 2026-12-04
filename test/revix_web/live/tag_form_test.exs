@@ -110,6 +110,26 @@ defmodule RevixWeb.Live.TagFormTest do
       refute has_element?(view, "[data-tag-chip='#{tag.id}']")
     end
 
+    test "a name with no letters or digits makes no tag", %{view: view, checkin: checkin} do
+      render_click(view, "create_tag", %{"name" => "!!!"})
+
+      assert Tags.list_tags_for_entry(checkin) == []
+      assert Repo.aggregate(Tag, :count) == 0
+    end
+
+    test "removing a tag that isn't on the checkin changes nothing", %{
+      view: view,
+      checkin: checkin,
+      person: person
+    } do
+      kept = tag_fixture(%{author_uri: person.uri})
+      entry_tag_fixture(checkin, kept)
+
+      render_click(view, "remove_tag", %{"id" => tag_fixture(%{author_uri: person.uri}).id})
+
+      assert tag_ids(Tags.list_tags_for_entry(checkin)) == [kept.id]
+    end
+
     test "says tag changes save right away", %{view: view} do
       assert has_element?(view, "[data-tags-save-now]")
     end

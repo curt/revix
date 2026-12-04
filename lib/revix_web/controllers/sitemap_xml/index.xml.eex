@@ -12,4 +12,7 @@
   <sitemap>
     <loc><%= @traces_url %></loc>
   </sitemap>
+  <sitemap>
+    <loc><%= @tags_url %></loc>
+  </sitemap>
 </sitemapindex>

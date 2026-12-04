@@ -54,6 +54,41 @@ defmodule Revix.Entries do
     |> Repo.all()
   end
 
+  @doc "Published checkins with `tag`, local or remote, most recent first."
+  def get_recent_checkins_for_tag(%Revix.Tags.Tag{} = tag, limit \\ 50, opts \\ []) do
+    Entry
+    |> tagged(tag)
+    |> where([e], e.type == :checkin)
+    |> published_checkins()
+    |> maybe_before_recency(Keyword.get(opts, :before))
+    |> order_by_recency()
+    |> maybe_limit(limit)
+    |> with_checkin_preloads()
+    |> Repo.all()
+  end
+
+  @doc """
+  Published posts with `tag`, most recent first. Remote notes that aren't
+  replies count as posts: that's how other servers' posts arrive.
+  """
+  def get_recent_posts_for_tag(%Revix.Tags.Tag{} = tag, limit \\ 50, opts \\ []) do
+    Entry
+    |> tagged(tag)
+    |> where([e], e.type == :post or (e.type == :note and is_nil(e.in_reply_to_uri)))
+    |> published_posts()
+    |> maybe_before_published(Keyword.get(opts, :before))
+    |> order_by_published()
+    |> maybe_limit(limit)
+    |> with_post_preloads()
+    |> Repo.all()
+  end
+
+  defp tagged(query, %Revix.Tags.Tag{id: tag_id}) do
+    join(query, :inner, [e], et in Revix.Tags.EntryTag,
+      on: et.entry_id == e.id and et.tag_id == ^tag_id
+    )
+  end
+
   def get_local_posts_for_place(%Place{} = place) do
     Entry
     |> local_posts()

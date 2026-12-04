@@ -29,7 +29,7 @@ defmodule Revix.Tags.Tag do
     |> validate_required([:author_uri, :name])
     |> put_slug_from_name()
     |> validate_required([:slug])
-    |> unique_constraint([:author_uri, :slug])
+    |> unique_constraint([:author_uri, :slug], error_key: :slug)
     |> convert_content()
   end
 
@@ -50,7 +50,7 @@ defmodule Revix.Tags.Tag do
       message: "use only lowercase letters, digits, and hyphens"
     )
     |> validate_length(:slug, max: 200)
-    |> unique_constraint([:author_uri, :slug])
+    |> unique_constraint([:author_uri, :slug], error_key: :slug)
   end
 
   @doc "A tag received over ActivityPub, as sent: no content, slug given by the caller."
@@ -59,7 +59,7 @@ defmodule Revix.Tags.Tag do
     |> cast(attrs, [:uri, :author_uri, :name, :slug])
     |> validate_required([:author_uri, :name, :slug])
     |> put_change(:origin, :remote)
-    |> unique_constraint([:author_uri, :slug])
+    |> unique_constraint([:author_uri, :slug], error_key: :slug)
   end
 
   @doc "The slug for a tag name."

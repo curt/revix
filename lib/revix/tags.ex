@@ -14,10 +14,12 @@ defmodule Revix.Tags do
   import Ecto.Query
 
   alias Revix.Entries.Entry
+  alias Revix.EntryPlaces.EntryPlace
   alias Revix.People.Scope
   alias Revix.Repo
   alias Revix.Tags.{EntryTag, Tag, TraceTag}
-  alias Revix.Traces.Trace
+  alias Revix.Places.Place
+  alias Revix.Traces.{Trace, Waypoint}
 
   @search_limit 10
 
@@ -89,6 +91,104 @@ defmodule Revix.Tags do
 
   defp by_name, do: [asc: dynamic([t], fragment("lower(?)", t.name)), asc: :id]
 
+  ## The tag page
+
+  @doc "Traces with `tag`, most recent first, with their authors."
+  def list_traces_for_tag(%Tag{id: id}) do
+    Repo.all(
+      from tr in Trace,
+        join: tt in TraceTag,
+        on: tt.trace_id == tr.id,
+        where: tt.tag_id == ^id,
+        order_by: [desc: tr.starts_at_utc, asc: tr.id],
+        preload: [:author]
+    )
+  end
+
+  @doc "Waypoints of the traces with `tag`, each with its trace."
+  def list_waypoints_for_tag(%Tag{id: id}) do
+    Repo.all(
+      from w in Waypoint,
+        join: tt in TraceTag,
+        on: tt.trace_id == w.trace_id,
+        where: tt.tag_id == ^id,
+        order_by: [asc: w.trace_id, asc: w.position],
+        preload: [:trace]
+    )
+  end
+
+  @doc """
+  Places of the published entries with `tag` (a checkin's place, a post's
+  places) and of the waypoints of traces with `tag`, by name.
+  """
+  def list_places_for_tag(%Tag{} = tag) do
+    uris = checkin_place_uris(tag) ++ post_place_uris(tag) ++ waypoint_place_uris(tag)
+
+    Repo.all(
+      from p in Place,
+        where: p.uri in ^Enum.uniq(uris),
+        order_by: [asc: fragment("lower(?)", p.name), asc: p.id]
+    )
+  end
+
+  defp checkin_place_uris(tag) do
+    tag
+    |> published_tagged_entries()
+    |> where([e], not is_nil(e.place_uri))
+    |> select([e], e.place_uri)
+    |> Repo.all()
+  end
+
+  defp post_place_uris(tag) do
+    tag
+    |> published_tagged_entries()
+    |> join(:inner, [e], ep in EntryPlace, on: ep.entry_uri == e.uri)
+    |> select([_e, _et, ep], ep.place_uri)
+    |> Repo.all()
+  end
+
+  defp waypoint_place_uris(%Tag{id: id}) do
+    Repo.all(
+      from w in Waypoint,
+        join: tt in TraceTag,
+        on: tt.trace_id == w.trace_id,
+        where: tt.tag_id == ^id and not is_nil(w.place_uri),
+        select: w.place_uri
+    )
+  end
+
+  defp published_tagged_entries(%Tag{id: id}) do
+    from e in Entry,
+      join: et in EntryTag,
+      on: et.entry_id == e.id,
+      where: et.tag_id == ^id,
+      where: not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at)
+  end
+
+  @doc "Other authors' tags with the same slug: local ones first, then remote, with authors."
+  def list_same_slug_tags(%Tag{id: id, slug: slug}) do
+    Repo.all(
+      from t in Tag,
+        where: t.slug == ^slug and t.id != ^id,
+        order_by: [
+          desc: t.origin == :local,
+          asc: fragment("lower(?)", t.name),
+          asc: t.author_uri
+        ],
+        preload: [:author]
+    )
+  end
+
+  @doc "Every local tag's id, slug and update time, for the sitemap."
+  def list_tag_sitemap_entries do
+    Repo.all(
+      from t in Tag,
+        where: t.origin == :local,
+        order_by: [asc: t.id],
+        select: %{id: t.id, slug: t.slug, updated_at: t.updated_at}
+    )
+  end
+
   ## Permissions
 
   def can_create?(scope), do: Scope.contributor?(scope)
@@ -143,12 +243,11 @@ defmodule Revix.Tags do
   end
 
   def delete_tag(scope, %Tag{} = tag, opts \\ []) do
-    with :ok <- authorize(can_edit?(scope, tag)) do
-      entries = federated_entries(tag)
-
-      tag
-      |> Repo.delete()
-      |> tap_ok(fn _ -> entries_changed(entries, opts) end)
+    with :ok <- authorize(can_edit?(scope, tag)),
+         entries = federated_entries(tag),
+         {:ok, deleted} <- Repo.delete(tag) do
+      entries_changed(entries, opts)
+      {:ok, deleted}
     end
   end
 
@@ -212,11 +311,4 @@ defmodule Revix.Tags do
 
   defp authorize(true), do: :ok
   defp authorize(false), do: {:error, :unauthorized}
-
-  defp tap_ok({:ok, value} = result, fun) do
-    fun.(value)
-    result
-  end
-
-  defp tap_ok(result, _fun), do: result
 end

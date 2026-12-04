@@ -81,7 +81,7 @@ defmodule Revix.TagsTest do
     test "rejects a slug the author already uses", %{scope: scope} do
       tag_fixture(%{author_uri: scope.person.uri, name: "Hiking"})
       assert {:error, changeset} = Tags.create_tag(scope, %{"name" => "hiking"}, uri_fn())
-      assert %{author_uri: ["has already been taken"]} = errors_on(changeset)
+      assert %{slug: ["has already been taken"]} = errors_on(changeset)
     end
 
     test "allows a slug another author uses", %{scope: scope} do
@@ -180,7 +180,7 @@ defmodule Revix.TagsTest do
       assert {:error, changeset} =
                Tags.update_tag_slug(scope, tag, %{"slug" => "taken"}, capture_changed())
 
-      assert %{author_uri: ["has already been taken"]} = errors_on(changeset)
+      assert %{slug: ["has already been taken"]} = errors_on(changeset)
     end
 
     test "is unauthorized for anyone but the author", %{scope: scope} do
