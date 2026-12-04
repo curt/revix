@@ -130,6 +130,14 @@ defmodule RevixWeb.Live.TagFormTest do
       assert tag_ids(Tags.list_tags_for_entry(checkin)) == [kept.id]
     end
 
+    test "typing in the search box searches", %{view: view, person: person} do
+      tag_fixture(%{author_uri: person.uri, name: "Hiking"})
+
+      view |> element("form #tag-search") |> render_change(%{"tag_query" => "hik"})
+
+      assert has_element?(view, "button[phx-click=add_tag]", "Hiking")
+    end
+
     test "says tag changes save right away", %{view: view} do
       assert has_element?(view, "[data-tags-save-now]")
     end
@@ -229,6 +237,19 @@ defmodule RevixWeb.Live.TagFormTest do
 
       render_click(view, "remove_tag", %{"id" => tag.id})
       assert Tags.list_tags_for_trace(trace) == []
+    end
+
+    test "the search box is inside a form, so typing reaches the server", %{
+      conn: conn,
+      person: person
+    } do
+      trace = trace_fixture(%{author_uri: person.uri})
+      tag_fixture(%{author_uri: person.uri, name: "Ridge walk"})
+      {:ok, view, _html} = live(conn, ~p"/traces/#{trace.id}/edit")
+
+      view |> element("form #tag-search") |> render_change(%{"tag_query" => "ridge"})
+
+      assert has_element?(view, "button[phx-click=add_tag]", "Ridge walk")
     end
   end
 

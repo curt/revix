@@ -21,14 +21,16 @@
       <.button type="submit" class="btn btn-primary">Save</.button>
     </.form>
 
-    <div :if={@can_tag} class="mt-6">
+    <%!-- Its own form: LiveView sends the search box's changes only from inside one.
+         Enter never submits it; the TagPicker hook picks the first result instead. --%>
+    <form :if={@can_tag} id="trace-tags-form" class="mt-6" phx-submit="search_tags">
       <RevixWeb.TagsComponent.tags_section
         tags={@tags}
         tag_query={@tag_query}
         tag_results={@tag_results}
         saves_immediately
       />
-    </div>
+    </form>
 
     <h2 class="text-lg font-semibold mt-6 mb-2">Waypoints</h2>
     <p class="text-sm text-base-content/70 mb-3">
