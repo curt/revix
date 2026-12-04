@@ -1019,7 +1019,11 @@ defmodule RevixWeb.PostEditLiveTest do
       refute has_element?(view, "#view-entry")
     end
 
-    test "View saves the draft and redirects to the show page", %{conn: conn, draft: draft} do
+    test "View saves the draft and redirects to the show page", %{
+      conn: conn,
+      draft: draft,
+      scope: scope
+    } do
       {:ok, view, _html} = live(conn, ~p"/posts/#{draft.id}/edit")
 
       {:error, {:redirect, %{to: path}}} =
@@ -1028,7 +1032,7 @@ defmodule RevixWeb.PostEditLiveTest do
           "action" => "view"
         })
 
-      {:ok, updated} = Entries.get_local_post(draft.id)
+      {:ok, updated} = Entries.get_local_post(draft.id, scope)
       assert updated.content == "Viewed draft"
       assert is_nil(updated.published_at_utc)
       assert path == RevixWeb.CanonicalRoutes.post_path(updated)

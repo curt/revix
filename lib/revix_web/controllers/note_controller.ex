@@ -17,9 +17,10 @@ defmodule RevixWeb.NoteController do
   end
 
   # A note is only as visible as its root entry (checkin or post): a comment
-  # on a non-public post must not be reachable directly.
+  # on a non-public post must not be reachable directly. The walk is bounded
+  # like the redirect walk below: federated notes can form cycles.
   defp authorize_view(conn, note) do
-    case walk_to_root(note.in_reply_to_uri) do
+    case walk_to_root(note.in_reply_to_uri, @max_thread_depth) do
       {:ok, root} ->
         if Entries.visible_to?(root, conn.assigns[:current_scope]),
           do: :ok,
@@ -27,16 +28,6 @@ defmodule RevixWeb.NoteController do
 
       _ ->
         :ok
-    end
-  end
-
-  defp walk_to_root(nil), do: {:error, :not_found}
-
-  defp walk_to_root(uri) do
-    case Entries.get_entry_by_uri(uri) do
-      {:ok, %Entry{type: :note, in_reply_to_uri: parent_uri}} -> walk_to_root(parent_uri)
-      {:ok, %Entry{} = entry} -> {:ok, entry}
-      other -> other
     end
   end
 

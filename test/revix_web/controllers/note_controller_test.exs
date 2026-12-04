@@ -5,6 +5,8 @@ defmodule RevixWeb.NoteControllerTest do
   import Revix.PlacesFixtures
   import Revix.EntriesFixtures
 
+  alias Revix.People.Scope
+
   describe "GET /notes/:id (unauthenticated)" do
     test "redirects to checkin show page", %{conn: conn} do
       place = place_fixture(%{slug: "test-cafe"})
