@@ -8,6 +8,6 @@
     </.header>
     <p :if={@traces == []} class="my-4 text-base-content/60">No traces yet.</p>
     <.map :if={@traces != []} class="my-4" />
-    <.trace_list traces={@traces} />
+    <.trace_list traces={@traces} class="h-feed" item_class="h-entry" />
   </div>
 </Layouts.app>

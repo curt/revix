@@ -24,16 +24,22 @@ defmodule RevixWeb.ActivityComponents do
   """
   attr :activities, :list, required: true
   attr :has_more, :boolean, default: false
+  attr :name, :string, default: nil, doc: "the feed's name, for its h-feed"
 
   def activity_feed(assigns) do
     ~H"""
-    <div class="my-4">
+    <div class="my-4 h-feed">
+      <data :if={@name} class="p-name" value={@name}></data>
       <ol class="flex flex-col gap-4">
         <li
           :for={activity <- @activities}
-          class="grid grid-cols-[2.5rem_1fr] gap-x-3"
+          class={["grid grid-cols-[2.5rem_1fr] gap-x-3", published?(activity) && "h-entry"]}
         >
-          <.activity_avatar author={activity_author(activity)} width={8} />
+          <.activity_avatar
+            author={activity_author(activity)}
+            width={8}
+            mf2={published?(activity) && "p-author"}
+          />
           <div class="flex flex-col gap-0.5 min-w-0">
             <div class="text-sm text-base-content/60">
               <.activity_timestamp_fields activity={activity} />
@@ -71,6 +77,10 @@ defmodule RevixWeb.ActivityComponents do
   defp activity_author({:like, like}), do: like.author
   defp activity_author({:comment, comment}), do: comment.author
 
+  # Drafts are the author's own and not yet published, so they get no h-entry.
+  defp published?({:draft, _entry}), do: false
+  defp published?(_activity), do: true
+
   attr :activity, :any, required: true
 
   defp activity_timestamp_fields(%{activity: {:checkin, checkin}} = assigns) do
@@ -82,7 +92,13 @@ defmodule RevixWeb.ActivityComponents do
       local={@checkin.starts_at_local}
       tz={@checkin.starts_tz}
       utc={@checkin.starts_at_utc}
+      class="dt-start"
     />
+    <data
+      :if={published = Map.get(@checkin, :published_at_utc)}
+      class="dt-published"
+      value={DateTime.to_iso8601(published)}
+    ></data>
     """
   end
 
@@ -140,18 +156,19 @@ defmodule RevixWeb.ActivityComponents do
     ~H"""
     checked into
     <%= if place_name = place_name(@checkin) do %>
-      <a href={@checkin.url} class="font-semibold hover:underline">
+      <a href={@checkin.url} class="font-semibold hover:underline u-url p-name">
         {place_name}
       </a>
     <% else %>
-      <span class="font-semibold">{@checkin.name || "somewhere"}</span>
+      <span class="font-semibold p-name">{@checkin.name || "somewhere"}</span>
+      <data :if={url = Map.get(@checkin, :url)} class="u-url" value={url}></data>
     <% end %>
     <%= if @checkin.companions != [] do %>
       <div class="inline-block">
         <span class="text-sm italic">with</span>
         <span class="inline-flex -space-x-2 align-middle">
           <%= for ep <- Enum.take(@checkin.companions, 5), ep.person do %>
-            <.activity_avatar author={ep.person} width={5} />
+            <.activity_avatar author={ep.person} width={5} mf2="p-category" />
           <% end %>
           <%= if length(@checkin.companions) > 5 do %>
             <span class="text-sm ml-1">+{length(@checkin.companions) - 5}</span>
@@ -171,7 +188,7 @@ defmodule RevixWeb.ActivityComponents do
   def post_activity(assigns) do
     ~H"""
     posted
-    <a href={@post.url} class="font-semibold hover:underline">
+    <a href={@post.url} class="font-semibold hover:underline u-url p-name">
       {@post.name || "a post"}
     </a>
     <.entry_snippet entry={@post} />
@@ -213,14 +230,14 @@ defmodule RevixWeb.ActivityComponents do
     </span>
     <%= if @like.object && @like.object.type == :note do %>
       liked
-      <a href={@like.object.url} class="font-semibold hover:underline">
+      <a href={@like.object.url} class="font-semibold hover:underline u-like-of">
         a comment
       </a>
     <% else %>
       liked
-      <%= if place_name = place_name(@like.object) do %>
-        <a href={@like.object.url} class="font-semibold hover:underline">
-          {place_name}
+      <%= if url = @like.object && Map.get(@like.object, :url) do %>
+        <a href={url} class="font-semibold hover:underline u-like-of">
+          {like_target_label(@like.object)}
         </a>
       <% else %>
         <span class="font-semibold">a checkin</span>
@@ -239,15 +256,22 @@ defmodule RevixWeb.ActivityComponents do
     <%= if root = comment_root_entry(@comment) do %>
       commented on
       <%= if href = comment_target_href(root, @comment.id) do %>
-        <a href={href} class="font-semibold hover:underline">
+        <a href={href} class="font-semibold hover:underline u-url">
           {comment_target_label(root)}
         </a>
       <% else %>
         <span class="font-semibold">{comment_target_label(root)}</span>
       <% end %>
+      <data :if={url = Map.get(root, :url)} class="u-in-reply-to" value={url}></data>
     <% else %>
       replied to
       <.activity_avatar author={@comment.in_reply_to && @comment.in_reply_to.author} width={7} />
+      <data :if={url = Map.get(@comment, :url)} class="u-url" value={url}></data>
+      <data
+        :if={url = @comment.in_reply_to && Map.get(@comment.in_reply_to, :url)}
+        class="u-in-reply-to"
+        value={url}
+      ></data>
     <% end %>
     <.entry_snippet entry={@comment} />
     """
@@ -306,6 +330,10 @@ defmodule RevixWeb.ActivityComponents do
   attr :author, :map, default: nil
   attr :width, :integer, default: 8
 
+  attr :mf2, :any,
+    default: nil,
+    doc: ~s(a property, e.g. "p-author", to mark the avatar as that h-card property)
+
   def activity_avatar(assigns) do
     ~H"""
     <%= if @author do %>
@@ -313,17 +341,91 @@ defmodule RevixWeb.ActivityComponents do
         href={@author.url}
         aria-label={@author.display_name || @author.username || "author profile"}
         title={@author.display_name || @author.username}
-        class="inline-block shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        class={[
+          "inline-block shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+          @mf2 && "#{@mf2} h-card"
+        ]}
       >
         <div class="avatar">
           <div class={"w-#{@width} rounded-full"}>
-            <.avatar_image person={@author} />
+            <.avatar_image person={@author} class={@mf2 && "u-photo"} />
           </div>
         </div>
+        <%= if @mf2 do %>
+          <data class="p-name" value={person_name(@author)}></data>
+          <data class="u-url" value={@author.url}></data>
+        <% end %>
       </a>
     <% end %>
     """
   end
+
+  @doc """
+  A person page's heading and profile as properties of the page's `h-card`:
+  name, nickname, urls, photo, and summary. The caller marks the enclosing
+  element `h-card`.
+  """
+  attr :person, :map, required: true
+
+  def person_profile(assigns) do
+    ~H"""
+    <h1 class="my-4 leading-10 p-name">
+      {@person.display_name || @person.username || "Someone"}
+    </h1>
+    <data :if={@person.username} class="p-nickname" value={@person.username}></data>
+    <data class="u-url" value={@person.url}></data>
+    <data class="u-uid" value={@person.uri}></data>
+    <data class="u-photo" value={RevixWeb.CanonicalRoutes.avatar_url(@person)}></data>
+    <div :if={@person.summary_html} class="my-4 text-lg text-base-content/70 line-clamp-3 p-note">
+      {raw(@person.summary_html)}
+    </div>
+    """
+  end
+
+  @doc """
+  An entry's author as a `p-author h-card`: their name, linked to their
+  profile. Renders nothing when `author` is nil.
+  """
+  attr :author, :map, default: nil
+
+  def author_hcard(assigns) do
+    ~H"""
+    <span :if={@author} class="p-author h-card">
+      <a class="u-url p-name" href={@author.url}>{person_name(@author)}</a>
+    </span>
+    """
+  end
+
+  @doc """
+  A place as a nested `h-card` (for example the `p-location` of an entry):
+  its name linked to its page, with its coordinates and address as hidden
+  data.
+  """
+  attr :place, :map, required: true
+  attr :class, :string, default: "p-location"
+
+  def place_hcard(assigns) do
+    assigns =
+      assigns
+      |> assign(:coordinates, place_coordinates(assigns.place))
+      |> assign(:address, address_parts(assigns.place))
+
+    ~H"""
+    <span class={[@class, "h-card"]}>
+      <a class="u-url p-name" href={@place.url}>{@place.name}</a>
+      <%= if @coordinates do %>
+        <data class="p-latitude" value={elem(@coordinates, 1)}></data>
+        <data class="p-longitude" value={elem(@coordinates, 0)}></data>
+      <% end %>
+      <data :for={{class, value, _separator} <- @address} class={class} value={value}></data>
+    </span>
+    """
+  end
+
+  defp place_coordinates(%{coordinates: %Geo.Point{coordinates: coordinates}}), do: coordinates
+  defp place_coordinates(_place), do: nil
+
+  defp person_name(person), do: person.display_name || person.username || ""
 
   attr :entry, :map, required: true
 
@@ -332,7 +434,9 @@ defmodule RevixWeb.ActivityComponents do
     assigns = assign(assigns, :snippet, snippet)
 
     ~H"""
-    <span :if={@snippet != ""} class="block text-sm text-base-content/70 mt-1">{raw(@snippet)}</span>
+    <span :if={@snippet != ""} class="block text-sm text-base-content/70 mt-1 p-summary">
+      {raw(@snippet)}
+    </span>
     """
   end
 
@@ -359,16 +463,23 @@ defmodule RevixWeb.ActivityComponents do
   attr :local, :any, required: true
   attr :tz, :string, required: true
   attr :utc, :any, required: true
+  attr :class, :string, default: "dt-published", doc: "the time's mf2 property"
 
   defp activity_timestamp(assigns) do
     assigns = assign(assigns, :iso, DateTime.to_iso8601(assigns.utc))
 
     ~H"""
-    <time datetime={@iso} class="not-italic">
+    <time datetime={@iso} class={["not-italic", @class]}>
       {Calendar.strftime(@local, "%Y-%m-%d")} {format_local_datetime(@local, @tz, @utc)}
     </time>
     """
   end
+
+  defp like_target_label(%{type: :post, name: name}) when is_binary(name) and name != "",
+    do: name
+
+  defp like_target_label(%{type: :post}), do: "a post"
+  defp like_target_label(entry), do: place_name(entry) || "a checkin"
 
   defp comment_root_entry(%{in_reply_to: %{type: :note} = parent}), do: comment_root_entry(parent)
   defp comment_root_entry(%{in_reply_to: %{type: _type} = entry}), do: entry

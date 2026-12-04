@@ -16,13 +16,18 @@
         </span>
       </a>
     </.inline_list>
-    <.inline_list :let={post} entries={@posts}>
-      <a href={post.url} class="inline-block py-1 -my-1">
+    <.inline_list :let={post} entries={@posts} class="h-feed" item_class="h-entry">
+      <a href={post.url} class="inline-block py-1 -my-1 u-url">
         <.avatar_image
           :if={post.author}
           person={post.author}
           class="inline-block w-5 h-5 rounded-full align-middle mr-1"
-        />{post.name || "Post"}
+        /><span class="p-name">{post.name || "Post"}</span>
+        <data
+          :if={post.published_at_utc}
+          class="dt-published"
+          value={DateTime.to_iso8601(post.published_at_utc)}
+        ></data>
         <%= if post.published_at_local do %>
           <span class="text-base-content/60">
             {Calendar.strftime(post.published_at_local, "%Y-%m-%d")}

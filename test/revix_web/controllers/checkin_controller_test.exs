@@ -995,7 +995,7 @@ defmodule RevixWeb.CheckinControllerTest do
       place = place_fixture(%{name: "Test Cafe", slug: "test-cafe"})
       checkin = checkin_fixture(%{place_uri: place.uri})
       conn = get(conn, ~p"/checkins/#{checkin.id}/test-cafe")
-      assert html_response(conn, 200) =~ ~s(class="p-location")
+      assert html_response(conn, 200) =~ ~s(class="p-location h-card")
     end
 
     test "author block has p-author h-card classes", %{conn: conn} do

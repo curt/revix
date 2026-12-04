@@ -1,7 +1,9 @@
 <Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
-  <div class="mx-auto max-w-7xl">
+  <div class="mx-auto max-w-7xl h-entry">
+    <data class="u-url" value={RevixWeb.CanonicalRoutes.trace_url(@trace)}></data>
+    <data class="dt-start" value={DateTime.to_iso8601(@trace.starts_at_utc)}></data>
     <.header>
-      {@trace.name}
+      <span class="p-name">{@trace.name}</span>
       <:subtitle>
         {Calendar.strftime(@trace.starts_at_local, "%Y-%m-%d")}
         {format_local_datetime(@trace.starts_at_local, @trace.starts_tz, @trace.starts_at_utc)} – {format_local_datetime(
@@ -36,7 +38,7 @@
           </span>
           recorded
         </span>
-        <time datetime={DateTime.to_iso8601(@trace.ends_at_utc)}>
+        <time class="dt-end" datetime={DateTime.to_iso8601(@trace.ends_at_utc)}>
           {Calendar.strftime(@trace.ends_at_local, "%Y-%m-%d")} {format_local_datetime(
             @trace.ends_at_local,
             @trace.ends_tz,

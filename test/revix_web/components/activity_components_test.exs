@@ -372,6 +372,8 @@ defmodule RevixWeb.ActivityComponentsTest do
 
       assert html =~ "Draft"
       assert html =~ "Updated 2026-05-26"
+      refute html =~ "h-entry"
+      refute html =~ "p-author"
     end
   end
 
@@ -639,6 +641,156 @@ defmodule RevixWeb.ActivityComponentsTest do
       assert html =~ "commented on"
       assert html =~ "Root Place"
       assert html =~ ~s(href="https://example.com/checkins/root#comment-c6")
+    end
+  end
+
+  describe "microformats" do
+    defp feed_entry(activity) do
+      render_component(&ActivityComponents.activity_feed/1, activities: [activity])
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(".h-feed .h-entry")
+    end
+
+    defp mf2_attr(html, selector, name),
+      do: html |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
+
+    defp feed_checkin(attrs) do
+      Map.merge(
+        %{
+          author: nil,
+          url: "https://example.com/checkins/1",
+          place: %{name: "Cafe"},
+          companions: [],
+          starts_at_local: ~N[2026-05-01 09:00:00],
+          starts_tz: "UTC",
+          starts_at_utc: ~U[2026-05-01 09:00:00Z],
+          published_at_utc: ~U[2026-05-10 12:00:00Z]
+        },
+        attrs
+      )
+    end
+
+    test "a feed checkin is published when published and starts when it starts" do
+      entry = feed_entry({:checkin, feed_checkin(%{})})
+
+      assert mf2_attr(entry, ".dt-published", "value") == ["2026-05-10T12:00:00Z"]
+      assert mf2_attr(entry, ".dt-start", "datetime") == ["2026-05-01T09:00:00Z"]
+    end
+
+    test "a feed checkin without a place name still has its publish time" do
+      entry = feed_entry({:checkin, feed_checkin(%{place: nil, name: nil})})
+
+      assert mf2_attr(entry, ".dt-published", "value") == ["2026-05-10T12:00:00Z"]
+    end
+
+    test "a feed post's time is its publish time" do
+      entry =
+        feed_entry(
+          {:post,
+           %{
+             author: nil,
+             url: "https://example.com/posts/1",
+             name: "A walk",
+             published_at_local: ~N[2026-05-10 12:00:00],
+             published_tz: "UTC",
+             published_at_utc: ~U[2026-05-10 12:00:00Z]
+           }}
+        )
+
+      assert mf2_attr(entry, ".dt-published", "datetime") == ["2026-05-10T12:00:00Z"]
+      assert mf2_attr(entry, ".dt-start", "datetime") == []
+    end
+
+    test "a like of a post is a like of that post, by its name" do
+      html =
+        render_component(&ActivityComponents.like_activity/1,
+          like: %{
+            author: nil,
+            object: %{type: :post, name: "A walk", url: "https://example.com/posts/1"}
+          }
+        )
+        |> LazyHTML.from_fragment()
+
+      assert mf2_attr(html, "a.u-like-of", "href") == ["https://example.com/posts/1"]
+      assert html |> LazyHTML.query("a.u-like-of") |> LazyHTML.text() |> String.trim() == "A walk"
+    end
+
+    for name <- [nil, ""] do
+      test "a like of a post named #{inspect(name)} is a like of a post" do
+        html =
+          render_component(&ActivityComponents.like_activity/1,
+            like: %{
+              author: nil,
+              object: %{type: :post, name: unquote(name), url: "https://example.com/p"}
+            }
+          )
+          |> LazyHTML.from_fragment()
+
+        assert html |> LazyHTML.query("a.u-like-of") |> LazyHTML.text() |> String.trim() ==
+                 "a post"
+      end
+    end
+
+    test "a like of a checkin links it by its place's name" do
+      html =
+        render_component(&ActivityComponents.like_activity/1,
+          like: %{
+            author: nil,
+            object: %{type: :checkin, place: %{name: "Cafe"}, url: "https://example.com/c/1"}
+          }
+        )
+        |> LazyHTML.from_fragment()
+
+      assert html |> LazyHTML.query("a.u-like-of") |> LazyHTML.text() |> String.trim() == "Cafe"
+    end
+
+    test "a like of a checkin without a place links it as a checkin" do
+      html =
+        render_component(&ActivityComponents.like_activity/1,
+          like: %{
+            author: nil,
+            object: %{type: :checkin, place: nil, url: "https://example.com/checkins/1"}
+          }
+        )
+        |> LazyHTML.from_fragment()
+
+      assert mf2_attr(html, "a.u-like-of", "href") == ["https://example.com/checkins/1"]
+
+      assert html |> LazyHTML.query("a.u-like-of") |> LazyHTML.text() |> String.trim() ==
+               "a checkin"
+    end
+
+    test "a like of a missing object likes nothing" do
+      html =
+        render_component(&ActivityComponents.like_activity/1, like: %{author: nil, object: nil})
+
+      assert html =~ "a checkin"
+      refute html =~ "u-like-of"
+    end
+
+    test "a reply to a comment has its own url" do
+      html =
+        render_component(&ActivityComponents.comment_activity/1,
+          comment: %{
+            id: "c7",
+            url: "https://example.com/notes/c7",
+            author: nil,
+            in_reply_to: %{type: :note, author: nil, url: "https://example.com/notes/c1"}
+          }
+        )
+        |> LazyHTML.from_fragment()
+
+      assert mf2_attr(html, ".u-url", "value") == ["https://example.com/notes/c7"]
+      assert mf2_attr(html, ".u-in-reply-to", "value") == ["https://example.com/notes/c1"]
+    end
+
+    test "a reply to a comment without a url has no url property" do
+      html =
+        render_component(&ActivityComponents.comment_activity/1,
+          comment: %{id: "c8", author: nil, in_reply_to: %{type: :note, author: nil}}
+        )
+
+      refute html =~ "u-url"
     end
   end
 end

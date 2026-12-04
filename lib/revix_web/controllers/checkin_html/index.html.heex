@@ -11,13 +11,18 @@
         </span>
       </a>
     </.inline_list>
-    <.inline_list :let={checkin} entries={@checkins}>
-      <a href={checkin_path(checkin)} class="inline-block py-1 -my-1">
+    <.inline_list :let={checkin} entries={@checkins} class="h-feed" item_class="h-entry">
+      <a href={checkin_path(checkin)} class="inline-block py-1 -my-1 u-url">
         <.avatar_image
           :if={checkin.author}
           person={checkin.author}
           class="inline-block w-5 h-5 rounded-full align-middle mr-1"
-        />{(checkin.place && checkin.place.name) || checkin.name || "Checkin"}
+        /><span class="p-name">{(checkin.place && checkin.place.name) || checkin.name || "Checkin"}</span>
+        <data
+          :if={checkin.published_at_utc}
+          class="dt-published"
+          value={DateTime.to_iso8601(checkin.published_at_utc)}
+        ></data>
         <span class="text-base-content/60">
           {Calendar.strftime(checkin.starts_at_local, "%Y-%m-%d")}
         </span>

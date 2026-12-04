@@ -59,4 +59,30 @@ defmodule RevixWeb.TraceComponentsTest do
 
     assert LazyHTML.attribute(img, "alt") == ["Ada Walker"]
   end
+
+  @mf2_trace %{
+    id: "ghi12345678",
+    name: "Mesa Loop",
+    starts_at_local: ~N[2026-05-08 08:00:00],
+    distance_meters: 850.0,
+    author: nil
+  }
+
+  test "trace_list/1 marks each trace's url and name inside its item microformat" do
+    html =
+      render_component(&trace_list/1, traces: [@mf2_trace], item_class: "h-entry")
+      |> LazyHTML.from_fragment()
+
+    assert html |> LazyHTML.query(".h-entry .u-url") |> LazyHTML.attribute("href") ==
+             ["/traces/ghi12345678"]
+
+    assert html |> LazyHTML.query(".h-entry .p-name") |> LazyHTML.text() == "Mesa Loop"
+  end
+
+  test "trace_list/1 has no mf2 properties without an item microformat" do
+    html = render_component(&trace_list/1, traces: [@mf2_trace])
+
+    refute html =~ "u-url"
+    refute html =~ "p-name"
+  end
 end
