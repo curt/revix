@@ -210,7 +210,11 @@ defmodule RevixWeb.MicroformatsTest do
       assert attr(entry, ".u-url", "href") == [checkin.url]
       assert text(entry, ".p-name") == place.name
 
-      assert attr(entry, ".dt-published", "datetime") == [
+      assert attr(entry, ".dt-published", "value") == [
+               DateTime.to_iso8601(checkin.published_at_utc)
+             ]
+
+      assert attr(entry, ".dt-start", "datetime") == [
                DateTime.to_iso8601(checkin.starts_at_utc)
              ]
 
@@ -256,6 +260,36 @@ defmodule RevixWeb.MicroformatsTest do
 
       assert attr(reply, ".u-in-reply-to", "value") == [checkin.url]
       assert attr(reply, ".u-url", "href") == ["#{checkin.url}#comment-#{comment.id}"]
+    end
+  end
+
+  describe "signed in" do
+    setup %{conn: conn} do
+      %{conn: log_in_person(conn, person_fixture())}
+    end
+
+    test "the person page is the same h-card", %{conn: conn} do
+      person =
+        person_fixture()
+        |> named(%{display_name: nil, username: "ada", summary_html: "<p>Walks a lot.</p>"})
+
+      {:ok, view, _html} = live(conn, ~p"/@ada")
+      card = view |> render() |> LazyHTML.from_fragment() |> q(".h-card")
+
+      assert text(card, "h1.p-name") == "ada"
+      assert attr(card, ".p-nickname", "value") == ["ada"]
+      assert attr(card, ".u-url", "value") == [person.url]
+      assert attr(card, ".u-uid", "value") == [person.uri]
+      assert attr(card, ".u-photo", "value") == [RevixWeb.CanonicalRoutes.avatar_url(person)]
+      assert text(card, ".p-note") == "Walks a lot."
+      assert attr(card, ".h-feed > .p-name", "value") == ["ada"]
+    end
+
+    test "the home feed is named", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      html = view |> render() |> LazyHTML.from_fragment()
+
+      assert [_title] = attr(html, ".h-feed > .p-name", "value")
     end
   end
 

@@ -92,7 +92,13 @@ defmodule RevixWeb.ActivityComponents do
       local={@checkin.starts_at_local}
       tz={@checkin.starts_tz}
       utc={@checkin.starts_at_utc}
+      class="dt-start"
     />
+    <data
+      :if={published = Map.get(@checkin, :published_at_utc)}
+      class="dt-published"
+      value={DateTime.to_iso8601(published)}
+    ></data>
     """
   end
 
@@ -229,9 +235,9 @@ defmodule RevixWeb.ActivityComponents do
       </a>
     <% else %>
       liked
-      <%= if place_name = place_name(@like.object) do %>
-        <a href={@like.object.url} class="font-semibold hover:underline u-like-of">
-          {place_name}
+      <%= if url = @like.object && Map.get(@like.object, :url) do %>
+        <a href={url} class="font-semibold hover:underline u-like-of">
+          {like_target_label(@like.object)}
         </a>
       <% else %>
         <span class="font-semibold">a checkin</span>
@@ -260,6 +266,7 @@ defmodule RevixWeb.ActivityComponents do
     <% else %>
       replied to
       <.activity_avatar author={@comment.in_reply_to && @comment.in_reply_to.author} width={7} />
+      <data :if={url = Map.get(@comment, :url)} class="u-url" value={url}></data>
       <data
         :if={url = @comment.in_reply_to && Map.get(@comment.in_reply_to, :url)}
         class="u-in-reply-to"
@@ -354,6 +361,28 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   @doc """
+  A person page's heading and profile as properties of the page's `h-card`:
+  name, nickname, urls, photo, and summary. The caller marks the enclosing
+  element `h-card`.
+  """
+  attr :person, :map, required: true
+
+  def person_profile(assigns) do
+    ~H"""
+    <h1 class="my-4 leading-10 p-name">
+      {@person.display_name || @person.username || "Someone"}
+    </h1>
+    <data :if={@person.username} class="p-nickname" value={@person.username}></data>
+    <data class="u-url" value={@person.url}></data>
+    <data class="u-uid" value={@person.uri}></data>
+    <data class="u-photo" value={RevixWeb.CanonicalRoutes.avatar_url(@person)}></data>
+    <div :if={@person.summary_html} class="my-4 text-lg text-base-content/70 line-clamp-3 p-note">
+      {raw(@person.summary_html)}
+    </div>
+    """
+  end
+
+  @doc """
   An entry's author as a `p-author h-card`: their name, linked to their
   profile. Renders nothing when `author` is nil.
   """
@@ -434,16 +463,23 @@ defmodule RevixWeb.ActivityComponents do
   attr :local, :any, required: true
   attr :tz, :string, required: true
   attr :utc, :any, required: true
+  attr :class, :string, default: "dt-published", doc: "the time's mf2 property"
 
   defp activity_timestamp(assigns) do
     assigns = assign(assigns, :iso, DateTime.to_iso8601(assigns.utc))
 
     ~H"""
-    <time datetime={@iso} class="not-italic dt-published">
+    <time datetime={@iso} class={["not-italic", @class]}>
       {Calendar.strftime(@local, "%Y-%m-%d")} {format_local_datetime(@local, @tz, @utc)}
     </time>
     """
   end
+
+  defp like_target_label(%{type: :post, name: name}) when is_binary(name) and name != "",
+    do: name
+
+  defp like_target_label(%{type: :post}), do: "a post"
+  defp like_target_label(entry), do: place_name(entry) || "a checkin"
 
   defp comment_root_entry(%{in_reply_to: %{type: :note} = parent}), do: comment_root_entry(parent)
   defp comment_root_entry(%{in_reply_to: %{type: _type} = entry}), do: entry
