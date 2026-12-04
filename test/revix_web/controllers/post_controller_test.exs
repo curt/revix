@@ -1103,6 +1103,21 @@ defmodule RevixWeb.PostControllerTest do
       refute html_response(conn, 200) =~ "Secret Draft"
     end
 
+    test "GET /posts leaves a draft's updated date to the browser's zone", %{conn: conn} do
+      person = person_fixture()
+      draft = draft_post_fixture(%{author_uri: person.uri, name: "Zoneless Draft"})
+
+      html = html_response(get(log_in_person(conn, person), "/posts"), 200)
+
+      [time] =
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("time[data-local-date]")
+        |> Enum.to_list()
+
+      assert LazyHTML.attribute(time, "datetime") == [DateTime.to_iso8601(draft.updated_at)]
+    end
+
     test "GET /posts shows drafts to the author", %{conn: conn} do
       person = person_fixture()
       conn = log_in_person(conn, person)

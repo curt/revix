@@ -36,9 +36,10 @@ defmodule RevixWeb.ActivityComponentsTest do
          %{
            type: :post,
            author: author,
+           id: "draftOne001",
            url: "https://example.com/posts/2",
            name: "Draft One",
-           updated_at: ~N[2026-05-26 11:00:00]
+           updated_at: ~U[2026-05-26 11:00:00Z]
          }},
         {:like,
          %{
@@ -361,20 +362,58 @@ defmodule RevixWeb.ActivityComponentsTest do
         {:draft,
          %{
            type: :post,
+           id: "draftPost01",
            author: author,
            url: "https://example.com/posts/2",
            name: "Draft Post",
-           updated_at: ~N[2026-05-26 11:00:00]
+           updated_at: ~U[2026-05-26 11:00:00Z]
          }}
       ]
 
       html = render_component(&ActivityComponents.activity_feed/1, activities: activities)
 
       assert html =~ "Draft"
-      assert html =~ "Updated 2026-05-26"
+      assert updated_time(html) == {"2026-05-26", "local"}
       refute html =~ "h-entry"
       refute html =~ "p-author"
     end
+  end
+
+  describe "draft_updated/1" do
+    test "shows a draft with a zone in that zone, rendered by the server" do
+      html =
+        render_component(&ActivityComponents.draft_updated/1,
+          entry: %{
+            id: "draftChk001",
+            updated_at: ~U[2026-05-27 03:00:00Z],
+            starts_tz: "America/Denver"
+          }
+        )
+
+      assert updated_time(html) == {"2026-05-26", "server"}
+    end
+
+    test "leaves a draft without a zone to the browser, with a UTC fallback" do
+      html =
+        render_component(&ActivityComponents.draft_updated/1,
+          entry: %{id: "draftPst001", updated_at: ~U[2026-05-27 03:00:00Z], starts_tz: nil}
+        )
+
+      time = html |> LazyHTML.from_fragment() |> LazyHTML.query("time")
+
+      assert updated_time(html) == {"2026-05-27", "local"}
+      assert LazyHTML.attribute(time, "datetime") == ["2026-05-27T03:00:00Z"]
+      assert LazyHTML.attribute(time, "phx-hook") == ["LocalDate"]
+      assert LazyHTML.attribute(time, "id") == ["draft-updated-draftPst001"]
+      assert html =~ ~r/Updated\s*<time/
+    end
+  end
+
+  # The draft's Updated date text and whether the browser localizes it.
+  defp updated_time(html) do
+    time = html |> LazyHTML.from_fragment() |> LazyHTML.query("time")
+    localized = if LazyHTML.attribute(time, "data-local-date") == [], do: "server", else: "local"
+    {time |> LazyHTML.text() |> String.trim(), localized}
   end
 
   describe "place_result_name/1" do

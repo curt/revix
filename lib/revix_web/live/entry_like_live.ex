@@ -3,6 +3,7 @@ defmodule RevixWeb.EntryLikeLive do
 
   alias Revix.Entries
   alias Revix.Likes
+  alias RevixWeb.Live.BrowserTimezone
 
   @impl true
   def mount(_params, session, socket) do
@@ -35,15 +36,10 @@ defmodule RevixWeb.EntryLikeLive do
       |> assign(:entry_context_uri, entry.context)
       |> assign(:entry_author_uri, entry_author_uri)
       |> assign(:current_scope, scope)
-      |> assign(:timezone, nil)
+      |> assign(:timezone, BrowserTimezone.from_connect_params(socket))
       |> assign_like_state(likes, scope, entry_author_uri)
 
     {:ok, socket}
-  end
-
-  @impl true
-  def handle_event("set_timezone", %{"timezone" => tz}, socket) do
-    {:noreply, assign(socket, :timezone, tz)}
   end
 
   @impl true
@@ -51,7 +47,7 @@ defmodule RevixWeb.EntryLikeLive do
     scope = socket.assigns.current_scope
     entry_uri = socket.assigns.entry_uri
     context_uri = socket.assigns.entry_context_uri
-    tz = socket.assigns.timezone || "Etc/UTC"
+    tz = socket.assigns.timezone
 
     case Likes.like_entry(scope, entry_uri, tz, context_uri) do
       {:ok, _} -> {:noreply, socket}

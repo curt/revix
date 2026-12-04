@@ -34,4 +34,24 @@ defmodule RevixWeb.View.Helpers do
     |> DateTime.shift_zone!(tz)
     |> Calendar.strftime("%H:%M %Z")
   end
+
+  @doc """
+  Formats a UTC datetime as a `YYYY-MM-DD` date in the given IANA timezone,
+  or in UTC when there is none.
+
+  ## Examples
+
+      iex> format_local_date(~U[2026-05-27 03:00:00Z], "America/Denver")
+      "2026-05-26"
+
+      iex> format_local_date(~U[2026-05-27 03:00:00Z], nil)
+      "2026-05-27"
+  """
+  def format_local_date(%DateTime{} = utc, nil), do: Calendar.strftime(utc, "%Y-%m-%d")
+
+  def format_local_date(%DateTime{} = utc, tz) when is_binary(tz) do
+    utc
+    |> DateTime.shift_zone!(tz)
+    |> format_local_date(nil)
+  end
 end
