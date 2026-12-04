@@ -9,4 +9,7 @@
   <sitemap>
     <loc><%= @posts_url %></loc>
   </sitemap>
+  <sitemap>
+    <loc><%= @traces_url %></loc>
+  </sitemap>
 </sitemapindex>

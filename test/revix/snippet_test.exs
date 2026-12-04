@@ -43,6 +43,11 @@ defmodule Revix.SnippetTest do
       assert Snippet.snippify("", 100) == ""
     end
 
+    test "returns text for markdown the parser warns about" do
+      assert Snippet.snippify("I love `code", 100) == "I love `code"
+      assert Snippet.snippify("Hi <div>open", 100) == "Hi <div>open"
+    end
+
     test "extracts text from allowed content tags" do
       markdown = """
       Paragraph with *emphasis* and **strong**.

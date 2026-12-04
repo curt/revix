@@ -8,6 +8,7 @@ defmodule RevixWeb.SitemapController do
 
   alias Revix.Entries
   alias Revix.Places
+  alias Revix.Traces
 
   def index(conn, _params) do
     conn
@@ -16,7 +17,8 @@ defmodule RevixWeb.SitemapController do
     |> render(:index,
       places_url: url(conn, ~p"/sitemap/places.xml"),
       checkins_url: url(conn, ~p"/sitemap/checkins.xml"),
-      posts_url: url(conn, ~p"/sitemap/posts.xml")
+      posts_url: url(conn, ~p"/sitemap/posts.xml"),
+      traces_url: url(conn, ~p"/sitemap/traces.xml")
     )
   end
 
@@ -42,6 +44,15 @@ defmodule RevixWeb.SitemapController do
     entries =
       Enum.map(Entries.get_recent_posts(nil), fn post ->
         {RevixWeb.CanonicalRoutes.post_url(post), post.updated_at}
+      end)
+
+    render_urlset(conn, entries)
+  end
+
+  def traces(conn, _params) do
+    entries =
+      Enum.map(Traces.list_trace_sitemap_entries(), fn trace ->
+        {RevixWeb.CanonicalRoutes.trace_url(trace), trace.updated_at}
       end)
 
     render_urlset(conn, entries)

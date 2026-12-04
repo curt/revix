@@ -196,6 +196,7 @@ defmodule RevixWeb.Router do
     get "/sitemap/places.xml", SitemapController, :places
     get "/sitemap/checkins.xml", SitemapController, :checkins
     get "/sitemap/posts.xml", SitemapController, :posts
+    get "/sitemap/traces.xml", SitemapController, :traces
   end
 
   if Application.compile_env(:revix, :dev_routes) do

@@ -13,12 +13,12 @@ defmodule RevixWeb.StructuredDataTest do
   # ── place_json_ld/1 ───────────────────────────────────────────────────────────
 
   describe "place_json_ld/1" do
-    test "returns TouristAttraction with correct context, type, name, and url" do
+    test "returns a Place with correct context, type, name, and url" do
       place = place(%{name: "Test Cafe", id: "aaaaaaaaaaa", slug: "test-cafe"})
       result = StructuredData.place_json_ld(place)
 
       assert result["@context"] == "https://schema.org"
-      assert result["@type"] == "TouristAttraction"
+      assert result["@type"] == "Place"
       assert result["name"] == "Test Cafe"
       assert result["url"] =~ "/places/aaaaaaaaaaa/test-cafe"
     end
@@ -73,38 +73,140 @@ defmodule RevixWeb.StructuredDataTest do
 
   # ── checkin_json_ld/1 ─────────────────────────────────────────────────────────
 
+  describe "place_json_ld/1 address and description" do
+    test "includes the address as a PostalAddress" do
+      place =
+        place(%{
+          street_address: "1 Pearl St",
+          locality: "Boulder",
+          region: "CO",
+          postal_code: "80302",
+          country_name: "US"
+        })
+
+      assert StructuredData.place_json_ld(place)["address"] == %{
+               "@type" => "PostalAddress",
+               "streetAddress" => "1 Pearl St",
+               "addressLocality" => "Boulder",
+               "addressRegion" => "CO",
+               "postalCode" => "80302",
+               "addressCountry" => "US"
+             }
+    end
+
+    test "omits the address when the place has none" do
+      refute Map.has_key?(StructuredData.place_json_ld(place(%{})), "address")
+    end
+
+    test "includes the content as the description" do
+      place = place(%{content: "A cozy spot."})
+      assert StructuredData.place_json_ld(place)["description"] == "A cozy spot."
+    end
+
+    test "omits the description without content" do
+      refute Map.has_key?(StructuredData.place_json_ld(place(%{})), "description")
+    end
+  end
+
   describe "checkin_json_ld/1" do
-    test "returns Event with correct context, type, startDate, and url" do
+    test "returns a SocialMediaPosting with headline, datePublished, and url" do
       p = place(%{name: "The Spot", slug: "the-spot"})
 
       checkin =
         checkin(%{
           id: "bbbbbbbbbbb",
           place: p,
-          starts_at_utc: ~U[2026-02-14 15:00:00Z]
+          starts_at_utc: ~U[2026-02-14 15:00:00Z],
+          published_at_utc: ~U[2026-02-14 15:05:00Z]
         })
 
       result = StructuredData.checkin_json_ld(checkin)
 
       assert result["@context"] == "https://schema.org"
-      assert result["@type"] == "Event"
-      assert result["startDate"] == "2026-02-14T15:00:00Z"
+      assert result["@type"] == "SocialMediaPosting"
+      assert result["datePublished"] == "2026-02-14T15:05:00Z"
       assert result["url"] =~ "/checkins/bbbbbbbbbbb/the-spot"
+      assert result["mainEntityOfPage"] == result["url"]
     end
 
-    test "name is 'Checkin at Place Name' when place is loaded" do
+    test "is not an Event" do
+      result = StructuredData.checkin_json_ld(checkin(%{}))
+
+      for key <- ~w(startDate endDate organizer location name) do
+        refute Map.has_key?(result, key)
+      end
+    end
+
+    test "returns nil for a draft" do
+      assert StructuredData.checkin_json_ld(checkin(%{published_at_utc: nil})) == nil
+    end
+
+    test "includes dateModified when the checkin was modified" do
+      checkin = checkin(%{modified_at_utc: ~U[2026-03-01 09:30:00Z]})
+      assert StructuredData.checkin_json_ld(checkin)["dateModified"] == "2026-03-01T09:30:00Z"
+    end
+
+    test "omits dateModified when the checkin was never modified" do
+      refute Map.has_key?(StructuredData.checkin_json_ld(checkin(%{})), "dateModified")
+    end
+
+    test "includes the content as plain text, without markdown or HTML" do
+      checkin = checkin(%{content: "Great *coffee*.\n\n<script>alert(1)</script>"})
+      assert StructuredData.checkin_json_ld(checkin)["text"] == "Great coffee."
+    end
+
+    test "omits text when the content has no paragraph text" do
+      checkin = checkin(%{content: "# Just a heading"})
+      refute Map.has_key?(StructuredData.checkin_json_ld(checkin), "text")
+    end
+
+    test "omits text without content" do
+      refute Map.has_key?(StructuredData.checkin_json_ld(checkin(%{content: nil})), "text")
+    end
+
+    test "lists the :large URL of every image" do
+      second_image = entry_image("b.jpg")
+      second_image = %{second_image | image: %{second_image.image | id: "jjjjjjjjjjj"}}
+      checkin = checkin(%{entry_images: [entry_image("a.jpg"), second_image]})
+      [first, second] = StructuredData.checkin_json_ld(checkin)["image"]
+
+      assert first =~ "iiiiiiiiiii" and first =~ "large"
+      assert second =~ "jjjjjjjjjjj" and second =~ "large"
+    end
+
+    test "omits image without images" do
+      refute Map.has_key?(StructuredData.checkin_json_ld(checkin(%{})), "image")
+    end
+
+    test "includes the place's address in contentLocation" do
+      p = place(%{name: "The Spot", street_address: "1 Pearl St", locality: "Boulder"})
+      result = StructuredData.checkin_json_ld(checkin(%{place: p}))
+
+      assert result["contentLocation"]["address"] == %{
+               "@type" => "PostalAddress",
+               "streetAddress" => "1 Pearl St",
+               "addressLocality" => "Boulder"
+             }
+    end
+
+    test "omits the address when the place has none" do
+      result = StructuredData.checkin_json_ld(checkin(%{}))
+      refute Map.has_key?(result["contentLocation"], "address")
+    end
+
+    test "headline is 'Checkin at Place Name' when place is loaded" do
       checkin = checkin(%{place: place(%{name: "Mountain View"})})
       result = StructuredData.checkin_json_ld(checkin)
-      assert result["name"] == "Checkin at Mountain View"
+      assert result["headline"] == "Checkin at Mountain View"
     end
 
-    test "name is 'Checkin' when place is nil" do
+    test "headline is 'Checkin' when place is nil" do
       checkin = checkin(%{place: nil})
       result = StructuredData.checkin_json_ld(checkin)
-      assert result["name"] == "Checkin"
+      assert result["headline"] == "Checkin"
     end
 
-    test "includes location with name and geo when place has coordinates" do
+    test "includes contentLocation with name and geo when place has coordinates" do
       p =
         place(%{
           name: "The Spot",
@@ -114,44 +216,44 @@ defmodule RevixWeb.StructuredDataTest do
       checkin = checkin(%{place: p})
       result = StructuredData.checkin_json_ld(checkin)
 
-      assert result["location"]["@type"] == "Place"
-      assert result["location"]["name"] == "The Spot"
-      assert result["location"]["geo"]["latitude"] == 39.0
-      assert result["location"]["geo"]["longitude"] == -104.0
+      assert result["contentLocation"]["@type"] == "Place"
+      assert result["contentLocation"]["name"] == "The Spot"
+      assert result["contentLocation"]["geo"]["latitude"] == 39.0
+      assert result["contentLocation"]["geo"]["longitude"] == -104.0
     end
 
-    test "includes location without geo when place has no coordinates" do
+    test "includes contentLocation without geo when place has no coordinates" do
       p = place(%{name: "The Spot", coordinates: nil})
       checkin = checkin(%{place: p})
       result = StructuredData.checkin_json_ld(checkin)
 
-      assert result["location"]["name"] == "The Spot"
-      refute Map.has_key?(result["location"], "geo")
+      assert result["contentLocation"]["name"] == "The Spot"
+      refute Map.has_key?(result["contentLocation"], "geo")
     end
 
-    test "includes sameAs in location when place has OSM data" do
+    test "includes sameAs in contentLocation when place has OSM data" do
       p = place(%{name: "The Spot", osm_type: :relation, osm_id: 77777})
       checkin = checkin(%{place: p})
       result = StructuredData.checkin_json_ld(checkin)
 
-      assert result["location"]["sameAs"] == "https://www.openstreetmap.org/relation/77777"
+      assert result["contentLocation"]["sameAs"] == "https://www.openstreetmap.org/relation/77777"
     end
 
-    test "omits sameAs from location when place has no OSM data" do
+    test "omits sameAs from contentLocation when place has no OSM data" do
       p = place(%{name: "The Spot", osm_type: nil, osm_id: nil})
       checkin = checkin(%{place: p})
       result = StructuredData.checkin_json_ld(checkin)
 
-      refute Map.has_key?(result["location"], "sameAs")
+      refute Map.has_key?(result["contentLocation"], "sameAs")
     end
 
-    test "omits location when place is nil" do
+    test "omits contentLocation when place is nil" do
       checkin = checkin(%{place: nil})
       result = StructuredData.checkin_json_ld(checkin)
-      refute Map.has_key?(result, "location")
+      refute Map.has_key?(result, "contentLocation")
     end
 
-    test "includes organizer with display_name and url when author is loaded" do
+    test "includes author with display_name and url when author is loaded" do
       author =
         person(%{
           display_name: "Alice Example",
@@ -162,9 +264,9 @@ defmodule RevixWeb.StructuredDataTest do
       checkin = checkin(%{author: author})
       result = StructuredData.checkin_json_ld(checkin)
 
-      assert result["organizer"]["@type"] == "Person"
-      assert result["organizer"]["name"] == "Alice Example"
-      assert result["organizer"]["url"] == "http://example.com/@alice"
+      assert result["author"]["@type"] == "Person"
+      assert result["author"]["name"] == "Alice Example"
+      assert result["author"]["url"] == "http://example.com/@alice"
     end
 
     test "falls back to username when display_name is nil" do
@@ -172,7 +274,7 @@ defmodule RevixWeb.StructuredDataTest do
       checkin = checkin(%{author: author})
       result = StructuredData.checkin_json_ld(checkin)
 
-      assert result["organizer"]["name"] == "alice"
+      assert result["author"]["name"] == "alice"
     end
 
     test "falls back to username when display_name is empty string" do
@@ -180,21 +282,21 @@ defmodule RevixWeb.StructuredDataTest do
       checkin = checkin(%{author: author})
       result = StructuredData.checkin_json_ld(checkin)
 
-      assert result["organizer"]["name"] == "alice"
+      assert result["author"]["name"] == "alice"
     end
 
-    test "omits url from organizer when author url is nil" do
+    test "omits url from author when author url is nil" do
       author = person(%{display_name: "Alice Example", url: nil})
       checkin = checkin(%{author: author})
       result = StructuredData.checkin_json_ld(checkin)
 
-      refute Map.has_key?(result["organizer"], "url")
+      refute Map.has_key?(result["author"], "url")
     end
 
-    test "omits organizer when author is nil" do
+    test "omits author when author is nil" do
       checkin = checkin(%{author: nil})
       result = StructuredData.checkin_json_ld(checkin)
-      refute Map.has_key?(result, "organizer")
+      refute Map.has_key?(result, "author")
     end
   end
 
@@ -333,6 +435,186 @@ defmodule RevixWeb.StructuredDataTest do
     end
   end
 
+  describe "post_json_ld/1 images and dates" do
+    test "lists the :large URL of every image" do
+      p = post(%{entry_images: [entry_image("a.jpg")]})
+      assert [url] = StructuredData.post_json_ld(p)["image"]
+      assert url =~ "large"
+    end
+
+    test "omits image without images" do
+      refute Map.has_key?(StructuredData.post_json_ld(post(%{})), "image")
+    end
+
+    test "includes dateModified when the post was modified" do
+      p = post(%{modified_at_utc: ~U[2026-05-11 08:00:00Z]})
+      assert StructuredData.post_json_ld(p)["dateModified"] == "2026-05-11T08:00:00Z"
+    end
+
+    test "uses its url as mainEntityOfPage" do
+      result = StructuredData.post_json_ld(post(%{}))
+      assert result["mainEntityOfPage"] == result["url"]
+    end
+
+    test "keeps the headline to 110 characters" do
+      result = StructuredData.post_json_ld(post(%{name: String.duplicate("word ", 40)}))
+      assert String.length(result["headline"]) <= 110
+      assert String.starts_with?(result["headline"], "word word")
+    end
+
+    test "keeps a 100-character headline whole" do
+      name = String.duplicate("abcd ", 20) |> String.trim()
+      assert StructuredData.post_json_ld(post(%{name: name}))["headline"] == name
+    end
+
+    test "keeps a short headline whole" do
+      assert StructuredData.post_json_ld(post(%{name: "My Post"}))["headline"] == "My Post"
+    end
+
+    test "ends a cut headline at a word with an ellipsis" do
+      name = String.duplicate("word ", 40) |> String.trim()
+      headline = StructuredData.post_json_ld(post(%{name: name}))["headline"]
+
+      assert headline == String.duplicate("word ", 21) <> "..."
+    end
+
+    test "keeps a 110-character headline whole" do
+      name = String.duplicate("abcdefghi ", 11) |> String.trim() |> Kernel.<>("j")
+      assert String.length(name) == 110
+      assert StructuredData.post_json_ld(post(%{name: name}))["headline"] == name
+    end
+
+    test "fills a cut headline to exactly 110 characters with the ellipsis" do
+      words = String.duplicate("a", 100) <> " bcdef"
+      headline = StructuredData.post_json_ld(post(%{name: words <> " g tail"}))["headline"]
+
+      assert headline == words <> " ..."
+      assert String.length(headline) == 110
+    end
+
+    test "drops a word that would push a cut headline past 110 characters" do
+      name = String.duplicate("a", 100) <> " bcdefg tail"
+
+      assert StructuredData.post_json_ld(post(%{name: name}))["headline"] ==
+               String.duplicate("a", 100) <> " ..."
+    end
+
+    test "cuts a first word too long for the headline mid-word" do
+      name = String.duplicate("a", 120) <> " tail"
+      headline = StructuredData.post_json_ld(post(%{name: name}))["headline"]
+
+      assert headline == String.duplicate("a", 106) <> " ..."
+    end
+
+    test "keeps a headline that looks like Markdown as written" do
+      for name <- ["1. Intro", "> quoted", "a_b_c and *x*", "I love `code"] do
+        assert StructuredData.post_json_ld(post(%{name: name}))["headline"] == name
+      end
+    end
+  end
+
+  describe "person_json_ld/1" do
+    test "includes the username as alternateName and the summary as description" do
+      result = StructuredData.person_json_ld(person(%{username: "alice", summary: "Hiker."}))
+
+      assert result["mainEntity"]["alternateName"] == "@alice"
+      assert result["mainEntity"]["description"] == "Hiker."
+    end
+
+    test "gives the Markdown summary as plain text" do
+      person = person(%{summary: "**Hiker** in [Boulder](https://example.com)."})
+      result = StructuredData.person_json_ld(person)
+
+      assert result["mainEntity"]["description"] == "Hiker in Boulder."
+    end
+
+    test "omits alternateName and description when absent" do
+      result = StructuredData.person_json_ld(person(%{username: nil, summary: nil}))
+
+      refute Map.has_key?(result["mainEntity"], "alternateName")
+      refute Map.has_key?(result["mainEntity"], "description")
+    end
+  end
+
+  describe "trace_og/1 and trace_description/1" do
+    test "returns og:type article, og:title, og:url, and og:description" do
+      trace = trace(%{id: "ttttttttttt", name: "Flagstaff loop"})
+      og = StructuredData.trace_og(trace)
+
+      assert {"og:type", "article"} in og
+      assert {"og:title", "Flagstaff loop"} in og
+      assert {"og:url", url} = List.keyfind(og, "og:url", 0)
+      assert String.ends_with?(url, "/traces/ttttttttttt")
+      assert {"og:description", StructuredData.trace_description(trace)} in og
+    end
+
+    test "describes the distance, author, and day recorded" do
+      trace = trace(%{distance_meters: 12_345.0, starts_at_local: ~N[2026-11-30 16:00:00]})
+
+      assert StructuredData.trace_description(trace) ==
+               "A 12.3 km trace recorded by A Person on 2026-11-30."
+    end
+
+    test "names the author by username without a display name" do
+      trace = trace(%{author: person(%{display_name: nil, username: "ada"})})
+      assert StructuredData.trace_description(trace) =~ "recorded by ada on"
+    end
+
+    test "leaves out an author with neither a display name nor a username" do
+      trace = trace(%{author: person(%{display_name: "", username: nil})})
+      assert StructuredData.trace_description(trace) =~ ~r/trace recorded on \d/
+    end
+
+    test "leaves out an author whose username is blank" do
+      trace = trace(%{author: person(%{display_name: nil, username: ""})})
+      assert StructuredData.trace_description(trace) =~ ~r/trace recorded on \d/
+    end
+
+    test "leaves out the author when there is none" do
+      trace =
+        trace(%{author: nil, distance_meters: 800.0, starts_at_local: ~N[2026-11-30 16:00:00]})
+
+      assert StructuredData.trace_description(trace) == "A 800 m trace recorded on 2026-11-30."
+    end
+
+    test "dates an overnight trace by the day it started" do
+      trace =
+        trace(%{
+          starts_at_local: ~N[2026-11-29 22:00:00],
+          ends_at_local: ~N[2026-11-30 02:00:00]
+        })
+
+      assert StructuredData.trace_description(trace) =~ "on 2026-11-29."
+    end
+
+    test "leaves out the distance of a trace with none" do
+      trace = trace(%{distance_meters: 0.0, starts_at_local: ~N[2026-11-30 16:00:00]})
+
+      assert StructuredData.trace_description(trace) ==
+               "A trace recorded by A Person on 2026-11-30."
+    end
+
+    test "keeps the distance of a trace under a meter" do
+      trace = trace(%{distance_meters: 0.4})
+      assert StructuredData.trace_description(trace) =~ ~r/^A 0 m trace/
+    end
+  end
+
+  describe "traces_index_og/1" do
+    test "returns og:type website, og:title Traces, og:url, and the index description" do
+      og = StructuredData.traces_index_og("Trailhead")
+
+      assert {"og:type", "website"} in og
+      assert {"og:title", "Traces"} in og
+      assert {"og:url", url} = List.keyfind(og, "og:url", 0)
+      assert String.ends_with?(url, "/traces")
+      assert {"og:description", "GPS traces recorded on Trailhead."} in og
+
+      assert StructuredData.index_description(:traces, "Trailhead") ==
+               "GPS traces recorded on Trailhead."
+    end
+  end
+
   # ── Helpers ───────────────────────────────────────────────────────────────────
 
   defp place(attrs) do
@@ -350,6 +632,19 @@ defmodule RevixWeb.StructuredDataTest do
     }
 
     struct(Place, Map.merge(defaults, attrs))
+  end
+
+  defp trace(attrs) do
+    defaults = %{
+      id: "ttttttttttt",
+      name: "A Trace",
+      author: person(%{}),
+      distance_meters: 5000.0,
+      starts_at_local: ~N[2026-01-01 11:00:00],
+      ends_at_local: ~N[2026-01-01 12:00:00]
+    }
+
+    struct(Revix.Traces.Trace, Map.merge(defaults, attrs))
   end
 
   defp person(attrs) do
@@ -377,6 +672,8 @@ defmodule RevixWeb.StructuredDataTest do
       place: p,
       author: person(%{}),
       starts_at_utc: ~U[2026-01-01 12:00:00Z],
+      published_at_utc: ~U[2026-01-01 12:00:00Z],
+      modified_at_utc: nil,
       name: nil,
       content: nil,
       summary: nil,
@@ -396,6 +693,7 @@ defmodule RevixWeb.StructuredDataTest do
       author: person(%{}),
       published_at_utc: ~U[2026-05-10 14:00:00Z],
       published_at_local: ~N[2026-05-10 10:00:00],
+      modified_at_utc: nil,
       name: "My Post",
       content: nil,
       summary: nil,

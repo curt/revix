@@ -342,14 +342,14 @@ defmodule RevixWeb.PlaceControllerTest do
   end
 
   describe "GET /places/:id JSON-LD" do
-    test "includes unencoded TouristAttraction JSON-LD in head", %{conn: conn} do
+    test "includes unencoded Place JSON-LD in head", %{conn: conn} do
       place = place_fixture(%{name: "Test Cafe", slug: "test-cafe"})
 
       conn = get(conn, ~p"/places/#{place.id}/test-cafe")
       response = html_response(conn, 200)
 
       assert response =~ ~s(type="application/ld+json")
-      assert response =~ ~s("@type":"TouristAttraction")
+      assert response =~ ~s("@type":"Place")
       assert response =~ ~s("name":"Test Cafe")
     end
 

@@ -27,6 +27,7 @@ defmodule RevixWeb.SitemapControllerTest do
       assert body =~ "/sitemap/places.xml"
       assert body =~ "/sitemap/checkins.xml"
       assert body =~ "/sitemap/posts.xml"
+      assert body =~ "/sitemap/traces.xml"
     end
 
     test "is accessible without authentication", %{conn: conn} do
@@ -174,6 +175,27 @@ defmodule RevixWeb.SitemapControllerTest do
       newer_pos = :binary.match(body, "/posts/#{newer.id}") |> elem(0)
       older_pos = :binary.match(body, "/posts/#{older.id}") |> elem(0)
       assert newer_pos < older_pos
+    end
+  end
+
+  describe "GET /sitemap/traces.xml" do
+    test "returns 200 with XML content type", %{conn: conn} do
+      conn = get(conn, "/sitemap/traces.xml")
+      assert conn.status == 200
+      [content_type] = get_resp_header(conn, "content-type")
+      assert content_type =~ "application/xml"
+    end
+
+    test "returns no url entries when empty", %{conn: conn} do
+      refute conn |> get("/sitemap/traces.xml") |> response(200) =~ "<url>"
+    end
+
+    test "includes each trace's URL with a date-only lastmod", %{conn: conn} do
+      trace = Revix.TracesFixtures.trace_fixture()
+      body = conn |> get("/sitemap/traces.xml") |> response(200)
+
+      assert body =~ "<loc>#{RevixWeb.CanonicalRoutes.trace_url(trace)}</loc>"
+      assert body =~ ~r/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/
     end
   end
 end

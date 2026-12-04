@@ -178,6 +178,11 @@ defmodule Revix.Traces do
 
   def list_traces, do: Trace |> newest_first() |> preload(:author) |> Repo.all()
 
+  @doc "Each trace's id and last change, newest first, without loading the rows."
+  def list_trace_sitemap_entries do
+    Trace |> newest_first() |> select([t], %{id: t.id, updated_at: t.updated_at}) |> Repo.all()
+  end
+
   def list_traces_for_author(author_uri) do
     Trace |> where([t], t.author_uri == ^author_uri) |> newest_first() |> Repo.all()
   end

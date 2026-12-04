@@ -238,6 +238,16 @@ defmodule Revix.TracesTest do
       assert uri == trace.author_uri
     end
 
+    test "list_trace_sitemap_entries/0 gives each trace's id and updated_at, newest first" do
+      older = trace_fixture(%{starts_at_utc: ~U[2026-01-01 00:00:00Z]})
+      newer = trace_fixture(%{starts_at_utc: ~U[2026-02-01 00:00:00Z]})
+
+      assert Traces.list_trace_sitemap_entries() == [
+               %{id: newer.id, updated_at: newer.updated_at},
+               %{id: older.id, updated_at: older.updated_at}
+             ]
+    end
+
     test "list_traces_for_author/1 keeps one author's traces, newest first" do
       scope = scope_fixture(:contributor)
 
