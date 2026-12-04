@@ -430,6 +430,7 @@ defmodule Revix.Workers.InboundNoteHelpersTest do
           },
           %{"type" => "Hashtag", "name" => "#", "href" => "https://remote.example/tags/x"},
           %{"type" => "Hashtag", "href" => "https://remote.example/tags/y"},
+          %{"type" => "Hashtag", "name" => "#Null", "href" => nil},
           "not a map"
         ]
       }
