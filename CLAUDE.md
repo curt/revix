@@ -84,7 +84,7 @@ Web layer under `lib/revix_web/`:
 
 **Custom IDs:** 11-character Base58 strings (`lib/revix/ecto/base58_id.ex`), not UUIDs.
 
-**Migrations:** Use `:text` for string columns, `:char` with `size: 11` for ID primary/foreign keys. No FK constraints (federation compatibility).
+**Migrations:** Use `:text` for string columns, `:char` with `size: 11` for ID primary/foreign keys. No FK constraints on URI references (federation compatibility); the exception is id-keyed join tables between local rows (`entry_traces`, `entry_tags`, `trace_tags`), which use `references(..., on_delete: :delete_all)` so deletes cascade.
 
 **Custom Ecto types** in `lib/revix/ecto/` — follow the `Origin` pattern (atom ↔ string cast/load/dump) when adding new enum-like types. Existing types: `Origin`, `EntryType`, `Role`, `OsmElementType`, `EntryPeopleType`.
 

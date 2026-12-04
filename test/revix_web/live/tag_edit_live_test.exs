@@ -102,6 +102,18 @@ defmodule RevixWeb.TagEditLiveTest do
       assert Repo.get(Revix.Entries.Entry, checkin.id)
     end
 
+    test "says so when the tag was already deleted elsewhere", %{conn: conn, tag: tag} do
+      {:ok, view, _html} = live(conn, ~p"/tags/#{tag.id}/edit")
+      render_click(view, "request_delete", %{})
+      Repo.delete!(tag)
+
+      assert {:error, {:redirect, %{to: "/"}}} =
+               result = render_click(view, "confirm_delete", %{})
+
+      assert {:ok, conn} = follow_redirect(result, conn)
+      assert html_response(conn, 200) =~ "Tag not found."
+    end
+
     test "can back out of deleting", %{conn: conn, tag: tag} do
       {:ok, view, _html} = live(conn, ~p"/tags/#{tag.id}/edit")
 

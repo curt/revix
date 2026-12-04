@@ -80,10 +80,9 @@ defmodule RevixWeb.Live.TagForm do
 
   defp add(socket, nil, _mode), do: socket
 
-  defp add(socket, tag, :draft) do
-    tags = socket.assigns.tags
-    assign(socket, :tags, if(Enum.any?(tags, &(&1.id == tag.id)), do: tags, else: tags ++ [tag]))
-  end
+  # Creating a tag can find one already chosen; it stays listed once.
+  defp add(socket, tag, :draft),
+    do: assign(socket, :tags, Enum.uniq_by(socket.assigns.tags ++ [tag], & &1.id))
 
   defp add(socket, tag, {:saved, key}) do
     item = Map.fetch!(socket.assigns, key)
@@ -103,12 +102,20 @@ defmodule RevixWeb.Live.TagForm do
   end
 
   defp tag_item(scope, %Revix.Traces.Trace{} = trace, tag), do: Tags.tag_trace(scope, trace, tag)
-  defp tag_item(scope, entry, tag), do: Tags.tag_entry(scope, entry, tag)
+
+  defp tag_item(scope, entry, tag),
+    do: scope |> Tags.tag_entry(entry, tag) |> retagged(entry)
 
   defp untag_item(scope, %Revix.Traces.Trace{} = trace, tag),
     do: Tags.untag_trace(scope, trace, tag)
 
-  defp untag_item(scope, entry, tag), do: Tags.untag_entry(scope, entry, tag)
+  defp untag_item(scope, entry, tag),
+    do: scope |> Tags.untag_entry(entry, tag) |> retagged(entry)
+
+  # A saved entry federates its tags, so a change re-delivers it.
+  defp retagged({:ok, _link}, entry), do: Tags.entry_retagged(entry)
+  defp retagged(:ok, entry), do: Tags.entry_retagged(entry)
+  defp retagged(_refused, _entry), do: :ok
 
   defp clear_search(socket), do: assign(socket, tag_query: "", tag_results: [])
 end

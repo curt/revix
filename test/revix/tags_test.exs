@@ -1,6 +1,7 @@
 defmodule Revix.TagsTest do
   use Revix.DataCase, async: true
 
+  import Ecto.Query
   import Revix.EntriesFixtures
   import Revix.TagsFixtures
   import Revix.TracesFixtures
@@ -19,6 +20,16 @@ defmodule Revix.TagsTest do
 
   setup do
     %{scope: scope_fixture(:contributor)}
+  end
+
+  # Transaction-level advisory locks last until the test's own sandbox
+  # transaction ends, so a lock taken during the test is still visible.
+  defp advisory_locks do
+    Repo.one(
+      from l in fragment("pg_locks"),
+        where: l.locktype == "advisory" and l.pid == fragment("pg_backend_pid()"),
+        select: count()
+    )
   end
 
   describe "get_tag/1" do
@@ -251,10 +262,55 @@ defmodule Revix.TagsTest do
       assert id == entry.id
     end
 
+    test "is not found when the tag is already gone", %{scope: scope} do
+      tag = tag_fixture(%{author_uri: scope.person.uri})
+      Repo.delete!(tag)
+
+      assert Tags.delete_tag(scope, tag, capture_changed()) == {:error, :not_found}
+      refute_received {:changed, _}
+    end
+
     test "is unauthorized for anyone but the author", %{scope: scope} do
       tag = tag_fixture()
       assert Tags.delete_tag(scope, tag, capture_changed()) == {:error, :unauthorized}
       assert Repo.get(Tag, tag.id)
+    end
+  end
+
+  describe "entry_retagged/2" do
+    test "re-delivers a published local entry", %{scope: scope} do
+      entry = checkin_fixture(%{author_uri: scope.person.uri})
+      assert :ok = Tags.entry_retagged(entry, capture_changed())
+      assert_received {:changed, [id]}
+      assert id == entry.id
+    end
+
+    test "by default queues an Update", %{scope: scope} do
+      entry = checkin_fixture(%{author_uri: scope.person.uri})
+      Tags.entry_retagged(entry)
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => entry.id, "activity_type" => "Update"}
+      )
+    end
+
+    test "leaves drafts, tombstoned and remote entries alone", %{scope: scope} do
+      draft = draft_post_fixture(%{author_uri: scope.person.uri})
+
+      gone = %{
+        checkin_fixture(%{author_uri: scope.person.uri})
+        | tombstoned_at: DateTime.utc_now()
+      }
+
+      remote =
+        post_fixture(%{type: :note, origin: :remote, author_uri: "https://remote.example/u"})
+
+      for entry <- [draft, gone, remote] do
+        assert :ok = Tags.entry_retagged(entry, capture_changed())
+      end
+
+      refute_received {:changed, _}
     end
   end
 
@@ -350,24 +406,6 @@ defmodule Revix.TagsTest do
       entry_tag_fixture(entry, b)
       entry_tag_fixture(entry, a)
       assert Enum.map(Tags.list_tags_for_entry(entry), & &1.name) == ["alpha", "Beta"]
-    end
-
-    test "tags_by_entry_ids/1 groups tags by entry" do
-      e1 = checkin_fixture()
-      e2 = checkin_fixture()
-      t1 = tag_fixture(%{name: "One"})
-      t2 = tag_fixture(%{name: "Two"})
-      entry_tag_fixture(e1, t2)
-      entry_tag_fixture(e1, t1)
-      entry_tag_fixture(e2, t2)
-
-      result = Tags.tags_by_entry_ids([e1.id, e2.id])
-      assert Enum.map(result[e1.id], & &1.name) == ["One", "Two"]
-      assert Enum.map(result[e2.id], & &1.name) == ["Two"]
-    end
-
-    test "tags_by_entry_ids/1 is empty for no ids" do
-      assert Tags.tags_by_entry_ids([]) == %{}
     end
   end
 
@@ -500,6 +538,35 @@ defmodule Revix.TagsTest do
       assert Enum.map(Tags.list_tags_for_entry(note), & &1.hashtag) == ["a"]
     end
 
+    test "leaves remote replies alone: tag pages don't list them" do
+      reply =
+        post_fixture(%{
+          type: :note,
+          origin: :remote,
+          author_uri: @remote_author,
+          in_reply_to_uri: "https://example.com/checkins/x"
+        })
+
+      assert :ok = Tags.sync_remote_entry_tags(reply, [%{name: "Hiking", href: "h"}])
+      assert Tags.list_tags_for_entry(reply) == []
+      refute Repo.exists?(Tag)
+    end
+
+    test "is all or nothing" do
+      note = remote_note()
+
+      assert_raise Ecto.InvalidChangesetError, fn ->
+        Tags.sync_remote_entry_tags(note, [%{name: "Good", href: "h"}, %{name: "Bad", href: 123}])
+      end
+
+      refute Repo.exists?(Tag)
+    end
+
+    test "holds the author's tag lock, so syncs and sweeps for one author take turns" do
+      Tags.sync_remote_entry_tags(remote_note(), [%{name: "Hiking", href: "h"}])
+      assert advisory_locks() == 1
+    end
+
     test "leaves local entries alone", %{scope: scope} do
       entry = checkin_fixture(%{author_uri: scope.person.uri})
       assert Tags.sync_remote_entry_tags(entry, [%{name: "Hiking", href: "h"}]) == :ok
@@ -508,6 +575,11 @@ defmodule Revix.TagsTest do
   end
 
   describe "delete_unused_remote_tags/1" do
+    test "holds the author's tag lock" do
+      Tags.delete_unused_remote_tags(@remote_author)
+      assert advisory_locks() == 1
+    end
+
     test "deletes the author's remote tags that nothing uses" do
       author = "https://remote.example/users/alice"
       unused = tag_fixture(%{author_uri: author, origin: :remote})

@@ -48,10 +48,11 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
   describe "perform/1" do
     test "replaces the note's tags with the ones it now has" do
       person = person_fixture()
-      checkin = checkin_fixture()
+      stub_actor(@actor_uri)
+      {:ok, _} = Follows.follow(person_scope_fixture(person), @actor_uri)
 
       note =
-        [in_reply_to: checkin.uri, context: checkin.uri]
+        []
         |> base_note()
         |> Map.put("tag", [
           %{

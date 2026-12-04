@@ -80,6 +80,39 @@ defmodule RevixWeb.Live.TagFormTest do
       refute has_element?(view, "#tag-results")
     end
 
+    test "adding or removing a tag re-delivers the published checkin", %{
+      view: view,
+      person: person,
+      checkin: checkin
+    } do
+      tag = tag_fixture(%{author_uri: person.uri, name: "Hiking"})
+
+      update = [
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => checkin.id, "activity_type" => "Update"}
+      ]
+
+      render_change(view, "search_tags", %{"tag_query" => "hik"})
+      render_click(view, "add_tag", %{"id" => tag.id})
+      assert [_] = all_enqueued(update)
+
+      render_click(view, "remove_tag", %{"id" => tag.id})
+      assert [_, _] = all_enqueued(update)
+    end
+
+    test "a tag change that fails re-delivers nothing", %{person: person} do
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri, author_uri: person.uri})
+      tag = tag_fixture(%{author_uri: person.uri, name: "Hiking"})
+      entry_tag_fixture(checkin, tag)
+      {:ok, view, _html} = live(build_conn_for(person), ~p"/checkins/#{checkin.id}/edit")
+
+      # Untagged elsewhere, so removing it here finds no link.
+      Repo.delete_all(Revix.Tags.EntryTag)
+      render_click(view, "remove_tag", %{"id" => tag.id})
+
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker, args: %{"entry_id" => checkin.id})
+    end
+
     test "only a tag from the results can be added", %{view: view, checkin: checkin} do
       other = tag_fixture(%{name: "Not mine"})
 
@@ -188,6 +221,20 @@ defmodule RevixWeb.Live.TagFormTest do
       assert [%Tag{name: "Hiking"}] = Tags.list_tags_for_entry(post)
     end
 
+    test "creating a chosen tag again lists it once", %{conn: conn, person: person} do
+      People.set_person_role(person, :owner)
+      {:ok, view, _html} = live(conn, ~p"/posts/new")
+
+      render_click(view, "create_tag", %{"name" => "Hiking"})
+      render_click(view, "create_tag", %{"name" => "hiking"})
+
+      assert view
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("[data-tag-chip]")
+             |> Enum.count() == 1
+    end
+
     test "a removed draft tag is not attached", %{conn: conn, person: person} do
       People.set_person_role(person, :owner)
       {:ok, view, _html} = live(conn, ~p"/posts/new")
@@ -220,6 +267,17 @@ defmodule RevixWeb.Live.TagFormTest do
 
       [checkin] = Repo.all(Entry)
       assert [%Tag{name: "Coffee"}] = Tags.list_tags_for_entry(checkin)
+
+      # Its tags go out with the Create; nothing is re-delivered.
+      assert_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"activity_type" => "Create"}
+      )
+
+      refute_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"activity_type" => "Update"}
+      )
     end
 
     test "the new checkin page shows the tag section", %{conn: conn} do

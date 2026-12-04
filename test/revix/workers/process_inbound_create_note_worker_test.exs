@@ -52,10 +52,11 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
   describe "perform/1" do
     test "imports the note's linked hashtags as its author's tags" do
       person = person_fixture()
-      remote_checkin = checkin_fixture(%{origin: :remote})
+      stub_actor(@actor_uri)
+      {:ok, _} = Follows.follow(person_scope_fixture(person), @actor_uri)
 
       note =
-        remote_checkin.uri
+        nil
         |> base_note()
         |> Map.put("tag", [
           %{
@@ -72,6 +73,20 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
 
       assert [%Revix.Tags.Tag{name: "Hiking", author_uri: @actor_uri, origin: :remote}] =
                Revix.Tags.list_tags_for_entry(entry)
+    end
+
+    test "makes no tags from a reply's hashtags" do
+      person = person_fixture()
+      remote_checkin = checkin_fixture(%{origin: :remote})
+
+      note =
+        remote_checkin.uri
+        |> base_note()
+        |> Map.put("tag", [%{"type" => "Hashtag", "name" => "#Hiking", "href" => "https://h"}])
+
+      assert :ok = perform(base_activity(note), person.id)
+
+      assert Revix.Tags.list_tags_for_entry(Repo.get_by!(Entry, uri: @note_uri)) == []
     end
 
     test "silently ignores a note whose context and inReplyTo don't resolve to any local entry" do

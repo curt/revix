@@ -60,14 +60,20 @@ defmodule RevixWeb.TagEditLive do
     do: {:noreply, assign(socket, :pending_delete, false)}
 
   def handle_event("confirm_delete", _params, socket) do
-    scope = socket.assigns.current_scope
-    {:ok, _tag} = Tags.delete_tag(scope, socket.assigns.tag)
+    socket.assigns.current_scope
+    |> Tags.delete_tag(socket.assigns.tag)
+    |> after_delete(socket)
+  end
 
+  defp after_delete({:ok, _tag}, socket) do
     {:noreply,
      socket
      |> put_flash(:info, "Tag deleted.")
-     |> redirect(to: CanonicalRoutes.person_path(scope.person))}
+     |> redirect(to: CanonicalRoutes.person_path(socket.assigns.current_scope.person))}
   end
+
+  defp after_delete({:error, :not_found}, socket),
+    do: {:noreply, socket |> put_flash(:error, "Tag not found.") |> redirect(to: ~p"/")}
 
   defp after_save({:ok, tag}, socket, _form) do
     {:noreply,

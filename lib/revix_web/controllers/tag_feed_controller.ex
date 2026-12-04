@@ -14,14 +14,12 @@ defmodule RevixWeb.TagFeedController do
 
   def rss(conn, %{"id" => id}), do: render_tag_feed(conn, id, :rss)
 
-  defp render_tag_feed(conn, id, format) do
-    case Tags.get_tag(id) do
-      {:ok, tag} -> render_for_tag(conn, tag, format)
-      {:error, :not_found} -> send_resp(conn, 404, "Not Found")
-    end
-  end
+  defp render_tag_feed(conn, id, format),
+    do: id |> Tags.get_tag() |> render_for_tag(conn, format)
 
-  defp render_for_tag(conn, tag, format) do
+  defp render_for_tag({:error, :not_found}, conn, _format), do: send_resp(conn, 404, "Not Found")
+
+  defp render_for_tag({:ok, tag}, conn, format) do
     limit = Application.get_env(:revix, :home)[:activity_limit] || 50
     activities = ActivityFeed.build_tag_activities(tag, limit)
     site = Sites.get_site_or_default(CanonicalRoutes.home_url())

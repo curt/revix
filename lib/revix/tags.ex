@@ -54,21 +54,6 @@ defmodule Revix.Tags do
     )
   end
 
-  @doc "A map of entry id to its tags, by name. Entries without tags are left out."
-  def tags_by_entry_ids([]), do: %{}
-
-  def tags_by_entry_ids(entry_ids) do
-    from(t in Tag,
-      join: et in EntryTag,
-      on: et.tag_id == t.id,
-      where: et.entry_id in ^entry_ids,
-      order_by: ^by_name(),
-      select: {et.entry_id, t}
-    )
-    |> Repo.all()
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-  end
-
   @doc "The scope's own tags whose name or slug contains `query`, by name."
   def search_own_tags(%Scope{person: %{uri: author_uri}}, query) when is_binary(query),
     do: query |> String.trim() |> search_own(author_uri)
@@ -273,11 +258,15 @@ defmodule Revix.Tags do
   def delete_tag(scope, %Tag{} = tag, opts \\ []) do
     with :ok <- authorize(can_edit?(scope, tag)),
          entries = federated_entries(tag),
-         {:ok, deleted} <- Repo.delete(tag) do
+         {:ok, deleted} <- tag |> Repo.delete(stale_error_field: :id) |> deleted_or_not_found() do
       entries_changed(entries, opts)
       {:ok, deleted}
     end
   end
+
+  # Deleted elsewhere in the meantime.
+  defp deleted_or_not_found({:ok, tag}), do: {:ok, tag}
+  defp deleted_or_not_found({:error, _changeset}), do: {:error, :not_found}
 
   # Published local entries carry their tags when delivered.
   defp federated_entries(%Tag{id: id}) do
@@ -289,6 +278,22 @@ defmodule Revix.Tags do
         where: not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at)
     )
   end
+
+  @doc """
+  Re-delivers `entry` after its tags changed, if it federates: a published,
+  live, local entry. New entries carry their tags in their Create instead.
+  """
+  def entry_retagged(entry, opts \\ [])
+
+  def entry_retagged(
+        %Entry{origin: :local, published_at_utc: %DateTime{}, tombstoned_at: nil} = entry,
+        opts
+      ) do
+    entries_changed([entry], opts)
+    :ok
+  end
+
+  def entry_retagged(%Entry{}, _opts), do: :ok
 
   defp entries_changed(entries, opts),
     do: Keyword.get(opts, :on_entries_changed, &redeliver/1).(entries)
@@ -340,10 +345,17 @@ defmodule Revix.Tags do
   @doc """
   Makes a remote entry's tags match the hashtags it was sent with
   (`%{name, href}` maps), as tags of the entry's author keyed by hashtag, then
-  deletes that author's remote tags nothing uses any more. Local entries are
-  left alone: their tags are set here.
+  deletes that author's remote tags nothing uses any more, all under the
+  author's lock. Local entries are left alone (their tags are set here), and so
+  are replies, which tag pages never list.
   """
-  def sync_remote_entry_tags(%Entry{origin: :remote} = entry, hashtags) do
+  def sync_remote_entry_tags(%Entry{origin: :remote, in_reply_to_uri: nil} = entry, hashtags) do
+    with_author_lock(entry.author_uri, fn -> replace_remote_tags(entry, hashtags) end)
+  end
+
+  def sync_remote_entry_tags(%Entry{}, _hashtags), do: :ok
+
+  defp replace_remote_tags(entry, hashtags) do
     tag_ids =
       hashtags
       |> Enum.map(&%{&1 | name: String.slice(&1.name, 0, Tag.name_max())})
@@ -364,8 +376,6 @@ defmodule Revix.Tags do
 
     delete_unused_remote_tags(entry.author_uri)
   end
-
-  def sync_remote_entry_tags(%Entry{}, _hashtags), do: :ok
 
   defp upsert_remote_tag(author_uri, %{name: name, href: href}) do
     %Tag{id: Revix.Ecto.Base58Id.autogenerate()}
@@ -397,14 +407,33 @@ defmodule Revix.Tags do
 
   @doc "Deletes `author_uri`'s remote tags that no entry or trace uses."
   def delete_unused_remote_tags(author_uri) do
-    Repo.delete_all(
-      from t in Tag,
-        where: t.author_uri == ^author_uri and t.origin == :remote,
-        where: fragment("NOT EXISTS (SELECT 1 FROM entry_tags WHERE tag_id = ?)", t.id),
-        where: fragment("NOT EXISTS (SELECT 1 FROM trace_tags WHERE tag_id = ?)", t.id)
-    )
+    with_author_lock(author_uri, fn ->
+      Repo.delete_all(
+        from t in Tag,
+          where: t.author_uri == ^author_uri and t.origin == :remote,
+          where: fragment("NOT EXISTS (SELECT 1 FROM entry_tags WHERE tag_id = ?)", t.id),
+          where: fragment("NOT EXISTS (SELECT 1 FROM trace_tags WHERE tag_id = ?)", t.id)
+      )
 
-    :ok
+      :ok
+    end)
+  end
+
+  # Syncs and sweeps of one author's remote tags run one at a time, each in a
+  # transaction, so a sweep never deletes a tag another sync is about to link.
+  # The lock lasts until the transaction ends; the two-key form keeps it apart
+  # from other advisory locks, like Oban's.
+  defp with_author_lock(author_uri, fun) do
+    {:ok, result} =
+      Repo.transaction(fn ->
+        Repo.query!("SELECT pg_advisory_xact_lock(hashtext('revix.tags'), hashtext($1))", [
+          author_uri
+        ])
+
+        fun.()
+      end)
+
+    result
   end
 
   ## Helpers
