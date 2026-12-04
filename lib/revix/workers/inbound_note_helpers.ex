@@ -23,6 +23,26 @@ defmodule Revix.Workers.InboundNoteHelpers do
     }
   end
 
+  @doc """
+  The note's hashtags that link somewhere, as `%{name, href}` without the
+  leading `#`. A hashtag without an `href`, like another Revix server's
+  `#checkin`, names no tag page, so it is skipped.
+  """
+  def extract_tags(note) do
+    note["tag"]
+    |> List.wrap()
+    |> Enum.flat_map(&hashtag/1)
+  end
+
+  defp hashtag(%{"type" => "Hashtag", "name" => "#" <> name, "href" => href}),
+    do: hashtag(%{"type" => "Hashtag", "name" => name, "href" => href})
+
+  defp hashtag(%{"type" => "Hashtag", "name" => name, "href" => href})
+       when is_binary(name) and name != "" and is_binary(href),
+       do: [%{name: name, href: href}]
+
+  defp hashtag(_tag), do: []
+
   def extract_locations(note) do
     note["location"]
     |> List.wrap()

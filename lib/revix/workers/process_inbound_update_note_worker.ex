@@ -25,7 +25,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorker do
           {:ok, entry} ->
             import_locations(entry, InboundNoteHelpers.extract_locations(note))
             import_attachments(entry, InboundNoteHelpers.extract_attachments(note))
-            :ok
+            Revix.Tags.sync_remote_entry_tags(entry, InboundNoteHelpers.extract_tags(note))
 
           {:error, :not_remote} ->
             :ok

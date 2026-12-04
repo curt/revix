@@ -212,6 +212,39 @@ defmodule Revix.ActivityPubTest do
       assert result["tag"] == [%{"type" => "Hashtag", "name" => "#checkin"}]
     end
 
+    test "adds the checkin's tags after the checkin hashtag" do
+      checkin = %Revix.Entries.Entry{
+        id: "checkinid123",
+        uri: "https://example.com/checkins/abc123",
+        url: "https://example.com/checkins/abc123",
+        author_uri: "https://example.com/users/xyz",
+        author: %Revix.People.Person{id: "authorid"},
+        published_at_utc: ~U[2026-02-19 14:00:00Z],
+        starts_at_utc: ~U[2026-02-19 12:00:00Z],
+        place: nil,
+        entry_images: [],
+        tags: [
+          %Revix.Tags.Tag{name: "Camino de Santiago", uri: "https://example.com/tags/t1"},
+          %Revix.Tags.Tag{name: "Café-crawl #2", uri: "https://example.com/tags/t2"},
+          %Revix.Tags.Tag{name: "!!!", uri: "https://example.com/tags/t3"}
+        ]
+      }
+
+      assert to_checkin_activity(checkin)["tag"] == [
+               %{"type" => "Hashtag", "name" => "#checkin"},
+               %{
+                 "type" => "Hashtag",
+                 "name" => "#CaminodeSantiago",
+                 "href" => "https://example.com/tags/t1"
+               },
+               %{
+                 "type" => "Hashtag",
+                 "name" => "#Cafécrawl2",
+                 "href" => "https://example.com/tags/t2"
+               }
+             ]
+    end
+
     test "includes content and mediaType when content_html is present" do
       checkin = %Revix.Entries.Entry{
         id: "checkinidabc",
@@ -694,6 +727,28 @@ defmodule Revix.ActivityPubTest do
       assert hd(result["cc"]) =~ "/people/authorid/followers"
       refute Map.has_key?(result, "tag")
       refute Map.has_key?(result, "startTime")
+    end
+
+    test "lists the post's tags as hashtags" do
+      post = %Revix.Entries.Entry{
+        id: "postidabc123",
+        uri: "https://example.com/posts/abc123",
+        url: "https://example.com/posts/abc123",
+        author_uri: "https://example.com/users/xyz",
+        author: %Revix.People.Person{id: "authorid"},
+        published_at_utc: ~U[2026-05-10 14:00:00Z],
+        entry_images: [],
+        entry_places: [],
+        tags: [%Revix.Tags.Tag{name: "Essays", uri: "https://example.com/tags/t1"}]
+      }
+
+      assert to_post_activity(post)["tag"] == [
+               %{
+                 "type" => "Hashtag",
+                 "name" => "#Essays",
+                 "href" => "https://example.com/tags/t1"
+               }
+             ]
     end
 
     test "includes name when set" do

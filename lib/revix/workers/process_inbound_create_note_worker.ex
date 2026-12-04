@@ -40,6 +40,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorker do
          {:ok, entry} <- create_fn.(resolved_attrs) do
       import_locations(entry, locations)
       import_attachments(entry, InboundNoteHelpers.extract_attachments(note))
+      Revix.Tags.sync_remote_entry_tags(entry, InboundNoteHelpers.extract_tags(note))
       broadcast_note(entry)
       :ok
     else

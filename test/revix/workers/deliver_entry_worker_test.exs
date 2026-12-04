@@ -74,6 +74,42 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
       assert :ok = perform(checkin.id, "Update")
     end
 
+    test "delivers the entry's tags as hashtags" do
+      delivered = Agent.start_link(fn -> nil end) |> elem(1)
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.method do
+          "POST" ->
+            {:ok, body, conn} = Plug.Conn.read_body(conn)
+            Agent.update(delivered, fn _ -> Jason.decode!(body) end)
+            Plug.Conn.send_resp(conn, 202, "")
+
+          "GET" ->
+            Req.Test.json(conn, remote_actor_map())
+        end
+      end)
+
+      person = person_fixture()
+
+      Repo.update!(
+        Ecto.Changeset.change(Repo.get!(Revix.People.Person, person.id),
+          private_key: private_key_pem()
+        )
+      )
+
+      checkin = checkin_fixture(%{author_uri: person.uri})
+      tag = Revix.TagsFixtures.tag_fixture(%{author_uri: person.uri, name: "Hiking"})
+      Revix.TagsFixtures.entry_tag_fixture(checkin, tag)
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+
+      assert :ok = perform(checkin.id, "Update")
+
+      assert Agent.get(delivered, & &1)["object"]["tag"] == [
+               %{"type" => "Hashtag", "name" => "#checkin"},
+               %{"type" => "Hashtag", "name" => "#Hiking", "href" => tag.uri}
+             ]
+    end
+
     test "delivers Delete activity with a Tombstone object" do
       delivered = Agent.start_link(fn -> nil end) |> elem(1)
 

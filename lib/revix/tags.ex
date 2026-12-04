@@ -307,6 +307,76 @@ defmodule Revix.Tags do
     :ok
   end
 
+  ## Federation
+
+  @doc """
+  Makes a remote entry's tags match the hashtags it was sent with
+  (`%{name, href}` maps), as tags of the entry's author keyed by slug, then
+  deletes that author's remote tags nothing uses any more. Local entries are
+  left alone: their tags are set here.
+  """
+  def sync_remote_entry_tags(%Entry{origin: :remote} = entry, hashtags) do
+    tag_ids =
+      hashtags
+      |> Enum.uniq_by(&Tag.slugify(&1.name))
+      |> Enum.reject(&(Tag.slugify(&1.name) == ""))
+      |> Enum.map(&upsert_remote_tag(entry.author_uri, &1).id)
+
+    Repo.delete_all(
+      from et in EntryTag, where: et.entry_id == ^entry.id and et.tag_id not in ^tag_ids
+    )
+
+    Repo.insert_all(
+      EntryTag,
+      Enum.map(tag_ids, &link_row(entry.id, &1)),
+      on_conflict: :nothing,
+      conflict_target: [:entry_id, :tag_id]
+    )
+
+    delete_unused_remote_tags(entry.author_uri)
+  end
+
+  def sync_remote_entry_tags(%Entry{}, _hashtags), do: :ok
+
+  defp upsert_remote_tag(author_uri, %{name: name, href: href}) do
+    %Tag{id: Revix.Ecto.Base58Id.autogenerate()}
+    |> Tag.remote_changeset(%{
+      author_uri: author_uri,
+      name: name,
+      slug: Tag.slugify(name),
+      uri: href
+    })
+    |> Repo.insert!(
+      on_conflict: {:replace, [:name, :uri, :updated_at]},
+      conflict_target: [:author_uri, :slug],
+      returning: true
+    )
+  end
+
+  defp link_row(entry_id, tag_id) do
+    now = DateTime.utc_now(:second)
+
+    %{
+      id: Revix.Ecto.Base58Id.autogenerate(),
+      entry_id: entry_id,
+      tag_id: tag_id,
+      inserted_at: now,
+      updated_at: now
+    }
+  end
+
+  @doc "Deletes `author_uri`'s remote tags that no entry or trace uses."
+  def delete_unused_remote_tags(author_uri) do
+    Repo.delete_all(
+      from t in Tag,
+        where: t.author_uri == ^author_uri and t.origin == :remote,
+        where: fragment("NOT EXISTS (SELECT 1 FROM entry_tags WHERE tag_id = ?)", t.id),
+        where: fragment("NOT EXISTS (SELECT 1 FROM trace_tags WHERE tag_id = ?)", t.id)
+    )
+
+    :ok
+  end
+
   ## Helpers
 
   defp authorize(true), do: :ok

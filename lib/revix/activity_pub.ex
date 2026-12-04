@@ -54,13 +54,14 @@ defmodule Revix.ActivityPub do
     |> add_display_content(post)
     |> maybe_add_name(post)
     |> maybe_add_post_locations(post)
+    |> add_tags([], post)
   end
 
   def to_checkin_activity(%Revix.Entries.Entry{} = checkin) do
     note_base(checkin)
     |> add_display_content(checkin)
     |> Map.put("startTime", format_datetime(checkin.starts_at_utc))
-    |> maybe_add_tag("#checkin")
+    |> add_tags([%{"type" => "Hashtag", "name" => "#checkin"}], checkin)
     |> maybe_add_place(checkin)
   end
 
@@ -97,7 +98,22 @@ defmodule Revix.ActivityPub do
     |> maybe_add_updated(entry)
   end
 
-  defp maybe_add_tag(map, tag), do: Map.put(map, "tag", [%{"type" => "Hashtag", "name" => tag}])
+  # `fixed` hashtags come first, then one per tag, each linking to its page.
+  # Mastodon reads a hashtag's name only up to the first character that isn't
+  # a letter, digit or underscore, so the name drops those.
+  defp add_tags(map, fixed, entry), do: put_tag(map, fixed ++ hashtags(entry))
+
+  defp put_tag(map, []), do: map
+  defp put_tag(map, tags), do: Map.put(map, "tag", tags)
+
+  defp hashtags(%{tags: tags}) when is_list(tags),
+    do: for(tag <- tags, name = hashtag_name(tag.name), name != "", do: hashtag(name, tag.uri))
+
+  defp hashtags(_entry), do: []
+
+  defp hashtag_name(name), do: String.replace(name, ~r/[^\p{L}\p{N}_]/u, "")
+
+  defp hashtag(name, href), do: %{"type" => "Hashtag", "name" => "#" <> name, "href" => href}
 
   defp maybe_add_name(map, %{name: nil}), do: map
   defp maybe_add_name(map, %{name: name}), do: Map.put(map, "name", name)

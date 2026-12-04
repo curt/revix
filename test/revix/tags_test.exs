@@ -139,6 +139,19 @@ defmodule Revix.TagsTest do
       assert id == published.id
     end
 
+    test "by default queues an Update for each published local entry", %{scope: scope} do
+      tag = tag_fixture(%{author_uri: scope.person.uri})
+      entry = checkin_fixture(%{author_uri: scope.person.uri})
+      entry_tag_fixture(entry, tag)
+
+      assert {:ok, _} = Tags.update_tag(scope, tag, %{"name" => "Renamed"})
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => entry.id, "activity_type" => "Update"}
+      )
+    end
+
     test "is unauthorized for anyone but the author", %{scope: scope} do
       tag = tag_fixture()
 
@@ -349,6 +362,96 @@ defmodule Revix.TagsTest do
     test "treats LIKE wildcards literally", %{scope: scope} do
       tag_fixture(%{author_uri: scope.person.uri, name: "Hiking"})
       assert Tags.search_own_tags(scope, "%") == []
+    end
+  end
+
+  describe "sync_remote_entry_tags/2" do
+    @remote_author "https://remote.example/users/alice"
+
+    defp remote_note,
+      do: post_fixture(%{type: :note, origin: :remote, author_uri: @remote_author})
+
+    test "creates remote tags for the note's author and links them" do
+      note = remote_note()
+
+      assert :ok =
+               Tags.sync_remote_entry_tags(note, [
+                 %{name: "Camino de Santiago", href: "https://remote.example/tags/camino"}
+               ])
+
+      assert [tag] = Tags.list_tags_for_entry(note)
+      assert tag.origin == :remote
+      assert tag.author_uri == @remote_author
+      assert tag.slug == "camino-de-santiago"
+      assert tag.uri == "https://remote.example/tags/camino"
+    end
+
+    test "reuses the author's tag with the same slug, keeping its latest name and link" do
+      existing =
+        tag_fixture(%{author_uri: @remote_author, name: "hiking", origin: :remote, uri: "old"})
+
+      note = remote_note()
+      Tags.sync_remote_entry_tags(note, [%{name: "Hiking", href: "https://remote.example/h"}])
+
+      assert [%Tag{id: id, name: "Hiking", uri: "https://remote.example/h"}] =
+               Tags.list_tags_for_entry(note)
+
+      assert id == existing.id
+    end
+
+    test "replaces the note's links and drops tags no longer used" do
+      note = remote_note()
+      Tags.sync_remote_entry_tags(note, [%{name: "Old", href: "h1"}, %{name: "Kept", href: "h2"}])
+      other = remote_note()
+      Tags.sync_remote_entry_tags(other, [%{name: "Shared", href: "h3"}])
+
+      Tags.sync_remote_entry_tags(note, [
+        %{name: "Kept", href: "h2"},
+        %{name: "Shared", href: "h3"}
+      ])
+
+      assert Enum.map(Tags.list_tags_for_entry(note), & &1.name) == ["Kept", "Shared"]
+      refute Repo.get_by(Tag, author_uri: @remote_author, slug: "old")
+    end
+
+    test "skips names with no slug and repeats" do
+      note = remote_note()
+
+      Tags.sync_remote_entry_tags(note, [
+        %{name: "!!!", href: "h"},
+        %{name: "A", href: "h"},
+        %{name: "a", href: "h"}
+      ])
+
+      assert Enum.map(Tags.list_tags_for_entry(note), & &1.slug) == ["a"]
+    end
+
+    test "leaves local entries alone", %{scope: scope} do
+      entry = checkin_fixture(%{author_uri: scope.person.uri})
+      assert Tags.sync_remote_entry_tags(entry, [%{name: "Hiking", href: "h"}]) == :ok
+      assert Tags.list_tags_for_entry(entry) == []
+    end
+  end
+
+  describe "delete_unused_remote_tags/1" do
+    test "deletes the author's remote tags that nothing uses" do
+      author = "https://remote.example/users/alice"
+      unused = tag_fixture(%{author_uri: author, origin: :remote})
+      used = tag_fixture(%{author_uri: author, origin: :remote})
+      entry_tag_fixture(post_fixture(%{author_uri: author, origin: :remote}), used)
+      elsewhere = tag_fixture(%{origin: :remote})
+
+      assert Tags.delete_unused_remote_tags(author) == :ok
+
+      refute Repo.get(Tag, unused.id)
+      assert Repo.get(Tag, used.id)
+      assert Repo.get(Tag, elsewhere.id)
+    end
+
+    test "never deletes local tags", %{scope: scope} do
+      tag = tag_fixture(%{author_uri: scope.person.uri})
+      Tags.delete_unused_remote_tags(scope.person.uri)
+      assert Repo.get(Tag, tag.id)
     end
   end
 end

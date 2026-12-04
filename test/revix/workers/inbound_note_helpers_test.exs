@@ -411,4 +411,47 @@ defmodule Revix.Workers.InboundNoteHelpersTest do
       assert [] = InboundNoteHelpers.extract_attachments(%{"attachment" => att})
     end
   end
+
+  describe "extract_tags/1" do
+    test "keeps hashtags that link somewhere, without the leading #" do
+      note = %{
+        "tag" => [
+          %{
+            "type" => "Hashtag",
+            "name" => "#Hiking",
+            "href" => "https://remote.example/tags/hiking"
+          },
+          %{"type" => "Hashtag", "name" => "#checkin"},
+          %{"type" => "Mention", "name" => "@bob", "href" => "https://remote.example/users/bob"},
+          %{
+            "type" => "Hashtag",
+            "name" => "Coffee",
+            "href" => "https://remote.example/tags/coffee"
+          },
+          %{"type" => "Hashtag", "name" => "#", "href" => "https://remote.example/tags/x"},
+          %{"type" => "Hashtag", "href" => "https://remote.example/tags/y"},
+          "not a map"
+        ]
+      }
+
+      assert InboundNoteHelpers.extract_tags(note) == [
+               %{name: "Hiking", href: "https://remote.example/tags/hiking"},
+               %{name: "Coffee", href: "https://remote.example/tags/coffee"}
+             ]
+    end
+
+    test "accepts a single tag object" do
+      note = %{
+        "tag" => %{"type" => "Hashtag", "name" => "#Hiking", "href" => "https://r.example/t"}
+      }
+
+      assert InboundNoteHelpers.extract_tags(note) == [
+               %{name: "Hiking", href: "https://r.example/t"}
+             ]
+    end
+
+    test "is empty without tags" do
+      assert InboundNoteHelpers.extract_tags(%{}) == []
+    end
+  end
 end

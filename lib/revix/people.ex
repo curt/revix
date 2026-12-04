@@ -538,6 +538,7 @@ defmodule Revix.People do
         )
 
         Repo.delete_all(from ep in EntryPerson, where: ep.person_uri == ^uri)
+        Repo.delete_all(from t in Revix.Tags.Tag, where: t.author_uri == ^uri)
         Repo.delete!(person)
         entry_uris
       end)
