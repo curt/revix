@@ -389,7 +389,8 @@ defmodule RevixWeb.CheckinFromPlaceLiveTest do
     test "View creates a draft and redirects to its show page", %{
       conn: conn,
       place: place,
-      local: local
+      local: local,
+      scope: scope
     } do
       {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/checkins/new")
 
@@ -399,7 +400,7 @@ defmodule RevixWeb.CheckinFromPlaceLiveTest do
         |> render_submit(%{action: "view"})
 
       [entry] = Revix.Repo.all(Revix.Entries.Entry)
-      {:ok, checkin} = Entries.get_local_checkin(entry.id)
+      {:ok, checkin} = Entries.get_local_checkin(entry.id, scope)
       assert is_nil(checkin.published_at_utc)
       assert path == RevixWeb.CanonicalRoutes.checkin_path(checkin.id)
       assert {^path, %{"info" => "Draft saved."}} = assert_redirect(view)

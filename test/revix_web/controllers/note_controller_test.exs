@@ -5,6 +5,8 @@ defmodule RevixWeb.NoteControllerTest do
   import Revix.PlacesFixtures
   import Revix.EntriesFixtures
 
+  alias Revix.People.Scope
+
   describe "GET /notes/:id signed in" do
     setup :register_and_log_in_person
 

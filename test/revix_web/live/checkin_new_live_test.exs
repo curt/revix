@@ -1804,7 +1804,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
       assert has_element?(view, ~s(#checkin-form button[name="action"][value="view"]))
     end
 
-    test "View creates a draft and redirects to its show page", %{conn: conn} do
+    test "View creates a draft and redirects to its show page", %{conn: conn, scope: scope} do
       Req.Test.stub(:overpass, fn conn -> Req.Test.json(conn, %{"elements" => [cafe_node()]}) end)
 
       view = mount_and_locate(conn)
@@ -1815,7 +1815,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
         render_submit(view, "submit", %{"action" => "view", "checkin" => checkin_params()})
 
       [entry] = Revix.Repo.all(Revix.Entries.Entry)
-      {:ok, checkin} = Revix.Entries.get_local_checkin(entry.id)
+      {:ok, checkin} = Revix.Entries.get_local_checkin(entry.id, scope)
       assert is_nil(checkin.published_at_utc)
       assert path == RevixWeb.CanonicalRoutes.checkin_path(checkin.id)
       assert {^path, %{"info" => "Draft saved."}} = assert_redirect(view)
