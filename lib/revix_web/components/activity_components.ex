@@ -277,22 +277,18 @@ defmodule RevixWeb.ActivityComponents do
   Renders a single reply activity item's content (the grid row body).
 
   The link opens the reply's own conversation page. A reply to another reply
-  also names who it answers.
+  shows the avatar of who it answers first: "replied to (avatar) about Place de Thessalie".
   """
   attr :comment, :map, required: true
 
   def comment_activity(assigns) do
     ~H"""
     <%= if root = comment_root_entry(@comment) do %>
-      replied to
-      <%= if is_binary(@comment.id) do %>
-        <a href={~p"/notes/#{@comment.id}"} class="font-semibold hover:underline">
-          {comment_target_label(root)}
-        </a>
-      <% else %>
-        <span class="font-semibold">{comment_target_label(root)}</span>
-      <% end %>
-      <span :if={name = parent_note_author_name(@comment.in_reply_to)}>(to {name})</span>
+      <.comment_target
+        parent_author={parent_note_author(@comment.in_reply_to)}
+        comment_id={@comment.id}
+        root={root}
+      />
     <% else %>
       replied to
       <.activity_avatar author={@comment.in_reply_to && @comment.in_reply_to.author} width={7} />
@@ -311,6 +307,40 @@ defmodule RevixWeb.ActivityComponents do
       value={url}
     ></data>
     <.entry_snippet entry={@comment} />
+    """
+  end
+
+  attr :parent_author, :map, required: true
+  attr :comment_id, :any, required: true
+  attr :root, :map, required: true
+
+  defp comment_target(%{parent_author: nil} = assigns) do
+    ~H"""
+    replied to <.comment_root_label comment_id={@comment_id} root={@root} />
+    """
+  end
+
+  defp comment_target(assigns) do
+    ~H"""
+    replied to <.activity_avatar author={@parent_author} width={7} /> about
+    <.comment_root_label comment_id={@comment_id} root={@root} />
+    """
+  end
+
+  attr :comment_id, :any, required: true
+  attr :root, :map, required: true
+
+  defp comment_root_label(%{comment_id: id} = assigns) when is_binary(id) do
+    ~H"""
+    <a href={~p"/notes/#{@comment_id}"} class="font-semibold hover:underline">
+      {comment_target_label(@root)}
+    </a>
+    """
+  end
+
+  defp comment_root_label(assigns) do
+    ~H"""
+    <span class="font-semibold">{comment_target_label(@root)}</span>
     """
   end
 
@@ -567,10 +597,8 @@ defmodule RevixWeb.ActivityComponents do
   defp comment_root_entry(%{in_reply_to: %{type: _type} = entry}), do: entry
   defp comment_root_entry(_), do: nil
 
-  defp parent_note_author_name(%{type: :note, author: %{} = author}),
-    do: author.display_name || author.username
-
-  defp parent_note_author_name(_parent), do: nil
+  defp parent_note_author(%{type: :note, author: %{} = author}), do: author
+  defp parent_note_author(_parent), do: nil
 
   defp comment_target_label(%{type: :checkin, place: %{name: name}}) when is_binary(name),
     do: name

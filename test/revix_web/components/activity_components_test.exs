@@ -813,47 +813,44 @@ defmodule RevixWeb.ActivityComponentsTest do
   end
 
   describe "reply to a reply in the feed" do
-    test "names the reply it answers, after the entry" do
-      html =
-        render_component(&ActivityComponents.comment_activity/1,
-          comment: %{
-            id: "c9",
-            author: nil,
-            in_reply_to: %{
-              type: :note,
-              author: %{display_name: "Parent Pat", username: "pat"},
-              in_reply_to: %{
-                type: :checkin,
-                url: "https://example.com/checkins/9",
-                place: %{name: "Nine Place"}
-              }
-            }
-          }
-        )
-
-      assert html =~ "replied to"
-      assert html =~ ~s(href="/notes/c9")
-      assert html =~ "Nine Place"
-      assert html =~ "(to Parent Pat)"
+    defp reply_to_reply(id, parent_author, root) do
+      render_component(&ActivityComponents.comment_activity/1,
+        comment: %{
+          id: id,
+          author: nil,
+          in_reply_to: %{type: :note, author: parent_author, in_reply_to: root}
+        }
+      )
     end
 
-    test "falls back to the username, and leaves out a missing author" do
-      reply = fn author ->
-        render_component(&ActivityComponents.comment_activity/1,
-          comment: %{
-            id: "c10",
-            author: nil,
-            in_reply_to: %{
-              type: :note,
-              author: author,
-              in_reply_to: %{type: :post, url: "https://example.com/posts/10", name: "Ten"}
-            }
-          }
-        )
-      end
+    test "shows the avatar of who the reply answers, then the entry" do
+      parent = %{person_fixture() | display_name: "Parent Pat"}
 
-      assert reply.(%{display_name: nil, username: "pat"}) =~ "(to pat)"
-      refute reply.(nil) =~ "(to "
+      html =
+        reply_to_reply("c9", parent, %{
+          type: :checkin,
+          url: "https://example.com/checkins/9",
+          place: %{name: "Nine Place"}
+        })
+
+      assert html =~ ~s(href="/notes/c9")
+      assert squish(html) =~ "replied to about Nine Place"
+
+      assert html =~
+               ~r/replied to\s*<a href="#{Regex.escape(parent.url)}"[^>]*aria-label="Parent Pat".*about/s
+
+      refute html =~ "(to "
+    end
+
+    test "labels the avatar with the username, and leaves out a missing author" do
+      root = %{type: :post, url: "https://example.com/posts/10", name: "Ten"}
+      parent = %{person_fixture() | display_name: nil, username: "pat"}
+
+      assert reply_to_reply("c10", parent, root) =~ ~s(aria-label="pat")
+
+      html = reply_to_reply("c10", nil, root)
+      assert squish(html) =~ "replied to Ten"
+      refute html =~ "about"
     end
 
     test "does not name anyone for a reply straight to the entry" do
@@ -871,8 +868,13 @@ defmodule RevixWeb.ActivityComponentsTest do
           }
         )
 
-      refute html =~ "(to "
+      assert squish(html) =~ "replied to Eleven"
+      refute html =~ "about"
     end
+  end
+
+  defp squish(html) do
+    html |> LazyHTML.from_fragment() |> LazyHTML.text() |> String.split() |> Enum.join(" ")
   end
 
   describe "microformats" do
