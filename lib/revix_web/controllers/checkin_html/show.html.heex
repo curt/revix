@@ -23,7 +23,6 @@
           />
         </:actions>
       </.detail_header>
-      <.osm_link place={@place} />
       <div class="my-4 flex items-start gap-2">
         <div class="shrink-0">
           <.activity_avatar author={@checkin.author} />
@@ -74,7 +73,7 @@
                   )
                 }
                 alt={entry_image.image.alt || ""}
-                class="rounded max-w-full h-auto max-h-[min(80vh,800px)] w-auto u-photo"
+                class="entry-photo rounded max-w-full h-auto max-h-[min(80vh,800px)] object-contain u-photo"
                 loading="lazy"
                 {dimension_attrs(entry_image.image, :medium)}
                 {srcset_attrs(entry_image.image, "(max-width: 800px) 100vw, 800px")}
@@ -96,6 +95,7 @@
         person_token={@person_token}
       />
       <.map />
+      <.osm_link place={@place} />
     </article>
     <%= if @checkins != [] do %>
       <div id="checkins">
@@ -123,7 +123,7 @@
           <a href={nearby.place.url} class="inline-block py-1 -my-1">
             {nearby.place.name}
             <span class="text-base-content/60">
-              {Float.round(nearby.distance / 1000, 1)} km
+              {format_distance(nearby.distance)}
             </span>
           </a>
         </.inline_list>

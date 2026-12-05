@@ -1562,6 +1562,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
       html = wait_for_text(view, "Corner Cafe")
 
       assert html =~ "Corner Cafe"
+      assert html =~ ~r/— \d+ m</
       refute html =~ "reach OpenStreetMap"
     end
 

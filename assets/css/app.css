@@ -139,6 +139,20 @@ button.phx-held::after {
 @import "../node_modules/leaflet.markercluster/dist/MarkerCluster.css";
 @import "../node_modules/leaflet.markercluster/dist/MarkerCluster.Default.css";
 
+/* An entry photo with stored dimensions gets its final box before it loads:
+   the width/height attributes give the width and aspect ratio, and this caps
+   the width so the height stays within the max-height, keeping the ratio.
+   Browsers without typed attr() keep the attribute width and letterbox via
+   object-contain instead. */
+@supports (width: calc(attr(width type(<number>)) * 1px)) {
+  .entry-photo[width][height] {
+    max-width: min(
+      100%,
+      calc(min(80vh, 800px) * attr(width type(<number>)) / attr(height type(<number>)))
+    );
+  }
+}
+
 /* Override Leaflet z-index */
 .leaflet-top,
 .leaflet-bottom {

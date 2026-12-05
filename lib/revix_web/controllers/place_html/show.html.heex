@@ -92,7 +92,7 @@
           <a href={nearby.place.url} class="inline-block py-1 -my-1 align-middle">
             {nearby.place.name}
             <span class="text-base-content/60">
-              {Float.round(nearby.distance / 1000, 1)} km
+              {format_distance(nearby.distance)}
             </span>
           </a>
         </.inline_list>

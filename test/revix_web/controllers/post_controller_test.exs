@@ -385,6 +385,7 @@ defmodule RevixWeb.PostControllerTest do
       refute attachment_img =~ "height="
       refute attachment_img =~ "srcset="
       refute attachment_img =~ "sizes="
+      assert attachment_img =~ "entry-photo"
     end
 
     test "renders width/height matching the real captured dimensions", %{conn: conn} do
@@ -410,6 +411,9 @@ defmodule RevixWeb.PostControllerTest do
 
       assert attachment_img =~ ~s(width="800")
       assert attachment_img =~ ~s(height="400")
+
+      assert attachment_img =~ "entry-photo"
+      refute attachment_img =~ "w-auto"
     end
 
     test "renders srcset/sizes matching the real captured dimensions", %{conn: conn} do

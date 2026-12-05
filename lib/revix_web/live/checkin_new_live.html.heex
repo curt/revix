@@ -105,7 +105,7 @@
                   aria-pressed={to_string(@selected_place == result)}
                 >
                   <.place_result_name place={result} />
-                  <span class="text-base-content/60 ml-2">— {round(result.distance)}m</span>
+                  <span class="text-base-content/60 ml-2">— {format_distance(result.distance)}</span>
                   <%= if result.source == :osm do %>
                     <span class="badge badge-sm badge-ghost ml-1">OSM</span>
                   <% end %>

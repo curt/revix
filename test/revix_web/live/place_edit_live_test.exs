@@ -341,6 +341,7 @@ defmodule RevixWeb.PlaceEditLiveTest do
 
       assert html =~ "Nearby Cafe"
       assert html =~ "OSM"
+      assert html =~ ~r/— \d+ m</
     end
 
     @tag :capture_log

@@ -8,8 +8,11 @@ defmodule RevixWeb.TraceComponents do
   alias Revix.Traces
   alias Revix.Uploaders.Gpx
 
-  @doc "A distance in meters, as meters under a kilometer and kilometers above."
-  def format_distance(meters) when meters < 1000, do: "#{round(meters)} m"
+  @doc """
+  A distance in meters, as meters when it would round to less than 1.0 km
+  (under 950 m) and as kilometers to one decimal otherwise.
+  """
+  def format_distance(meters) when meters < 950, do: "#{round(meters)} m"
   def format_distance(meters), do: "#{:erlang.float_to_binary(meters / 1000, decimals: 1)} km"
 
   @doc "Why a GPX upload was refused, for the person who chose the file."
