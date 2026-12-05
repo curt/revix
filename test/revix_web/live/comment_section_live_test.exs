@@ -1182,7 +1182,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, local_comment} =
-        Entries.Notes.create_comment(
+        Entries.Notes.create_reply(
           scope,
           checkin,
           %{"content" => "Level 1 local comment", "published_tz" => "UTC"},
@@ -1227,7 +1227,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, comment} =
-        Entries.Notes.create_comment(
+        Entries.Notes.create_reply(
           scope,
           checkin,
           %{"content" => "Top level comment", "published_tz" => "UTC"},
@@ -1262,7 +1262,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, _comment} =
-        Entries.Notes.create_comment(
+        Entries.Notes.create_reply(
           scope,
           checkin,
           %{"content" => "Only top level", "published_tz" => "UTC"},

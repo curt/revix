@@ -115,7 +115,7 @@ defmodule Revix.EntriesFixtures do
   def comment_fixture(scope, checkin, attrs \\ %{}) do
     merged = Map.merge(%{"content" => "A test comment.", "published_tz" => "UTC"}, attrs)
     uri_fn = fn id -> "https://example.com/notes/#{id}" end
-    {:ok, comment} = Entries.Notes.create_comment(scope, checkin, merged, uri_fn, uri_fn)
+    {:ok, comment} = Entries.Notes.create_reply(scope, checkin, merged, uri_fn, uri_fn)
     comment
   end
 

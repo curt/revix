@@ -470,7 +470,7 @@ defmodule Revix.NotificationsWiringTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, _comment} =
-        Entries.Notes.create_comment(
+        Entries.Notes.create_reply(
           scope,
           checkin,
           %{"content" => "hi", "published_tz" => "UTC"},
@@ -511,7 +511,7 @@ defmodule Revix.NotificationsWiringTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, comment} =
-        Entries.Notes.create_comment(
+        Entries.Notes.create_reply(
           author_scope,
           checkin,
           %{"content" => "local comment", "published_tz" => "UTC"},

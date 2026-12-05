@@ -126,7 +126,7 @@ defmodule Revix.EntriesTest do
 
   defp create_comment(scope, checkin, attrs, opts \\ []) do
     uri_fn = fn id -> "https://example.com/notes/#{id}" end
-    Entries.Notes.create_comment(scope, checkin, attrs, uri_fn, uri_fn, opts)
+    Entries.Notes.create_reply(scope, checkin, attrs, uri_fn, uri_fn, opts)
   end
 
   describe "get_local_checkins/0" do
@@ -2025,6 +2025,79 @@ defmodule Revix.EntriesTest do
 
       assert reply.content == "owner reply"
     end
+
+    test "replies to a checkin in the checkin's own thread", %{scope: scope, checkin: checkin} do
+      uri_fn = fn id -> "https://example.com/notes/#{id}" end
+
+      assert {:ok, reply} =
+               Entries.Notes.create_reply(
+                 scope,
+                 checkin,
+                 %{"content" => "On the checkin", "published_tz" => "UTC"},
+                 uri_fn,
+                 uri_fn
+               )
+
+      assert reply.in_reply_to_uri == checkin.uri
+      assert reply.context == checkin.context
+    end
+
+    test "replies to a post in the post's own thread", %{scope: scope} do
+      uri_fn = fn id -> "https://example.com/notes/#{id}" end
+      post = post_fixture()
+
+      assert {:ok, reply} =
+               Entries.Notes.create_reply(
+                 scope,
+                 post,
+                 %{"content" => "On the post", "published_tz" => "UTC"},
+                 uri_fn,
+                 uri_fn
+               )
+
+      assert reply.in_reply_to_uri == post.uri
+      assert reply.context == post.context
+    end
+
+    test "allow_empty_content lets a reply to a note have no text", %{
+      scope: scope,
+      comment: comment
+    } do
+      uri_fn = fn id -> "https://example.com/notes/#{id}" end
+
+      assert {:ok, reply} =
+               Entries.Notes.create_reply(
+                 scope,
+                 comment,
+                 %{"content" => "", "published_tz" => "UTC"},
+                 uri_fn,
+                 uri_fn,
+                 allow_empty_content: true
+               )
+
+      assert reply.content in [nil, ""]
+    end
+
+    test "announce: false on a reply to a note skips the broadcast", %{
+      scope: scope,
+      checkin: checkin,
+      comment: comment
+    } do
+      uri_fn = fn id -> "https://example.com/notes/#{id}" end
+      Entries.subscribe_to_context(checkin.context)
+
+      assert {:ok, _reply} =
+               Entries.Notes.create_reply(
+                 scope,
+                 comment,
+                 %{"content" => "Quiet", "published_tz" => "UTC"},
+                 uri_fn,
+                 uri_fn,
+                 announce: false
+               )
+
+      refute_receive {:note_created, _}
+    end
   end
 
   describe "get_conversation/1" do
@@ -3276,8 +3349,8 @@ defmodule Revix.EntriesTest do
 
   # ── get_recent_notes_for_feed/2 ───────────────────────────────────────
 
-  describe "get_recent_notes_for_feed/2 with include_replies option" do
-    test "returns both comments and replies when include_replies: true" do
+  describe "get_recent_notes_for_feed/2" do
+    test "returns notes on entries and notes replying to notes" do
       scope = person_scope_fixture()
       place = place_fixture()
       checkin = checkin_fixture(%{place_uri: place.uri})
@@ -3295,36 +3368,11 @@ defmodule Revix.EntriesTest do
         )
 
       ids =
-        Entries.Notes.get_recent_notes_for_feed(50, include_replies: true)
+        Entries.Notes.get_recent_notes_for_feed(50)
         |> Enum.map(& &1.id)
 
       assert comment.id in ids
       assert reply.id in ids
-    end
-
-    test "excludes replies when include_replies: false" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-      comment = comment_fixture(scope, checkin)
-
-      uri_fn = fn id -> "https://example.com/notes/#{id}" end
-
-      {:ok, reply} =
-        Entries.Notes.create_reply(
-          scope,
-          comment,
-          %{"content" => "A reply", "published_tz" => "UTC"},
-          uri_fn,
-          uri_fn
-        )
-
-      ids =
-        Entries.Notes.get_recent_notes_for_feed(50, include_replies: false)
-        |> Enum.map(& &1.id)
-
-      assert comment.id in ids
-      refute reply.id in ids
     end
 
     test "with :before opt excludes comments at or after the cursor" do
@@ -3346,7 +3394,7 @@ defmodule Revix.EntriesTest do
 
   # ── get_recent_notes_for_person_feed/2 ────────────────────────────────
 
-  describe "get_recent_notes_for_person_feed/2 with include_replies: true" do
+  describe "get_recent_notes_for_person_feed/3" do
     test "includes replies authored by the person" do
       scope = person_scope_fixture()
       place = place_fixture()
@@ -3365,7 +3413,7 @@ defmodule Revix.EntriesTest do
         )
 
       ids =
-        Entries.Notes.get_recent_notes_for_person_feed(scope.person, 50, include_replies: true)
+        Entries.Notes.get_recent_notes_for_person_feed(scope.person, 50)
         |> Enum.map(& &1.id)
 
       assert comment.id in ids

@@ -14,7 +14,7 @@ defmodule Revix.ActivityFeedTest do
     uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
     {:ok, comment} =
-      Entries.Notes.create_comment(
+      Entries.Notes.create_reply(
         scope,
         checkin,
         Map.merge(%{"published_tz" => "UTC"}, attrs),

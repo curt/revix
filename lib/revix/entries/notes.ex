@@ -20,22 +20,19 @@ defmodule Revix.Entries.Notes do
     |> Repo.aggregate(:count)
   end
 
-  def create_comment(scope, checkin, attrs, uri_fn, url_fn, opts \\ []) do
-    create_local_note(scope, checkin.uri, checkin.context, attrs, {uri_fn, url_fn}, opts)
-  end
-
   @doc """
-  Creates a local reply to `parent_comment`. The reply joins the parent's thread
-  unless `:context` names the thread to put it in, as the comment section does
-  so a reply always shows on the page it was written on.
+  Creates a local reply to `parent`, which may be a checkin, a post, or another
+  note. The reply joins the parent's thread unless `:context` names the thread
+  to put it in, as the conversation view does so a reply always shows on the
+  page it was written on. `allow_empty_content: true` permits a reply with no
+  text (one with images); `announce: false` skips `announce_note_created/1` so
+  the caller can attach images first.
   """
-  def create_reply(scope, parent_comment, attrs, uri_fn, url_fn, opts \\ []) do
+  def create_reply(scope, parent, attrs, uri_fn, url_fn, opts \\ []) do
     context_uri =
-      Keyword.get_lazy(opts, :context, fn ->
-        parent_comment.context || parent_comment.in_reply_to_uri
-      end)
+      Keyword.get_lazy(opts, :context, fn -> parent.context || parent.in_reply_to_uri end)
 
-    create_local_note(scope, parent_comment.uri, context_uri, attrs, {uri_fn, url_fn}, [])
+    create_local_note(scope, parent.uri, context_uri, attrs, {uri_fn, url_fn}, opts)
   end
 
   defp create_local_note(scope, in_reply_to_uri, context_uri, attrs, {uri_fn, url_fn}, opts) do
@@ -67,7 +64,7 @@ defmodule Revix.Entries.Notes do
 
   @doc """
   Broadcasts a new local comment, enqueues its federated Create and notifies
-  the person it replies to. `create_comment/6` does this itself unless it is
+  the person it replies to. `create_reply/6` does this itself unless it is
   given `announce: false`, which lets a caller attach images first so the
   Create carries them.
   """
@@ -173,11 +170,8 @@ defmodule Revix.Entries.Notes do
   end
 
   def get_recent_notes_for_feed(limit \\ 50, opts \\ []) do
-    include_replies = Keyword.get(opts, :include_replies, false)
-
     Entry
     |> local_comments()
-    |> maybe_exclude_replies(include_replies)
     |> maybe_before_published(Keyword.get(opts, :before))
     |> order_by_published()
     |> maybe_limit(limit)
@@ -186,23 +180,13 @@ defmodule Revix.Entries.Notes do
   end
 
   def get_recent_notes_for_person_feed(%Person{} = person, limit \\ 50, opts \\ []) do
-    include_replies = Keyword.get(opts, :include_replies, false)
-
     Entry
     |> local_comments()
     |> where([e], e.author_uri == ^person.uri)
-    |> maybe_exclude_replies(include_replies)
     |> maybe_before_published(Keyword.get(opts, :before))
     |> order_by_published()
     |> maybe_limit(limit)
     |> with_comment_preloads()
     |> Repo.all()
-  end
-
-  defp maybe_exclude_replies(query, true), do: query
-
-  defp maybe_exclude_replies(query, false) do
-    join(query, :left, [e], parent in Entry, on: parent.uri == e.in_reply_to_uri)
-    |> where([e, parent], is_nil(parent.id) or parent.type != :note)
   end
 end

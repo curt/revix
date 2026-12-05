@@ -106,7 +106,7 @@ defmodule RevixWeb.CommentSectionLive do
     tz = socket.assigns.timezone
     has_media? = socket.assigns.can_upload_images and socket.assigns.uploads.images.entries != []
 
-    case Entries.Notes.create_comment(
+    case Entries.Notes.create_reply(
            scope,
            checkin,
            %{"content" => content, "published_tz" => tz},
