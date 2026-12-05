@@ -142,6 +142,9 @@ defmodule RevixWeb.Router do
     get "/people/:id/liked", PersonCollectionController, :liked
     get "/entries/:id/likes", EntryCollectionController, :likes
     get "/entries/:id/replies", EntryCollectionController, :replies
+    get "/follows/:id", FollowController, :show
+    get "/likes/:id", LikeController, :show
+    get "/accepts/:id", AcceptController, :show
   end
 
   scope "/", RevixWeb do

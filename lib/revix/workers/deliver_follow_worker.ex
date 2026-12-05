@@ -14,12 +14,8 @@ defmodule Revix.Workers.DeliverFollowWorker do
   end
 
   defp build_activity(follow) do
-    %{
-      "type" => "Follow",
-      "id" => follow.uri,
-      "actor" => follow.follower_uri,
-      "object" => follow.following_uri
-    }
+    follow
+    |> Revix.ActivityPub.to_follow_activity()
     |> Revix.ActivityPub.contextify()
   end
 end

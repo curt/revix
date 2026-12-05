@@ -11,17 +11,9 @@ defmodule Revix.Workers.DeliverUndoLikeWorker do
   end
 
   defp build_activity(like) do
-    %{
-      "type" => "Undo",
-      "id" => like.like_uri <> "#undo",
-      "actor" => like.author_uri,
-      "object" => %{
-        "type" => "Like",
-        "id" => like.like_uri,
-        "actor" => like.author_uri,
-        "object" => like.object_uri
-      }
-    }
+    like
+    |> Revix.ActivityPub.to_like_activity()
+    |> Revix.ActivityPub.to_undo_activity()
     |> Revix.ActivityPub.contextify()
   end
 end

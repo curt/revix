@@ -59,6 +59,7 @@ defmodule Revix.LikesTest do
       assert like.published_at_utc != nil
       assert like.published_at_local != nil
       assert like.unliked_at == nil
+      assert like.like_uri == Revix.URLs.like_uri(like.id)
     end
 
     test "is idempotent when already liked", %{scope: scope, checkin: checkin} do
@@ -548,6 +549,34 @@ defmodule Revix.LikesTest do
       assert is_nil(result.unliked_at)
       assert %Revix.Entries.Entry{} = result.object
       assert result.object.uri == checkin.uri
+    end
+  end
+
+  describe "get_local_like/1" do
+    test "returns a local like by id", %{scope: scope, checkin: checkin} do
+      {:ok, like} = Likes.like_entry(scope, checkin.uri, "UTC")
+
+      assert {:ok, %Like{id: id}} = Likes.get_local_like(like.id)
+      assert id == like.id
+    end
+
+    test "returns :not_found for a remote like", %{checkin: checkin} do
+      {:ok, like} =
+        Likes.upsert_inbound_like(%{
+          author_uri: "https://remote.example.com/users/alice",
+          object_uri: checkin.uri,
+          like_uri: "https://remote.example.com/likes/1"
+        })
+
+      assert {:error, :not_found} = Likes.get_local_like(like.id)
+    end
+
+    test "returns :not_found for an unknown id" do
+      assert {:error, :not_found} = Likes.get_local_like("11111111111")
+    end
+
+    test "returns :not_found for a malformed id" do
+      assert {:error, :not_found} = Likes.get_local_like("not-valid")
     end
   end
 end

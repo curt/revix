@@ -1,6 +1,5 @@
 defmodule Revix.Likes do
   import Ecto.Query
-  alias Revix.ActivityPub.TagUri
   alias Revix.Repo
   alias Revix.Likes.Like
   alias Revix.People.Person
@@ -27,7 +26,7 @@ defmodule Revix.Likes do
   end
 
   defp do_like_entry(author_uri, object_uri, timezone) do
-    {id, like_uri} = TagUri.generate("like")
+    id = Revix.Ecto.Base58Id.autogenerate()
     now_utc = DateTime.utc_now(:second)
     now_local = DateTime.shift_zone!(now_utc, timezone) |> DateTime.to_naive()
 
@@ -40,7 +39,7 @@ defmodule Revix.Likes do
       published_tz: timezone
     }
 
-    perform_like_upsert(id, like_uri, attrs)
+    perform_like_upsert(id, Revix.URLs.like_uri(id), attrs)
     |> tap_ok(&enqueue_deliver_like/1)
     |> tap_ok(&broadcast_feed({:like_created, &1}))
     |> tap_ok(fn like -> notifications().notify_like(like) end)
@@ -148,6 +147,16 @@ defmodule Revix.Likes do
         select: {l.object_uri, count()}
     )
     |> Map.new()
+  end
+
+  @doc """
+  Returns `{:ok, like}` for a like made on this site, active or not, or
+  `{:error, :not_found}`.
+  """
+  def get_local_like(id) do
+    like_ok_or_not_found(Repo.get_by(Like, id: id, origin: :local))
+  rescue
+    Ecto.Query.CastError -> {:error, :not_found}
   end
 
   @doc """
@@ -281,6 +290,9 @@ defmodule Revix.Likes do
   end
 
   # Private helpers
+
+  defp like_ok_or_not_found(nil), do: {:error, :not_found}
+  defp like_ok_or_not_found(%Like{} = like), do: {:ok, like}
 
   defp broadcast_context(context_uri, event) do
     Phoenix.PubSub.broadcast(Revix.PubSub, "context:#{context_uri}", event)

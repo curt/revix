@@ -14,17 +14,9 @@ defmodule Revix.Workers.DeliverUndoFollowWorker do
   end
 
   defp build_activity(follow) do
-    %{
-      "type" => "Undo",
-      "id" => follow.uri <> "#undo",
-      "actor" => follow.follower_uri,
-      "object" => %{
-        "type" => "Follow",
-        "id" => follow.uri,
-        "actor" => follow.follower_uri,
-        "object" => follow.following_uri
-      }
-    }
+    follow
+    |> Revix.ActivityPub.to_follow_activity()
+    |> Revix.ActivityPub.to_undo_activity()
     |> Revix.ActivityPub.contextify()
   end
 end
