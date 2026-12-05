@@ -179,4 +179,25 @@ defmodule RevixWeb.CoreComponentsTest do
       assert offenders == []
     end
   end
+
+  describe "flash/1" do
+    test "sits below the header so it doesn't cover the menu and theme controls" do
+      assigns = %{}
+
+      html =
+        rendered_to_string(~H"""
+        <RevixWeb.CoreComponents.flash kind={:info}>Saved.</RevixWeb.CoreComponents.flash>
+        """)
+
+      [class] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#flash-info")
+        |> LazyHTML.attribute("class")
+
+      classes = String.split(class)
+      assert "toast-top" in classes
+      assert "top-16" in classes
+    end
+  end
 end

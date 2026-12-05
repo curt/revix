@@ -56,7 +56,7 @@ defmodule RevixWeb.CoreComponents do
       id={@id}
       data-flash
       role="alert"
-      class="toast toast-top toast-end z-50"
+      class="toast toast-top toast-end top-16 z-50"
       {@rest}
     >
       <div class={[
