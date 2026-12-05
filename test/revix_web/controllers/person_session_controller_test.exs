@@ -16,7 +16,7 @@ defmodule RevixWeb.PersonSessionControllerTest do
       response = html_response(conn, 200)
       assert response =~ "Sign in"
       assert response =~ ~p"/people/register"
-      assert response =~ "Sign in with email"
+      assert response =~ "Email me a sign-in link"
     end
 
     test "renders login page with email filled in (sudo mode)", %{conn: conn, person: person} do
@@ -28,10 +28,10 @@ defmodule RevixWeb.PersonSessionControllerTest do
 
       assert html =~ "You need to reauthenticate"
       refute html =~ "Register"
-      assert html =~ "Sign in with email"
+      assert html =~ "Email me a sign-in link"
 
       assert html =~
-               ~s(<input type="email" name="person[email]" id="login_form_magic_email" value="#{person.email}")
+               ~s(<input type="email" name="person[email]" id="login_form_email" value="#{person.email}")
     end
 
     test "renders login page (email + password)", %{conn: conn} do
@@ -39,7 +39,32 @@ defmodule RevixWeb.PersonSessionControllerTest do
       response = html_response(conn, 200)
       assert response =~ "Sign in"
       assert response =~ ~p"/people/register"
-      assert response =~ "Sign in with email"
+      assert response =~ "Email me a sign-in link"
+    end
+  end
+
+  describe "GET /people/signin form" do
+    test "asks for the email once, in a field password managers recognize", %{conn: conn} do
+      doc = conn |> get(~p"/people/signin") |> html_response(200) |> LazyHTML.from_document()
+
+      assert doc |> LazyHTML.query("main input[type=email]") |> LazyHTML.attribute("autocomplete") ==
+               ["username"]
+
+      assert doc
+             |> LazyHTML.query("#login_form input[type=password]")
+             |> LazyHTML.attribute("autocomplete") ==
+               ["current-password"]
+
+      assert doc
+             |> LazyHTML.query("#login_form button[name='person[via]'][value=magic_link]")
+             |> LazyHTML.text() =~ "Email me a sign-in link"
+    end
+
+    test "Enter submits with a password button, so a typed password signs in", %{conn: conn} do
+      doc = conn |> get(~p"/people/signin") |> html_response(200) |> LazyHTML.from_document()
+      [first | _] = doc |> LazyHTML.query("#login_form button") |> LazyHTML.attribute("name")
+
+      assert first == "person[remember_me]"
     end
   end
 
@@ -298,6 +323,38 @@ defmodule RevixWeb.PersonSessionControllerTest do
       assert Revix.Repo.get_by!(People.PersonToken, person_id: person.id).context == "login"
     end
 
+    test "the link button sends a link even when a password manager filled the password", %{
+      conn: conn,
+      person: person
+    } do
+      conn =
+        post(conn, ~p"/people/signin", %{
+          "person" => %{
+            "email" => person.email,
+            "password" => "autofilled",
+            "via" => "magic_link"
+          }
+        })
+
+      assert redirected_to(conn) == ~p"/people/signin"
+      refute get_session(conn, :person_token)
+      assert Revix.Repo.get_by!(People.PersonToken, person_id: person.id).context == "login"
+    end
+
+    test "Enter with the password left blank asks for a link instead", %{
+      conn: conn,
+      person: person
+    } do
+      conn =
+        post(conn, ~p"/people/signin", %{
+          "person" => %{"email" => person.email, "password" => "", "remember_me" => "true"}
+        })
+
+      assert redirected_to(conn) == ~p"/people/signin"
+      refute get_session(conn, :person_token)
+      assert Revix.Repo.get_by!(People.PersonToken, person_id: person.id).context == "login"
+    end
+
     test "says on the page that a link is on its way, the same for any address", %{
       conn: conn,
       person: person
@@ -435,7 +492,7 @@ defmodule RevixWeb.PersonSessionControllerTest do
 
       conn = sign_in(conn, %{"email" => person.email, "password" => valid_person_password()})
 
-      assert html_response(conn, 429) =~ ~s(id="login_form_password")
+      assert html_response(conn, 429) =~ ~s(id="login_form")
       assert Phoenix.Flash.get(conn.assigns.flash, :error) == @limited
       refute get_session(conn, :person_token)
     end

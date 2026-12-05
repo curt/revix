@@ -50,14 +50,22 @@ defmodule RevixWeb.PersonSessionController do
     end
   end
 
+  # The sign-in link button, even if a password manager filled the password.
+  def create(conn, %{"person" => %{"via" => "magic_link", "email" => email} = person_params}) do
+    conn
+    |> SignInThrottle.check(:magic_link, email)
+    |> request_magic_link(conn, email, person_params)
+  end
+
   # email + password login
-  def create(conn, %{"person" => %{"email" => email, "password" => password} = person_params}) do
+  def create(conn, %{"person" => %{"email" => email, "password" => password} = person_params})
+      when password != "" do
     conn
     |> SignInThrottle.check(:password, email)
     |> password_sign_in(conn, email, password, person_params)
   end
 
-  # magic link request
+  # magic link request, including Enter in the email field with no password
   def create(conn, %{"person" => %{"email" => email} = person_params}) do
     conn
     |> SignInThrottle.check(:magic_link, email)

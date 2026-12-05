@@ -48,43 +48,40 @@
       </div>
     </div>
 
-    <.form :let={f} for={@form} as={:person} id="login_form_magic" action={~p"/people/signin"}>
+    <%!-- Enter submits with the first button. With no password typed, the
+         controller sends a sign-in link instead, so Enter in either field
+         does what the person most likely meant. --%>
+    <.form :let={f} for={@form} as={:person} id="login_form" action={~p"/people/signin"}>
       <.input
         readonly={!!@current_scope}
         field={f[:email]}
         type="email"
         label="Email"
-        autocomplete="email"
+        autocomplete="username"
         required
         phx-mounted={JS.focus()}
-      />
-      <.button class="btn btn-primary w-full">
-        Sign in with email <span aria-hidden="true">→</span>
-      </.button>
-    </.form>
-
-    <div class="divider">or</div>
-
-    <.form :let={f} for={@form} as={:person} id="login_form_password" action={~p"/people/signin"}>
-      <.input
-        readonly={!!@current_scope}
-        field={f[:email]}
-        type="email"
-        label="Email"
-        autocomplete="email"
-        required
       />
       <.input
         field={f[:password]}
         type="password"
-        label="Password"
+        label="Password (optional)"
         autocomplete="current-password"
+        aria-describedby="login_form_password_help"
       />
+      <p id="login_form_password_help" class="-mt-1 mb-3 text-sm text-base-content/70">
+        Leave it blank to get a sign-in link by email.
+      </p>
       <.button class="btn btn-primary w-full" name={@form[:remember_me].name} value="true">
         Sign in and stay logged in <span aria-hidden="true">→</span>
       </.button>
       <.button class="btn btn-primary btn-soft w-full mt-2">
         Sign in only this time
+      </.button>
+
+      <div class="divider">or</div>
+
+      <.button class="btn btn-outline w-full" name="person[via]" value="magic_link">
+        Email me a sign-in link
       </.button>
     </.form>
   </div>
