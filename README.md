@@ -15,11 +15,11 @@ A personal location journal with ActivityPub federation. Check in to places, wri
 - **Tags** — contributors and owners tag their own check-ins, posts, and traces with tags of their own, so authors never share a tag. Each tag has a page with a map of its places and waypoints, its published entries, traces, and places, links to other people's matching tags, here or on other servers, and its own Atom and RSS feeds. Only a tag's author can rename it, change its slug, or delete it; deleting a tag keeps its entries
 - **Activity feeds** — site-wide Atom 1.0 and RSS 2.0 feeds of public check-ins, posts, and likes, plus a per-person Atom and RSS feed linked from every profile
 - **Sitemap** — XML sitemap of public places, posts, profiles, traces, and tags
-- **Likes and comments** — like any check-in; leave short notes as comments, with up to four photos that the author can remove or add to when editing
+- **Likes and replies** — like any check-in or reply; replies show as one flat conversation, written in a dialog with up to four photos the author can remove or add to when editing, and every reply has its own page
 - **Companions** — tag other users who were present at a check-in
 - **Follows** — follow remote ActivityPub actors by URI
 - **Pings** — peer-to-peer ActivityPub ping/pong between instances (owner-only)
-- **Email notifications** — hourly, daily (default), weekly, or monthly digests of new posts, comments, likes, and companion tags on threads you follow
+- **Email notifications** — hourly, daily (default), weekly, or monthly digests of new posts, replies, likes, and companion tags on threads you follow
 - **Magic-link auth** — passwordless sign-in via email
 
 ## Federation

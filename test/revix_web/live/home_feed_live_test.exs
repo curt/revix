@@ -130,7 +130,7 @@ defmodule RevixWeb.HomeFeedLiveTest do
       create_comment(scope, checkin, %{"content" => "Nice spot!"})
 
       conn = get(conn, ~p"/")
-      refute html_response(conn, 200) =~ "commented on"
+      refute html_response(conn, 200) =~ "replied to"
     end
 
     test "hides likes on notes from unauthenticated visitors", %{conn: conn} do
@@ -269,9 +269,9 @@ defmodule RevixWeb.HomeFeedLiveTest do
 
       conn = log_in_person(conn, person)
       {:ok, _lv, html} = live(conn, ~p"/")
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ place.name
-      assert html =~ ~s(href="#{checkin.url}#comment-#{comment.id}")
+      assert html =~ ~s(href="/notes/#{comment.id}")
     end
 
     test "shows post comment target link to authenticated users", %{conn: conn} do
@@ -286,9 +286,9 @@ defmodule RevixWeb.HomeFeedLiveTest do
 
       conn = log_in_person(conn, person)
       {:ok, _lv, html} = live(conn, ~p"/")
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ "Feed Post Title"
-      assert html =~ ~s(href="#{post.url}#comment-#{comment.id}")
+      assert html =~ ~s(href="/notes/#{comment.id}")
     end
 
     test "shows likes on comments to authenticated users linking to the comment", %{conn: conn} do
@@ -302,7 +302,7 @@ defmodule RevixWeb.HomeFeedLiveTest do
       conn = log_in_person(conn, person)
       {:ok, _lv, html} = live(conn, ~p"/")
       assert html =~ "liked"
-      assert html =~ "a comment"
+      assert html =~ "a reply"
       assert html =~ ~s(href="#{comment.url}")
     end
 
@@ -317,7 +317,7 @@ defmodule RevixWeb.HomeFeedLiveTest do
 
       conn = log_in_person(conn, person)
       {:ok, _lv, html} = live(conn, ~p"/")
-      comment_count = html |> String.split("commented on") |> length() |> Kernel.-(1)
+      comment_count = html |> String.split("replied to") |> length() |> Kernel.-(1)
       assert comment_count == 2
     end
 
@@ -337,9 +337,7 @@ defmodule RevixWeb.HomeFeedLiveTest do
 
       conn = log_in_person(conn, person)
       {:ok, _lv, html} = live(conn, ~p"/")
-      assert html =~ "commented on"
-      refute html =~ "replied to"
-      comment_count = html |> String.split("commented on") |> length() |> Kernel.-(1)
+      comment_count = html |> String.split("replied to") |> length() |> Kernel.-(1)
       assert comment_count == 2
     end
   end
@@ -476,7 +474,7 @@ defmodule RevixWeb.HomeFeedLiveTest do
       {:ok, lv, html} = live(conn, ~p"/")
       Ecto.Adapters.SQL.Sandbox.allow(Revix.Repo, self(), lv.pid)
 
-      assert html =~ "commented on"
+      assert html =~ "replied to"
 
       scope2 = Revix.People.Scope.for_person(person2)
 
@@ -492,7 +490,7 @@ defmodule RevixWeb.HomeFeedLiveTest do
       render(lv)
 
       html = render(lv)
-      comment_count = html |> String.split("commented on") |> length() |> Kernel.-(1)
+      comment_count = html |> String.split("replied to") |> length() |> Kernel.-(1)
       assert comment_count == 2
     end
   end

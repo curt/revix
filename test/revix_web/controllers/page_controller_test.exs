@@ -155,7 +155,7 @@ defmodule RevixWeb.PageControllerTest do
       create_comment(scope, checkin, %{"content" => "hi"})
 
       conn = get(conn, "/")
-      refute html_response(conn, 200) =~ "commented on"
+      refute html_response(conn, 200) =~ "replied to"
     end
   end
 

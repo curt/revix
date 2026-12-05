@@ -125,7 +125,7 @@ defmodule Revix.Notifications do
       |> Enum.reject(&(&1 == note.author_uri))
       |> eligible_recipient_uris()
 
-    summary = actor_summary(note.author_uri, "commented in a conversation you're part of")
+    summary = actor_summary(note.author_uri, "replied in a conversation you're part of")
 
     Enum.each(recipients, fn recipient_uri ->
       emit(recipient_uri, :reply, note.uri, note.author_uri, summary, note.url)

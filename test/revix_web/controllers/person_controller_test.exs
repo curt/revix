@@ -325,7 +325,7 @@ defmodule RevixWeb.PersonControllerTest do
       })
 
       conn = get(conn, ~p"/people/#{person.id}")
-      refute html_response(conn, 200) =~ "commented on"
+      refute html_response(conn, 200) =~ "replied to"
     end
 
     test "displays the person's comments when authenticated", %{

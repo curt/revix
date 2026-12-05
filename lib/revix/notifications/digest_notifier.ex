@@ -18,7 +18,7 @@ defmodule Revix.Notifications.DigestNotifier do
     owner_entry: "New posts",
     followed_entry: "From people you follow",
     companion_tag: "Tagged",
-    reply: "Comments",
+    reply: "Replies",
     like: "Likes",
     registration: "New members"
   ]

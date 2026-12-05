@@ -1,6 +1,7 @@
 defmodule RevixWeb.ActivityComponents do
   use Phoenix.Component
 
+  use Phoenix.VerifiedRoutes, endpoint: RevixWeb.Endpoint, router: RevixWeb.Router
   import Phoenix.HTML, only: [raw: 1]
   import RevixWeb.CoreComponents, only: [icon: 1, icon_link: 1]
   import RevixWeb.View.Helpers, only: [format_local_date: 2, format_local_datetime: 3]
@@ -257,7 +258,7 @@ defmodule RevixWeb.ActivityComponents do
     <%= if @like.object && @like.object.type == :note do %>
       liked
       <a href={@like.object.url} class="font-semibold hover:underline u-like-of">
-        a comment
+        a reply
       </a>
     <% else %>
       liked
@@ -273,32 +274,35 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   @doc """
-  Renders a single comment activity item's content (the grid row body).
+  Renders a single reply activity item's content (the grid row body).
+
+  The link opens the reply's own conversation page. A reply to another reply
+  also names who it answers.
   """
   attr :comment, :map, required: true
 
   def comment_activity(assigns) do
     ~H"""
     <%= if root = comment_root_entry(@comment) do %>
-      commented on
-      <%= if href = comment_target_href(root, @comment.id) do %>
-        <a href={href} class="font-semibold hover:underline u-url">
+      replied to
+      <%= if is_binary(@comment.id) do %>
+        <a href={~p"/notes/#{@comment.id}"} class="font-semibold hover:underline">
           {comment_target_label(root)}
         </a>
       <% else %>
         <span class="font-semibold">{comment_target_label(root)}</span>
       <% end %>
-      <data :if={url = Map.get(root, :url)} class="u-in-reply-to" value={url}></data>
+      <span :if={name = parent_note_author_name(@comment.in_reply_to)}>(to {name})</span>
     <% else %>
       replied to
       <.activity_avatar author={@comment.in_reply_to && @comment.in_reply_to.author} width={7} />
-      <data :if={url = Map.get(@comment, :url)} class="u-url" value={url}></data>
-      <data
-        :if={url = @comment.in_reply_to && Map.get(@comment.in_reply_to, :url)}
-        class="u-in-reply-to"
-        value={url}
-      ></data>
     <% end %>
+    <data :if={url = Map.get(@comment, :url)} class="u-url" value={url}></data>
+    <data
+      :if={url = @comment.in_reply_to && Map.get(@comment.in_reply_to, :url)}
+      class="u-in-reply-to"
+      value={url}
+    ></data>
     <.entry_snippet entry={@comment} />
     """
   end
@@ -513,11 +517,10 @@ defmodule RevixWeb.ActivityComponents do
   defp comment_root_entry(%{in_reply_to: %{type: _type} = entry}), do: entry
   defp comment_root_entry(_), do: nil
 
-  defp comment_target_href(%{url: url}, comment_id)
-       when is_binary(url) and is_binary(comment_id),
-       do: "#{url}#comment-#{comment_id}"
+  defp parent_note_author_name(%{type: :note, author: %{} = author}),
+    do: author.display_name || author.username
 
-  defp comment_target_href(_, _), do: nil
+  defp parent_note_author_name(_parent), do: nil
 
   defp comment_target_label(%{type: :checkin, place: %{name: name}}) when is_binary(name),
     do: name

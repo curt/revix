@@ -366,7 +366,7 @@ defmodule RevixWeb.FeedControllerTest do
 
       conn = get(conn, "/feed.atom")
       body = response(conn, 200)
-      refute body =~ "commented on"
+      refute body =~ "replied to"
     end
 
     test "does not leak the comment uri or body", %{conn: conn} do
