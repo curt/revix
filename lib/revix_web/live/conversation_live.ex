@@ -803,103 +803,83 @@ defmodule RevixWeb.ConversationLive do
 
   defp reply_dialog(assigns) do
     ~H"""
-    <dialog
+    <.sheet_dialog
       id="composer"
-      class="modal modal-bottom sm:modal-middle"
-      aria-labelledby="composer-title"
-      data-return-focus={@composer.return_focus}
-      phx-hook="ReplyDialog"
-      phx-mounted={JS.ignore_attributes(["open"])}
+      title={if @composer.mode == :edit, do: "Edit reply", else: "Reply"}
+      on_close="close_composer"
+      return_focus={@composer.return_focus}
     >
-      <div class="modal-box p-0 sm:max-w-xl">
-        <div class="flex items-center justify-between px-4 py-2 border-b border-base-300">
-          <h3 id="composer-title" class="font-semibold">
-            {if @composer.mode == :edit, do: "Edit reply", else: "Reply"}
-          </h3>
-          <button
-            id="composer-close"
-            type="button"
-            class="btn btn-ghost btn-sm btn-circle"
-            phx-click="close_composer"
-            aria-label="Close"
-            data-dialog-close
-          >
-            <.icon name="hero-x-mark" class="w-5 h-5" />
-          </button>
-        </div>
-        <.composer_parent :if={@composer.mode == :reply} parent={@composer.parent} root={@root} />
-        <form id="composer-form" class="p-4" phx-change="validate" phx-submit="save">
-          <textarea
-            id="composer-content"
-            name="content"
-            aria-label={if @composer.mode == :edit, do: "Edit reply", else: "Reply"}
-            class="textarea textarea-bordered w-full font-serif"
-            placeholder="Write a reply…"
-            rows="4"
-            data-dialog-initial-focus
-            {if @max_length, do: [maxlength: @max_length], else: []}
-          >{@content}</textarea>
-          <.composer_images
-            :if={@composer.mode == :edit}
-            note={@composer.note}
-            removed_image_ids={@removed_image_ids}
+      <.composer_parent :if={@composer.mode == :reply} parent={@composer.parent} root={@root} />
+      <form id="composer-form" class="p-4" phx-change="validate" phx-submit="save">
+        <textarea
+          id="composer-content"
+          name="content"
+          aria-label={if @composer.mode == :edit, do: "Edit reply", else: "Reply"}
+          class="textarea textarea-bordered w-full font-serif"
+          placeholder="Write a reply…"
+          rows="4"
+          data-dialog-initial-focus
+          {if @max_length, do: [maxlength: @max_length], else: []}
+        >{@content}</textarea>
+        <.composer_images
+          :if={@composer.mode == :edit}
+          note={@composer.note}
+          removed_image_ids={@removed_image_ids}
+        />
+        <div :if={@uploads} class="mt-2">
+          <.live_file_input
+            :if={@composer.mode == :reply or edit_slots_left?(@composer.note, @removed_image_ids)}
+            upload={@uploads.images}
+            aria-label={if @composer.mode == :edit, do: "Add photos", else: "Attach images"}
+            class="file-input file-input-bordered file-input-sm w-full"
           />
-          <div :if={@uploads} class="mt-2">
-            <.live_file_input
-              :if={@composer.mode == :reply or edit_slots_left?(@composer.note, @removed_image_ids)}
-              upload={@uploads.images}
-              aria-label={if @composer.mode == :edit, do: "Add photos", else: "Attach images"}
-              class="file-input file-input-bordered file-input-sm w-full"
-            />
-            <div
-              :for={entry <- @uploads.images.entries}
-              id={"upload-entry-#{entry.ref}"}
-              class="flex items-center gap-2 mt-1"
-            >
-              <.live_img_preview entry={entry} class="w-10 h-10 rounded object-cover" />
-              <span class="text-sm truncate grow">{entry.client_name}</span>
-              <progress value={entry.progress} max="100" class="progress progress-primary w-24" />
-              <button
-                type="button"
-                phx-click="cancel_upload"
-                phx-value-ref={entry.ref}
-                class="btn btn-ghost btn-xs text-error"
-                aria-label={"Cancel upload of #{entry.client_name}"}
-              >
-                &times;
-              </button>
-            </div>
-            <%= for entry <- @uploads.images.entries, err <- upload_errors(@uploads.images, entry) do %>
-              <p class="text-error text-xs">{entry.client_name}: {upload_error_to_string(err)}</p>
-            <% end %>
-            <p :for={err <- upload_errors(@uploads.images)} class="text-error text-xs mt-1">
-              {upload_error_to_string(err)}
-            </p>
-          </div>
-          <p :if={@error} id="composer-error" role="alert" class="text-error text-sm mt-2">
-            {@error}
-          </p>
-          <div class="flex items-center justify-end gap-3 mt-3">
-            <span
-              :if={left = remaining(@max_length, @content)}
-              id="composer-remaining"
-              class={["text-sm", if(left < 0, do: "text-error", else: "text-base-content/60")]}
-            >
-              {left}
-            </span>
+          <div
+            :for={entry <- @uploads.images.entries}
+            id={"upload-entry-#{entry.ref}"}
+            class="flex items-center gap-2 mt-1"
+          >
+            <.live_img_preview entry={entry} class="w-10 h-10 rounded object-cover" />
+            <span class="text-sm truncate grow">{entry.client_name}</span>
+            <progress value={entry.progress} max="100" class="progress progress-primary w-24" />
             <button
-              id="composer-submit"
-              type="submit"
-              class="btn btn-primary btn-sm"
-              disabled={not submittable?(@composer, @content, @uploads)}
+              type="button"
+              phx-click="cancel_upload"
+              phx-value-ref={entry.ref}
+              class="btn btn-ghost btn-xs text-error"
+              aria-label={"Cancel upload of #{entry.client_name}"}
             >
-              {if @composer.mode == :edit, do: "Save", else: "Reply"}
+              &times;
             </button>
           </div>
-        </form>
-      </div>
-      <div class="modal-backdrop" phx-click="close_composer"></div>
-    </dialog>
+          <%= for entry <- @uploads.images.entries, err <- upload_errors(@uploads.images, entry) do %>
+            <p class="text-error text-xs">{entry.client_name}: {upload_error_to_string(err)}</p>
+          <% end %>
+          <p :for={err <- upload_errors(@uploads.images)} class="text-error text-xs mt-1">
+            {upload_error_to_string(err)}
+          </p>
+        </div>
+        <p :if={@error} id="composer-error" role="alert" class="text-error text-sm mt-2">
+          {@error}
+        </p>
+        <div class="flex items-center justify-end gap-3 mt-3">
+          <span
+            :if={left = remaining(@max_length, @content)}
+            id="composer-remaining"
+            class={["text-sm", if(left < 0, do: "text-error", else: "text-base-content/60")]}
+          >
+            {left}
+          </span>
+          <button
+            id="composer-submit"
+            type="submit"
+            class="btn btn-primary btn-sm"
+            disabled={not submittable?(@composer, @content, @uploads)}
+          >
+            {if @composer.mode == :edit, do: "Save", else: "Reply"}
+          </button>
+        </div>
+      </form>
+    </.sheet_dialog>
     """
   end
 

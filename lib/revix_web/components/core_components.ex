@@ -228,6 +228,52 @@ defmodule RevixWeb.CoreComponents do
   end
 
   @doc """
+  Renders a dialog for writing: a bottom sheet on phones and a centered modal
+  from `sm:` up, with a title and a close button.
+
+  Render it only while it should be open. The `ReplyDialog` hook opens it as a
+  modal, focuses the element marked `data-dialog-initial-focus`, turns Escape
+  into a click on Close, and on removal returns focus to the element whose id
+  is `return_focus`.
+  """
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :on_close, :string, required: true
+  attr :return_focus, :string, default: nil
+  slot :inner_block, required: true
+
+  def sheet_dialog(assigns) do
+    ~H"""
+    <dialog
+      id={@id}
+      class="modal modal-bottom sm:modal-middle"
+      aria-labelledby={"#{@id}-title"}
+      data-return-focus={@return_focus}
+      phx-hook="ReplyDialog"
+      phx-mounted={JS.ignore_attributes(["open"])}
+    >
+      <div class="modal-box p-0 sm:max-w-xl">
+        <div class="flex items-center justify-between px-4 py-2 border-b border-base-300">
+          <h3 id={"#{@id}-title"} class="font-semibold">{@title}</h3>
+          <button
+            id={"#{@id}-close"}
+            type="button"
+            class="btn btn-ghost btn-sm btn-circle"
+            phx-click={@on_close}
+            aria-label="Close"
+            data-dialog-close
+          >
+            <.icon name="hero-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+        {render_slot(@inner_block)}
+      </div>
+      <div class="modal-backdrop" phx-click={@on_close}></div>
+    </dialog>
+    """
+  end
+
+  @doc """
   Renders an input with label and error messages.
 
   A `Phoenix.HTML.FormField` may be passed as argument,
