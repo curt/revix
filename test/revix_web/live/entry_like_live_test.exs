@@ -216,6 +216,66 @@ defmodule RevixWeb.EntryLikeLiveTest do
       assert [%{kind: :user, value: @liker_uri}] = Revix.Blocks.list_blocks()
     end
 
+    defp remote_likers!(checkin, count) do
+      for n <- 1..count do
+        uri = "https://remote#{n}.example.com/users/liker"
+
+        {:ok, _} =
+          Revix.Federation.Actors.upsert_remote_person(%{
+            uri: uri,
+            public_key: "fake-key",
+            username: "liker#{n}"
+          })
+
+        {:ok, _} =
+          Likes.upsert_inbound_like(%{
+            author_uri: uri,
+            object_uri: checkin.uri,
+            like_uri: "#{uri}/likes/1"
+          })
+      end
+    end
+
+    defp count_block_buttons(lv) do
+      lv
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("[id^=block-liker-]")
+      |> Enum.count()
+    end
+
+    test "the owner can show every liker to reach those past the first five", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      remote_likers!(checkin, 5)
+      {conn, token} = sign_in_as(conn, :owner)
+      {:ok, lv, _html} = mount_entry_like(conn, checkin, token)
+
+      # Seven likes in all; one of the first five shown is local.
+      assert count_block_buttons(lv) == 4
+
+      lv |> element("#show-all-likers", "+2 more") |> render_click()
+
+      assert count_block_buttons(lv) == 6
+      refute has_element?(lv, "#show-all-likers")
+    end
+
+    test "someone who isn't the owner sees a plain count of the rest", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      remote_likers!(checkin, 5)
+      {conn, token} = sign_in_as(conn, :user)
+      {:ok, lv, _html} = mount_entry_like(conn, checkin, token)
+
+      refute has_element?(lv, "#show-all-likers")
+      assert render(lv) =~ "+2 more"
+
+      lv |> render_click("show_all_likers", %{})
+      assert render(lv) =~ "+2 more"
+    end
+
     test "someone who isn't the owner sees no Block control", %{
       conn: conn,
       checkin: checkin,

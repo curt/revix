@@ -243,6 +243,45 @@ defmodule Revix.BlocksTest do
     end
   end
 
+  describe "covering_block/1" do
+    test "returns the block that matches a URI" do
+      user = block!("user", "https://remote.example/users/bob")
+      domain = block!("domain", "example.com")
+
+      assert %Block{id: user_id} = Blocks.covering_block("https://Remote.example/users/bob")
+      assert user_id == user.id
+      assert %Block{id: domain_id} = Blocks.covering_block("https://a.example.com/users/x")
+      assert domain_id == domain.id
+    end
+
+    test "is nil when nothing matches, or for a value that isn't a URI" do
+      block!("domain", "example.com")
+
+      assert Blocks.covering_block("https://other.test/users/bob") == nil
+      assert Blocks.covering_block("not a uri") == nil
+      assert Blocks.covering_block(nil) == nil
+    end
+  end
+
+  describe "blocked_among/1" do
+    test "returns the URIs a block matches, as a set" do
+      block!("domain", "example.com")
+      block!("user", "https://remote.example/users/bob")
+
+      assert Blocks.blocked_among([
+               "https://a.example.com/users/x",
+               "https://remote.example/users/bob",
+               "https://remote.example/users/alice",
+               nil
+             ]) ==
+               MapSet.new(["https://a.example.com/users/x", "https://remote.example/users/bob"])
+    end
+
+    test "is empty when nothing is blocked" do
+      assert Blocks.blocked_among(["https://a.example.com/users/x"]) == MapSet.new()
+    end
+  end
+
   describe "matches?/2" do
     test "matches users exactly and domains by host suffix" do
       user = %Block{kind: :user, value: "https://remote.example/users/bob"}

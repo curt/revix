@@ -100,6 +100,125 @@ defmodule RevixWeb.BlocksLiveTest do
       assert html =~ "must be an http or https URI"
     end
 
+    test "starts on a user block, the narrower choice", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/settings/blocks")
+
+      assert has_element?(lv, "#block_kind option[value=user][selected]")
+    end
+
+    test "waits until the value field loses focus to validate it", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/settings/blocks")
+
+      assert has_element?(lv, "#block_value[phx-debounce=blur]")
+    end
+
+    test "warns that a person's URL as a domain block covers their whole server", %{
+      conn: conn
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/settings/blocks")
+
+      lv
+      |> form("#block-form", block: %{kind: "domain", value: "https://Social.example/users/eve"})
+      |> render_change()
+
+      assert has_element?(lv, "#block-domain-hint", "everyone on social.example")
+
+      for value <- ["social.example", "https://social.example/", "co.uk"] do
+        lv |> form("#block-form", block: %{kind: "domain", value: value}) |> render_change()
+        refute has_element?(lv, "#block-domain-hint")
+      end
+
+      lv
+      |> form("#block-form", block: %{kind: "user", value: "https://social.example/users/eve"})
+      |> render_change()
+
+      refute has_element?(lv, "#block-domain-hint")
+    end
+
+    test "keeps what the owner typed in the field rather than the normalized value", %{
+      conn: conn
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/settings/blocks")
+      typed = "https://Social.example/users/eve"
+
+      lv |> form("#block-form", block: %{kind: "domain", value: typed}) |> render_change()
+      assert has_element?(lv, "#block_value[value='#{typed}']")
+
+      lv |> form("#block-form", block: %{kind: "domain", value: "co.uk"}) |> render_submit()
+      assert has_element?(lv, "#block_value[value='co.uk']")
+
+      lv
+      |> form("#block-form", block: %{kind: "domain", value: "Blocked.test"})
+      |> render_submit()
+
+      assert has_element?(lv, "#block_value[value='']")
+    end
+
+    test "notes when no known account has the URI given for a user block", %{conn: conn} do
+      {:ok, _} =
+        Revix.Federation.Actors.upsert_remote_person(%{
+          uri: "https://remote.example/users/known",
+          public_key: "fake-key",
+          username: "known"
+        })
+
+      {:ok, lv, _html} = live(conn, ~p"/settings/blocks")
+
+      lv
+      |> form("#block-form", block: %{kind: "user", value: "https://remote.example/@bob"})
+      |> render_change()
+
+      assert has_element?(lv, "#block-unknown-person")
+
+      lv
+      |> form("#block-form", block: %{kind: "user", value: "https://Remote.example/users/known"})
+      |> render_change()
+
+      refute has_element?(lv, "#block-unknown-person")
+
+      for {kind, value} <- [{"user", "bob"}, {"domain", "remote.example"}] do
+        lv |> form("#block-form", block: %{kind: kind, value: value}) |> render_change()
+        refute has_element?(lv, "#block-unknown-person")
+      end
+    end
+
+    test "clears the hints after a block is added", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/settings/blocks")
+      params = [block: %{kind: "user", value: "https://remote.example/@bob"}, purge: "true"]
+
+      lv |> form("#block-form", params) |> render_change()
+      lv |> form("#block-form", params) |> render_submit()
+
+      refute has_element?(lv, "#block-unknown-person")
+      refute has_element?(lv, "#block-purge-warning")
+      assert has_element?(lv, "#block-form button[type=submit]", "Add block")
+      refute has_element?(lv, "#block-form button[type=submit]", "delete")
+    end
+
+    test "says plainly when deleting stored content is chosen", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/settings/blocks")
+
+      refute has_element?(lv, "#block-purge-warning")
+      refute has_element?(lv, "#block-form button[type=submit]", "delete")
+
+      lv
+      |> form("#block-form", block: %{kind: "domain", value: "blocked.test"}, purge: "true")
+      |> render_change()
+
+      assert has_element?(lv, "#block-purge-warning", "can't be restored")
+      assert has_element?(lv, "#block-form button[type=submit]", "Add block and delete content")
+    end
+
+    test "returns focus to the list after a removal", %{conn: conn} do
+      block = block!("domain", "blocked.test")
+      {:ok, lv, _html} = live(conn, ~p"/settings/blocks")
+
+      lv |> element("#remove-block-#{block.id}") |> render_click()
+
+      assert has_element?(lv, "#remove-block-modal[data-confirm-dialog-return='#blocks']")
+      assert has_element?(lv, "#blocks[tabindex='-1']")
+    end
+
     test "removes a block after confirming", %{conn: conn} do
       block = block!("domain", "blocked.test")
       {:ok, lv, _html} = live(conn, ~p"/settings/blocks")

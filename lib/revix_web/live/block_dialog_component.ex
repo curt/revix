@@ -43,6 +43,7 @@ defmodule RevixWeb.BlockDialogComponent do
     assign(socket,
       target: uri,
       domains: Blocks.domain_options(uri),
+      existing: Blocks.covering_block(uri),
       choice: "user",
       purge: false,
       error: nil,
@@ -65,6 +66,8 @@ defmodule RevixWeb.BlockDialogComponent do
   defp create(attrs, purge?), do: Blocks.create_block(attrs, purge: purge?)
 
   defp confirmed({:ok, block}, socket) do
+    send(self(), {:blocked, block})
+
     socket
     |> close()
     |> assign(:status, status_message(block, socket.assigns.purge))
@@ -74,7 +77,19 @@ defmodule RevixWeb.BlockDialogComponent do
     do: assign(socket, :error, "Choose one of the options above.")
 
   defp confirmed({:error, changeset}, socket),
-    do: assign(socket, :error, error_message(changeset))
+    do: rejected(already_blocked?(changeset), changeset, socket)
+
+  # What the owner asked for is already in place, so that isn't a failure.
+  defp rejected(true, changeset, socket) do
+    socket
+    |> close()
+    |> assign(:status, "Already blocked: #{Ecto.Changeset.get_field(changeset, :value)}.")
+  end
+
+  defp rejected(false, changeset, socket), do: assign(socket, :error, error_message(changeset))
+
+  defp already_blocked?(changeset),
+    do: match?({_, [{:constraint, :unique} | _]}, changeset.errors[:value])
 
   # Only the actor itself or one of the domains offered for it can be blocked.
   defp block_attrs(%{choice: "user", target: target}),
@@ -100,7 +115,14 @@ defmodule RevixWeb.BlockDialogComponent do
     do: match?({:ok, %Person{origin: :local}}, People.get_person_by_uri(uri))
 
   defp close(socket) do
-    assign(socket, target: nil, domains: [], choice: "user", purge: false, error: nil)
+    assign(socket,
+      target: nil,
+      domains: [],
+      existing: nil,
+      choice: "user",
+      purge: false,
+      error: nil
+    )
   end
 
   defp status_message(block, true),
@@ -119,8 +141,9 @@ defmodule RevixWeb.BlockDialogComponent do
   def render(assigns) do
     ~H"""
     <div id={@id}>
-      <p :if={@status} id={"#{@id}-status"} role="status" class="mt-2 text-sm text-success">
-        <.icon name="hero-no-symbol" class="size-4" /> {@status}
+      <%!-- Always on the page, so screen readers announce the text when it changes. --%>
+      <p id={"#{@id}-status"} role="status" class={["text-sm text-success", @status && "mt-2"]}>
+        <.icon :if={@status} name="hero-no-symbol" class="size-4" /> {@status}
       </p>
       <.confirm_dialog
         id={"#{@id}-modal"}
@@ -128,7 +151,7 @@ defmodule RevixWeb.BlockDialogComponent do
         title="Block remote content"
         on_cancel="cancel"
         on_confirm="confirm"
-        confirm_label="Block"
+        confirm_label={if @purge, do: "Block and delete content", else: "Block"}
         confirm_class="btn-error"
         target={@myself}
       >
@@ -141,6 +164,10 @@ defmodule RevixWeb.BlockDialogComponent do
         >
           <p class="text-sm text-base-content/70">
             Activity from what you block is dropped from now on.
+          </p>
+          <p :if={@existing} id={"#{@id}-existing"} class="text-sm">
+            <.icon name="hero-no-symbol" class="size-4" /> Already blocked
+            (<span class="break-all font-mono">{@existing.value}</span>).
           </p>
           <fieldset class="space-y-2">
             <legend class="mb-1 text-sm font-medium">Block</legend>
@@ -183,6 +210,9 @@ defmodule RevixWeb.BlockDialogComponent do
             value={@purge}
             label="Also delete content already stored from them"
           />
+          <p :if={@purge} id={"#{@id}-purge-warning"} class="-mt-2 text-sm text-error">
+            Deleted content can't be restored.
+          </p>
           <p :if={@error} role="alert" class="text-sm text-error">{@error}</p>
         </form>
       </.confirm_dialog>

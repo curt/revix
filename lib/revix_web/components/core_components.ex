@@ -198,6 +198,11 @@ defmodule RevixWeb.CoreComponents do
   attr :confirm_class, :string, default: "btn-primary"
   attr :trigger_form, :string, default: nil
   attr :target, :any, default: nil, doc: "phx-target for the buttons, e.g. a component's @myself"
+
+  attr :return_focus, :string,
+    default: nil,
+    doc: "selector to focus on close when the button that opened the dialog has gone"
+
   slot :inner_block, required: true
 
   def confirm_dialog(assigns) do
@@ -208,6 +213,7 @@ defmodule RevixWeb.CoreComponents do
       class="modal"
       aria-labelledby={"#{@id}-title"}
       data-confirm-dialog-form={@trigger_form}
+      data-confirm-dialog-return={@return_focus}
       phx-hook="ConfirmDialog"
       phx-mounted={JS.ignore_attributes(["open"])}
     >

@@ -37,6 +37,7 @@ defmodule RevixWeb.EntryLikeLive do
       |> assign(:entry_author_uri, entry_author_uri)
       |> assign(:current_scope, scope)
       |> assign(:owner?, Revix.People.Scope.owner?(scope))
+      |> assign(:show_all_likers, false)
       |> assign(:timezone, BrowserTimezone.from_connect_params(socket))
       |> assign_like_state(likes, scope, entry_author_uri)
 
@@ -69,6 +70,11 @@ defmodule RevixWeb.EntryLikeLive do
     end
   end
 
+  # Lets the owner reach the likers past the first five to block them.
+  def handle_event("show_all_likers", _params, socket) do
+    {:noreply, assign(socket, :show_all_likers, socket.assigns.owner?)}
+  end
+
   @impl true
   def handle_info({:entry_liked, entry_uri, _liker_uri}, socket)
       when entry_uri == socket.assigns.entry_uri do
@@ -83,6 +89,9 @@ defmodule RevixWeb.EntryLikeLive do
 
   @impl true
   def handle_info(_msg, socket), do: {:noreply, socket}
+
+  defp visible_likes(likes, true), do: likes
+  defp visible_likes(likes, false), do: Enum.take(likes, 5)
 
   defp reload_likes(socket) do
     likes = Likes.get_active_likes_for_entry(socket.assigns.entry_uri)

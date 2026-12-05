@@ -1401,7 +1401,7 @@ defmodule RevixWeb.ConversationLiveTest do
       refute has_element?(lv, "#block-dialog-modal")
     end
 
-    test "says when the author is already blocked", %{
+    test "treats a block that already exists as done", %{
       conn: conn,
       checkin: checkin,
       token: token
@@ -1419,7 +1419,106 @@ defmodule RevixWeb.ConversationLiveTest do
 
       confirm_block(lv)
 
-      assert has_element?(lv, "#block-dialog-modal [role=alert]", "already blocked")
+      refute has_element?(lv, "#block-dialog-modal")
+      assert has_element?(lv, "#block-dialog-status", "Already blocked")
+      assert length(Revix.Blocks.list_blocks()) == 1
+    end
+
+    test "says which block already covers the author", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "example.com"})
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+
+      assert has_element?(lv, "#block-dialog-existing", "example.com")
+    end
+
+    test "says nothing about an existing block when there is none", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+
+      refute has_element?(lv, "#block-dialog-existing")
+    end
+
+    test "says plainly when deleting stored content is chosen", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+      refute has_element?(lv, "#block-dialog-purge-warning")
+      refute has_element?(lv, "#block-dialog-modal .btn-error", "delete")
+
+      choose_block(lv, "user", "true")
+
+      assert has_element?(lv, "#block-dialog-purge-warning", "can't be restored")
+      assert has_element?(lv, "#block-dialog-modal .btn-error", "Block and delete content")
+    end
+
+    test "keeps an empty status region on the page for announcements", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      assert has_element?(lv, "#block-dialog-status[role=status]")
+      refute has_element?(lv, "#block-dialog-status", "Blocked")
+    end
+
+    test "marks the author's replies as blocked once blocked", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      refute has_element?(lv, "#blocked-author-#{remote.id}")
+
+      open_block(lv, remote)
+      confirm_block(lv)
+
+      assert has_element?(lv, "#blocked-author-#{remote.id}", "Blocked")
+    end
+
+    test "marks replies from an already-blocked author", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      local = comment_fixture(scope, checkin)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "example.com"})
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      assert has_element?(lv, "#blocked-author-#{remote.id}")
+      refute has_element?(lv, "#blocked-author-#{local.id}")
+    end
+
+    test "doesn't show blocks to someone who isn't the owner", %{conn: conn, checkin: checkin} do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "example.com"})
+      {conn, token, _scope} = sign_in(conn)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      refute has_element?(lv, "#blocked-author-#{remote.id}")
     end
 
     test "cancelling blocks nothing", %{conn: conn, checkin: checkin, token: token} do

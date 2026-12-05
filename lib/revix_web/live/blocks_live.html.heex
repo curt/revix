@@ -19,15 +19,34 @@
           field={@form[:kind]}
           type="select"
           label="Block"
-          options={[{"Domain", "domain"}, {"User", "user"}]}
+          options={[{"User", "user"}, {"Domain", "domain"}]}
         />
-        <.input
-          field={@form[:value]}
-          type="text"
-          label="Domain or actor URI"
-          placeholder="example.com or https://example.com/users/alice"
-          autocomplete="off"
-        />
+        <%!-- Shows what was typed: the changeset holds the normalized value, and
+             swapping a pasted URL for its host would hide what's being blocked. --%>
+        <div>
+          <.input
+            field={@form[:value]}
+            value={@typed_value}
+            type="text"
+            label="Domain, or a person's account URI"
+            placeholder="example.com or https://example.com/users/alice"
+            autocomplete="off"
+            phx-debounce="blur"
+          />
+          <p :if={@domain_hint} id="block-domain-hint" class="-mt-1 mb-2 text-sm text-warning">
+            <.icon name="hero-exclamation-triangle" class="size-4" />
+            This blocks everyone on <span class="font-mono">{@domain_hint}</span>.
+            To block only this person, choose User.
+          </p>
+          <p
+            :if={@unknown_person?}
+            id="block-unknown-person"
+            class="-mt-1 mb-2 text-sm text-base-content/70"
+          >
+            No known account has this exact address. A user block matches the account's
+            URI, which can differ from its profile page.
+          </p>
+        </div>
       </div>
       <.input
         id="block-purge"
@@ -36,12 +55,26 @@
         value={@purge}
         label="Also delete content already stored from them"
       />
+      <p :if={@purge} id="block-purge-warning" class="-mt-1 mb-2 text-sm text-error">
+        Deleted content can't be restored.
+      </p>
       <div class="flex justify-end">
-        <.button type="submit" phx-disable-with="Blocking…">Add block</.button>
+        <.button
+          type="submit"
+          class={["btn", if(@purge, do: "btn-error", else: "btn-primary btn-soft")]}
+          phx-disable-with="Blocking…"
+        >
+          {if @purge, do: "Add block and delete content", else: "Add block"}
+        </.button>
       </div>
     </.form>
 
-    <ul id="blocks" class="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-100">
+    <ul
+      id="blocks"
+      tabindex="-1"
+      aria-label="Blocks"
+      class="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-100"
+    >
       <li
         :for={block <- @blocks}
         id={"block-#{block.id}"}
@@ -91,6 +124,7 @@
       on_confirm="confirm_remove"
       confirm_label="Remove"
       confirm_class="btn-error"
+      return_focus="#blocks"
     >
       <p :if={@pending_remove} class="py-4">
         Activity from <span class="font-mono">{@pending_remove.value}</span>

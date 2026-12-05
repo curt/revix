@@ -6,7 +6,9 @@
  * Escape fires `cancel`; instead of letting the browser close the dialog
  * behind LiveView's back, it clicks Cancel so the server event and target are
  * exactly those of the button. When the server removes the dialog, focus goes
- * back to the button that opened it, if that is still on the page.
+ * back to the button that opened it, if that is still on the page, or else to
+ * the element `data-confirm-dialog-return` names (e.g. the list a removed row
+ * was in), so keyboard users aren't sent back to the top of the page.
  */
 const publishSubmitters = new WeakMap()
 
@@ -51,9 +53,13 @@ export function createConfirmDialogHook() {
       focusCancel()
     },
 
-    // Focusing a button that has left the page does nothing.
     destroyed() {
-      this.trigger?.focus()
+      const doc = this.el.ownerDocument
+      const selector = this.el.dataset.confirmDialogReturn
+      const target = this.trigger?.isConnected
+        ? this.trigger
+        : selector && doc.querySelector(selector)
+      target?.focus()
     }
   }
 }

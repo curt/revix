@@ -2,6 +2,8 @@ defmodule RevixWeb.BlocksLive do
   use RevixWeb, :live_view
 
   alias Revix.Blocks
+  alias Revix.Blocks.Block
+  alias Revix.People
 
   @impl true
   def mount(_params, _session, socket) do
@@ -9,17 +11,21 @@ defmodule RevixWeb.BlocksLive do
      socket
      |> assign(:page_title, "Blocks")
      |> assign(:pending_remove, nil)
-     |> assign_form(Blocks.change_block())
-     |> assign(:purge, false)
+     |> reset_form()
      |> load_blocks()}
   end
 
   @impl true
   def handle_event("validate", %{"block" => params} = all, socket) do
     changeset =
-      Blocks.change_block(%Blocks.Block{}, block_params(params)) |> Map.put(:action, :validate)
+      Blocks.change_block(%Block{}, block_params(params)) |> Map.put(:action, :validate)
 
-    {:noreply, socket |> assign_form(changeset) |> assign(:purge, purge?(all))}
+    {:noreply,
+     socket
+     |> assign_form(changeset)
+     |> assign(:typed_value, params["value"])
+     |> assign_hints(changeset, params)
+     |> assign(:purge, purge?(all))}
   end
 
   def handle_event("save", %{"block" => params} = all, socket) do
@@ -49,13 +55,49 @@ defmodule RevixWeb.BlocksLive do
   defp saved({:ok, block}, socket) do
     {:noreply,
      socket
-     |> assign_form(Blocks.change_block())
-     |> assign(:purge, false)
+     |> reset_form()
      |> load_blocks()
      |> put_flash(:info, "Blocked #{block.value}.")}
   end
 
-  defp saved({:error, changeset}, socket), do: {:noreply, assign_form(socket, changeset)}
+  defp saved({:error, changeset}, socket) do
+    {:noreply,
+     socket |> assign_form(changeset) |> assign(:typed_value, changeset.params["value"])}
+  end
+
+  # Users first: a pasted person's URL as a domain block would cover their
+  # whole server.
+  defp reset_form(socket) do
+    socket
+    |> assign_form(Blocks.change_block(%Block{kind: :user}))
+    |> assign(purge: false, typed_value: "", domain_hint: nil, unknown_person?: false)
+  end
+
+  # Advisory only: neither hint stops the block being added.
+  defp assign_hints(socket, changeset, params) do
+    kind = Ecto.Changeset.get_field(changeset, :kind)
+    value = Ecto.Changeset.get_field(changeset, :value)
+    valid? = changeset.errors[:value] == nil
+
+    assign(socket,
+      domain_hint: domain_hint(kind, valid?, URI.parse(params["value"] || ""), value),
+      unknown_person?: unknown_person?(kind, valid?, value)
+    )
+  end
+
+  # A URL with a path given as a domain block names its host for everyone on it.
+  defp domain_hint(:domain, true, %URI{host: host, path: path}, value)
+       when is_binary(host) and path not in [nil, "", "/"],
+       do: value
+
+  defp domain_hint(_kind, _valid?, _uri, _value), do: nil
+
+  # A profile page's URL often differs from the account's URI, which is what a
+  # user block matches.
+  defp unknown_person?(:user, true, value),
+    do: match?({:error, :not_found}, People.get_person_by_uri(value))
+
+  defp unknown_person?(_kind, _valid?, _value), do: false
 
   # Only the permitted keys reach the changeset.
   defp block_params(params), do: Map.take(params, ["kind", "value"])

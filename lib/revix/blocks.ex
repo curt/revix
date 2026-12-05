@@ -45,6 +45,18 @@ defmodule Revix.Blocks do
 
   def any_blocked?(uris), do: Enum.any?(uris, &blocked?/1)
 
+  @doc "The block that matches an actor URI, or nil."
+  def covering_block(uri) when is_binary(uri),
+    do: covering_query(Block.normalize_uri(uri), host_of(uri))
+
+  def covering_block(_), do: nil
+
+  @doc "The URIs among `uris` that a block matches, as a set. Loads the blocks once."
+  def blocked_among(uris) do
+    blocks = list_blocks()
+    uris |> Enum.filter(fn uri -> Enum.any?(blocks, &matches?(&1, uri)) end) |> MapSet.new()
+  end
+
   @doc """
   Drops the items whose actor URI (given by `uri_fun`) a block matches.
   Loads the blocks once, so it suits filtering a list such as followers.
@@ -82,12 +94,15 @@ defmodule Revix.Blocks do
   defp maybe_enqueue_purge(result, _purge?), do: result
 
   defp blocked_host?(_uri, nil), do: false
+  defp blocked_host?(uri, host), do: uri |> matching(host) |> Repo.exists?()
 
-  defp blocked_host?(uri, host) do
+  defp covering_query(_uri, nil), do: nil
+  defp covering_query(uri, host), do: uri |> matching(host) |> first(:inserted_at) |> Repo.one()
+
+  defp matching(uri, host) do
     Block
     |> where([b], b.kind == :user and b.value == ^uri)
     |> or_where([b], b.kind == :domain and b.value in ^host_suffixes(host))
-    |> Repo.exists?()
   end
 
   defp host_of(uri), do: Block.normalize_host(URI.parse(uri).host)

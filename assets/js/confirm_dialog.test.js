@@ -159,4 +159,35 @@ describe("ConfirmDialog hook", () => {
     expect(() => hook.destroyed()).not.toThrow()
     expect(document.activeElement).toBe(document.body)
   })
+
+  it("focuses the return target when the opening button is gone", () => {
+    const list = document.createElement("ul")
+    list.id = "blocks"
+    list.tabIndex = -1
+    document.body.appendChild(list)
+    const { hook, el, trigger } = setup({
+      beforeMount(dialog) { dialog.dataset.confirmDialogReturn = "#blocks" }
+    })
+    trigger.remove()
+    el.remove()
+
+    hook.destroyed()
+
+    expect(document.activeElement).toBe(list)
+  })
+
+  it("prefers the opening button over the return target while it is still there", () => {
+    const list = document.createElement("ul")
+    list.id = "blocks"
+    list.tabIndex = -1
+    document.body.appendChild(list)
+    const { hook, el, trigger } = setup({
+      beforeMount(dialog) { dialog.dataset.confirmDialogReturn = "#blocks" }
+    })
+    el.remove()
+
+    hook.destroyed()
+
+    expect(document.activeElement).toBe(trigger)
+  })
 })
