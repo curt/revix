@@ -786,6 +786,15 @@ defmodule RevixWeb.CheckinEditLiveTest do
       {:ok, draft: draft}
     end
 
+    test "pending edits on a draft show no note about View", %{conn: conn, draft: draft} do
+      {:ok, view, _html} = live(conn, ~p"/checkins/#{draft.id}/edit")
+
+      render_change(view, "validate", %{"checkin" => %{"content" => "Unsaved"}})
+
+      assert has_element?(view, ~s(#edit-checkin-form[data-dirty="true"]))
+      refute has_element?(view, "#pending-edits-note")
+    end
+
     test "shows a View submit button and no guarded View button", %{conn: conn, draft: draft} do
       {:ok, view, _html} = live(conn, ~p"/checkins/#{draft.id}/edit")
       assert has_element?(view, ~s(#edit-checkin-form button[name="action"][value="view"]))
@@ -841,7 +850,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
     } do
       {:ok, view, _html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
       assert has_element?(view, "#view-entry")
-      refute has_element?(view, "#view-entry[disabled]")
+      refute has_element?(view, "#pending-edits-note")
       refute has_element?(view, ~s(button[name="action"][value="view"]))
     end
 
@@ -857,16 +866,19 @@ defmodule RevixWeb.CheckinEditLiveTest do
       assert path == RevixWeb.CanonicalRoutes.checkin_path(loaded)
     end
 
-    test "pending form edits disable View and the server refuses it", %{
+    test "pending form edits explain why View is refused, and the server refuses it", %{
       conn: conn,
       checkin: checkin
     } do
       {:ok, view, _html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
 
       render_change(view, "validate", %{"checkin" => %{"content" => "Unsaved"}})
-      assert has_element?(view, "#view-entry[disabled]")
+      assert has_element?(view, "#pending-edits-note", "Save or discard your changes")
+      # A disabled button can't be focused or explain itself, so View stays enabled.
+      refute has_element?(view, "#view-entry[disabled]")
+      refute has_element?(view, "#view-entry[title]")
 
-      html = render_click(view, "view", %{})
+      html = view |> element("#view-entry") |> render_click()
       assert html =~ "Save or discard your changes first."
 
       {:ok, unchanged} = Entries.get_local_checkin(checkin.id)
@@ -879,7 +891,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
       render_change(view, "validate", %{"checkin" => %{"content" => "Unsaved"}})
       render_change(view, "validate", %{"checkin" => %{"content" => "Line one\nLine two"}})
 
-      refute has_element?(view, "#view-entry[disabled]")
+      refute has_element?(view, "#pending-edits-note")
     end
 
     test "browser CRLF line endings on untouched content don't count as edits", %{
@@ -890,10 +902,10 @@ defmodule RevixWeb.CheckinEditLiveTest do
 
       render_change(view, "validate", %{"checkin" => %{"content" => "Line one\r\nLine two"}})
 
-      refute has_element?(view, "#view-entry[disabled]")
+      refute has_element?(view, "#pending-edits-note")
     end
 
-    test "editing a caption or alt text disables View", %{conn: conn, checkin: checkin} do
+    test "editing a caption or alt text holds up View", %{conn: conn, checkin: checkin} do
       image = image_fixture()
       Revix.Media.attach_image_to_entry(checkin.id, image.id, 0)
       {:ok, view, _html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
@@ -903,7 +915,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
         "photo_caption" => %{image.id => "New caption"}
       })
 
-      assert has_element?(view, "#view-entry[disabled]")
+      assert has_element?(view, "#pending-edits-note")
 
       {:ok, view, _html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
 
@@ -912,10 +924,10 @@ defmodule RevixWeb.CheckinEditLiveTest do
         "photo_alt" => %{image.id => "New alt"}
       })
 
-      assert has_element?(view, "#view-entry[disabled]")
+      assert has_element?(view, "#pending-edits-note")
     end
 
-    test "reordering images disables View only when the order changes", %{
+    test "reordering images holds up View only when the order changes", %{
       conn: conn,
       checkin: checkin
     } do
@@ -929,16 +941,16 @@ defmodule RevixWeb.CheckinEditLiveTest do
         "order" => [%{"image_id" => first.id}, %{"image_id" => second.id}]
       })
 
-      refute has_element?(view, "#view-entry[disabled]")
+      refute has_element?(view, "#pending-edits-note")
 
       render_click(view, "reorder_images", %{
         "order" => [%{"image_id" => second.id}, %{"image_id" => first.id}]
       })
 
-      assert has_element?(view, "#view-entry[disabled]")
+      assert has_element?(view, "#pending-edits-note")
     end
 
-    test "a pending upload disables View until it is cancelled", %{
+    test "a pending upload holds up View until it is cancelled", %{
       conn: conn,
       checkin: checkin
     } do
@@ -958,14 +970,14 @@ defmodule RevixWeb.CheckinEditLiveTest do
       render_upload(upload, "pending.jpg")
       # A browser sends the form's phx-change when a file is picked.
       view |> form("#edit-checkin-form") |> render_change()
-      assert has_element?(view, "#view-entry[disabled]")
+      assert has_element?(view, "#pending-edits-note")
 
       [%{"ref" => ref}] = upload.entries
       render_click(view, "cancel_upload", %{"ref" => ref})
-      refute has_element?(view, "#view-entry[disabled]")
+      refute has_element?(view, "#pending-edits-note")
     end
 
-    test "changes that save immediately don't disable View", %{
+    test "changes that save immediately don't hold up View", %{
       conn: conn,
       checkin: checkin
     } do
@@ -979,7 +991,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
       render_click(view, "confirm_remove_image", %{})
       render_change(view, "validate", %{"checkin" => %{"content" => "Line one\nLine two"}})
 
-      refute has_element?(view, "#view-entry[disabled]")
+      refute has_element?(view, "#pending-edits-note")
     end
   end
 end

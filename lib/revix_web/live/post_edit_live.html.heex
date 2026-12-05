@@ -132,12 +132,17 @@
               id="view-entry"
               class="btn btn-ghost"
               phx-click="view"
-              disabled={@pending_edits}
-              title={@pending_edits && "Save your changes first"}
             >
               View
             </button>
           </div>
+          <p
+            :if={@pending_edits}
+            id="pending-edits-note"
+            class="mt-2 text-sm text-base-content/70"
+          >
+            Save or discard your changes before viewing.
+          </p>
         <% else %>
           <.draft_submit_buttons />
         <% end %>
