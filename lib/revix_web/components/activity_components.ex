@@ -83,6 +83,7 @@ defmodule RevixWeb.ActivityComponents do
       <p
         :if={@has_more == false and @activities != []}
         id="activity-feed-end"
+        tabindex="-1"
         class="my-6 text-center text-sm text-base-content/60"
       >
         That's everything.

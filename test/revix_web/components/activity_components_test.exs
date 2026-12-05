@@ -157,6 +157,11 @@ defmodule RevixWeb.ActivityComponentsTest do
 
       assert doc |> LazyHTML.query("#activity-feed-end") |> LazyHTML.text() =~
                "That's everything."
+
+      # Focus lands here when the focused Load more button goes away.
+      assert doc |> LazyHTML.query("#activity-feed-end") |> LazyHTML.attribute("tabindex") == [
+               "-1"
+             ]
     end
 
     test "an empty paged feed doesn't claim to have reached the end" do

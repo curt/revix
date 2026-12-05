@@ -57,6 +57,7 @@ defmodule RevixWeb.CoreComponents do
       data-flash
       role="alert"
       class="toast toast-top toast-end top-16 z-50"
+      phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
       {@rest}
     >
       <div class={[
@@ -92,9 +93,9 @@ defmodule RevixWeb.CoreComponents do
       class="btn btn-ghost btn-xs -mt-1 mb-2"
       data-password-reveal
       aria-controls={@for}
-      aria-pressed="false"
     >
-      <.icon name="hero-eye" class="size-4" /> Show password
+      <span class="hero-eye size-4" data-password-reveal-icon aria-hidden="true"></span>
+      <span data-password-reveal-label>Show password</span>
     </button>
     """
   end

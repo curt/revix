@@ -38,6 +38,7 @@ defmodule RevixWeb.CompanionsComponent do
           enterkeyhint="done"
           aria-controls="companion-results"
           data-companion-search
+          data-unsaved-ignore
           class="input input-bordered w-full"
         />
         <ul

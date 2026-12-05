@@ -18,7 +18,10 @@ defmodule RevixWeb.PersonSessionControllerTest do
         doc |> LazyHTML.query(~s(#login_form input[type="password"])) |> LazyHTML.attribute("id")
 
       button = LazyHTML.query(doc, ~s(button[data-password-reveal][aria-controls="#{input_id}"]))
-      assert LazyHTML.attribute(button, "aria-pressed") == ["false"]
+
+      assert button |> LazyHTML.query("[data-password-reveal-label]") |> LazyHTML.text() ==
+               "Show password"
+
       assert LazyHTML.attribute(button, "type") == ["button"]
     end
   end

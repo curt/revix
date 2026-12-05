@@ -3,7 +3,8 @@
  * "load_more" to the LiveView when it scrolls into view. A #load-more button
  * inside the sentinel does the same for keyboard and assistive-tech users,
  * and an #activity-feed-status region says "Loading more…" while a page is
- * in flight.
+ * in flight. When the last page removes a focused button, focus moves to
+ * #activity-feed-end.
  *
  * Guards against firing again while a page is already in flight: `loading`
  * is set on trigger and cleared in the pushEvent reply callback, since the
@@ -24,14 +25,20 @@ export function createInfiniteScrollHook() {
       this.button?.addEventListener("click", this.onClick)
     },
 
+    // The last page removes the sentinel. If its button had focus, focus
+    // would fall back to the top of the page, so move it to the end message.
     destroyed() {
       this.observer?.disconnect()
       this.button?.removeEventListener("click", this.onClick)
+      if (this.buttonFocused && document.activeElement === document.body) {
+        document.getElementById("activity-feed-end")?.focus()
+      }
     },
 
     loadMore() {
       if (this.loading) return
       this.loading = true
+      this.buttonFocused = this.button != null && document.activeElement === this.button
       this.setStatus("Loading more…")
       this.pushEvent("load_more", {}, () => {
         this.loading = false

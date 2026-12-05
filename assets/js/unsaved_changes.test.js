@@ -10,9 +10,8 @@ function buildForm({ dirty } = {}) {
   document.body.innerHTML = `
     <form id="f">
       <input id="name" name="name">
+      <input id="search" name="companion_query" data-unsaved-ignore>
     </form>
-    <a id="away" href="/elsewhere" data-phx-link="redirect">Away</a>
-    <a id="plain" href="/plain">Plain</a>
   `
   const form = document.getElementById("f")
   if (dirty !== undefined) form.dataset.dirty = dirty
@@ -32,13 +31,22 @@ function unload() {
   return event
 }
 
-function type(el) {
-  el.dispatchEvent(new Event("input", { bubbles: true }))
+function type(id = "name") {
+  document.getElementById(id).dispatchEvent(new Event("input", { bubbles: true }))
 }
 
-function clickAway(id = "away") {
-  const event = new MouseEvent("click", { bubbles: true, cancelable: true })
-  document.getElementById(id).dispatchEvent(event)
+function submit(form) {
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+}
+
+// LiveView 1.2 dispatches this, cancelable, before live navigation (links,
+// back and forward). It already skips modifier and new-tab clicks.
+function navigate({ patch = false } = {}) {
+  const event = new CustomEvent("phx:before-navigate", {
+    cancelable: true,
+    detail: { href: "/elsewhere", patch, pop: false, direction: "forward" }
+  })
+  window.dispatchEvent(event)
   return event
 }
 
@@ -59,23 +67,31 @@ describe("UnsavedChanges hook", () => {
 
   it("asks before unloading after typing", () => {
     hook = mountHook(buildForm())
-    type(document.getElementById("name"))
+    type()
     expect(unload().defaultPrevented).toBe(true)
   })
 
-  it("stops asking once the form is submitted", () => {
-    const form = buildForm()
-    hook = mountHook(form)
-    type(document.getElementById("name"))
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+  it("ignores typing in search boxes that aren't saved", () => {
+    hook = mountHook(buildForm())
+    type("search")
     expect(unload().defaultPrevented).toBe(false)
   })
 
-  it("asks again when typing resumes after a submit", () => {
+  // A save redirects, and LiveView destroys the hook before it navigates, so
+  // a submit that leaves the form on the page saved nothing: a cancelled
+  // publish confirmation or a validation error.
+  it("keeps asking after a submit that leaves the form on the page", () => {
     const form = buildForm()
     hook = mountHook(form)
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
-    type(document.getElementById("name"))
+    type()
+    submit(form)
+    expect(unload().defaultPrevented).toBe(true)
+  })
+
+  it("keeps asking after a submit on an edit page with pending edits", () => {
+    const form = buildForm({ dirty: "true" })
+    hook = mountHook(form)
+    submit(form)
     expect(unload().defaultPrevented).toBe(true)
   })
 
@@ -85,7 +101,7 @@ describe("UnsavedChanges hook", () => {
     expect(unload().defaultPrevented).toBe(true)
 
     // Undoing the edits clears the server flag, even though input happened.
-    type(document.getElementById("name"))
+    type()
     form.dataset.dirty = "false"
     expect(unload().defaultPrevented).toBe(false)
   })
@@ -95,71 +111,61 @@ describe("UnsavedChanges hook", () => {
     expect(unload().defaultPrevented).toBe(false)
   })
 
-  it("confirms before following a LiveView link with unsaved changes", () => {
+  it("confirms before live navigation with unsaved changes", () => {
     hook = mountHook(buildForm())
-    type(document.getElementById("name"))
+    type()
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
 
-    expect(clickAway().defaultPrevented).toBe(true)
+    expect(navigate().defaultPrevented).toBe(true)
     expect(confirm).toHaveBeenCalledOnce()
+    expect(unload().defaultPrevented).toBe(true)
   })
 
-  it("keeps a cancelled click away from LiveView's own link handling", () => {
+  it("navigates without a second prompt when the person confirms", () => {
     hook = mountHook(buildForm())
-    type(document.getElementById("name"))
-    vi.spyOn(window, "confirm").mockReturnValue(false)
-    const liveViewNav = vi.fn()
-    window.addEventListener("click", liveViewNav)
-
-    clickAway()
-    window.removeEventListener("click", liveViewNav)
-    expect(liveViewNav).not.toHaveBeenCalled()
-  })
-
-  it("stops tracking input once destroyed", () => {
-    const form = buildForm()
-    hook = mountHook(form)
-    hook.destroyed()
-    type(document.getElementById("name"))
-
-    expect(hook.dirty()).toBe(false)
-    hook = null
-  })
-
-  it("follows the link when the person confirms", () => {
-    hook = mountHook(buildForm())
-    type(document.getElementById("name"))
+    type()
     vi.spyOn(window, "confirm").mockReturnValue(true)
 
-    expect(clickAway().defaultPrevented).toBe(false)
+    expect(navigate().defaultPrevented).toBe(false)
+    // A navigation that ends in a full page load mustn't ask again.
+    expect(unload().defaultPrevented).toBe(false)
   })
 
-  it("doesn't confirm LiveView links when clean", () => {
+  it("doesn't confirm live navigation when clean", () => {
     hook = mountHook(buildForm())
     const confirm = vi.spyOn(window, "confirm")
 
-    expect(clickAway().defaultPrevented).toBe(false)
+    expect(navigate().defaultPrevented).toBe(false)
     expect(confirm).not.toHaveBeenCalled()
   })
 
-  it("leaves plain links to the beforeunload prompt", () => {
+  it("doesn't confirm a patch, which keeps the form on the page", () => {
     hook = mountHook(buildForm())
-    type(document.getElementById("name"))
+    type()
     const confirm = vi.spyOn(window, "confirm")
 
-    clickAway("plain")
+    expect(navigate({ patch: true }).defaultPrevented).toBe(false)
     expect(confirm).not.toHaveBeenCalled()
   })
 
   it("removes its listeners when destroyed", () => {
     hook = mountHook(buildForm())
-    type(document.getElementById("name"))
+    type()
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
     hook.destroyed()
-    hook = null
 
     expect(unload().defaultPrevented).toBe(false)
-    expect(clickAway().defaultPrevented).toBe(false)
+    expect(navigate().defaultPrevented).toBe(false)
     expect(confirm).not.toHaveBeenCalled()
+    hook = null
+  })
+
+  it("stops tracking input once destroyed", () => {
+    hook = mountHook(buildForm())
+    hook.destroyed()
+    type()
+
+    expect(hook.dirty()).toBe(false)
+    hook = null
   })
 })

@@ -4,52 +4,53 @@
  *
  * With a `data-dirty` attribute, the server's own pending-edits flag decides
  * (so undoing an edit counts as clean). Without one, any input counts as a
- * change. Submitting clears the warning until the next input, so a save that
- * redirects doesn't prompt.
+ * change, except in fields marked `data-unsaved-ignore` (search boxes whose
+ * text is never saved).
  *
- * Full page loads get the browser's beforeunload prompt; LiveView links
- * (`data-phx-link`) skip beforeunload, so they get a confirm() instead.
+ * Submitting doesn't clear the warning: every save ends in a server redirect,
+ * and LiveView destroys hooks before it navigates, so a submit that leaves
+ * the form on the page (a cancelled publish confirmation, a validation
+ * error) saved nothing.
+ *
+ * Full page loads get the browser's beforeunload prompt. Live navigation
+ * skips beforeunload, so LiveView's cancelable `phx:before-navigate` gets a
+ * confirm() instead; LiveView doesn't send it for new-tab clicks.
  */
 export function createUnsavedChangesHook() {
   return {
     mounted() {
       this.typed = false
-      this.submitted = false
+      this.leaving = false
 
-      this.onInput = () => {
-        this.typed = true
-        this.submitted = false
-      }
-      this.onSubmit = () => {
-        this.submitted = true
+      this.onInput = event => {
+        if (!event.target.closest?.("[data-unsaved-ignore]")) this.typed = true
       }
       this.onBeforeUnload = event => {
         if (this.dirty()) event.preventDefault()
       }
-      this.onClick = event => {
-        const link = event.target.closest?.("a[data-phx-link]")
-        if (!link || !this.dirty()) return
-        if (window.confirm("You have unsaved changes. Leave this page?")) return
-        event.preventDefault()
-        event.stopImmediatePropagation()
+      this.onBeforeNavigate = event => {
+        if (event.detail?.patch || !this.dirty()) return
+        if (window.confirm("You have unsaved changes. Leave this page?")) {
+          // The navigation may end in a full page load; don't ask twice.
+          this.leaving = true
+        } else {
+          event.preventDefault()
+        }
       }
 
       this.el.addEventListener("input", this.onInput)
-      this.el.addEventListener("submit", this.onSubmit)
       window.addEventListener("beforeunload", this.onBeforeUnload)
-      // Capture, so this runs before LiveView's own link handling.
-      document.addEventListener("click", this.onClick, true)
+      window.addEventListener("phx:before-navigate", this.onBeforeNavigate)
     },
 
     destroyed() {
       this.el.removeEventListener("input", this.onInput)
-      this.el.removeEventListener("submit", this.onSubmit)
       window.removeEventListener("beforeunload", this.onBeforeUnload)
-      document.removeEventListener("click", this.onClick, true)
+      window.removeEventListener("phx:before-navigate", this.onBeforeNavigate)
     },
 
     dirty() {
-      if (this.submitted) return false
+      if (this.leaving) return false
       if ("dirty" in this.el.dataset) return this.el.dataset.dirty === "true"
       return this.typed
     }

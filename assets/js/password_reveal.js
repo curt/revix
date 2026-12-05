@@ -8,9 +8,14 @@ const toggleSelector = "button[data-password-reveal]"
  * managers see a password field.
  */
 export function installPasswordReveal(doc = document) {
+  // The label says what a click will do, so it changes with the state.
   const setRevealed = (button, input, revealed) => {
     input.type = revealed ? "text" : "password"
-    button.setAttribute("aria-pressed", String(revealed))
+    const label = button.querySelector("[data-password-reveal-label]")
+    if (label) label.textContent = revealed ? "Hide password" : "Show password"
+    const icon = button.querySelector("[data-password-reveal-icon]")
+    icon?.classList.toggle("hero-eye", !revealed)
+    icon?.classList.toggle("hero-eye-slash", revealed)
   }
 
   const onClick = event => {

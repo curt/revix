@@ -27,6 +27,7 @@ import { createImageSortHook } from "./image_sort.js"
 import { createPlaceSearchHook } from "./place_search.js"
 import { installFocusElement } from "./focus_element.js"
 import { installPasswordReveal } from "./password_reveal.js"
+import { installFlashClose } from "./flash_close.js"
 import { createPlaceNewHook } from "./place_new.js"
 import { createInfiniteScrollHook } from "./infinite_scroll.js"
 import { createCompanionPickerHook, createTagPickerHook } from "./companion_picker.js"
@@ -75,6 +76,7 @@ installConfirmDialogTriggers(document)
 installSiteNavigation(document)
 installFocusElement(document)
 installPasswordReveal(document)
+installFlashClose(document)
 
 // Show author-only dates (e.g. draft "Updated") in the browser's zone
 localizeDates(document)
@@ -123,12 +125,6 @@ window.liveSocket = liveSocket
 //   })
 // }
 
-// Handle flash close
-document.querySelectorAll("[role=alert][data-flash]").forEach((el) => {
-  el.addEventListener("click", () => {
-    el.setAttribute("hidden", "");
-  });
-});
 
 import L from "leaflet";
 // The plugin's UMD build extends the global L that Leaflet sets.

@@ -199,5 +199,28 @@ defmodule RevixWeb.CoreComponentsTest do
       assert "toast-top" in classes
       assert "top-16" in classes
     end
+
+    test "clicking it clears the flash on the server and hides it" do
+      assigns = %{}
+
+      html =
+        rendered_to_string(~H"""
+        <RevixWeb.CoreComponents.flash kind={:error}>Oops.</RevixWeb.CoreComponents.flash>
+        """)
+
+      [click] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#flash-error")
+        |> LazyHTML.attribute("phx-click")
+
+      assert [
+               ["push", %{"event" => "lv:clear-flash", "value" => %{"key" => "error"}}],
+               ["hide", hide]
+             ] =
+               Jason.decode!(click)
+
+      assert hide["to"] == "#flash-error"
+    end
   end
 end

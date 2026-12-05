@@ -18,8 +18,9 @@ function page() {
   document.body.innerHTML = `
     <form id="f">
       <input id="pw" type="password">
-      <button type="button" data-password-reveal aria-controls="pw" aria-pressed="false">
-        <span class="icon"></span> Show password
+      <button type="button" data-password-reveal aria-controls="pw">
+        <span class="icon hero-eye" data-password-reveal-icon></span>
+        <span data-password-reveal-label>Show password</span>
       </button>
     </form>
   `
@@ -31,16 +32,28 @@ function page() {
   }
 }
 
+function label() {
+  return document.querySelector("[data-password-reveal-label]").textContent
+}
+
+function icon() {
+  return document.querySelector("[data-password-reveal-icon]").classList
+}
+
 it("shows and hides the password", () => {
   const { input, button } = page()
 
   button.click()
   expect(input.type).toBe("text")
-  expect(button.getAttribute("aria-pressed")).toBe("true")
+  expect(label()).toBe("Hide password")
+  expect([...icon()]).toEqual(expect.arrayContaining(["hero-eye-slash"]))
+  expect(icon().contains("hero-eye")).toBe(false)
 
   button.click()
   expect(input.type).toBe("password")
-  expect(button.getAttribute("aria-pressed")).toBe("false")
+  expect(label()).toBe("Show password")
+  expect(icon().contains("hero-eye")).toBe(true)
+  expect(icon().contains("hero-eye-slash")).toBe(false)
 })
 
 it("works when the click lands on the button's icon", () => {
@@ -58,7 +71,7 @@ it("hides the password again when the form is submitted", () => {
   form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
 
   expect(input.type).toBe("password")
-  expect(button.getAttribute("aria-pressed")).toBe("false")
+  expect(label()).toBe("Show password")
 })
 
 it("ignores a toggle whose input is missing, and clicks elsewhere", () => {
@@ -77,7 +90,7 @@ it("ignores a toggle whose input is missing, and clicks elsewhere", () => {
 
   expect(errors).toEqual([])
   expect(input.type).toBe("password")
-  expect(button.getAttribute("aria-pressed")).toBe("false")
+  expect(label()).toBe("Show password")
 })
 
 it("stops handling clicks once uninstalled", () => {

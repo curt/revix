@@ -39,6 +39,7 @@ defmodule RevixWeb.TagsComponent do
           enterkeyhint="done"
           aria-controls="tag-results"
           data-tag-search
+          data-unsaved-ignore
           class="input input-bordered w-full"
         />
         <ul

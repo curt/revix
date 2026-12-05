@@ -149,6 +149,47 @@ describe("InfiniteScroll hook", () => {
       expect(hook.pushEvent).toHaveBeenCalledOnce()
     })
 
+    function lastPage(hook) {
+      // The server removes the sentinel and renders the end message.
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        '<p id="activity-feed-end" tabindex="-1">That\'s everything.</p>'
+      )
+      hook.el.remove()
+      hook.destroyed()
+    }
+
+    it("moves focus to the end message when the focused button goes away", () => {
+      const hook = mountHook(sentinel())
+      const button = document.getElementById("load-more")
+      button.focus()
+      button.click()
+
+      lastPage(hook)
+
+      expect(document.activeElement).toBe(document.getElementById("activity-feed-end"))
+    })
+
+    it("leaves focus alone when the person moved on while it loaded", () => {
+      const hook = mountHook(sentinel())
+      const button = document.getElementById("load-more")
+      button.focus()
+      button.click()
+      document.body.insertAdjacentHTML("beforeend", '<a id="elsewhere" href="#">x</a>')
+      document.getElementById("elsewhere").focus()
+
+      lastPage(hook)
+
+      expect(document.activeElement.id).toBe("elsewhere")
+    })
+
+    it("leaves focus alone when scrolling loaded the last page", () => {
+      const hook = mountHook(sentinel())
+      lastPage(hook)
+
+      expect(document.activeElement).toBe(document.body)
+    })
+
     it("stops listening to the button on destroyed()", () => {
       const hook = mountHook(sentinel())
       hook.destroyed()

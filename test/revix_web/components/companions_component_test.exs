@@ -101,4 +101,8 @@ defmodule RevixWeb.CompanionsComponentTest do
              |> String.trim() == ""
     end
   end
+
+  test "the search box doesn't count as an unsaved change" do
+    assert attr(render_section(%{}), "#companion-search", "data-unsaved-ignore") != []
+  end
 end

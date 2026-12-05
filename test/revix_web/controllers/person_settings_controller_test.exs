@@ -68,7 +68,11 @@ defmodule RevixWeb.PersonSettingsControllerTest do
 
       for input_id <- ids do
         button = q(doc, ~s(button[data-password-reveal][aria-controls="#{input_id}"]))
-        assert LazyHTML.attribute(button, "aria-pressed") == ["false"], input_id
+
+        assert button |> LazyHTML.query("[data-password-reveal-label]") |> LazyHTML.text() ==
+                 "Show password",
+               input_id
+
         assert LazyHTML.attribute(button, "type") == ["button"], input_id
       end
     end
