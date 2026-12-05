@@ -3,20 +3,36 @@
     <.header>Following</.header>
 
     <div class="mt-6 mb-8">
-      <form id="follow-form" phx-submit="follow" phx-change="update_target" class="flex gap-3">
+      <.form
+        for={@follow_form}
+        id="follow-form"
+        phx-submit="follow"
+        phx-change="update_target"
+        class="flex gap-3"
+      >
         <div class="flex-1">
           <.input
+            id="follow-target"
+            field={@follow_form[:target_uri]}
             type="text"
-            name="target_uri"
-            value={@target_uri}
+            inputmode="url"
             label="Follow someone (Actor URI)"
             placeholder="https://example.com/users/alice"
+            aria-invalid={@target_error && "true"}
+            aria-describedby={@target_error && "follow-target-error"}
+            class={["w-full input", @target_error && "input-error"]}
+            readonly={@follow_loading}
           />
+          <p :if={@target_error} id="follow-target-error" class="text-sm text-error" role="alert">
+            {@target_error}
+          </p>
         </div>
-        <div class="flex items-end pb-1">
-          <.button type="submit" phx-disable-with="Following…">Follow</.button>
+        <div class="flex items-start pt-8">
+          <.button type="submit" disabled={@follow_loading}>
+            {if(@follow_loading, do: "Following…", else: "Follow")}
+          </.button>
         </div>
-      </form>
+      </.form>
     </div>
 
     <div class="tabs tabs-bordered mb-6">

@@ -5,6 +5,7 @@ defmodule RevixWeb.Layouts do
   """
   use RevixWeb, :html
 
+  alias Phoenix.LiveView.JS
   alias Revix.People.Scope
 
   # Embed all files in layouts/* within this module.
@@ -41,26 +42,22 @@ defmodule RevixWeb.Layouts do
     ~H"""
     <header class="navbar px-4 sm:px-6 lg:px-8 bg-base-100 shadow-sm">
       <nav class="navbar-start">
-        <div class="dropdown">
-          <div tabindex="0" role="button" aria-label="Menu" class="btn btn-ghost btn-circle">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M4 6h16M4 12h16M4 18h16"
-              />
-            </svg>
-          </div>
+        <div class="relative">
+          <button
+            type="button"
+            aria-label="Menu"
+            aria-controls="site-menu"
+            aria-expanded="false"
+            phx-mounted={JS.ignore_attributes(["aria-expanded"])}
+            class="btn btn-ghost btn-circle"
+          >
+            <.icon name="hero-bars-3" class="size-5" />
+          </button>
           <ul
-            tabindex="-1"
-            class="menu dropdown-content bg-base-200 rounded-box z-1 mt-3 w-52 p-2 shadow"
+            id="site-menu"
+            hidden
+            phx-mounted={JS.ignore_attributes(["hidden"])}
+            class="menu absolute top-full left-0 z-[1100] mt-3 max-h-[calc(100dvh-5rem)] w-52 flex-nowrap overflow-y-auto rounded-box bg-base-200 p-2 shadow"
           >
             <li>
               <.link href={~p"/posts"}>Posts</.link>
@@ -187,25 +184,37 @@ defmodule RevixWeb.Layouts do
   def theme_toggle(assigns) do
     ~H"""
     <div class="card relative flex flex-row items-center border-2 border-base-300 bg-base-300 rounded-full">
-      <div class="absolute w-1/3 h-full rounded-full border-1 border-base-200 bg-base-100 brightness-200 left-0 [[data-theme=light]_&]:left-1/3 [[data-theme=dark]_&]:left-2/3 transition-[left]" />
+      <div class="pointer-events-none absolute w-1/3 h-full rounded-full border-1 border-base-200 bg-base-100 brightness-200 left-0 [[data-theme=light]_&]:left-1/3 [[data-theme=dark]_&]:left-2/3 transition-[left]" />
 
       <button
         class="flex p-2 cursor-pointer w-1/3"
+        type="button"
+        aria-label="System theme"
+        aria-pressed="true"
         data-phx-theme="system"
+        phx-mounted={JS.ignore_attributes(["aria-pressed"])}
       >
         <.icon name="hero-computer-desktop-micro" class="size-4 opacity-75 hover:opacity-100" />
       </button>
 
       <button
         class="flex p-2 cursor-pointer w-1/3"
+        type="button"
+        aria-label="Light theme"
+        aria-pressed="false"
         data-phx-theme="light"
+        phx-mounted={JS.ignore_attributes(["aria-pressed"])}
       >
         <.icon name="hero-sun-micro" class="size-4 opacity-75 hover:opacity-100" />
       </button>
 
       <button
         class="flex p-2 cursor-pointer w-1/3"
+        type="button"
+        aria-label="Dark theme"
+        aria-pressed="false"
         data-phx-theme="dark"
+        phx-mounted={JS.ignore_attributes(["aria-pressed"])}
       >
         <.icon name="hero-moon-micro" class="size-4 opacity-75 hover:opacity-100" />
       </button>

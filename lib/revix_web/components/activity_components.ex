@@ -5,6 +5,7 @@ defmodule RevixWeb.ActivityComponents do
   import RevixWeb.CoreComponents, only: [icon: 1, icon_link: 1]
   import RevixWeb.View.Helpers, only: [format_local_date: 2, format_local_datetime: 3]
 
+  alias Revix.People.Scope
   alias Revix.Snippet
 
   @snippet_max 120
@@ -368,12 +369,14 @@ defmodule RevixWeb.ActivityComponents do
   element `h-card`.
   """
   attr :person, :map, required: true
+  slot :actions
 
   def person_profile(assigns) do
     ~H"""
-    <h1 class="my-4 leading-10 p-name">
+    <RevixWeb.CoreComponents.detail_header title_class="p-name">
       {@person.display_name || @person.username || "Someone"}
-    </h1>
+      <:actions :if={@actions != []}>{render_slot(@actions)}</:actions>
+    </RevixWeb.CoreComponents.detail_header>
     <data :if={@person.username} class="p-nickname" value={@person.username}></data>
     <data class="u-url" value={@person.url}></data>
     <data class="u-uid" value={@person.uri}></data>
@@ -584,8 +587,16 @@ defmodule RevixWeb.ActivityComponents do
     """
   end
 
+  @doc "Returns whether an entry has author or owner actions for this viewer."
+  def entry_owner_actions?(scope, author_uri, has_images) do
+    entry_author?(scope, author_uri) || (Scope.owner?(scope) && has_images)
+  end
+
+  defp entry_author?(%Scope{person: %{uri: uri}}, uri), do: true
+  defp entry_author?(_scope, _author_uri), do: false
+
   @doc """
-  Renders the owner/author action bar (Edit, Re-transform photos) shown
+  Renders the owner/author actions (Edit, Re-transform photos) shown
   above the byline on a show-entity page.
 
   Renders nothing unless `current_scope` is present and is either the
@@ -600,27 +611,22 @@ defmodule RevixWeb.ActivityComponents do
 
   def entry_owner_actions(assigns) do
     ~H"""
-    <%= if @current_scope &&
-             (@current_scope.person.uri == @entry_author_uri ||
-                (Revix.People.Scope.owner?(@current_scope) && @has_images)) do %>
-      <div class="my-4 flex flex-wrap gap-2">
-        <%= if @current_scope.person.uri == @entry_author_uri do %>
-          <.icon_link href={@edit_href} icon="hero-pencil-square">
-            Edit
-          </.icon_link>
-        <% end %>
-        <%= if Revix.People.Scope.owner?(@current_scope) && @has_images do %>
-          <.link
-            href={@retransform_href}
-            method="post"
-            data-confirm={"Re-transform all photos in this #{@entry_label}? This regenerates large, medium, and thumb versions from the originals."}
-            class="btn btn-soft p-2 no-underline"
-          >
-            Re-transform photos <.icon name="hero-arrow-path" class="w-4 h-4" />
-          </.link>
-        <% end %>
-      </div>
-    <% end %>
+    <.icon_link
+      :if={entry_author?(@current_scope, @entry_author_uri)}
+      href={@edit_href}
+      icon="hero-pencil-square"
+    >
+      Edit
+    </.icon_link>
+    <.link
+      :if={Scope.owner?(@current_scope) && @has_images}
+      href={@retransform_href}
+      method="post"
+      data-confirm={"Re-transform all photos in this #{@entry_label}? This regenerates large, medium, and thumb versions from the originals."}
+      class="btn btn-soft p-2 no-underline"
+    >
+      Re-transform photos <.icon name="hero-arrow-path" class="w-4 h-4" />
+    </.link>
     """
   end
 

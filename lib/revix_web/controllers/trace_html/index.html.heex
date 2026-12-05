@@ -3,11 +3,11 @@
     <.header>
       Traces
       <:actions :if={@can_upload}>
-        <.icon_link href={~p"/traces/new"} icon="hero-arrow-up-tray">Upload</.icon_link>
+        <.collection_action href={~p"/traces/new"}>Upload Trace</.collection_action>
       </:actions>
     </.header>
-    <p :if={@traces == []} class="my-4 text-base-content/60">No traces yet.</p>
-    <.map :if={@traces != []} class="my-4" />
+    <.collection_empty :if={@traces == []}>No traces yet.</.collection_empty>
+    <.map :if={@traces != []} />
     <.trace_list traces={@traces} class="h-feed" item_class="h-entry" />
   </div>
 </Layouts.app>

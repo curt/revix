@@ -1,7 +1,13 @@
 <Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
   <div class="mx-auto max-w-7xl">
-    <.header>Places</.header>
-    <.map />
+    <.header>
+      Places
+      <:actions :if={Revix.People.Scope.owner?(@current_scope)}>
+        <.collection_action href={~p"/places/new"}>New Place</.collection_action>
+      </:actions>
+    </.header>
+    <.collection_empty :if={@places == []}>No places yet.</.collection_empty>
+    <.map :if={@places != []} />
     <.inline_list :let={place} entries={@places} item_class="h-card">
       <a href={place.url} class="inline-block py-1 -my-1 align-middle u-url p-name">{place.name}</a>
     </.inline_list>

@@ -8,10 +8,27 @@
  * exactly those of the button. When the server removes the dialog, focus goes
  * back to the button that opened it, if that is still on the page.
  */
+const publishSubmitters = new WeakMap()
+
+export function installConfirmDialogTriggers(doc = document) {
+  const rememberSubmitter = event => {
+    if (event.submitter?.matches("[data-publish-trigger]")) {
+      publishSubmitters.set(event.target, event.submitter)
+    }
+  }
+
+  // LiveView disables and blurs form controls after the submit event starts.
+  doc.addEventListener("submit", rememberSubmitter, true)
+  return () => doc.removeEventListener("submit", rememberSubmitter, true)
+}
+
 export function createConfirmDialogHook() {
   return {
     mounted() {
-      this.trigger = document.activeElement
+      const doc = this.el.ownerDocument
+      const form = doc.getElementById(this.el.dataset.confirmDialogForm)
+      this.trigger = publishSubmitters.get(form) || doc.activeElement
+      publishSubmitters.delete(form)
       const cancel = this.el.querySelector("[data-confirm-dialog-cancel]")
 
       this.el.addEventListener("cancel", e => {
@@ -36,7 +53,7 @@ export function createConfirmDialogHook() {
 
     // Focusing a button that has left the page does nothing.
     destroyed() {
-      this.trigger.focus()
+      this.trigger?.focus()
     }
   }
 }

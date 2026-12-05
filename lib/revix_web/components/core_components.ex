@@ -119,8 +119,6 @@ defmodule RevixWeb.CoreComponents do
   Each submits the form with `action` set to `draft`, `view` or `publish`.
   Labels never wrap inside a button; on a narrow screen the row wraps instead.
   """
-  attr :publish_class, :string, default: "btn-primary"
-
   def draft_submit_buttons(assigns) do
     ~H"""
     <div class="flex flex-wrap gap-2">
@@ -139,7 +137,8 @@ defmodule RevixWeb.CoreComponents do
         type="submit"
         name="action"
         value="publish"
-        class={["btn flex-1 whitespace-nowrap", @publish_class]}
+        class="btn btn-primary flex-1 whitespace-nowrap"
+        data-publish-trigger
       >
         Publish…
       </button>
@@ -174,6 +173,7 @@ defmodule RevixWeb.CoreComponents do
   attr :on_confirm, :string, required: true
   attr :confirm_label, :string, required: true
   attr :confirm_class, :string, default: "btn-primary"
+  attr :trigger_form, :string, default: nil
   slot :inner_block, required: true
 
   def confirm_dialog(assigns) do
@@ -183,6 +183,7 @@ defmodule RevixWeb.CoreComponents do
       id={@id}
       class="modal"
       aria-labelledby={"#{@id}-title"}
+      data-confirm-dialog-form={@trigger_form}
       phx-hook="ConfirmDialog"
       phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
     >
@@ -328,6 +329,7 @@ defmodule RevixWeb.CoreComponents do
           name={@name}
           class={[@class || "w-full select", @errors != [] && (@error_class || "select-error")]}
           multiple={@multiple}
+          aria-invalid={@errors != [] && "true"}
           {@rest}
         >
           <option :if={@prompt} value="">{@prompt}</option>
@@ -395,6 +397,7 @@ defmodule RevixWeb.CoreComponents do
             @class || "w-full input",
             @errors != [] && (@error_class || "input-error")
           ]}
+          aria-invalid={@errors != [] && "true"}
           {@rest}
         />
       </label>
@@ -433,6 +436,55 @@ defmodule RevixWeb.CoreComponents do
       </div>
       <div class="flex-none">{render_slot(@actions)}</div>
     </header>
+    """
+  end
+
+  @doc "Renders the shared title and action row for a detail page."
+  attr :title_class, :string, default: nil
+  slot :inner_block, required: true
+  slot :subtitle
+  slot :actions
+
+  def detail_header(assigns) do
+    ~H"""
+    <header class="detail-header mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="min-w-0">
+        <h1 class={[
+          "text-3xl font-bold leading-tight wrap-break-word sm:text-4xl sm:leading-10",
+          @title_class
+        ]}>
+          {render_slot(@inner_block)}
+        </h1>
+        <div :if={@subtitle != []} class="mt-2 text-sm text-base-content/70">
+          {render_slot(@subtitle)}
+        </div>
+      </div>
+      <div
+        :if={@actions != []}
+        class="detail-actions flex flex-wrap items-center gap-2 empty:hidden sm:max-w-1/2 sm:justify-end"
+      >
+        {render_slot(@actions)}
+      </div>
+    </header>
+    """
+  end
+
+  @doc "Renders the primary creation link for a collection index."
+  attr :href, :any, required: true
+  slot :inner_block, required: true
+
+  def collection_action(assigns) do
+    ~H"""
+    <.link href={@href} class="btn btn-primary btn-sm whitespace-nowrap">{render_slot(@inner_block)}</.link>
+    """
+  end
+
+  @doc "Indicates that a collection has no entries."
+  slot :inner_block, required: true
+
+  def collection_empty(assigns) do
+    ~H"""
+    <p class="collection-empty my-4 text-sm text-base-content/70">{render_slot(@inner_block)}</p>
     """
   end
 

@@ -24,11 +24,12 @@ import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import topbar from "../vendor/topbar"
 import { createImageSortHook } from "./image_sort.js"
-import { createPlaceSearchHook } from "./place_search.js"
+import { createPlaceSearchHook, installCheckinErrorFocus } from "./place_search.js"
 import { createPlaceNewHook } from "./place_new.js"
 import { createInfiniteScrollHook } from "./infinite_scroll.js"
 import { createCompanionPickerHook, createTagPickerHook } from "./companion_picker.js"
-import { createConfirmDialogHook } from "./confirm_dialog.js"
+import { createConfirmDialogHook, installConfirmDialogTriggers } from "./confirm_dialog.js"
+import { installSiteNavigation } from "./site_navigation.js"
 import { preserveTextareaSize } from "./textarea_resize.js"
 import { installLiveViewHold, preserveHeldState } from "./liveview_hold.js"
 import { connectParams, createTimezoneHook } from "./browser_timezone.js"
@@ -66,6 +67,9 @@ window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
 // Hold button clicks until their LiveView is connected and idle, then replay them
 installLiveViewHold(document)
+installConfirmDialogTriggers(document)
+installSiteNavigation(document)
+installCheckinErrorFocus(document)
 
 // Show author-only dates (e.g. draft "Updated") in the browser's zone
 localizeDates(document)

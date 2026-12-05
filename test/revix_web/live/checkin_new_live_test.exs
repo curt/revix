@@ -80,6 +80,49 @@ defmodule RevixWeb.CheckinNewLiveTest do
       assert html =~ place.name
       assert html =~ "Enter manually..."
     end
+
+    test "publish validates manual place fields before opening the dialog", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+
+      params = %{
+        "action" => "publish",
+        "checkin" => checkin_params(),
+        "place_manual" => %{"name" => "", "latitude" => "", "longitude" => ""}
+      }
+
+      render_submit(view, "submit", params)
+      refute has_element?(view, "dialog")
+      assert has_element?(view, "#place_manual_name[aria-invalid=true]")
+      assert has_element?(view, "#place_manual_latitude[aria-invalid=true]")
+      assert has_element?(view, "#place_manual_longitude[aria-invalid=true]")
+      assert_push_event(view, "focus-checkin-error", %{id: "place_manual_name"})
+      assert Revix.Repo.aggregate(Revix.Places.Place, :count) == 0
+
+      corrected = %{"name" => "Review Cafe", "latitude" => "40.0", "longitude" => "-105.0"}
+      render_submit(view, "submit", %{params | "place_manual" => corrected})
+      assert has_element?(view, "#publish-checkin-modal")
+      assert Revix.Repo.aggregate(Revix.Places.Place, :count) == 0
+      assert {:error, {:redirect, _}} = render_click(view, "confirm_publish", %{})
+    end
+
+    test "publish validates check-in details before creating a manual place", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+
+      render_submit(view, "submit", %{
+        "action" => "publish",
+        "checkin" => %{"starts_at_local" => "", "starts_tz" => "Etc/UTC"},
+        "place_manual" => %{
+          "name" => "Review Cafe",
+          "latitude" => "40.0",
+          "longitude" => "-105.0"
+        }
+      })
+
+      refute has_element?(view, "dialog")
+      assert has_element?(view, "#checkin_starts_at_local[aria-invalid=true]")
+      assert_push_event(view, "focus-checkin-error", %{id: "checkin_starts_at_local"})
+      assert Revix.Repo.aggregate(Revix.Places.Place, :count) == 0
+    end
   end
 
   # ── Place Search (locate event) ──────────────────────────────────────────────
@@ -1493,19 +1536,20 @@ defmodule RevixWeb.CheckinNewLiveTest do
       Req.Test.allow(:overpass, self(), view.pid)
       render_hook(view, "locate", %{lat: 40.0, lon: -105.0, accuracy: 30.0})
 
-      render_submit(view, "submit", %{
-        "action" => "publish",
-        "checkin" => checkin_params(),
-        "place_manual" => %{
-          "name" => "Corner Cafe",
-          "latitude" => "40.0",
-          "longitude" => "-105.0"
-        }
-      })
-
-      html = render_click(view, "confirm_publish", %{})
+      html =
+        render_submit(view, "submit", %{
+          "action" => "publish",
+          "checkin" => checkin_params(),
+          "place_manual" => %{
+            "name" => "Corner Cafe",
+            "latitude" => "40.0",
+            "longitude" => "-105.0"
+          }
+        })
 
       assert html =~ "Still searching for nearby places"
+      refute has_element?(view, "dialog")
+      render_click(view, "confirm_publish", %{})
       assert Revix.Repo.aggregate(Revix.Places.Place, :count) == 0
       assert Revix.Repo.aggregate(Revix.Entries.Entry, :count) == 0
 

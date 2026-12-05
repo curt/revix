@@ -85,10 +85,8 @@ defmodule RevixWeb.TagPage do
   def tag_page(assigns) do
     ~H"""
     <div class="mx-auto max-w-7xl">
-      <.header>
-        <span class="inline-flex items-center gap-2">
-          <.icon name="hero-tag" class="w-6 h-6 text-base-content/60" />{@tag.name}
-        </span>
+      <.detail_header title_class="p-name">
+        {@tag.name}
         <:subtitle :if={@tag.author}>
           A tag by <.author_hcard author={@tag.author} />
         </:subtitle>
@@ -100,7 +98,7 @@ defmodule RevixWeb.TagPage do
             Edit
           </.icon_link>
         </:actions>
-      </.header>
+      </.detail_header>
 
       <div :if={@tag.content_html} class="content my-4">{raw(@tag.content_html)}</div>
 

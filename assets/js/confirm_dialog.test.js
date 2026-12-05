@@ -4,10 +4,11 @@
  * Run with: npm test (from assets/ directory)
  */
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { createConfirmDialogHook } from "./confirm_dialog.js"
+import * as dialogs from "./confirm_dialog.js"
+const { createConfirmDialogHook } = dialogs
 
 // jsdom has no HTMLDialogElement.showModal, so each dialog gets a stub.
-function setup() {
+function setup({ beforeMount = () => {} } = {}) {
   const trigger = document.createElement("button")
   trigger.textContent = "Delete"
   document.body.appendChild(trigger)
@@ -25,6 +26,7 @@ function setup() {
 
   const hook = createConfirmDialogHook()
   hook.el = el
+  beforeMount(el, trigger)
   hook.mounted()
   return { hook, el, trigger, cancel: el.querySelector("[data-confirm-dialog-cancel]") }
 }
@@ -122,6 +124,31 @@ describe("ConfirmDialog hook", () => {
     hook.destroyed()
 
     expect(document.activeElement).toBe(trigger)
+  })
+
+  it("remembers the publish submitter even when LiveView blurs it before mounting", () => {
+    const cleanup = dialogs.installConfirmDialogTriggers(document)
+    try {
+      const { hook, el, trigger } = setup({
+        beforeMount(dialog, button) {
+          const form = document.createElement("form")
+          form.id = "entry-form"
+          document.body.prepend(form)
+          form.append(button)
+          button.setAttribute("data-publish-trigger", "")
+          dialog.dataset.confirmDialogForm = form.id
+          form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, submitter: button }))
+          button.blur()
+          expect(document.activeElement).toBe(document.body)
+        }
+      })
+      el.remove()
+      hook.destroyed()
+
+      expect(document.activeElement).toBe(trigger)
+    } finally {
+      cleanup()
+    }
   })
 
   it("leaves focus alone when the opening button is gone too", () => {

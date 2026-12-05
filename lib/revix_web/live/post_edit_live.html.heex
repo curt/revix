@@ -137,7 +137,7 @@
             </button>
           </div>
         <% else %>
-          <.draft_submit_buttons publish_class="btn-warning" />
+          <.draft_submit_buttons />
         <% end %>
 
         <button
@@ -157,7 +157,7 @@
       on_cancel="cancel_publish"
       on_confirm="confirm_publish"
       confirm_label="Publish"
-      confirm_class="btn-warning"
+      trigger_form="edit-post-form"
     >
       <p class="py-4">
         Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft.

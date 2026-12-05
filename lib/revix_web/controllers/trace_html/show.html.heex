@@ -2,7 +2,7 @@
   <div class="mx-auto max-w-7xl h-entry">
     <data class="u-url" value={RevixWeb.CanonicalRoutes.trace_url(@trace)}></data>
     <data class="dt-start" value={DateTime.to_iso8601(@trace.starts_at_utc)}></data>
-    <.header>
+    <.detail_header>
       <span class="p-name">{@trace.name}</span>
       <:subtitle>
         {Calendar.strftime(@trace.starts_at_local, "%Y-%m-%d")}
@@ -23,7 +23,7 @@
           Edit
         </.icon_link>
       </:actions>
-    </.header>
+    </.detail_header>
 
     <div id="byline" class="my-4 flex items-start gap-2">
       <div class="shrink-0">

@@ -4,7 +4,31 @@
  * Run with: npm test (from assets/ directory)
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { createPlaceSearchHook } from "./place_search.js"
+import * as placeSearch from "./place_search.js"
+const { createPlaceSearchHook } = placeSearch
+
+it("keeps check-in error focus after LiveView restores the submit button's focus", () => {
+  vi.useFakeTimers()
+  const form = makeForm()
+  form.innerHTML = '<input id="place_manual_name" aria-invalid="true"><button>Publish…</button>'
+  const submit = form.querySelector("button")
+  let uninstall
+
+  try {
+    uninstall = placeSearch.installCheckinErrorFocus(document)
+    window.dispatchEvent(new CustomEvent("phx:focus-checkin-error", {
+      detail: { id: "place_manual_name" }
+    }))
+    submit.focus()
+    vi.advanceTimersToNextFrame()
+
+    expect(document.activeElement).toBe(form.querySelector("input"))
+  } finally {
+    uninstall?.()
+    form.remove()
+    vi.useRealTimers()
+  }
+})
 
 // Build a minimal hook instance with a controllable DOM element and a
 // pushEvent spy, then call mounted() / updated() directly.

@@ -14,7 +14,9 @@ defmodule RevixWeb.FollowingLive do
     {:ok,
      socket
      |> assign(:tab, :following)
-     |> assign(:target_uri, "")
+     |> assign_target("")
+     |> assign(:target_error, nil)
+     |> assign(:follow_loading, false)
      |> load_follows()}
   end
 
@@ -25,27 +27,21 @@ defmodule RevixWeb.FollowingLive do
 
   @impl true
   def handle_event("update_target", %{"target_uri" => value}, socket) do
-    {:noreply, assign(socket, :target_uri, value)}
+    {:noreply, socket |> assign_target(value) |> assign(:target_error, nil)}
   end
 
   @impl true
+  def handle_event("follow", _params, %{assigns: %{follow_loading: true}} = socket),
+    do: {:noreply, socket}
+
   def handle_event("follow", %{"target_uri" => target_uri}, socket) do
-    scope = socket.assigns.current_scope
+    uri = String.trim(target_uri)
 
-    case Follows.follow(scope, String.trim(target_uri)) do
-      {:ok, _follow} ->
-        {:noreply,
-         socket
-         |> assign(:target_uri, "")
-         |> load_follows()
-         |> put_flash(:info, "Follow request sent.")}
-
-      {:error, :self_follow} ->
-        {:noreply, put_flash(socket, :error, "You cannot follow yourself.")}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to send follow request.")}
-    end
+    {:noreply,
+     socket
+     |> assign_target(target_uri)
+     |> assign(:target_error, nil)
+     |> start_follow(uri, actor_uri?(uri))}
   end
 
   @impl true
@@ -82,6 +78,56 @@ defmodule RevixWeb.FollowingLive do
   @impl true
   def handle_info(:follows_updated, socket) do
     {:noreply, load_follows(socket)}
+  end
+
+  @impl true
+  def handle_async(:follow, {:ok, {:ok, _follow}}, socket) do
+    {:noreply,
+     socket
+     |> follow_done()
+     |> assign_target("")
+     |> load_follows()
+     |> put_flash(:info, "Follow request sent.")}
+  end
+
+  def handle_async(:follow, {:ok, {:error, :self_follow}}, socket) do
+    {:noreply, socket |> follow_done() |> put_flash(:error, "You cannot follow yourself.")}
+  end
+
+  def handle_async(:follow, _result, socket) do
+    {:noreply, socket |> follow_done() |> put_flash(:error, "Failed to send follow request.")}
+  end
+
+  defp start_follow(socket, uri, true) do
+    scope = socket.assigns.current_scope
+
+    socket
+    |> assign(:follow_loading, true)
+    |> start_async(:follow, fn -> Follows.follow(scope, uri) end)
+  end
+
+  defp start_follow(socket, _uri, false) do
+    assign(socket, :target_error, "Enter an Actor URI like https://example.com/users/alice.")
+  end
+
+  defp follow_done(socket), do: assign(socket, :follow_loading, false)
+
+  defp assign_target(socket, value) do
+    assign(socket, :follow_form, to_form(%{"target_uri" => value}))
+  end
+
+  defp actor_uri?(uri) do
+    case URI.new(uri) do
+      {:ok, %URI{scheme: "https", host: host}} when is_binary(host) and host != "" ->
+        true
+
+      # Development instances can have local actors whose canonical URI uses HTTP.
+      {:ok, %URI{scheme: "http", host: host}} when is_binary(host) and host != "" ->
+        match?({:ok, %{origin: :local}}, People.get_person_by_uri(uri))
+
+      _ ->
+        false
+    end
   end
 
   defp load_follows(socket) do

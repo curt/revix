@@ -1,7 +1,15 @@
 <Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
   <div class="mx-auto max-w-7xl">
-    <.header>Checkins</.header>
-    <.map />
+    <.header>
+      Checkins
+      <:actions :if={@current_scope}>
+        <.collection_action href={~p"/checkins/new"}>New Checkin</.collection_action>
+      </:actions>
+    </.header>
+    <.collection_empty :if={@checkins == [] and @draft_checkins == []}>
+      No checkins yet.
+    </.collection_empty>
+    <.map :if={@checkins != []} />
     <.inline_list :let={checkin} title="Drafts" entries={@draft_checkins}>
       <a href={checkin_path(checkin)} class="inline-block py-1 -my-1 align-middle">
         {(checkin.place && checkin.place.name) || checkin.name || "Untitled Draft"}

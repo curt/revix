@@ -23,9 +23,50 @@ defmodule RevixWeb.LayoutsTest do
   test "the menu button has an accessible name" do
     doc = render_app(nil)
 
-    assert doc |> LazyHTML.query("nav [role=button]") |> LazyHTML.attribute("aria-label") == [
+    assert doc
+           |> LazyHTML.query("nav button[aria-expanded=false][aria-controls=site-menu]")
+           |> LazyHTML.attribute("aria-label") == [
              "Menu"
            ]
+
+    assert [_] = doc |> LazyHTML.query("#site-menu[hidden]") |> Enum.to_list()
+  end
+
+  test "theme controls name each mode and expose the selected one" do
+    doc = render_app(nil)
+    buttons = LazyHTML.query(doc, "button[data-phx-theme]")
+
+    assert LazyHTML.attribute(buttons, "aria-label") == [
+             "System theme",
+             "Light theme",
+             "Dark theme"
+           ]
+
+    assert LazyHTML.attribute(buttons, "aria-pressed") == ["true", "false", "false"]
+  end
+
+  # Attributes the browser changes must survive LiveView patches of the header.
+  defp ignored_attrs(doc, selector) do
+    doc
+    |> LazyHTML.query(selector)
+    |> LazyHTML.attribute("phx-mounted")
+    |> Enum.map(fn json ->
+      for ["ignore_attrs", %{"attrs" => attrs}] <- Jason.decode!(json), attr <- attrs, do: attr
+    end)
+  end
+
+  test "LiveView patches keep the menu state the browser set" do
+    doc = render_app(nil)
+
+    assert ignored_attrs(doc, "nav button[aria-controls=site-menu]") == [["aria-expanded"]]
+    assert ignored_attrs(doc, "#site-menu") == [["hidden"]]
+  end
+
+  test "LiveView patches keep the theme the browser marked as pressed" do
+    doc = render_app(nil)
+
+    assert ignored_attrs(doc, "button[data-phx-theme]") ==
+             [["aria-pressed"], ["aria-pressed"], ["aria-pressed"]]
   end
 
   test "the site title links home" do

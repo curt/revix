@@ -541,11 +541,11 @@ defmodule RevixWeb.PostEditLiveTest do
       {:ok, draft: draft}
     end
 
-    test "shows the draft buttons with a warning-styled Publish", %{conn: conn, draft: draft} do
+    test "shows the draft buttons with a primary Publish action", %{conn: conn, draft: draft} do
       {:ok, view, _html} = live(conn, ~p"/posts/#{draft.id}/edit")
 
       assert has_element?(view, "button[value=draft]", "Save as Draft")
-      assert has_element?(view, "button[value=publish].btn-warning", "Publish")
+      assert has_element?(view, "button[value=publish].btn-primary", "Publish")
     end
 
     test "populates timezone field when draft has no stored timezone", %{

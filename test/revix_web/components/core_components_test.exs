@@ -29,12 +29,12 @@ defmodule RevixWeb.CoreComponentsTest do
   end
 
   describe "draft_submit_buttons/1" do
-    defp render_draft_buttons(attrs \\ []) do
-      assigns = %{attrs: Map.new(attrs)}
+    defp render_draft_buttons do
+      assigns = %{}
 
       html =
         rendered_to_string(~H"""
-        <RevixWeb.CoreComponents.draft_submit_buttons {@attrs} />
+        <RevixWeb.CoreComponents.draft_submit_buttons />
         """)
 
       LazyHTML.from_fragment(html)
@@ -65,18 +65,9 @@ defmodule RevixWeb.CoreComponentsTest do
       end
     end
 
-    test "styles Publish as primary by default" do
+    test "styles Publish as the primary action" do
       [class] = render_draft_buttons() |> button_for("publish") |> LazyHTML.attribute("class")
       assert "btn-primary" in String.split(class)
-    end
-
-    test "takes the Publish button's color from publish_class" do
-      doc = render_draft_buttons(publish_class: "btn-warning")
-      [class] = doc |> button_for("publish") |> LazyHTML.attribute("class")
-      classes = String.split(class)
-
-      assert "btn-warning" in classes
-      refute "btn-primary" in classes
     end
   end
 

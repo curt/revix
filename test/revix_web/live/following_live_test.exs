@@ -51,8 +51,15 @@ defmodule RevixWeb.FollowingLiveTest do
         |> form("form", %{"target_uri" => target_uri})
         |> render_submit()
 
-      assert html =~ "Follow request sent"
+      assert html
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("#follow-form button[disabled]")
+             |> LazyHTML.text() =~ "Following…"
+
+      assert render_async(lv) =~ "Follow request sent"
       assert Follows.following?(person.uri, target_uri)
+      assert_follow_ready(lv)
+      refute has_element?(lv, "#follow-target[value='#{target_uri}']")
     end
 
     test "follow event shows self-follow error", %{conn: conn} do
@@ -61,12 +68,10 @@ defmodule RevixWeb.FollowingLiveTest do
 
       {:ok, lv, _html} = live(conn, ~p"/following")
 
-      html =
-        lv
-        |> form("form", %{"target_uri" => person.uri})
-        |> render_submit()
+      lv |> form("form", %{"target_uri" => person.uri}) |> render_submit()
 
-      assert html =~ "cannot follow yourself"
+      assert render_async(lv) =~ "cannot follow yourself"
+      assert_follow_ready(lv)
     end
 
     test "follow event shows error when actor cannot be resolved", %{conn: conn} do
@@ -77,12 +82,42 @@ defmodule RevixWeb.FollowingLiveTest do
 
       stub_actor_not_found()
 
-      html =
-        lv
-        |> form("form", %{"target_uri" => "https://remote.example.com/users/missing"})
-        |> render_submit()
+      lv
+      |> form("form", %{"target_uri" => "https://remote.example.com/users/missing"})
+      |> render_submit()
 
-      assert html =~ "Failed to send follow request"
+      assert render_async(lv) =~ "Failed to send follow request"
+      assert_follow_ready(lv)
+      refute has_element?(lv, "#follow-target[aria-invalid=true]")
+      assert has_element?(lv, "#follow-target[value='https://remote.example.com/users/missing']")
+    end
+
+    test "typing keeps the entered URI in the form", %{conn: conn} do
+      {:ok, lv, _html} = live(log_in_person(conn, person_fixture()), ~p"/following")
+      target_uri = "https://remote.example.com/users/dana"
+
+      lv |> form("#follow-form", %{"target_uri" => target_uri}) |> render_change()
+
+      assert has_element?(lv, "#follow-target[value='#{target_uri}']")
+    end
+
+    test "blank and malformed actor URIs stay inline without starting a request", %{conn: conn} do
+      {:ok, lv, _html} = live(log_in_person(conn, person_fixture()), ~p"/following")
+
+      for value <- ["", "not-an-actor", "https:///users/alice", "http://remote.example.com/alice"] do
+        html = lv |> form("#follow-form", %{"target_uri" => value}) |> render_submit()
+
+        assert has_element?(
+                 lv,
+                 "#follow-target[aria-invalid=true][aria-describedby=follow-target-error]"
+               )
+
+        assert has_element?(lv, "#follow-target-error", "https://example.com/users/alice")
+        refute html =~ "Failed to send follow request"
+        refute has_element?(lv, "#follow-form button[disabled]")
+      end
+
+      assert has_element?(lv, "#follow-target[value='http://remote.example.com/alice']")
     end
 
     test "unfollow event soft-deletes the follow", %{conn: conn} do
@@ -269,5 +304,12 @@ defmodule RevixWeb.FollowingLiveTest do
 
       assert render(lv) =~ target_uri
     end
+  end
+
+  # Once a follow attempt finishes, the form can be used again.
+  defp assert_follow_ready(lv) do
+    refute has_element?(lv, "#follow-form button[disabled]")
+    refute has_element?(lv, "#follow-target[readonly]")
+    assert has_element?(lv, "#follow-form button[type=submit]", "Follow")
   end
 end
