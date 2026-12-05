@@ -100,6 +100,31 @@ defmodule RevixWeb.TagControllerTest do
       assert LazyHTML.query(doc, "#map") |> Enum.count() == 1
     end
 
+    test "draws every tagged trace on the map", %{
+      conn: conn,
+      tag: tag,
+      path: path,
+      author: author
+    } do
+      traces = for _ <- 1..6, do: trace_fixture(%{author_uri: author.uri})
+      for trace <- traces, do: trace_tag_fixture(trace, tag)
+
+      [data] =
+        conn
+        |> get(path)
+        |> html_response(200)
+        |> doc()
+        |> LazyHTML.query("#map")
+        |> LazyHTML.attribute("data-traces")
+
+      gpx_path = &URI.parse(&1).path
+
+      assert data |> Jason.decode!() |> Enum.map(&gpx_path.(&1["url"])) |> Enum.sort() ==
+               traces
+               |> Enum.map(&gpx_path.(Revix.Uploaders.Gpx.public_url(&1, :file)))
+               |> Enum.sort()
+    end
+
     test "links other authors' tags with the same slug, local first", %{conn: conn, path: path} do
       remote_author = person_fixture()
       remote = tag_fixture(%{name: "Hiking", origin: :remote, author_uri: remote_author.uri})

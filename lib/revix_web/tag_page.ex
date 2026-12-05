@@ -13,9 +13,6 @@ defmodule RevixWeb.TagPage do
   alias Revix.Tags
   alias RevixWeb.CanonicalRoutes
 
-  # Lines drawn on the map, like a place page's.
-  @map_trace_limit 5
-
   @doc "Everything the page shows except its entries."
   def page_assigns(tag, scope) do
     tag = Repo.preload(tag, :author)
@@ -28,7 +25,7 @@ defmodule RevixWeb.TagPage do
       traces: traces,
       places: places,
       others: Tags.list_matching_tags(tag),
-      map_traces: traces |> Enum.take(@map_trace_limit) |> map_traces(),
+      map_traces: map_traces(traces),
       show_map: places != [] or traces != []
     }
   end
