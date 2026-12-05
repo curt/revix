@@ -17,7 +17,7 @@ defmodule RevixWeb.PersonControllerTest do
 
   defp create_comment(scope, checkin, attrs) do
     uri_fn = fn id -> "https://example.com/notes/#{id}" end
-    {:ok, comment} = Revix.Entries.Comments.create_comment(scope, checkin, attrs, uri_fn, uri_fn)
+    {:ok, comment} = Revix.Entries.Notes.create_reply(scope, checkin, attrs, uri_fn, uri_fn)
     comment
   end
 
@@ -325,7 +325,7 @@ defmodule RevixWeb.PersonControllerTest do
       })
 
       conn = get(conn, ~p"/people/#{person.id}")
-      refute html_response(conn, 200) =~ "commented on"
+      refute html_response(conn, 200) =~ "replied to"
     end
 
     test "displays the person's comments when authenticated", %{

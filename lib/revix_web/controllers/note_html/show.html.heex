@@ -1,0 +1,12 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+  <div class="mx-auto max-w-2xl">
+    {live_render(@conn, ConversationLive,
+      id: "conversation-section",
+      session: %{
+        "focus_uri" => @note.uri,
+        "person_token" => @person_token,
+        "return_to" => ~p"/notes/#{@note.id}"
+      }
+    )}
+  </div>
+</Layouts.app>

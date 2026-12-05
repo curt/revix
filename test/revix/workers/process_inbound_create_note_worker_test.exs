@@ -190,7 +190,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
       assert Repo.aggregate(from(e in Entry, where: e.uri == ^@note_uri), :count) == 1
     end
 
-    test "broadcasts {:comment_created, note} on the context topic when saved" do
+    test "broadcasts {:note_created, note} on the context topic when saved" do
       person = person_fixture()
       checkin = checkin_fixture()
       note = base_note(checkin.uri)
@@ -200,7 +200,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
 
       assert :ok = perform(activity, person.id)
 
-      assert_received {:comment_created, received_note}
+      assert_received {:note_created, received_note}
       assert received_note.uri == @note_uri
     end
 
@@ -213,7 +213,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
 
       assert :ok = perform(activity, person.id)
 
-      refute_received {:comment_created, _}
+      refute_received {:note_created, _}
     end
 
     test "returns error when object is missing" do
@@ -314,7 +314,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
       assert Repo.get_by!(Entry, uri: @note_uri).origin == :remote
     end
 
-    test "broadcasts {:comment_created, note} on the 'feed' topic when saved" do
+    test "broadcasts {:note_created, note} on the 'feed' topic when saved" do
       person = person_fixture()
       checkin = checkin_fixture()
       note = base_note(checkin.uri)
@@ -324,7 +324,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
 
       assert :ok = perform(activity, person.id)
 
-      assert_received {:comment_created, received_note}
+      assert_received {:note_created, received_note}
       assert received_note.uri == @note_uri
     end
 
@@ -348,7 +348,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
       saved = Repo.get_by(Entry, uri: @note_uri)
       assert saved != nil
       assert is_nil(saved.context)
-      refute_received {:comment_created, _}
+      refute_received {:note_created, _}
     end
   end
 
@@ -760,7 +760,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
       assert saved.context == checkin.uri
     end
 
-    test "broadcasts :comment_created when inReplyTo is a local display URL" do
+    test "broadcasts :note_created when inReplyTo is a local display URL" do
       person = person_fixture()
       local_host = Application.get_env(:revix, RevixWeb.Endpoint)[:url][:host]
       id = Revix.Ecto.Base58Id.autogenerate()
@@ -776,7 +776,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
 
       assert :ok = perform(base_activity(note), person.id)
 
-      assert_received {:comment_created, received_note}
+      assert_received {:note_created, received_note}
       assert received_note.in_reply_to_uri == checkin.uri
     end
   end

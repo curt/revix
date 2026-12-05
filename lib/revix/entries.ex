@@ -2,6 +2,7 @@ defmodule Revix.Entries do
   import Ecto.Query
   alias Revix.Repo
   alias Revix.Entries.Entry
+  alias Revix.Entries.Notes
   alias Revix.People.Person
   alias Revix.Places.Place
   import Revix.Entries.Query
@@ -489,7 +490,7 @@ defmodule Revix.Entries do
 
     with {:ok, tombstoned} <- result do
       detach_all_images(tombstoned)
-      broadcast_context(tombstoned.context, {:comment_tombstoned, tombstoned.id})
+      Notes.broadcast_to_conversation(tombstoned, {:note_tombstoned, tombstoned.id})
       enqueue_deliver_entry(tombstoned, "Delete")
       {:ok, tombstoned}
     end

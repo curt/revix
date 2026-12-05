@@ -143,7 +143,7 @@ defmodule RevixWeb.FeedRSSControllerTest do
 
       conn = get(conn, "/feed.rss")
       body = response(conn, 200)
-      refute body =~ "commented on"
+      refute body =~ "replied to"
       refute body =~ comment.uri
       refute body =~ "So tasty!"
     end

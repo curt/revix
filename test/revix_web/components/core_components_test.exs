@@ -180,6 +180,57 @@ defmodule RevixWeb.CoreComponentsTest do
     end
   end
 
+  describe "sheet_dialog/1" do
+    defp render_sheet(attrs \\ []) do
+      assigns =
+        Map.merge(
+          %{id: "composer", title: "Reply", on_close: "close", return_focus: "opener"},
+          Map.new(attrs)
+        )
+
+      rendered_to_string(~H"""
+      <RevixWeb.CoreComponents.sheet_dialog
+        id={@id}
+        title={@title}
+        on_close={@on_close}
+        return_focus={@return_focus}
+      >
+        <p id="sheet-body">Body</p>
+      </RevixWeb.CoreComponents.sheet_dialog>
+      """)
+      |> LazyHTML.from_fragment()
+    end
+
+    defp sheet_attr(doc, selector, name),
+      do: doc |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
+
+    test "is a bottom sheet on phones and a centered modal from sm: up" do
+      [class] = render_sheet() |> sheet_attr("dialog#composer", "class")
+      assert class =~ "modal-bottom"
+      assert class =~ "sm:modal-middle"
+    end
+
+    test "is labelled by its title and runs the dialog hook" do
+      doc = render_sheet()
+
+      assert sheet_attr(doc, "dialog", "aria-labelledby") == ["composer-title"]
+      assert doc |> LazyHTML.query("#composer-title") |> LazyHTML.text() == "Reply"
+      assert sheet_attr(doc, "dialog", "phx-hook") == ["ReplyDialog"]
+      assert sheet_attr(doc, "dialog", "data-return-focus") == ["opener"]
+    end
+
+    test "closes from the close button and the backdrop" do
+      doc = render_sheet()
+
+      assert sheet_attr(doc, "#composer-close[data-dialog-close]", "phx-click") == ["close"]
+      assert sheet_attr(doc, ".modal-backdrop", "phx-click") == ["close"]
+    end
+
+    test "renders its content" do
+      assert render_sheet() |> LazyHTML.query("dialog #sheet-body") |> Enum.count() == 1
+    end
+  end
+
   describe "flash/1" do
     test "sits below the header so it doesn't cover the menu and theme controls" do
       assigns = %{}

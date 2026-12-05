@@ -74,7 +74,7 @@ defmodule RevixWeb.ActivityComponentsTest do
       assert html =~ "posted"
       assert html =~ "Draft"
       assert html =~ "liked"
-      assert html =~ "commented on"
+      assert html =~ "replied to"
     end
 
     test "renders one row per activity in a grid" do
@@ -190,7 +190,7 @@ defmodule RevixWeb.ActivityComponentsTest do
         )
 
       assert html =~ "liked"
-      assert html =~ "a comment"
+      assert html =~ "a reply"
     end
 
     test "falls back to a checkin label when object has no place" do
@@ -581,9 +581,9 @@ defmodule RevixWeb.ActivityComponentsTest do
           }
         )
 
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ "Cafe Place"
-      assert html =~ ~s(href="https://example.com/checkins/1#comment-c1")
+      assert html =~ ~s(href="/notes/c1")
     end
 
     test "shows a snippet of the comment's own content" do
@@ -620,9 +620,9 @@ defmodule RevixWeb.ActivityComponentsTest do
           }
         )
 
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ "Post Title"
-      assert html =~ ~s(href="https://example.com/posts/1#comment-c2")
+      assert html =~ ~s(href="/notes/c2")
     end
 
     test "falls back to 'a post' label when post has no name" do
@@ -638,9 +638,9 @@ defmodule RevixWeb.ActivityComponentsTest do
           }
         )
 
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ "a post"
-      assert html =~ ~s(href="https://example.com/posts/2#comment-c3")
+      assert html =~ ~s(href="/notes/c3")
     end
 
     test "falls back to generic label when in_reply_to shape is unknown" do
@@ -656,7 +656,7 @@ defmodule RevixWeb.ActivityComponentsTest do
           }
         )
 
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ "an entry"
     end
 
@@ -673,9 +673,9 @@ defmodule RevixWeb.ActivityComponentsTest do
           }
         )
 
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ "a checkin"
-      assert html =~ ~s(href="https://example.com/checkins/3#comment-c7")
+      assert html =~ ~s(href="/notes/c7")
     end
 
     test "does not build comment anchor when comment id is not a binary" do
@@ -691,9 +691,9 @@ defmodule RevixWeb.ActivityComponentsTest do
           }
         )
 
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ "Post Seven"
-      refute html =~ "#comment-"
+      refute html =~ ~s(href="/notes/)
     end
 
     test "shows replied to for replies to notes" do
@@ -710,7 +710,18 @@ defmodule RevixWeb.ActivityComponentsTest do
         )
 
       assert html =~ "replied to"
-      refute html =~ "commented on"
+      assert html =~ ~s(href="/notes/c5")
+      assert html =~ "a reply"
+    end
+
+    test "has no link for a reply to a note when its id isn't known" do
+      html =
+        render_component(&ActivityComponents.comment_activity/1,
+          comment: %{id: nil, author: nil, in_reply_to: %{type: :note, author: nil}}
+        )
+
+      assert html =~ "replied to"
+      refute html =~ ~s(href="/notes/)
     end
 
     test "walks nested note parents and links to root checkin" do
@@ -736,9 +747,72 @@ defmodule RevixWeb.ActivityComponentsTest do
           }
         )
 
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ "Root Place"
-      assert html =~ ~s(href="https://example.com/checkins/root#comment-c6")
+      assert html =~ ~s(href="/notes/c6")
+    end
+  end
+
+  describe "reply to a reply in the feed" do
+    test "names the reply it answers, after the entry" do
+      html =
+        render_component(&ActivityComponents.comment_activity/1,
+          comment: %{
+            id: "c9",
+            author: nil,
+            in_reply_to: %{
+              type: :note,
+              author: %{display_name: "Parent Pat", username: "pat"},
+              in_reply_to: %{
+                type: :checkin,
+                url: "https://example.com/checkins/9",
+                place: %{name: "Nine Place"}
+              }
+            }
+          }
+        )
+
+      assert html =~ "replied to"
+      assert html =~ ~s(href="/notes/c9")
+      assert html =~ "Nine Place"
+      assert html =~ "(to Parent Pat)"
+    end
+
+    test "falls back to the username, and leaves out a missing author" do
+      reply = fn author ->
+        render_component(&ActivityComponents.comment_activity/1,
+          comment: %{
+            id: "c10",
+            author: nil,
+            in_reply_to: %{
+              type: :note,
+              author: author,
+              in_reply_to: %{type: :post, url: "https://example.com/posts/10", name: "Ten"}
+            }
+          }
+        )
+      end
+
+      assert reply.(%{display_name: nil, username: "pat"}) =~ "(to pat)"
+      refute reply.(nil) =~ "(to "
+    end
+
+    test "does not name anyone for a reply straight to the entry" do
+      html =
+        render_component(&ActivityComponents.comment_activity/1,
+          comment: %{
+            id: "c11",
+            author: nil,
+            in_reply_to: %{
+              type: :post,
+              url: "https://example.com/posts/11",
+              name: "Eleven",
+              author: %{display_name: "Poster Pam", username: "pam"}
+            }
+          }
+        )
+
+      refute html =~ "(to "
     end
   end
 

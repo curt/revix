@@ -5,44 +5,133 @@ defmodule RevixWeb.NoteControllerTest do
   import Revix.PlacesFixtures
   import Revix.EntriesFixtures
 
-  describe "GET /notes/:id (unauthenticated)" do
-    test "redirects to checkin show page", %{conn: conn} do
-      place = place_fixture(%{slug: "test-cafe"})
+  describe "GET /notes/:id signed in" do
+    setup :register_and_log_in_person
+
+    test "renders the conversation focused on the note", %{conn: conn} do
+      place = place_fixture(%{slug: "test-cafe", name: "Test Cafe"})
       checkin = checkin_fixture(%{place_uri: place.uri})
       scope = person_scope_fixture()
-      comment = comment_fixture(scope, checkin)
+      first = comment_fixture(scope, checkin, %{"content" => "First reply"})
+      focus = reply_fixture(scope, first, %{"content" => "Focused reply"})
+      child = reply_fixture(scope, focus, %{"content" => "Child reply"})
 
-      conn = get(conn, ~p"/notes/#{comment.id}")
-      assert redirected_to(conn) =~ "/checkins/#{checkin.id}/test-cafe"
-      assert redirected_to(conn) =~ "#comment-#{comment.id}"
+      conn = get(conn, ~p"/notes/#{focus.id}")
+      html = html_response(conn, 200)
+
+      assert html =~ ~s(id="conversation-root")
+      assert html =~ "Test Cafe"
+      assert html =~ ~s(id="note-#{first.id}")
+      assert html =~ ~s(id="note-#{focus.id}")
+      assert html =~ "data-focused-note"
+      assert html =~ ~s(id="note-#{child.id}")
+      assert html =~ "Focused reply"
     end
 
-    test "reply-to-reply redirects to the original checkin, not the parent note", %{conn: conn} do
-      place = place_fixture(%{slug: "test-cafe"})
-      checkin = checkin_fixture(%{place_uri: place.uri})
-      scope = person_scope_fixture()
-      comment = comment_fixture(scope, checkin)
-      reply = reply_fixture(scope, comment)
-      reply_to_reply = reply_fixture(scope, reply)
+    test "titles the page after the reply's author", %{conn: conn} do
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri})
+      author = Revix.People.Scope.for_person(named_person("Robin"))
+      note = comment_fixture(author, checkin)
 
-      conn = get(conn, ~p"/notes/#{reply_to_reply.id}")
-      redir = redirected_to(conn)
-      assert redir =~ "/checkins/#{checkin.id}/test-cafe"
-      assert redir =~ "#comment-#{reply_to_reply.id}"
-      refute redir =~ "/notes/"
+      html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
+
+      assert html =~ ~r{<title[^>]*>\s*Reply by Robin}
     end
 
-    test "reply redirects to the original checkin with correct anchor", %{conn: conn} do
-      place = place_fixture(%{slug: "test-cafe"})
-      checkin = checkin_fixture(%{place_uri: place.uri})
-      scope = person_scope_fixture()
-      comment = comment_fixture(scope, checkin)
-      reply = reply_fixture(scope, comment)
+    test "renders a reply on a post", %{conn: conn} do
+      post = post_fixture()
+      note = comment_fixture(person_scope_fixture(), post, %{"content" => "On a post"})
 
-      conn = get(conn, ~p"/notes/#{reply.id}")
-      redir = redirected_to(conn)
-      assert redir =~ "/checkins/#{checkin.id}/test-cafe"
-      assert redir =~ "#comment-#{reply.id}"
+      html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
+
+      assert html =~ ~s(id="note-#{note.id}")
+      assert html =~ "On a post"
+    end
+
+    test "returns 404 for a reply on someone else's draft", %{conn: conn} do
+      draft = draft_post_fixture()
+      note = comment_fixture(person_scope_fixture(), draft)
+
+      assert get(conn, ~p"/notes/#{note.id}").status == 404
+    end
+
+    test "renders a reply on your own draft", %{conn: conn, person: person} do
+      draft = draft_post_fixture(%{author_uri: person.uri})
+      note = comment_fixture(person_scope_fixture(), draft, %{"content" => "Draft note"})
+
+      html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
+
+      assert html =~ "Draft note"
+    end
+  end
+
+  describe "GET /notes/:id signed out" do
+    test "shows the sign-in gate, without the reply's author or text", %{conn: conn} do
+      place = place_fixture(%{name: "Test Cafe"})
+      checkin = checkin_fixture(%{place_uri: place.uri})
+      author = Revix.People.Scope.for_person(named_person("Secret Sam"))
+      note = comment_fixture(author, checkin, %{"content" => "Hidden words"})
+
+      html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
+
+      assert html =~ ~s(id="note-gate")
+      assert html =~ "Sign in to read this conversation"
+      refute html =~ "Hidden words"
+      refute html =~ "Secret Sam"
+      refute html =~ "data-focused-note"
+    end
+
+    test "links sign-in back to the reply", %{conn: conn} do
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri})
+      note = comment_fixture(person_scope_fixture(), checkin)
+
+      html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
+
+      return_to = URI.encode_www_form("/notes/#{note.id}")
+      assert html =~ ~s(href="/people/signin?return_to=#{return_to}")
+    end
+
+    test "shows a one-line header for a local entry", %{conn: conn} do
+      place = place_fixture(%{name: "Test Cafe"})
+      root_author = named_person("Root Ruth")
+      checkin = checkin_fixture(%{place_uri: place.uri, author_uri: root_author.uri})
+      note = comment_fixture(person_scope_fixture(), checkin)
+
+      html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
+
+      assert html =~ ~s(id="note-gate-root")
+      assert html =~ "Root Ruth"
+      assert html =~ "Test Cafe"
+    end
+
+    test "shows nothing of a remote entry", %{conn: conn} do
+      root = remote_post_fixture()
+      note = comment_fixture(person_scope_fixture(), root, %{"content" => "Hidden words"})
+
+      html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
+
+      assert html =~ ~s(id="note-gate")
+      refute html =~ ~s(id="note-gate-root")
+      refute html =~ "Remote secret title"
+      refute html =~ root.url
+      refute html =~ "Hidden words"
+    end
+
+    test "shows nothing of a remote reply", %{conn: conn} do
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri})
+      note = remote_note("secret", checkin.uri)
+
+      html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
+
+      assert html =~ ~s(id="note-gate")
+      refute html =~ "remote.example.com"
+      refute html =~ ">secret<"
+    end
+
+    test "returns 404 for a reply on a draft", %{conn: conn} do
+      note = comment_fixture(person_scope_fixture(), draft_post_fixture())
+
+      assert get(conn, ~p"/notes/#{note.id}").status == 404
     end
 
     test "returns 404 for nonexistent note", %{conn: conn} do
@@ -58,87 +147,66 @@ defmodule RevixWeb.NoteControllerTest do
     end
 
     test "sets x-robots-tag to noindex, follow", %{conn: conn} do
-      place = place_fixture(%{slug: "test-cafe"})
-      checkin = checkin_fixture(%{place_uri: place.uri})
-      scope = person_scope_fixture()
-      comment = comment_fixture(scope, checkin)
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri})
+      note = comment_fixture(person_scope_fixture(), checkin)
 
-      conn = get(conn, ~p"/notes/#{comment.id}")
+      conn = get(conn, ~p"/notes/#{note.id}")
       assert get_resp_header(conn, "x-robots-tag") == ["noindex, follow"]
     end
 
     test "returns 404 when note has no in_reply_to_uri", %{conn: conn} do
-      {:ok, orphan} =
-        Revix.Entries.Inbound.create_inbound_note(%{
-          uri: "https://remote.example.com/notes/orphan",
-          url: "https://remote.example.com/notes/orphan",
-          author_uri: "https://remote.example.com/users/alice",
-          content: "Orphan",
-          in_reply_to_uri: nil,
-          context: nil,
-          published_at_utc: ~U[2024-01-01 10:00:00Z]
-        })
+      orphan = remote_note("orphan", nil)
 
-      conn = get(conn, ~p"/notes/#{orphan.id}")
-      assert conn.status == 404
+      assert get(conn, ~p"/notes/#{orphan.id}").status == 404
     end
 
     test "returns 404 when in_reply_to_uri points to unknown entry", %{conn: conn} do
-      {:ok, dangling} =
-        Revix.Entries.Inbound.create_inbound_note(%{
-          uri: "https://remote.example.com/notes/dangling",
-          url: "https://remote.example.com/notes/dangling",
-          author_uri: "https://remote.example.com/users/alice",
-          content: "Dangling",
-          in_reply_to_uri: "https://remote.example.com/notes/unknown-parent",
-          context: nil,
-          published_at_utc: ~U[2024-01-01 10:00:00Z]
-        })
+      dangling = remote_note("dangling", "https://remote.example.com/notes/unknown-parent")
 
-      conn = get(conn, ~p"/notes/#{dangling.id}")
-      assert conn.status == 404
+      assert get(conn, ~p"/notes/#{dangling.id}").status == 404
     end
   end
 
-  describe "GET /notes/:id on a post" do
-    test "redirects a comment on a post to the post", %{conn: conn} do
-      post = post_fixture()
-      comment = comment_fixture(person_scope_fixture(), post)
+  defp remote_note(slug, in_reply_to) do
+    {:ok, note} =
+      Revix.Entries.Inbound.create_inbound_note(%{
+        uri: "https://remote.example.com/notes/#{slug}",
+        url: "https://remote.example.com/notes/#{slug}",
+        author_uri: "https://remote.example.com/users/alice",
+        content: slug,
+        in_reply_to_uri: in_reply_to,
+        context: nil,
+        published_at_utc: ~U[2024-01-01 10:00:00Z]
+      })
 
-      conn = get(conn, ~p"/notes/#{comment.id}")
+    note
+  end
 
-      assert redirected_to(conn) ==
-               "#{RevixWeb.CanonicalRoutes.post_path(post)}#comment-#{comment.id}"
-    end
+  defp named_person(name) do
+    person_fixture() |> Ecto.Changeset.change(display_name: name) |> Revix.Repo.update!()
+  end
 
-    test "redirects a reply on a post to the post", %{conn: conn} do
-      post = post_fixture()
-      comment = comment_fixture(person_scope_fixture(), post)
-      reply = reply_fixture(person_scope_fixture(), comment)
+  defp remote_post_fixture do
+    id = Revix.Ecto.Base58Id.autogenerate()
 
-      conn = get(conn, ~p"/notes/#{reply.id}")
-
-      assert redirected_to(conn) ==
-               "#{RevixWeb.CanonicalRoutes.post_path(post)}#comment-#{reply.id}"
-    end
+    %Revix.Entries.Entry{}
+    |> Ecto.Changeset.change(%{
+      id: id,
+      type: :post,
+      origin: :remote,
+      name: "Remote secret title",
+      uri: "https://remote.example.com/posts/#{id}",
+      url: "https://remote.example.com/@bob/#{id}",
+      author_uri: "https://remote.example.com/users/bob",
+      context: "https://remote.example.com/contexts/#{id}",
+      published_at_utc: ~U[2024-01-01 09:00:00Z],
+      published_at_local: ~N[2024-01-01 09:00:00],
+      published_tz: "Etc/UTC"
+    })
+    |> Revix.Repo.insert!()
   end
 
   describe "GET /notes/:id with a broken reply chain" do
-    defp remote_note(slug, in_reply_to) do
-      {:ok, note} =
-        Revix.Entries.Inbound.create_inbound_note(%{
-          uri: "https://remote.example.com/notes/#{slug}",
-          url: "https://remote.example.com/notes/#{slug}",
-          author_uri: "https://remote.example.com/users/alice",
-          content: slug,
-          in_reply_to_uri: in_reply_to,
-          context: nil,
-          published_at_utc: ~U[2024-01-01 10:00:00Z]
-        })
-
-      note
-    end
-
     test "returns 404 for a note that replies to itself", %{conn: conn} do
       note = remote_note("loop", "https://remote.example.com/notes/loop")
 
@@ -156,7 +224,9 @@ defmodule RevixWeb.NoteControllerTest do
       checkin = checkin_fixture(%{place_uri: place_fixture(%{slug: "deep"}).uri})
       leaf = reply_chain(checkin.uri, 50)
 
-      assert redirected_to(get(conn, ~p"/notes/#{leaf.id}")) =~ "/checkins/#{checkin.id}/"
+      conn = log_in_person(conn, person_fixture())
+
+      assert conn |> get(~p"/notes/#{leaf.id}") |> html_response(200) =~ ~s(id="note-#{leaf.id}")
     end
 
     test "gives up on a chain longer than 50 replies", %{conn: conn} do

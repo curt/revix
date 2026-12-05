@@ -22,7 +22,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
     uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
     {:ok, comment} =
-      Entries.Comments.create_comment(
+      Entries.Notes.create_reply(
         scope,
         checkin,
         Map.merge(%{"published_tz" => "UTC"}, attrs),
@@ -37,7 +37,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
     uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
     {:ok, reply} =
-      Entries.Comments.create_reply(
+      Entries.Notes.create_reply(
         scope,
         comment,
         Map.merge(%{"published_tz" => "UTC"}, attrs),
@@ -159,7 +159,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
       create_comment(scope, checkin, %{"content" => "Great spot!"})
 
       conn = get(conn, ~p"/people/#{person.id}")
-      refute html_response(conn, 200) =~ "commented on"
+      refute html_response(conn, 200) =~ "replied to"
     end
 
     test "does not display other people's activity", %{conn: conn, person: person, place: place} do
@@ -204,7 +204,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
       conn = log_in_person(conn, person)
       conn = get(conn, ~p"/people/#{person.id}")
       html = html_response(conn, 200)
-      comment_count = html |> String.split("commented on") |> length() |> Kernel.-(1)
+      comment_count = html |> String.split("replied to") |> length() |> Kernel.-(1)
       assert comment_count == 3
     end
 
@@ -221,9 +221,9 @@ defmodule RevixWeb.PersonFeedLiveTest do
       conn = get(conn, ~p"/people/#{person.id}")
       html = html_response(conn, 200)
 
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ place.name
-      assert html =~ ~s(href="#{checkin.url}#comment-#{comment.id}")
+      assert html =~ ~s(href="/notes/#{comment.id}")
     end
 
     test "authenticated viewer sees comment link to post target", %{conn: conn, person: person} do
@@ -235,9 +235,9 @@ defmodule RevixWeb.PersonFeedLiveTest do
       conn = get(conn, ~p"/people/#{person.id}")
       html = html_response(conn, 200)
 
-      assert html =~ "commented on"
+      assert html =~ "replied to"
       assert html =~ "Person Feed Post"
-      assert html =~ ~s(href="#{post.url}#comment-#{comment.id}")
+      assert html =~ ~s(href="/notes/#{comment.id}")
     end
   end
 
@@ -263,7 +263,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
 
       conn = get(conn, ~p"/people/#{person.id}")
       html = html_response(conn, 200)
-      refute html =~ "commented on"
+      refute html =~ "replied to"
       refute html =~ "replied to"
     end
 
@@ -280,9 +280,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
       conn = log_in_person(conn, person)
       conn = get(conn, ~p"/people/#{person.id}")
       html = html_response(conn, 200)
-      assert html =~ "commented on"
-      refute html =~ "replied to"
-      comment_count = html |> String.split("commented on") |> length() |> Kernel.-(1)
+      comment_count = html |> String.split("replied to") |> length() |> Kernel.-(1)
       assert comment_count == 2
     end
   end
@@ -474,7 +472,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, _c1} =
-        Entries.Comments.create_comment(
+        Entries.Notes.create_reply(
           scope,
           checkin,
           %{"published_tz" => "UTC", "content" => "First"},
@@ -486,12 +484,12 @@ defmodule RevixWeb.PersonFeedLiveTest do
       {:ok, lv, html} = live(conn, ~p"/people/#{person.id}")
       Ecto.Adapters.SQL.Sandbox.allow(Revix.Repo, self(), lv.pid)
 
-      assert html =~ "commented on"
-      comment_count_before = html |> String.split("commented on") |> length() |> Kernel.-(1)
+      assert html =~ "replied to"
+      comment_count_before = html |> String.split("replied to") |> length() |> Kernel.-(1)
       assert comment_count_before == 1
 
       {:ok, _c2} =
-        Entries.Comments.create_comment(
+        Entries.Notes.create_reply(
           scope,
           checkin,
           %{"published_tz" => "UTC", "content" => "Second"},
@@ -502,7 +500,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
       render(lv)
 
       html = render(lv)
-      comment_count = html |> String.split("commented on") |> length() |> Kernel.-(1)
+      comment_count = html |> String.split("replied to") |> length() |> Kernel.-(1)
       assert comment_count == 2
     end
   end

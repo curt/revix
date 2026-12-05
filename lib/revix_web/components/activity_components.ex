@@ -1,6 +1,7 @@
 defmodule RevixWeb.ActivityComponents do
   use Phoenix.Component
 
+  use Phoenix.VerifiedRoutes, endpoint: RevixWeb.Endpoint, router: RevixWeb.Router
   import Phoenix.HTML, only: [raw: 1]
   import RevixWeb.CoreComponents, only: [icon: 1, icon_link: 1]
   import RevixWeb.View.Helpers, only: [format_local_date: 2, format_local_datetime: 3]
@@ -257,7 +258,7 @@ defmodule RevixWeb.ActivityComponents do
     <%= if @like.object && @like.object.type == :note do %>
       liked
       <a href={@like.object.url} class="font-semibold hover:underline u-like-of">
-        a comment
+        a reply
       </a>
     <% else %>
       liked
@@ -273,32 +274,42 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   @doc """
-  Renders a single comment activity item's content (the grid row body).
+  Renders a single reply activity item's content (the grid row body).
+
+  The link opens the reply's own conversation page. A reply to another reply
+  also names who it answers.
   """
   attr :comment, :map, required: true
 
   def comment_activity(assigns) do
     ~H"""
     <%= if root = comment_root_entry(@comment) do %>
-      commented on
-      <%= if href = comment_target_href(root, @comment.id) do %>
-        <a href={href} class="font-semibold hover:underline u-url">
+      replied to
+      <%= if is_binary(@comment.id) do %>
+        <a href={~p"/notes/#{@comment.id}"} class="font-semibold hover:underline">
           {comment_target_label(root)}
         </a>
       <% else %>
         <span class="font-semibold">{comment_target_label(root)}</span>
       <% end %>
-      <data :if={url = Map.get(root, :url)} class="u-in-reply-to" value={url}></data>
+      <span :if={name = parent_note_author_name(@comment.in_reply_to)}>(to {name})</span>
     <% else %>
       replied to
       <.activity_avatar author={@comment.in_reply_to && @comment.in_reply_to.author} width={7} />
-      <data :if={url = Map.get(@comment, :url)} class="u-url" value={url}></data>
-      <data
-        :if={url = @comment.in_reply_to && Map.get(@comment.in_reply_to, :url)}
-        class="u-in-reply-to"
-        value={url}
-      ></data>
+      <a
+        :if={is_binary(@comment.id)}
+        href={~p"/notes/#{@comment.id}"}
+        class="font-semibold hover:underline"
+      >
+        a reply
+      </a>
     <% end %>
+    <data :if={url = Map.get(@comment, :url)} class="u-url" value={url}></data>
+    <data
+      :if={url = @comment.in_reply_to && Map.get(@comment.in_reply_to, :url)}
+      class="u-in-reply-to"
+      value={url}
+    ></data>
     <.entry_snippet entry={@comment} />
     """
   end
@@ -513,11 +524,10 @@ defmodule RevixWeb.ActivityComponents do
   defp comment_root_entry(%{in_reply_to: %{type: _type} = entry}), do: entry
   defp comment_root_entry(_), do: nil
 
-  defp comment_target_href(%{url: url}, comment_id)
-       when is_binary(url) and is_binary(comment_id),
-       do: "#{url}#comment-#{comment_id}"
+  defp parent_note_author_name(%{type: :note, author: %{} = author}),
+    do: author.display_name || author.username
 
-  defp comment_target_href(_, _), do: nil
+  defp parent_note_author_name(_parent), do: nil
 
   defp comment_target_label(%{type: :checkin, place: %{name: name}}) when is_binary(name),
     do: name
@@ -575,11 +585,10 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   @doc """
-  Renders the Likes and Comments sections for a show-entity page.
+  Renders the Like button and the conversation for a show-entity page.
 
-  For unauthenticated users the two sections sit inline as wrapping flex
-  items; authenticated users get the full stacked layout each LiveView
-  renders internally.
+  The Like and Reply buttons sit side by side as wrapping flex items; the
+  conversation's list of replies takes the full width below them.
   """
   attr :conn, :map, required: true
   attr :current_scope, :any, required: true
@@ -589,7 +598,7 @@ defmodule RevixWeb.ActivityComponents do
 
   def entry_interactions(assigns) do
     ~H"""
-    <div class={if @current_scope, do: "my-4", else: "flex flex-wrap items-start gap-2 my-4"}>
+    <div class="flex flex-wrap items-start gap-2 my-4">
       {live_render(@conn, RevixWeb.EntryLikeLive,
         id: "like-section",
         session: %{
@@ -598,10 +607,10 @@ defmodule RevixWeb.ActivityComponents do
           "person_token" => @person_token
         }
       )}
-      {live_render(@conn, RevixWeb.CommentSectionLive,
-        id: "comment-section",
+      {live_render(@conn, RevixWeb.ConversationLive,
+        id: "conversation-section",
         session: %{
-          "checkin_uri" => @entry_uri,
+          "focus_uri" => @entry_uri,
           "person_token" => @person_token,
           "return_to" => Phoenix.Controller.current_path(@conn)
         }

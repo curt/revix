@@ -126,7 +126,7 @@ defmodule Revix.EntriesTest do
 
   defp create_comment(scope, checkin, attrs, opts \\ []) do
     uri_fn = fn id -> "https://example.com/notes/#{id}" end
-    Entries.Comments.create_comment(scope, checkin, attrs, uri_fn, uri_fn, opts)
+    Entries.Notes.create_reply(scope, checkin, attrs, uri_fn, uri_fn, opts)
   end
 
   describe "get_local_checkins/0" do
@@ -217,7 +217,7 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  describe "count_local_published_entries/0 and count_local_comments/0" do
+  describe "count_local_published_entries/0 and count_local_notes/0" do
     test "counts local published checkins and posts, excluding drafts, remotes, and tombstones" do
       scope = person_scope_fixture()
       place = Revix.PlacesFixtures.place_fixture()
@@ -244,7 +244,7 @@ defmodule Revix.EntriesTest do
       # checkin now tombstoned, so only the post remains
       assert Entries.count_local_published_entries() == 1
       # the one comment we made was tombstoned
-      assert Entries.Comments.count_local_comments() == 0
+      assert Entries.Notes.count_local_notes() == 0
     end
 
     test "counts local non-tombstoned comments" do
@@ -255,7 +255,7 @@ defmodule Revix.EntriesTest do
       {:ok, _} = create_comment(scope, checkin, %{"content" => "a", "published_tz" => "UTC"})
       {:ok, _} = create_comment(scope, checkin, %{"content" => "b", "published_tz" => "UTC"})
 
-      assert Entries.Comments.count_local_comments() == 2
+      assert Entries.Notes.count_local_notes() == 2
     end
   end
 
@@ -886,7 +886,7 @@ defmodule Revix.EntriesTest do
 
       assert {:ok, tombstoned} = Entries.tombstone_entry(comment)
       assert tombstoned.tombstoned_at
-      assert {:ok, reloaded} = Entries.Comments.get_comment(comment.id)
+      assert {:ok, reloaded} = Entries.Notes.get_note(comment.id)
       assert reloaded.tombstoned_at
     end
 
@@ -983,10 +983,10 @@ defmodule Revix.EntriesTest do
 
       {:ok, _tombstoned} = Entries.tombstone_entry(comment)
 
-      refute comment.id in Enum.map(Entries.Comments.get_recent_comments_for_feed(), & &1.id)
+      refute comment.id in Enum.map(Entries.Notes.get_recent_notes_for_feed(), & &1.id)
     end
 
-    test "a tombstoned mid-thread comment still surfaces in get_comment_tree/1 so replies stay reachable" do
+    test "a tombstoned mid-thread comment still surfaces in get_conversation/1 so replies stay reachable" do
       scope = person_scope_fixture()
       place = Revix.PlacesFixtures.place_fixture()
       checkin = checkin_fixture(%{place_uri: place.uri})
@@ -997,7 +997,7 @@ defmodule Revix.EntriesTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           parent,
           %{"content" => "Reply", "published_tz" => "UTC"},
@@ -1007,7 +1007,7 @@ defmodule Revix.EntriesTest do
 
       {:ok, _tombstoned} = Entries.tombstone_entry(parent)
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       assert length(tree) == 2
 
       top_level = Enum.find(tree, &(&1.id == parent.id))
@@ -1287,11 +1287,11 @@ defmodule Revix.EntriesTest do
                  announce: false
                )
 
-      refute_received {:comment_created, _}
+      refute_received {:note_created, _}
       refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
     end
 
-    test "announce_comment_created/1 broadcasts and enqueues Create", %{
+    test "announce_note_created/1 broadcasts and enqueues Create", %{
       scope: scope,
       checkin: checkin
     } do
@@ -1306,12 +1306,12 @@ defmodule Revix.EntriesTest do
       Entries.subscribe_to_context(checkin.context)
       Entries.subscribe_to_feed()
 
-      assert {:ok, announced} = Entries.Comments.announce_comment_created(comment)
+      assert {:ok, announced} = Entries.Notes.announce_note_created(comment)
       assert announced.author.uri == scope.person.uri
 
       id = comment.id
-      assert_received {:comment_created, %Entry{id: ^id}}
-      assert_received {:comment_created, %Entry{id: ^id}}
+      assert_received {:note_created, %Entry{id: ^id}}
+      assert_received {:note_created, %Entry{id: ^id}}
 
       assert_enqueued(
         worker: Revix.Workers.DeliverEntryWorker,
@@ -1320,7 +1320,7 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  describe "get_comments_for_entry/1" do
+  describe "get_replies_for_entry/1" do
     setup do
       scope = person_scope_fixture()
       place = place_fixture()
@@ -1341,7 +1341,7 @@ defmodule Revix.EntriesTest do
       Revix.Repo.update!(Ecto.Changeset.change(first, published_at_utc: t1))
       Revix.Repo.update!(Ecto.Changeset.change(second, published_at_utc: t2))
 
-      comments = Entries.Comments.get_comments_for_entry(checkin.uri)
+      comments = Entries.Notes.get_replies_for_entry(checkin.uri)
 
       assert length(comments) == 2
       assert hd(comments).id == first.id
@@ -1361,7 +1361,7 @@ defmodule Revix.EntriesTest do
         "published_tz" => "UTC"
       })
 
-      comments = Entries.Comments.get_comments_for_entry(checkin.uri)
+      comments = Entries.Notes.get_replies_for_entry(checkin.uri)
       assert length(comments) == 1
       assert hd(comments).content == "For checkin"
     end
@@ -1375,12 +1375,12 @@ defmodule Revix.EntriesTest do
 
       {:ok, _} = Entries.tombstone_entry(gone)
 
-      assert Enum.map(Entries.Comments.get_comments_for_entry(checkin.uri), & &1.id) == [kept.id]
+      assert Enum.map(Entries.Notes.get_replies_for_entry(checkin.uri), & &1.id) == [kept.id]
     end
 
     test "preloads author", %{scope: scope, checkin: checkin} do
       create_comment(scope, checkin, %{"content" => "Hello", "published_tz" => "UTC"})
-      [comment] = Entries.Comments.get_comments_for_entry(checkin.uri)
+      [comment] = Entries.Notes.get_replies_for_entry(checkin.uri)
       assert comment.author != nil
       assert comment.author.uri == scope.person.uri
     end
@@ -1400,7 +1400,7 @@ defmodule Revix.EntriesTest do
 
     test "updates content and content_html", %{scope: scope, comment: comment} do
       assert {:ok, updated} =
-               Entries.Comments.update_comment(scope, comment, %{"content" => "Updated text"})
+               Entries.Notes.update_note(scope, comment, %{"content" => "Updated text"})
 
       assert updated.content == "Updated text"
       assert String.contains?(updated.content_html, "Updated text")
@@ -1408,7 +1408,7 @@ defmodule Revix.EntriesTest do
 
     test "requires content to be non-empty", %{scope: scope, comment: comment} do
       assert {:error, changeset} =
-               Entries.Comments.update_comment(scope, comment, %{"content" => ""})
+               Entries.Notes.update_note(scope, comment, %{"content" => ""})
 
       assert %{content: [_ | _]} = errors_on(changeset)
     end
@@ -1417,7 +1417,7 @@ defmodule Revix.EntriesTest do
       original_utc = comment.published_at_utc
 
       assert {:ok, updated} =
-               Entries.Comments.update_comment(scope, comment, %{"content" => "Edited"})
+               Entries.Notes.update_note(scope, comment, %{"content" => "Edited"})
 
       assert updated.published_at_utc == original_utc
     end
@@ -1426,31 +1426,31 @@ defmodule Revix.EntriesTest do
       assert is_nil(comment.modified_at_utc)
 
       assert {:ok, updated} =
-               Entries.Comments.update_comment(scope, comment, %{"content" => "Edited"})
+               Entries.Notes.update_note(scope, comment, %{"content" => "Edited"})
 
       assert %DateTime{} = updated.modified_at_utc
     end
 
     test "does not set modified_at_utc when content is invalid", %{scope: scope, comment: comment} do
-      assert {:error, _} = Entries.Comments.update_comment(scope, comment, %{"content" => ""})
+      assert {:error, _} = Entries.Notes.update_note(scope, comment, %{"content" => ""})
     end
 
     test "enforces comment_max_length for :user role", %{scope: scope, comment: comment} do
-      max = Entries.Comments.comment_max_length(scope)
+      max = Entries.Notes.note_max_length(scope)
       too_long = String.duplicate("a", max + 1)
 
       assert {:error, changeset} =
-               Entries.Comments.update_comment(scope, comment, %{"content" => too_long})
+               Entries.Notes.update_note(scope, comment, %{"content" => too_long})
 
       assert %{content: ["should be at most " <> _]} = errors_on(changeset)
       assert Repo.get!(Entry, comment.id).content == "Original"
     end
 
     test "accepts content exactly at comment_max_length", %{scope: scope, comment: comment} do
-      at_limit = String.duplicate("a", Entries.Comments.comment_max_length(scope))
+      at_limit = String.duplicate("a", Entries.Notes.note_max_length(scope))
 
       assert {:ok, updated} =
-               Entries.Comments.update_comment(scope, comment, %{"content" => at_limit})
+               Entries.Notes.update_note(scope, comment, %{"content" => at_limit})
 
       assert updated.content == at_limit
     end
@@ -1461,7 +1461,7 @@ defmodule Revix.EntriesTest do
       long = String.duplicate("a", 2001)
 
       assert {:ok, updated} =
-               Entries.Comments.update_comment(owner_scope, comment, %{"content" => long})
+               Entries.Notes.update_note(owner_scope, comment, %{"content" => long})
 
       assert String.length(updated.content) == 2001
     end
@@ -1475,10 +1475,10 @@ defmodule Revix.EntriesTest do
           allow_empty_content: true
         )
 
-      assert {:error, _} = Entries.Comments.update_comment(scope, comment, %{})
+      assert {:error, _} = Entries.Notes.update_note(scope, comment, %{})
 
       assert {:ok, updated} =
-               Entries.Comments.update_comment(scope, comment, %{}, allow_empty_content: true)
+               Entries.Notes.update_note(scope, comment, %{}, allow_empty_content: true)
 
       assert %DateTime{} = updated.modified_at_utc
     end
@@ -1488,7 +1488,7 @@ defmodule Revix.EntriesTest do
       comment: comment
     } do
       assert {:ok, updated} =
-               Entries.Comments.update_comment(scope, comment, %{"content" => ""},
+               Entries.Notes.update_note(scope, comment, %{"content" => ""},
                  allow_empty_content: true
                )
 
@@ -1505,11 +1505,9 @@ defmodule Revix.EntriesTest do
       Entries.subscribe_to_context(checkin.context)
 
       assert {:ok, _} =
-               Entries.Comments.update_comment(scope, comment, %{"content" => "Quiet"},
-                 announce: false
-               )
+               Entries.Notes.update_note(scope, comment, %{"content" => "Quiet"}, announce: false)
 
-      refute_received {:comment_updated, _}
+      refute_received {:note_updated, _}
 
       refute_enqueued(
         worker: Revix.Workers.DeliverEntryWorker,
@@ -1517,16 +1515,16 @@ defmodule Revix.EntriesTest do
       )
     end
 
-    test "announce_comment_updated/1 broadcasts and enqueues Update", %{
+    test "announce_note_updated/1 broadcasts and enqueues Update", %{
       checkin: checkin,
       comment: comment
     } do
       Entries.subscribe_to_context(checkin.context)
 
-      assert {:ok, ^comment} = Entries.Comments.announce_comment_updated(comment)
+      assert {:ok, ^comment} = Entries.Notes.announce_note_updated(comment)
 
       id = comment.id
-      assert_received {:comment_updated, %Entry{id: ^id}}
+      assert_received {:note_updated, %Entry{id: ^id}}
 
       assert_enqueued(
         worker: Revix.Workers.DeliverEntryWorker,
@@ -1548,25 +1546,25 @@ defmodule Revix.EntriesTest do
     end
 
     test "returns ok with the comment for a valid id", %{comment: comment} do
-      assert {:ok, %Entry{} = found} = Entries.Comments.get_comment(comment.id)
+      assert {:ok, %Entry{} = found} = Entries.Notes.get_note(comment.id)
       assert found.id == comment.id
     end
 
     test "returns error not_found for a nonexistent id" do
-      assert {:error, :not_found} = Entries.Comments.get_comment("11111111111")
+      assert {:error, :not_found} = Entries.Notes.get_note("11111111111")
     end
 
     test "returns error not_found for an entry that is not a note" do
       checkin = checkin_fixture()
-      assert {:error, :not_found} = Entries.Comments.get_comment(checkin.id)
+      assert {:error, :not_found} = Entries.Notes.get_note(checkin.id)
     end
 
     test "returns error not_found for a malformed id" do
-      assert {:error, :not_found} = Entries.Comments.get_comment("not-valid-id")
+      assert {:error, :not_found} = Entries.Notes.get_note("not-valid-id")
     end
   end
 
-  describe "change_comment_for_update/1" do
+  describe "change_note_for_update/1" do
     test "returns a changeset for the given comment" do
       scope = person_scope_fixture()
       place = place_fixture()
@@ -1575,7 +1573,7 @@ defmodule Revix.EntriesTest do
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Hi", "published_tz" => "UTC"})
 
-      assert %Ecto.Changeset{data: %Entry{}} = Entries.Comments.change_comment_for_update(comment)
+      assert %Ecto.Changeset{data: %Entry{}} = Entries.Notes.change_note_for_update(comment)
     end
 
     test "changeset data matches the provided comment" do
@@ -1586,12 +1584,12 @@ defmodule Revix.EntriesTest do
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Hi", "published_tz" => "UTC"})
 
-      changeset = Entries.Comments.change_comment_for_update(comment)
+      changeset = Entries.Notes.change_note_for_update(comment)
       assert changeset.data.id == comment.id
     end
   end
 
-  describe "get_recent_comments_for_person/2" do
+  describe "get_recent_notes_for_person/2" do
     test "returns only comments by the given person" do
       scope = person_scope_fixture()
       other_scope = person_scope_fixture()
@@ -1607,14 +1605,14 @@ defmodule Revix.EntriesTest do
           "published_tz" => "UTC"
         })
 
-      comments = Entries.Comments.get_recent_comments_for_person(scope.person)
+      comments = Entries.Notes.get_recent_notes_for_person(scope.person)
       assert length(comments) == 1
       assert hd(comments).author_uri == scope.person.uri
     end
 
     test "returns empty list when person has no comments" do
       scope = person_scope_fixture()
-      assert [] = Entries.Comments.get_recent_comments_for_person(scope.person)
+      assert [] = Entries.Notes.get_recent_notes_for_person(scope.person)
     end
 
     test "orders most recent first" do
@@ -1633,7 +1631,7 @@ defmodule Revix.EntriesTest do
       Revix.Repo.update!(Ecto.Changeset.change(first, published_at_utc: t1))
       Revix.Repo.update!(Ecto.Changeset.change(second, published_at_utc: t2))
 
-      [newest, oldest] = Entries.Comments.get_recent_comments_for_person(scope.person)
+      [newest, oldest] = Entries.Notes.get_recent_notes_for_person(scope.person)
       assert newest.id == second.id
       assert oldest.id == first.id
     end
@@ -1650,7 +1648,7 @@ defmodule Revix.EntriesTest do
         })
       end
 
-      comments = Entries.Comments.get_recent_comments_for_person(scope.person)
+      comments = Entries.Notes.get_recent_notes_for_person(scope.person)
       assert length(comments) == 50
     end
 
@@ -1666,7 +1664,7 @@ defmodule Revix.EntriesTest do
         })
       end
 
-      comments = Entries.Comments.get_recent_comments_for_person(scope.person, limit: 3)
+      comments = Entries.Notes.get_recent_notes_for_person(scope.person, limit: 3)
       assert length(comments) == 3
     end
 
@@ -1675,7 +1673,7 @@ defmodule Revix.EntriesTest do
       place = place_fixture()
       checkin_fixture(%{place_uri: place.uri, author_uri: scope.person.uri})
 
-      comments = Entries.Comments.get_recent_comments_for_person(scope.person)
+      comments = Entries.Notes.get_recent_notes_for_person(scope.person)
       assert comments == []
     end
 
@@ -1687,7 +1685,7 @@ defmodule Revix.EntriesTest do
       {:ok, _} =
         create_comment(scope, checkin, %{"content" => "Hi", "published_tz" => "UTC"})
 
-      [comment] = Entries.Comments.get_recent_comments_for_person(scope.person)
+      [comment] = Entries.Notes.get_recent_notes_for_person(scope.person)
       assert %Revix.People.Person{} = comment.author
       assert comment.author.id == scope.person.id
       assert %Revix.Entries.Entry{} = comment.in_reply_to
@@ -1862,7 +1860,7 @@ defmodule Revix.EntriesTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       assert {:ok, %Entry{} = reply} =
-               Entries.Comments.create_reply(
+               Entries.Notes.create_reply(
                  scope,
                  comment,
                  %{"content" => "A reply", "published_tz" => "UTC"},
@@ -1885,7 +1883,7 @@ defmodule Revix.EntriesTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           comment,
           %{"content" => "Reply", "published_tz" => "UTC"},
@@ -1901,7 +1899,7 @@ defmodule Revix.EntriesTest do
       long_content = String.duplicate("a", 2001)
 
       assert {:error, changeset} =
-               Entries.Comments.create_reply(
+               Entries.Notes.create_reply(
                  scope,
                  comment,
                  %{"content" => long_content, "published_tz" => "UTC"},
@@ -1916,7 +1914,7 @@ defmodule Revix.EntriesTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           comment,
           %{"content" => "Reply", "published_tz" => "UTC"},
@@ -1927,7 +1925,7 @@ defmodule Revix.EntriesTest do
       assert %Revix.People.Person{} = reply.author
     end
 
-    test "broadcasts :comment_created on the context topic", %{
+    test "broadcasts :note_created on the context topic", %{
       scope: scope,
       checkin: checkin,
       comment: comment
@@ -1936,7 +1934,7 @@ defmodule Revix.EntriesTest do
       Entries.subscribe_to_context(checkin.context)
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           comment,
           %{"content" => "Reply", "published_tz" => "UTC"},
@@ -1944,7 +1942,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      assert_receive {:comment_created, received}
+      assert_receive {:note_created, received}
       assert received.id == reply.id
     end
 
@@ -1967,7 +1965,7 @@ defmodule Revix.EntriesTest do
         })
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           remote_comment,
           %{"content" => "Local reply to nil-context remote", "published_tz" => "UTC"},
@@ -1999,7 +1997,7 @@ defmodule Revix.EntriesTest do
       Entries.subscribe_to_context(checkin.uri)
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           remote_comment,
           %{"content" => "Reply", "published_tz" => "UTC"},
@@ -2007,7 +2005,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      assert_receive {:comment_created, received}
+      assert_receive {:note_created, received}
       assert received.id == reply.id
     end
 
@@ -2017,7 +2015,7 @@ defmodule Revix.EntriesTest do
       owner_scope = Scope.for_person(owner_person)
 
       assert {:ok, reply} =
-               Entries.Comments.create_reply(
+               Entries.Notes.create_reply(
                  owner_scope,
                  comment,
                  %{"content" => "owner reply", "published_tz" => "UTC"},
@@ -2027,9 +2025,98 @@ defmodule Revix.EntriesTest do
 
       assert reply.content == "owner reply"
     end
+
+    test "replies to a checkin in the checkin's own thread", %{scope: scope, checkin: checkin} do
+      uri_fn = fn id -> "https://example.com/notes/#{id}" end
+
+      assert {:ok, reply} =
+               Entries.Notes.create_reply(
+                 scope,
+                 checkin,
+                 %{"content" => "On the checkin", "published_tz" => "UTC"},
+                 uri_fn,
+                 uri_fn
+               )
+
+      assert reply.in_reply_to_uri == checkin.uri
+      assert reply.context == checkin.context
+    end
+
+    test "replies to a post in the post's own thread", %{scope: scope} do
+      uri_fn = fn id -> "https://example.com/notes/#{id}" end
+      post = post_fixture()
+
+      assert {:ok, reply} =
+               Entries.Notes.create_reply(
+                 scope,
+                 post,
+                 %{"content" => "On the post", "published_tz" => "UTC"},
+                 uri_fn,
+                 uri_fn
+               )
+
+      assert reply.in_reply_to_uri == post.uri
+      assert reply.context == post.context
+    end
+
+    test "allow_empty_content lets a reply to a note have no text", %{
+      scope: scope,
+      comment: comment
+    } do
+      uri_fn = fn id -> "https://example.com/notes/#{id}" end
+
+      assert {:ok, reply} =
+               Entries.Notes.create_reply(
+                 scope,
+                 comment,
+                 %{"content" => "", "published_tz" => "UTC"},
+                 uri_fn,
+                 uri_fn,
+                 allow_empty_content: true
+               )
+
+      assert reply.content in [nil, ""]
+    end
+
+    test "announce: false on a reply to a note skips the broadcast", %{
+      scope: scope,
+      checkin: checkin,
+      comment: comment
+    } do
+      uri_fn = fn id -> "https://example.com/notes/#{id}" end
+      Entries.subscribe_to_context(checkin.context)
+
+      assert {:ok, _reply} =
+               Entries.Notes.create_reply(
+                 scope,
+                 comment,
+                 %{"content" => "Quiet", "published_tz" => "UTC"},
+                 uri_fn,
+                 uri_fn,
+                 announce: false
+               )
+
+      refute_receive {:note_created, _}
+    end
   end
 
-  describe "get_comment_tree/1" do
+  # A remote note with no thread of its own, as some servers send.
+  defp stray_note(slug, in_reply_to) do
+    {:ok, note} =
+      Entries.Inbound.create_inbound_note(%{
+        uri: "https://remote.example.com/notes/#{slug}",
+        url: "https://remote.example.com/notes/#{slug}",
+        author_uri: "https://remote.example.com/users/alice",
+        content: slug,
+        in_reply_to_uri: in_reply_to,
+        context: nil,
+        published_at_utc: ~U[2024-01-01 10:00:00Z]
+      })
+
+    note
+  end
+
+  describe "get_conversation/1" do
     setup do
       scope = person_scope_fixture()
       place = place_fixture()
@@ -2038,7 +2125,7 @@ defmodule Revix.EntriesTest do
     end
 
     test "returns empty list when no comments exist", %{checkin: checkin} do
-      assert [] = Entries.Comments.get_comment_tree(checkin)
+      assert [] = Entries.Notes.get_conversation(checkin)
     end
 
     test "returns a flat list of comments", %{scope: scope, checkin: checkin} do
@@ -2047,7 +2134,7 @@ defmodule Revix.EntriesTest do
       {:ok, c2} =
         create_comment(scope, checkin, %{"content" => "Second", "published_tz" => "UTC"})
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       assert length(tree) == 2
 
       ids = Enum.map(tree, & &1.id)
@@ -2062,7 +2149,7 @@ defmodule Revix.EntriesTest do
         create_comment(scope, checkin, %{"content" => "Top", "published_tz" => "UTC"})
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           comment,
           %{"content" => "Reply", "published_tz" => "UTC"},
@@ -2070,7 +2157,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       ids = Enum.map(tree, & &1.id)
       assert comment.id in ids
       assert reply.id in ids
@@ -2086,7 +2173,7 @@ defmodule Revix.EntriesTest do
         create_comment(scope, checkin, %{"content" => "Top", "published_tz" => "UTC"})
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           comment,
           %{"content" => "Reply", "published_tz" => "UTC"},
@@ -2094,7 +2181,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       loaded_reply = Enum.find(tree, &(&1.id == reply.id))
       assert loaded_reply.in_reply_to_uri == comment.uri
     end
@@ -2106,7 +2193,7 @@ defmodule Revix.EntriesTest do
         create_comment(scope, checkin, %{"content" => "Top", "published_tz" => "UTC"})
 
       {:ok, _reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           comment,
           %{"content" => "Reply", "published_tz" => "UTC"},
@@ -2114,7 +2201,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       Enum.each(tree, fn entry -> assert %Revix.People.Person{} = entry.author end)
     end
 
@@ -2125,7 +2212,7 @@ defmodule Revix.EntriesTest do
         create_comment(scope, checkin, %{"content" => "Top", "published_tz" => "UTC"})
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           comment,
           %{"content" => "Reply", "published_tz" => "UTC"},
@@ -2133,7 +2220,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       loaded_reply = Enum.find(tree, &(&1.id == reply.id))
 
       assert %Revix.Entries.Entry{} = loaded_reply.in_reply_to
@@ -2154,7 +2241,7 @@ defmodule Revix.EntriesTest do
       Revix.Repo.update!(Ecto.Changeset.change(first, published_at_utc: t1))
       Revix.Repo.update!(Ecto.Changeset.change(second, published_at_utc: t2))
 
-      [c1, c2] = Entries.Comments.get_comment_tree(checkin)
+      [c1, c2] = Entries.Notes.get_conversation(checkin)
       assert c1.id == first.id
       assert c2.id == second.id
     end
@@ -2195,7 +2282,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 12:00:00Z]
         })
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       ids = Enum.map(tree, & &1.id)
       assert ids == [n1.id, n2.id, n3.id]
     end
@@ -2212,7 +2299,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
       assert comment.origin == :remote
@@ -2234,7 +2321,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 11:00:00Z]
         })
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       loaded_reply = Enum.find(tree, &(&1.id == remote_reply.id))
       assert loaded_reply.origin == :remote
       assert loaded_reply.in_reply_to_uri == parent.uri
@@ -2252,7 +2339,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 12:00:00Z]
         })
 
-      [comment] = Entries.Comments.get_comment_tree(checkin)
+      [comment] = Entries.Notes.get_conversation(checkin)
       assert is_nil(comment.author)
       assert comment.author_uri == "https://remote.example.com/users/carol"
     end
@@ -2271,7 +2358,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
       assert comment.content == "Nil context comment"
@@ -2291,7 +2378,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
       assert comment.content == "Foreign context comment"
@@ -2320,7 +2407,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 11:00:00Z]
         })
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       ids = Enum.map(tree, & &1.id)
       assert ids == [remote_parent.id, remote_reply.id]
     end
@@ -2332,10 +2419,52 @@ defmodule Revix.EntriesTest do
       image = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri})
       Revix.MediaFixtures.entry_image_fixture(%{entry_id: comment.id, image_id: image.id})
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       [loaded] = tree
       assert length(loaded.entry_images) == 1
       assert hd(loaded.entry_images).image_id == image.id
+    end
+
+    test "includes replies below a note filed outside the entry's thread", %{checkin: checkin} do
+      stray = stray_note("stray", checkin.uri)
+      below = stray_note("below", stray.uri)
+      further = stray_note("further", below.uri)
+
+      uris = checkin |> Entries.Notes.get_conversation() |> Enum.map(& &1.uri)
+
+      assert Enum.sort(uris) == Enum.sort([stray.uri, below.uri, further.uri])
+    end
+
+    test "preloads authors on replies found below the thread", %{checkin: checkin} do
+      stray = stray_note("stray-a", checkin.uri)
+      stray_note("below-a", stray.uri)
+
+      notes = Entries.Notes.get_conversation(checkin)
+
+      assert length(notes) == 2
+      refute Enum.any?(notes, &match?(%Ecto.Association.NotLoaded{}, &1.in_reply_to))
+      refute Enum.any?(notes, &match?(%Ecto.Association.NotLoaded{}, &1.entry_images))
+    end
+
+    test "stops following replies after 50 levels", %{checkin: checkin} do
+      leaf =
+        Enum.reduce(1..52, checkin.uri, fn n, parent_uri ->
+          stray_note("deep-#{n}", parent_uri).uri
+        end)
+
+      uris = checkin |> Entries.Notes.get_conversation() |> Enum.map(& &1.uri)
+
+      assert length(uris) == 51
+      refute leaf in uris
+    end
+
+    test "leaves out notes whose replies never reach the entry", %{checkin: checkin} do
+      top = stray_note("top", checkin.uri)
+      stray_note("loop-a", "https://remote.example.com/notes/loop-b")
+      stray_note("loop-b", "https://remote.example.com/notes/loop-a")
+
+      assert [only] = Entries.Notes.get_conversation(checkin)
+      assert only.uri == top.uri
     end
   end
 
@@ -2347,24 +2476,24 @@ defmodule Revix.EntriesTest do
       %{scope: scope, checkin: checkin}
     end
 
-    test "broadcasts :comment_created on context topic", %{scope: scope, checkin: checkin} do
+    test "broadcasts :note_created on context topic", %{scope: scope, checkin: checkin} do
       Entries.subscribe_to_context(checkin.context)
 
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Hello", "published_tz" => "UTC"})
 
-      assert_receive {:comment_created, received}
+      assert_receive {:note_created, received}
       assert received.id == comment.id
     end
 
-    test "broadcasts :comment_created on the feed topic", %{scope: scope, checkin: checkin} do
+    test "broadcasts :note_created on the feed topic", %{scope: scope, checkin: checkin} do
       Entries.subscribe_to_feed()
 
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Hello", "published_tz" => "UTC"})
 
       comment_id = comment.id
-      assert_receive {:comment_created, %{id: ^comment_id}}
+      assert_receive {:note_created, %{id: ^comment_id}}
     end
   end
 
@@ -2380,16 +2509,16 @@ defmodule Revix.EntriesTest do
       %{scope: scope, checkin: checkin, comment: comment}
     end
 
-    test "broadcasts :comment_updated on context topic", %{
+    test "broadcasts :note_updated on context topic", %{
       scope: scope,
       checkin: checkin,
       comment: comment
     } do
       Entries.subscribe_to_context(checkin.context)
 
-      {:ok, updated} = Entries.Comments.update_comment(scope, comment, %{"content" => "Updated"})
+      {:ok, updated} = Entries.Notes.update_note(scope, comment, %{"content" => "Updated"})
 
-      assert_receive {:comment_updated, received}
+      assert_receive {:note_updated, received}
       assert received.id == updated.id
     end
   end
@@ -2976,6 +3105,83 @@ defmodule Revix.EntriesTest do
     end
   end
 
+  describe "inbound notes filed outside the entry's thread" do
+    setup do
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri})
+      stray = stray_note("ob-stray", checkin.uri)
+      Entries.subscribe_to_context(checkin.context)
+      %{checkin: checkin, stray: stray}
+    end
+
+    defp stray_attrs(slug, in_reply_to) do
+      %{
+        uri: "https://remote.example.com/notes/#{slug}",
+        url: "https://remote.example.com/notes/#{slug}",
+        author_uri: "https://remote.example.com/users/alice",
+        content: slug,
+        in_reply_to_uri: in_reply_to,
+        context: nil,
+        published_at_utc: ~U[2024-01-01 10:00:00Z]
+      }
+    end
+
+    test "a new one is announced to the entry's thread", %{stray: stray} do
+      attrs = stray_attrs("ob-new", stray.uri)
+
+      {:ok, note} =
+        Entries.Inbound.update_inbound_note(attrs.uri, attrs.author_uri, attrs)
+
+      assert_receive {:note_created, %{id: id}}
+      assert id == note.id
+    end
+
+    test "an edit is announced to the entry's thread", %{stray: stray} do
+      attrs = stray_attrs("ob-edit", stray.uri)
+      {:ok, note} = Entries.Inbound.create_inbound_note(attrs)
+
+      Entries.Inbound.update_inbound_note(attrs.uri, attrs.author_uri, %{
+        attrs
+        | content: "edited"
+      })
+
+      assert_receive {:note_updated, %{id: id}}
+      assert id == note.id
+    end
+
+    test "a delete is announced to the entry's thread", %{stray: stray} do
+      attrs = stray_attrs("ob-del", stray.uri)
+      {:ok, note} = Entries.Inbound.create_inbound_note(attrs)
+
+      Entries.Inbound.delete_inbound_note(attrs.uri, attrs.author_uri)
+
+      assert_receive {:note_deleted, id}
+      assert id == note.id
+    end
+
+    test "one in the thread is announced there once", %{checkin: checkin} do
+      attrs = %{stray_attrs("ob-in", checkin.uri) | context: checkin.context}
+
+      Entries.Inbound.update_inbound_note(attrs.uri, attrs.author_uri, attrs)
+
+      assert_receive {:note_created, _}
+      refute_receive {:note_created, _}, 50
+    end
+
+    test "one whose root can't be found is announced only to its own thread" do
+      attrs = %{
+        stray_attrs("ob-lost", "https://elsewhere.example/x")
+        | context: "https://elsewhere.example/ctx"
+      }
+
+      Entries.subscribe_to_context("https://elsewhere.example/ctx")
+
+      Entries.Inbound.update_inbound_note(attrs.uri, attrs.author_uri, attrs)
+
+      assert_receive {:note_created, _}
+      refute_receive {:note_created, _}, 50
+    end
+  end
+
   describe "update_inbound_note/3" do
     @remote_note_uri "https://remote.example.com/notes/abc"
     @remote_actor_uri "https://remote.example.com/users/alice"
@@ -3267,7 +3473,7 @@ defmodule Revix.EntriesTest do
       {:ok, comment} =
         create_comment(scope, checkin, %{"content" => "Original", "published_tz" => "UTC"})
 
-      {:ok, updated} = Entries.Comments.update_comment(scope, comment, %{"content" => "Edited"})
+      {:ok, updated} = Entries.Notes.update_note(scope, comment, %{"content" => "Edited"})
 
       assert_enqueued(
         worker: Revix.Workers.DeliverEntryWorker,
@@ -3276,10 +3482,10 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  # ── get_recent_comments_for_feed/2 ───────────────────────────────────────
+  # ── get_recent_notes_for_feed/2 ───────────────────────────────────────
 
-  describe "get_recent_comments_for_feed/2 with include_replies option" do
-    test "returns both comments and replies when include_replies: true" do
+  describe "get_recent_notes_for_feed/2" do
+    test "returns notes on entries and notes replying to notes" do
       scope = person_scope_fixture()
       place = place_fixture()
       checkin = checkin_fixture(%{place_uri: place.uri})
@@ -3288,7 +3494,7 @@ defmodule Revix.EntriesTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           comment,
           %{"content" => "A reply", "published_tz" => "UTC"},
@@ -3297,36 +3503,11 @@ defmodule Revix.EntriesTest do
         )
 
       ids =
-        Entries.Comments.get_recent_comments_for_feed(50, include_replies: true)
+        Entries.Notes.get_recent_notes_for_feed(50)
         |> Enum.map(& &1.id)
 
       assert comment.id in ids
       assert reply.id in ids
-    end
-
-    test "excludes replies when include_replies: false" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-      comment = comment_fixture(scope, checkin)
-
-      uri_fn = fn id -> "https://example.com/notes/#{id}" end
-
-      {:ok, reply} =
-        Entries.Comments.create_reply(
-          scope,
-          comment,
-          %{"content" => "A reply", "published_tz" => "UTC"},
-          uri_fn,
-          uri_fn
-        )
-
-      ids =
-        Entries.Comments.get_recent_comments_for_feed(50, include_replies: false)
-        |> Enum.map(& &1.id)
-
-      assert comment.id in ids
-      refute reply.id in ids
     end
 
     test "with :before opt excludes comments at or after the cursor" do
@@ -3339,16 +3520,16 @@ defmodule Revix.EntriesTest do
       _new = comment_fixture(scope, checkin, %{"content" => "New"})
 
       ids =
-        Entries.Comments.get_recent_comments_for_feed(50, before: old.published_at_utc)
+        Entries.Notes.get_recent_notes_for_feed(50, before: old.published_at_utc)
         |> Enum.map(& &1.id)
 
       assert ids == []
     end
   end
 
-  # ── get_recent_comments_for_person_feed/2 ────────────────────────────────
+  # ── get_recent_notes_for_person_feed/2 ────────────────────────────────
 
-  describe "get_recent_comments_for_person_feed/2 with include_replies: true" do
+  describe "get_recent_notes_for_person_feed/3" do
     test "includes replies authored by the person" do
       scope = person_scope_fixture()
       place = place_fixture()
@@ -3358,7 +3539,7 @@ defmodule Revix.EntriesTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           comment,
           %{"content" => "A reply", "published_tz" => "UTC"},
@@ -3367,9 +3548,7 @@ defmodule Revix.EntriesTest do
         )
 
       ids =
-        Entries.Comments.get_recent_comments_for_person_feed(scope.person, 50,
-          include_replies: true
-        )
+        Entries.Notes.get_recent_notes_for_person_feed(scope.person, 50)
         |> Enum.map(& &1.id)
 
       assert comment.id in ids
@@ -3386,7 +3565,7 @@ defmodule Revix.EntriesTest do
       _new = comment_fixture(scope, checkin, %{"content" => "New"})
 
       ids =
-        Entries.Comments.get_recent_comments_for_person_feed(scope.person, 50,
+        Entries.Notes.get_recent_notes_for_person_feed(scope.person, 50,
           before: old.published_at_utc
         )
         |> Enum.map(& &1.id)
@@ -3395,33 +3574,33 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  # ── get_comment_for_feed/1 ────────────────────────────────────────────────
+  # ── get_note_for_feed/1 ────────────────────────────────────────────────
 
-  describe "get_comment_for_feed/1" do
+  describe "get_note_for_feed/1" do
     test "returns {:ok, comment} with preloads for a valid note id" do
       scope = person_scope_fixture()
       place = place_fixture()
       checkin = checkin_fixture(%{place_uri: place.uri})
       comment = comment_fixture(scope, checkin)
 
-      assert {:ok, found} = Entries.Comments.get_comment_for_feed(comment.id)
+      assert {:ok, found} = Entries.Notes.get_note_for_feed(comment.id)
       assert found.id == comment.id
       assert %Revix.Entries.Entry{} = found.in_reply_to
     end
 
     test "returns {:error, :not_found} for a nonexistent id" do
       nonexistent_id = Revix.Ecto.Base58Id.autogenerate()
-      assert {:error, :not_found} = Entries.Comments.get_comment_for_feed(nonexistent_id)
+      assert {:error, :not_found} = Entries.Notes.get_note_for_feed(nonexistent_id)
     end
 
     test "returns {:error, :not_found} when id belongs to a checkin (not a note)" do
       place = place_fixture()
       checkin = checkin_fixture(%{place_uri: place.uri})
-      assert {:error, :not_found} = Entries.Comments.get_comment_for_feed(checkin.id)
+      assert {:error, :not_found} = Entries.Notes.get_note_for_feed(checkin.id)
     end
 
     test "returns {:error, :not_found} for a malformed id" do
-      assert {:error, :not_found} = Entries.Comments.get_comment_for_feed("not-valid-id")
+      assert {:error, :not_found} = Entries.Notes.get_note_for_feed("not-valid-id")
     end
   end
 end

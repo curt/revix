@@ -1,0 +1,185 @@
+<%= cond do %>
+  <% is_nil(@root) -> %>
+  <% is_nil(@current_scope) -> %>
+    <div id="conversation-signed-out" class="inline-flex items-center gap-3 align-top">
+      <.icon_link id="conversation-sign-in" href={@sign_in_path} icon="hero-chat-bubble-left">
+        {replies_label(visible_count(@notes))}
+      </.icon_link>
+      <div :if={@notes != []} class="flex -space-x-2">
+        <.activity_avatar
+          :for={author <- @notes |> unique_authors() |> Enum.take(8)}
+          author={author}
+          width={6}
+        />
+      </div>
+    </div>
+  <% note_focus?(assigns) -> %>
+    <section id="conversation" class="my-4 basis-full" aria-label="Conversation">
+      <a
+        id="conversation-root"
+        href={@root.url}
+        class="flex items-center gap-2 px-4 py-2 text-sm text-base-content/80 hover:no-underline hover:bg-base-200 rounded-box"
+      >
+        <.unlinked_avatar author={@root.author} />
+        <span class="grow">
+          <span class="font-semibold">{author_name(@root.author, @root.author_uri)}</span>
+          <.root_summary root={@root} />
+        </span>
+        <span class="text-accent whitespace-nowrap">
+          View entry <.icon name="hero-chevron-right" class="w-4 h-4" />
+        </span>
+      </a>
+
+      <div :if={@ancestors != []} id="conversation-ancestors">
+        <%= if length(@ancestors) > 2 do %>
+          <button
+            id="show-earlier-replies"
+            type="button"
+            class="btn btn-ghost btn-sm w-full border-t border-base-300 rounded-none"
+            phx-click={
+              JS.show(to: "#earlier-replies")
+              |> JS.hide()
+              |> JS.focus(to: "#earlier-replies > li:first-child")
+            }
+          >
+            Show {length(@ancestors) - 1} earlier replies
+          </button>
+        <% end %>
+        <ol
+          id="earlier-replies"
+          class={["list-none m-0 p-0", length(@ancestors) > 2 && "hidden"]}
+        >
+          <.note_row
+            :for={{note, index} <- @ancestors |> Enum.drop(-1) |> Enum.with_index()}
+            row={%{note: note, follows_parent?: index > 0, connects_next?: true}}
+            root={@root}
+            focus_uri={@focus.uri}
+            current_scope={@current_scope}
+            liked_uris={@liked_uris}
+            like_counts={@like_counts}
+            reply_counts={@reply_counts}
+          />
+        </ol>
+        <ol class="list-none m-0 p-0">
+          <.note_row
+            row={
+              %{
+                note: List.last(@ancestors),
+                follows_parent?: length(@ancestors) > 1,
+                connects_next?: true
+              }
+            }
+            root={@root}
+            focus_uri={@focus.uri}
+            current_scope={@current_scope}
+            liked_uris={@liked_uris}
+            like_counts={@like_counts}
+            reply_counts={@reply_counts}
+          />
+        </ol>
+      </div>
+
+      <article
+        id={"note-#{@focus.id}"}
+        tabindex="-1"
+        class={[
+          "px-4 py-3 border-l-4 border-base-content/30 focus:outline-none",
+          @ancestors == [] && "border-t border-t-base-300",
+          own?(@focus, @current_scope) && "bg-accent/5"
+        ]}
+        data-focused-note
+        data-own={to_string(own?(@focus, @current_scope))}
+      >
+        <%= if @focus.tombstoned_at do %>
+          <p class="text-base italic text-base-content/60">This reply was deleted.</p>
+        <% else %>
+          <div class="flex items-center gap-3">
+            <.note_avatar author={@focus.author} author_uri={@focus.author_uri} width={10} />
+            <.note_header note={@focus} root={@root} large />
+          </div>
+          <.note_body note={@focus} large />
+          <.note_actions
+            note={@focus}
+            current_scope={@current_scope}
+            liked_uris={@liked_uris}
+            like_counts={@like_counts}
+            reply_counts={@reply_counts}
+            show_original
+          />
+        <% end %>
+      </article>
+
+      <ol id="conversation-replies" class="list-none m-0 p-0">
+        <.note_row
+          :for={row <- @rows}
+          row={row}
+          root={@root}
+          focus_uri={@focus.uri}
+          current_scope={@current_scope}
+          liked_uris={@liked_uris}
+          like_counts={@like_counts}
+          reply_counts={@reply_counts}
+        />
+      </ol>
+      <p
+        id="conversation-end"
+        class="px-4 py-6 text-center text-sm text-base-content/60 border-t border-base-300"
+      >
+        {if @rows == [], do: "No replies yet", else: "End of the conversation"}
+      </p>
+    </section>
+  <% true -> %>
+    <button
+      id="reply-to-entry"
+      type="button"
+      class="btn btn-soft p-2"
+      phx-click="open_composer"
+      phx-value-parent_uri={@root.uri}
+      phx-value-trigger="reply-to-entry"
+    >
+      Reply <.icon name="hero-chat-bubble-left" class="w-6 h-6" />
+      <span :if={@notes != []} class="text-base-content/70">
+        · {visible_count(@notes)}
+      </span>
+    </button>
+    <section id="conversation" class="basis-full" aria-label="Replies">
+      <ol id="conversation-replies" class="list-none m-0 p-0">
+        <.note_row
+          :for={row <- @rows}
+          row={row}
+          root={@root}
+          focus_uri={@focus.uri}
+          current_scope={@current_scope}
+          liked_uris={@liked_uris}
+          like_counts={@like_counts}
+          reply_counts={@reply_counts}
+        />
+      </ol>
+      <p
+        :if={@rows != []}
+        id="conversation-end"
+        class="px-4 py-6 text-center text-sm text-base-content/60 border-t border-base-300"
+      >
+        End of the conversation
+      </p>
+    </section>
+<% end %>
+<p
+  :if={@root}
+  id="conversation-notice"
+  role="status"
+  class="basis-full px-4 py-2 text-sm text-error empty:hidden"
+>
+  {@notice}
+</p>
+<.reply_dialog
+  :if={@composer}
+  composer={@composer}
+  root={@root}
+  content={@composer_content}
+  error={@composer_error}
+  max_length={@note_max_length}
+  removed_image_ids={@removed_image_ids}
+  photos_dropped={@photos_dropped}
+  uploads={if @can_upload_images, do: @uploads}
+/>

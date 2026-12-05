@@ -308,7 +308,7 @@ defmodule Revix.NotificationsTest do
       assert :ok = Notifications.notify_reply(reply)
 
       assert [%Notification{type: :reply, summary: summary}] = rows_for(author.uri)
-      assert summary =~ "commented in a conversation you're part of"
+      assert summary =~ "replied in a conversation you're part of"
       assert [%Notification{type: :reply}] = rows_for(commenter.uri)
       assert [%Notification{type: :reply}] = rows_for(companion.uri)
       assert rows_for(replier.uri) == []
@@ -1250,6 +1250,18 @@ defmodule Revix.NotificationsTest do
 
       assert_email_sent(fn email ->
         assert summaries_in_order(email.text_body, ["Tagged early", "Tagged late"])
+      end)
+    end
+
+    test "heads reply notifications Replies", %{sub: sub} do
+      checkin = checkin_fixture()
+      digest_row(sub, :reply, checkin.uri, "Someone replied", ~U[2026-11-21 08:00:00Z])
+
+      flush_emails()
+      Notifications.deliver_digests(:daily, DateTime.utc_now())
+
+      assert_email_sent(fn email ->
+        email.text_body =~ "\nReplies\n" and email.html_body =~ "<h3>Replies</h3>"
       end)
     end
 

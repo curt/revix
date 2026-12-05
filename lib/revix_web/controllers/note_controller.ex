@@ -3,14 +3,13 @@ defmodule RevixWeb.NoteController do
 
   alias Revix.Entries
   alias Revix.Entries.Entry
-  alias Revix.Repo
+  alias Revix.People.Scope
+  alias RevixWeb.ConversationLive
 
   action_fallback RevixWeb.FallbackController
 
-  @max_thread_depth 50
-
   def show(conn, %{"id" => id}) do
-    with {:ok, note} <- Entries.Comments.get_comment_with_author(id) do
+    with {:ok, note} <- Entries.Notes.get_note_with_author(id) do
       show_by_format(conn, note, get_format(conn))
     end
   end
@@ -24,33 +23,33 @@ defmodule RevixWeb.NoteController do
   end
 
   defp show_by_format(conn, note, _format) do
-    with {:ok, root} <- walk_to_root(note.in_reply_to_uri, @max_thread_depth) do
-      redirect(conn, to: "#{thread_path(root)}#comment-#{note.id}")
+    scope = conn.assigns.current_scope
+
+    with {:ok, root, _ancestors} <- Entries.Notes.ancestor_chain(note),
+         :ok <- Entries.authorize_view(root, scope) do
+      render_note(conn, scope, note, root)
     end
   end
 
-  # Comments live on checkin and post pages. Federated notes can form cycles or
-  # very long chains, so the walk gives up after @max_thread_depth lookups.
-  defp walk_to_root(nil, _hops_left), do: {:error, :not_found}
-  defp walk_to_root(_uri, 0), do: {:error, :not_found}
-
-  defp walk_to_root(uri, hops_left) do
-    uri
-    |> Entries.get_entry_by_uri()
-    |> root_or_parent(hops_left - 1)
+  # Signed-out visitors see a sign-in prompt, never the reply itself. Only a
+  # local entry's one-line header shows, so nothing remote reaches them.
+  defp render_note(conn, nil, note, root) do
+    render(conn, :gate,
+      root: gate_root(root),
+      sign_in_path: ~p"/people/signin?#{[return_to: ~p"/notes/#{note.id}"]}",
+      page_title: "Sign in · #{conn.assigns.site.title}"
+    )
   end
 
-  defp root_or_parent({:ok, %Entry{type: type} = root}, _hops_left)
-       when type in [:checkin, :post],
-       do: {:ok, root}
+  defp render_note(conn, %Scope{}, note, _root) do
+    render(conn, :show,
+      note: note,
+      person_token: get_session(conn, :person_token),
+      page_title:
+        "Reply by #{ConversationLive.author_name(note.author, note.author_uri)} · #{conn.assigns.site.title}"
+    )
+  end
 
-  defp root_or_parent({:ok, %Entry{in_reply_to_uri: parent_uri}}, hops_left),
-    do: walk_to_root(parent_uri, hops_left)
-
-  defp root_or_parent(error, _hops_left), do: error
-
-  defp thread_path(%Entry{type: :checkin} = checkin),
-    do: checkin |> Repo.preload(:place) |> checkin_path()
-
-  defp thread_path(%Entry{type: :post} = post), do: post_path(post)
+  defp gate_root(%Entry{origin: :local} = root), do: root
+  defp gate_root(_root), do: nil
 end

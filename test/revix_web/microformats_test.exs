@@ -284,7 +284,7 @@ defmodule RevixWeb.MicroformatsTest do
       reply = html |> q(".h-entry") |> Enum.find(&(count(&1, ".u-in-reply-to") > 0))
 
       assert attr(reply, ".u-in-reply-to", "value") == [checkin.url]
-      assert attr(reply, ".u-url", "href") == ["#{checkin.url}#comment-#{comment.id}"]
+      assert comment.url in attr(reply, "data.u-url", "value")
     end
   end
 
