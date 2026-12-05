@@ -62,6 +62,24 @@ defmodule RevixWeb.FollowingLiveTest do
       refute has_element?(lv, "#follow-target[value='#{target_uri}']")
     end
 
+    test "follow event says when the account is blocked", %{conn: conn} do
+      Req.Test.stub(:federation, fn _conn -> flunk("fetched a blocked actor") end)
+
+      {:ok, _} =
+        Revix.Blocks.create_block(%{"kind" => "domain", "value" => "blocked.test"})
+
+      person = person_fixture()
+      conn = log_in_person(conn, person)
+      target_uri = "https://blocked.test/users/eve"
+
+      {:ok, lv, _html} = live(conn, ~p"/following")
+
+      lv |> form("form", %{"target_uri" => target_uri}) |> render_submit()
+
+      assert render_async(lv) =~ "That account is blocked."
+      refute Follows.following?(person.uri, target_uri)
+    end
+
     test "follow event shows self-follow error", %{conn: conn} do
       person = person_fixture()
       conn = log_in_person(conn, person)

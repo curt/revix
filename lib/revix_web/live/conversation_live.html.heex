@@ -172,6 +172,12 @@
 >
   {@notice}
 </p>
+<.live_component
+  :if={@root}
+  module={RevixWeb.BlockDialogComponent}
+  id="block-dialog"
+  current_scope={@current_scope}
+/>
 <.reply_dialog
   :if={@composer}
   composer={@composer}

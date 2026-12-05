@@ -932,6 +932,19 @@ defmodule RevixWeb.ConversationLive do
           <.icon name="hero-trash" class="w-4 h-4" />
         </button>
       <% end %>
+      <button
+        :if={@note.origin == :remote and Scope.owner?(@current_scope)}
+        id={"block-author-#{@note.id}"}
+        type="button"
+        class={@row_action}
+        phx-click="open"
+        phx-target="#block-dialog"
+        phx-value-uri={@note.author_uri}
+        aria-label={"Block #{@name}…"}
+        title="Block…"
+      >
+        <.icon name="hero-no-symbol" class="w-4 h-4" />
+      </button>
       <a
         :if={@show_original and @note.origin == :remote and is_binary(@note.url)}
         href={@note.url}

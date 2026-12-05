@@ -797,4 +797,70 @@ defmodule RevixWeb.InboxControllerTest do
       assert is_binary(log.request_id)
     end
   end
+
+  describe "blocked actors" do
+    setup do
+      # A blocked actor's key must never be fetched.
+      Req.Test.stub(:federation, fn _conn -> flunk("fetched a blocked actor") end)
+      %{person: person_fixture()}
+    end
+
+    defp create_note(actor_uri) do
+      %{
+        "@context" => "https://www.w3.org/ns/activitystreams",
+        "type" => "Create",
+        "id" => "#{actor_uri}/activities/blocked1",
+        "actor" => actor_uri,
+        "object" => %{
+          "type" => "Note",
+          "id" => "#{actor_uri}/notes/blocked1",
+          "content" => "<p>Hello</p>"
+        }
+      }
+    end
+
+    defp assert_dropped(conn) do
+      assert conn.status == 202
+      assert Revix.Repo.aggregate(Revix.ActivityLogs.ActivityLog, :count) == 0
+      refute_enqueued(worker: Revix.Workers.ProcessInboundCreateNoteWorker)
+      assert {:error, :not_found} = People.get_person_by_uri(remote_actor_uri())
+    end
+
+    test "drops an activity signed by a blocked user", %{conn: conn, person: person} do
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => remote_actor_uri()})
+
+      conn |> post_to_inbox(person.id, create_note(remote_actor_uri())) |> assert_dropped()
+    end
+
+    test "drops an activity signed by a key on a blocked domain", %{conn: conn, person: person} do
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "example.com"})
+
+      conn |> post_to_inbox(person.id, create_note(remote_actor_uri())) |> assert_dropped()
+    end
+
+    test "drops an activity whose actor is blocked", %{conn: conn, person: person} do
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "blocked.test"})
+
+      conn
+      |> post_to_inbox(person.id, create_note("https://blocked.test/users/eve"))
+      |> assert_dropped()
+    end
+
+    test "still accepts activity from an unblocked actor", %{conn: conn, person: person} do
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "blocked.test"})
+
+      {:ok, _} =
+        Revix.Federation.Actors.upsert_remote_person(%{
+          uri: remote_actor_uri(),
+          public_key: public_key_pem(),
+          username: "alice",
+          display_name: "Alice"
+        })
+
+      conn = post_to_inbox(conn, person.id, create_note(remote_actor_uri()))
+
+      assert conn.status == 202
+      assert_enqueued(worker: Revix.Workers.ProcessInboundCreateNoteWorker)
+    end
+  end
 end

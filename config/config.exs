@@ -157,6 +157,10 @@ config :ex_aws,
 # Use tzdata for timezone lookups (required by Timex)
 config :elixir, :time_zone_database, Tzdata.TimeZoneDatabase
 
+# Use the public suffix list bundled with domainatrex instead of fetching
+# it at compile time, so builds are reproducible and work offline.
+config :domainatrex, fetch_latest: false
+
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
 import_config "#{config_env()}.exs"

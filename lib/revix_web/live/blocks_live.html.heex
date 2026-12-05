@@ -1,0 +1,101 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+  <div class="mx-auto max-w-3xl">
+    <.header>
+      Blocks
+      <:subtitle>
+        Activity from blocked people and servers is dropped. A domain block also covers its subdomains.
+      </:subtitle>
+    </.header>
+
+    <.form
+      for={@form}
+      id="block-form"
+      phx-change="validate"
+      phx-submit="save"
+      class="mt-6 mb-8 rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm"
+    >
+      <div class="grid gap-3 sm:grid-cols-[10rem_1fr]">
+        <.input
+          field={@form[:kind]}
+          type="select"
+          label="Block"
+          options={[{"Domain", "domain"}, {"User", "user"}]}
+        />
+        <.input
+          field={@form[:value]}
+          type="text"
+          label="Domain or actor URI"
+          placeholder="example.com or https://example.com/users/alice"
+          autocomplete="off"
+        />
+      </div>
+      <.input
+        id="block-purge"
+        type="checkbox"
+        name="purge"
+        value={@purge}
+        label="Also delete content already stored from them"
+      />
+      <div class="flex justify-end">
+        <.button type="submit" phx-disable-with="Blocking…">Add block</.button>
+      </div>
+    </.form>
+
+    <ul id="blocks" class="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-100">
+      <li
+        :for={block <- @blocks}
+        id={"block-#{block.id}"}
+        class="flex items-center gap-3 p-4 transition hover:bg-base-200/40"
+      >
+        <span class={[
+          "badge badge-sm shrink-0",
+          if(block.kind == :domain, do: "badge-warning", else: "badge-ghost")
+        ]}>
+          {block_kind_label(block.kind)}
+        </span>
+        <div class="min-w-0 grow">
+          <p class="truncate font-mono text-sm" title={block.value}>{block.value}</p>
+          <p class="text-xs text-base-content/60">
+            Added {Calendar.strftime(block.inserted_at, "%b %-d, %Y")}
+            <span :if={block.purged_at} data-purged>
+              · stored content deleted {Calendar.strftime(block.purged_at, "%b %-d, %Y")}
+            </span>
+          </p>
+        </div>
+        <button
+          type="button"
+          id={"remove-block-#{block.id}"}
+          class="btn btn-ghost btn-sm"
+          phx-click="request_remove"
+          phx-value-id={block.id}
+          aria-label={"Remove block on #{block.value}"}
+        >
+          <.icon name="hero-trash" class="size-4" /> Remove
+        </button>
+      </li>
+    </ul>
+
+    <div
+      :if={@blocks == []}
+      id="blocks-empty"
+      class="rounded-xl border border-dashed border-base-300 bg-base-200/40 p-8 text-center text-base-content/70"
+    >
+      Nothing is blocked.
+    </div>
+
+    <.confirm_dialog
+      id="remove-block-modal"
+      show={@pending_remove != nil}
+      title="Remove this block?"
+      on_cancel="cancel_remove"
+      on_confirm="confirm_remove"
+      confirm_label="Remove"
+      confirm_class="btn-error"
+    >
+      <p :if={@pending_remove} class="py-4">
+        Activity from <span class="font-mono">{@pending_remove.value}</span>
+        will be accepted again. Content that was already deleted won't come back.
+      </p>
+    </.confirm_dialog>
+  </div>
+</Layouts.app>

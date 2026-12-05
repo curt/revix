@@ -4,6 +4,7 @@ defmodule RevixWeb.InboxController do
   require Logger
 
   alias Revix.ActivityLogs
+  alias Revix.Blocks
   alias Revix.Federation.SignatureVerifier
   alias Revix.Federation.SignedRequest
   alias Revix.People
@@ -12,14 +13,30 @@ defmodule RevixWeb.InboxController do
 
   def create(conn, %{"id" => person_id} = _params) do
     with {:ok, person} <- safe_get_local_person(person_id),
-         :ok <- validate_signed_request(conn),
-         {:ok, verified_actor_uri} <- verify_signature(conn),
+         :ok <- validate_signed_request(conn) do
+      accept_unless_blocked(conn, person, blocked_sender?(conn))
+    end
+  end
+
+  # Blocked senders get the same 202 as everyone else, but nothing is fetched,
+  # verified, enqueued or logged.
+  defp accept_unless_blocked(conn, _person, true) do
+    Logger.debug("Dropped inbound activity from a blocked actor")
+    send_resp(conn, 202, "")
+  end
+
+  defp accept_unless_blocked(conn, person, false) do
+    with {:ok, verified_actor_uri} <- verify_signature(conn),
          :ok <- validate_activity(conn.body_params),
          :ok <- verify_actor_match(conn.body_params, verified_actor_uri) do
       enqueued? = enqueue_and_check(conn.body_params, person)
       ActivityLogs.log_inbound(conn.body_params, enqueued?, Logger.metadata()[:request_id])
       send_resp(conn, 202, "")
     end
+  end
+
+  defp blocked_sender?(conn) do
+    Blocks.any_blocked?([SignatureVerifier.key_actor_uri(conn), conn.body_params["actor"]])
   end
 
   defp safe_get_local_person(id) do

@@ -9,7 +9,12 @@ defmodule Revix.Federation.Actors do
   alias Revix.Repo
   alias Revix.People.Person
 
-  def get_or_fetch_person_by_uri(uri, opts \\ []) when is_binary(uri) do
+  def get_or_fetch_person_by_uri(uri, opts \\ []) when is_binary(uri),
+    do: get_or_fetch_unless_blocked(uri, opts, Revix.Blocks.blocked?(uri))
+
+  defp get_or_fetch_unless_blocked(_uri, _opts, true), do: {:error, :blocked}
+
+  defp get_or_fetch_unless_blocked(uri, opts, false) do
     force = Keyword.get(opts, :force_refresh, false)
     refresh_hours = Application.get_env(:revix, :federation)[:key_refresh_hours] || 24
     stale_cutoff = DateTime.add(DateTime.utc_now(), -refresh_hours * 3600, :second)

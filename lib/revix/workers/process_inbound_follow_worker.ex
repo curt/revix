@@ -2,10 +2,13 @@ defmodule Revix.Workers.ProcessInboundFollowWorker do
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.Follows
+  alias Revix.Workers.BlockedActorGuard
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"activity" => %{"object" => following_uri} = activity}})
-      when is_binary(following_uri) do
+  def perform(job), do: BlockedActorGuard.unless_blocked(job, &process/1)
+
+  defp process(%Oban.Job{args: %{"activity" => %{"object" => following_uri} = activity}})
+       when is_binary(following_uri) do
     follower_uri = activity["actor"]
     {_id, fallback_uri} = Revix.ActivityPub.TagUri.generate("follow")
     follow_uri = if is_binary(activity["id"]), do: activity["id"], else: fallback_uri
@@ -20,5 +23,5 @@ defmodule Revix.Workers.ProcessInboundFollowWorker do
     end
   end
 
-  def perform(%Oban.Job{}), do: {:error, :invalid_activity}
+  defp process(%Oban.Job{}), do: {:error, :invalid_activity}
 end

@@ -2,9 +2,12 @@ defmodule Revix.Workers.ProcessInboundPingWorker do
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{People, Pings}
+  alias Revix.Workers.BlockedActorGuard
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"activity" => activity, "person_id" => person_id}}) do
+  def perform(job), do: BlockedActorGuard.unless_blocked(job, &process/1)
+
+  defp process(%Oban.Job{args: %{"activity" => activity, "person_id" => person_id}}) do
     with {:ok, person} <- People.get_local_person(person_id),
          true <- person.role == :owner,
          {:ok, ping} <- store_inbound_ping(activity, person) do

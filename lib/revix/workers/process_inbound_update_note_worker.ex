@@ -9,9 +9,12 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorker do
   alias Revix.Media
   alias Revix.Places
   alias Revix.Workers.InboundNoteHelpers
+  alias Revix.Workers.BlockedActorGuard
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"activity" => activity, "person_id" => _person_id}}) do
+  def perform(job), do: BlockedActorGuard.unless_blocked(job, &process/1)
+
+  defp process(%Oban.Job{args: %{"activity" => activity, "person_id" => _person_id}}) do
     note = activity["object"]
     actor_uri = activity["actor"]
 
@@ -44,7 +47,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorker do
     end
   end
 
-  def perform(%Oban.Job{}), do: {:error, :invalid_activity}
+  defp process(%Oban.Job{}), do: {:error, :invalid_activity}
 
   defp import_locations(%Entry{type: :checkin}, _locations), do: :ok
 

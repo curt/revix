@@ -164,6 +164,70 @@ defmodule RevixWeb.EntryLikeLiveTest do
     end
   end
 
+  describe "blocking a remote liker" do
+    @liker_uri "https://remote.example.com/users/alice"
+
+    setup %{conn: conn, checkin: checkin} do
+      {:ok, _} =
+        Revix.Federation.Actors.upsert_remote_person(%{
+          uri: @liker_uri,
+          public_key: "fake-key",
+          username: "alice",
+          display_name: "Alice"
+        })
+
+      {:ok, remote_like} =
+        Likes.upsert_inbound_like(%{
+          author_uri: @liker_uri,
+          object_uri: checkin.uri,
+          like_uri: "#{@liker_uri}/likes/1"
+        })
+
+      local_scope = person_scope_fixture()
+      {:ok, local_like} = Likes.like_entry(local_scope, checkin.uri, "UTC", checkin.uri)
+
+      %{conn: conn, remote_like: remote_like, local_like: local_like}
+    end
+
+    defp sign_in_as(conn, role) do
+      person = person_fixture()
+      {:ok, _} = Revix.People.set_person_role(person, role)
+      conn = log_in_person(conn, person)
+      {conn, get_session(conn, :person_token)}
+    end
+
+    test "the owner can block a remote liker but not a local one", %{
+      conn: conn,
+      checkin: checkin,
+      remote_like: remote_like,
+      local_like: local_like
+    } do
+      {conn, token} = sign_in_as(conn, :owner)
+      {:ok, lv, _html} = mount_entry_like(conn, checkin, token)
+
+      assert has_element?(lv, "#block-liker-#{remote_like.id}")
+      refute has_element?(lv, "#block-liker-#{local_like.id}")
+
+      lv |> element("#block-liker-#{remote_like.id}") |> render_click()
+      assert has_element?(lv, "#liker-block-dialog-modal", @liker_uri)
+
+      lv |> element("#liker-block-dialog-modal .btn-error") |> render_click()
+
+      assert [%{kind: :user, value: @liker_uri}] = Revix.Blocks.list_blocks()
+    end
+
+    test "someone who isn't the owner sees no Block control", %{
+      conn: conn,
+      checkin: checkin,
+      remote_like: remote_like
+    } do
+      {conn, token} = sign_in_as(conn, :user)
+      {:ok, lv, _html} = mount_entry_like(conn, checkin, token)
+
+      refute has_element?(lv, "#block-liker-#{remote_like.id}")
+    end
+  end
+
   # ── real-time updates ────────────────────────────────────────────────────────
 
   describe "real-time PubSub updates" do

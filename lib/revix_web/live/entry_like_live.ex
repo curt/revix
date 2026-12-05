@@ -36,6 +36,7 @@ defmodule RevixWeb.EntryLikeLive do
       |> assign(:entry_context_uri, entry.context)
       |> assign(:entry_author_uri, entry_author_uri)
       |> assign(:current_scope, scope)
+      |> assign(:owner?, Revix.People.Scope.owner?(scope))
       |> assign(:timezone, BrowserTimezone.from_connect_params(socket))
       |> assign_like_state(likes, scope, entry_author_uri)
 

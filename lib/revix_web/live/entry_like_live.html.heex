@@ -23,13 +23,33 @@
     </.icon_link>
   <% end %>
   <%= if @likes != [] do %>
-    <div class="flex -space-x-2">
+    <div class={["flex items-center", if(@owner?, do: "gap-1", else: "-space-x-2")]}>
       <%= for like <- Enum.take(@likes, 5), like.author do %>
-        <.activity_avatar author={like.author} width={6} />
+        <span class="inline-flex items-center">
+          <.activity_avatar author={like.author} width={6} />
+          <button
+            :if={@owner? and like.origin == :remote}
+            id={"block-liker-#{like.id}"}
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle text-base-content/60"
+            phx-click="open"
+            phx-target="#liker-block-dialog"
+            phx-value-uri={like.author_uri}
+            aria-label={"Block #{like.author.display_name || like.author.username || like.author_uri}…"}
+            title="Block…"
+          >
+            <.icon name="hero-no-symbol" class="size-3.5" />
+          </button>
+        </span>
       <% end %>
       <%= if length(@likes) > 5 do %>
         <span class="text-sm ml-1">+{length(@likes) - 5} more</span>
       <% end %>
     </div>
   <% end %>
+  <.live_component
+    module={RevixWeb.BlockDialogComponent}
+    id="liker-block-dialog"
+    current_scope={@current_scope}
+  />
 </div>
