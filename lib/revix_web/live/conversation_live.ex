@@ -261,30 +261,12 @@ defmodule RevixWeb.ConversationLive do
 
   defp save_when_uploaded(false, mode, content, socket), do: save(mode, content, socket)
 
+  # The parent is looked up again: it may have been deleted since the dialog
+  # opened.
   defp save(:reply, content, socket) do
-    %{current_scope: scope, timezone: tz, root: root, composer: %{parent: parent}} =
-      socket.assigns
-
-    has_media? = socket.assigns.can_upload_images and socket.assigns.uploads.images.entries != []
-
-    case Entries.Notes.create_reply(
-           scope,
-           parent,
-           %{"content" => content, "published_tz" => tz},
-           &CanonicalRoutes.note_uri/1,
-           &CanonicalRoutes.note_url/1,
-           allow_empty_content: has_media?,
-           announce: false,
-           context: root.context
-         ) do
-      {:ok, note} ->
-        attached = consume_reply_uploads(socket, note)
-        finish_reply(left_empty?(content, attached, 0), note, socket)
-
-      {:error, changeset} ->
-        {:noreply,
-         assign(socket, :composer_error, save_error("Couldn't post your reply.", changeset))}
-    end
+    socket.assigns
+    |> reply_parent(socket.assigns.composer.parent.uri)
+    |> post_reply(content, socket)
   end
 
   defp save(:edit, content, socket) do
@@ -301,6 +283,35 @@ defmodule RevixWeb.ConversationLive do
     else
       error -> {:noreply, assign(socket, :composer_error, edit_error_message(error))}
     end
+  end
+
+  defp post_reply(nil, _content, socket),
+    do: {:noreply, assign(socket, :composer_error, "That reply is no longer available.")}
+
+  defp post_reply(parent, content, socket) do
+    %{current_scope: scope, timezone: tz, root: root} = socket.assigns
+
+    scope
+    |> Entries.Notes.create_reply(
+      parent,
+      %{"content" => content, "published_tz" => tz},
+      &CanonicalRoutes.note_uri/1,
+      &CanonicalRoutes.note_url/1,
+      allow_empty_content: done_uploads(socket) != [],
+      announce: false,
+      context: root.context
+    )
+    |> finish_post(content, socket)
+  end
+
+  defp finish_post({:ok, note}, content, socket) do
+    attached = consume_reply_uploads(socket, note)
+    finish_reply(left_empty?(content, attached, 0), note, socket)
+  end
+
+  defp finish_post({:error, changeset}, _content, socket) do
+    {:noreply,
+     assign(socket, :composer_error, save_error("Couldn't post your reply.", changeset))}
   end
 
   # A reply with no words is saved only because photos were coming. When none

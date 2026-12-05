@@ -658,6 +658,23 @@ defmodule RevixWeb.ConversationLiveTest do
       assert has_element?(lv, "#composer-close[data-dialog-close]")
     end
 
+    test "won't post under a reply deleted while the dialog was open", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      parent = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Soon gone"})
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, parent)
+      {:ok, _} = Entries.tombstone_entry(parent)
+      send(lv.pid, {:note_tombstoned, parent.id})
+      submit_composer(lv, "Too late")
+
+      assert has_element?(lv, "#composer-error", "no longer available")
+      refute Enum.any?(Entries.Notes.get_conversation(checkin), &(&1.content == "Too late"))
+    end
+
     test "replying to a note quotes the note", %{conn: conn, checkin: checkin, token: token} do
       parent = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Quote me"})
 
