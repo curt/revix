@@ -249,7 +249,7 @@ defmodule Revix.Entries.Notes do
   defp maybe_announce_updated(result, _announce), do: result
 
   def announce_note_updated(%Entry{} = updated) do
-    broadcast_context(updated.context, {:note_updated, updated})
+    broadcast_to_conversation(updated, {:note_updated, updated})
     enqueue_deliver_entry(updated, "Update")
     {:ok, updated}
   end

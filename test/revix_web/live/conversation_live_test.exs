@@ -510,8 +510,37 @@ defmodule RevixWeb.ConversationLiveTest do
 
       {:ok, lv, _html} = mount_conversation(conn, mine, token)
       open_editor(lv, mine)
-
       assert has_element?(lv, "#composer-title", "Edit reply")
+
+      submit_composer(lv, "Mine, edited")
+
+      assert has_element?(lv, "article#note-#{mine.id}", "Mine, edited")
+    end
+
+    test "deleting your own note filed outside the entry's thread shows it deleted", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      parent = remote_note(checkin, "stray-d", checkin.uri, %{context: nil})
+      uri_fn = &"https://example.com/notes/#{&1}"
+
+      {:ok, mine} =
+        Entries.Notes.create_reply(
+          scope,
+          parent,
+          %{"content" => "Delete me", "published_tz" => "UTC"},
+          uri_fn,
+          uri_fn,
+          context: nil
+        )
+
+      {:ok, lv, _html} = mount_conversation(conn, parent, token)
+      lv |> element("#delete-note-#{mine.id}") |> render_click()
+      render(lv)
+
+      assert has_element?(lv, "#note-#{mine.id}[data-tombstoned]")
     end
 
     test "says there are no replies yet under a note without any", %{
