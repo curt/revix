@@ -196,17 +196,26 @@ defmodule RevixWeb.EntryLikeLiveTest do
       {conn, get_session(conn, :person_token)}
     end
 
-    test "the owner can block a remote liker but not a local one", %{
-      conn: conn,
-      checkin: checkin,
-      remote_like: remote_like,
-      local_like: local_like
-    } do
+    test "the owner sees the stack, and opens it to block a remote liker but not a local one",
+         %{
+           conn: conn,
+           checkin: checkin,
+           remote_like: remote_like,
+           local_like: local_like
+         } do
       {conn, token} = sign_in_as(conn, :owner)
       {:ok, lv, _html} = mount_entry_like(conn, checkin, token)
 
+      assert has_element?(lv, "#show-all-likers[aria-expanded=false] #like-avatars")
+      # The stack sits inside a button, so its avatars must not be links.
+      refute has_element?(lv, "#show-all-likers a")
+      assert count_block_buttons(lv) == 0
+
+      lv |> element("#show-all-likers") |> render_click()
+
       assert has_element?(lv, "#block-liker-#{remote_like.id}")
       refute has_element?(lv, "#block-liker-#{local_like.id}")
+      refute has_element?(lv, "#like-avatars")
 
       lv |> element("#block-liker-#{remote_like.id}") |> render_click()
       assert has_element?(lv, "#liker-block-dialog-modal", @liker_uri)
@@ -244,7 +253,7 @@ defmodule RevixWeb.EntryLikeLiveTest do
       |> Enum.count()
     end
 
-    test "the owner can show every liker to reach those past the first five", %{
+    test "the owner can open every liker, past the first five, and close the list again", %{
       conn: conn,
       checkin: checkin
     } do
@@ -252,16 +261,24 @@ defmodule RevixWeb.EntryLikeLiveTest do
       {conn, token} = sign_in_as(conn, :owner)
       {:ok, lv, _html} = mount_entry_like(conn, checkin, token)
 
-      # Seven likes in all; one of the first five shown is local.
-      assert count_block_buttons(lv) == 4
+      assert has_element?(lv, "#like-avatars [data-overflow]", "+2")
+      refute has_element?(lv, "#show-all-likers[phx-mounted]")
 
-      lv |> element("#show-all-likers", "+2 more") |> render_click()
+      lv |> element("#show-all-likers") |> render_click()
 
+      # Seven likes in all; one is local.
       assert count_block_buttons(lv) == 6
       refute has_element?(lv, "#show-all-likers")
+      assert has_element?(lv, "#hide-all-likers[phx-mounted]")
+
+      lv |> element("#hide-all-likers") |> render_click()
+
+      assert count_block_buttons(lv) == 0
+      # Focus goes back to the stack it was opened from.
+      assert has_element?(lv, "#show-all-likers[phx-mounted] #like-avatars")
     end
 
-    test "someone who isn't the owner sees a plain count of the rest", %{
+    test "someone who isn't the owner sees a plain stack with a count of the rest", %{
       conn: conn,
       checkin: checkin
     } do
@@ -270,10 +287,38 @@ defmodule RevixWeb.EntryLikeLiveTest do
       {:ok, lv, _html} = mount_entry_like(conn, checkin, token)
 
       refute has_element?(lv, "#show-all-likers")
-      assert render(lv) =~ "+2 more"
+      assert has_element?(lv, "#like-avatars [data-overflow]", "+2")
 
       lv |> render_click("show_all_likers", %{})
-      assert render(lv) =~ "+2 more"
+      assert count_block_buttons(lv) == 0
+      assert has_element?(lv, "#like-avatars [data-overflow]", "+2")
+    end
+
+    test "the stack lists likers first come, first served", %{
+      conn: conn,
+      checkin: checkin,
+      remote_like: remote_like,
+      local_like: local_like
+    } do
+      for {like, at} <- [
+            {local_like, ~U[2026-01-01 00:00:00Z]},
+            {remote_like, ~U[2026-01-02 00:00:00Z]}
+          ] do
+        like |> Ecto.Changeset.change(published_at_utc: at) |> Revix.Repo.update!()
+      end
+
+      {:ok, lv, _html} = mount_entry_like(conn, checkin)
+
+      hrefs =
+        lv
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#like-avatars a")
+        |> Enum.flat_map(&LazyHTML.attribute(&1, "href"))
+
+      local = Revix.Repo.preload(local_like, :author).author
+      remote = Revix.Repo.preload(remote_like, :author).author
+      assert hrefs == [local.url, remote.url]
     end
 
     test "someone who isn't the owner sees no Block control", %{

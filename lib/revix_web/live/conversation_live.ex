@@ -586,8 +586,6 @@ defmodule RevixWeb.ConversationLive do
   defp note_focus?(%{root: %{uri: uri}, focus: %{uri: uri}}), do: false
   defp note_focus?(_assigns), do: true
 
-  defp visible_count(notes), do: Enum.count(notes, &is_nil(&1.tombstoned_at))
-
   defp unique_authors(notes) do
     notes
     |> Enum.filter(&is_nil(&1.tombstoned_at))
@@ -595,10 +593,6 @@ defmodule RevixWeb.ConversationLive do
     |> Enum.reject(&is_nil/1)
     |> Enum.uniq_by(& &1.id)
   end
-
-  defp replies_label(0), do: "Reply"
-  defp replies_label(1), do: "1 reply"
-  defp replies_label(count), do: "#{count} replies"
 
   defp own?(%{author_uri: uri}, %Scope{person: %{uri: uri}}), do: true
   defp own?(_note, _scope), do: false

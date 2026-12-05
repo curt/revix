@@ -67,13 +67,13 @@ defmodule Revix.Likes do
   end
 
   @doc """
-  Returns all active (non-unliked) likes for a given object URI, with authors preloaded.
+  Returns all active (non-unliked) likes for a given object URI, oldest first, with authors preloaded.
   """
   def get_active_likes_for_entry(object_uri) do
     Repo.all(
       from l in Like,
         where: l.object_uri == ^object_uri and is_nil(l.unliked_at),
-        order_by: [desc: l.published_at_utc],
+        order_by: [asc: l.published_at_utc],
         preload: [:author]
     )
   end

@@ -563,6 +563,65 @@ defmodule RevixWeb.ActivityComponentsTest do
     end
   end
 
+  describe "avatar_stack/1" do
+    defp stack(authors, opts \\ []) do
+      render_component(
+        &ActivityComponents.avatar_stack/1,
+        Keyword.merge([id: "stack", authors: authors], opts)
+      )
+      |> LazyHTML.from_fragment()
+    end
+
+    defp people(count) do
+      for n <- 1..count, do: %{person_fixture() | display_name: "Person #{n}"}
+    end
+
+    defp avatar_labels(doc),
+      do: doc |> LazyHTML.query("#stack a") |> Enum.map(&LazyHTML.attribute(&1, "aria-label"))
+
+    test "renders every author, in order, up to the max with no overflow chip" do
+      doc = stack(people(5))
+
+      assert avatar_labels(doc) == Enum.map(1..5, &["Person #{&1}"])
+      assert LazyHTML.query(doc, "#stack [data-overflow]") |> Enum.count() == 0
+    end
+
+    test "past the max, shows the first authors and a +N chip for the rest" do
+      doc = stack(people(7), max: 5)
+
+      assert avatar_labels(doc) == Enum.map(1..5, &["Person #{&1}"])
+      chip = LazyHTML.query(doc, "#stack [data-overflow]")
+      assert LazyHTML.text(chip) =~ "+2"
+      assert LazyHTML.attribute(chip, "aria-label") == ["and 2 more"]
+    end
+
+    test "honors a custom max" do
+      doc = stack(people(3), max: 2)
+
+      assert length(avatar_labels(doc)) == 2
+      assert LazyHTML.query(doc, "#stack [data-overflow]") |> LazyHTML.text() =~ "+1"
+    end
+
+    test "skips missing authors without counting them" do
+      [a, b] = people(2)
+      doc = stack([nil, a, nil, b], max: 2)
+
+      assert avatar_labels(doc) == [["Person 1"], ["Person 2"]]
+      assert LazyHTML.query(doc, "#stack [data-overflow]") |> Enum.count() == 0
+    end
+
+    test "unlinked, renders decorative images with no links" do
+      doc = stack(people(2), linked: false)
+
+      assert LazyHTML.query(doc, "#stack a") |> Enum.count() == 0
+      assert LazyHTML.query(doc, "#stack img") |> LazyHTML.attribute("alt") == ["", ""]
+    end
+
+    test "renders nothing for no authors" do
+      assert LazyHTML.query(stack([]), "#stack") |> Enum.count() == 0
+    end
+  end
+
   describe "comment activity targets" do
     test "renders checkin place link for comment on checkin" do
       html =

@@ -243,6 +243,24 @@ defmodule Revix.LikesTest do
       assert like.author.uri == scope.person.uri
     end
 
+    test "orders oldest first", %{checkin: checkin} do
+      early = person_scope_fixture()
+      late = person_scope_fixture()
+
+      {:ok, late_like} = Likes.like_entry(late, checkin.uri, "UTC")
+      {:ok, early_like} = Likes.like_entry(early, checkin.uri, "UTC")
+
+      for {like, at} <- [
+            {late_like, ~U[2026-01-02 00:00:00Z]},
+            {early_like, ~U[2026-01-01 00:00:00Z]}
+          ] do
+        like |> Ecto.Changeset.change(published_at_utc: at) |> Revix.Repo.update!()
+      end
+
+      assert Enum.map(Likes.get_active_likes_for_entry(checkin.uri), & &1.author_uri) ==
+               [early.person.uri, late.person.uri]
+    end
+
     test "includes re-liked entries (unliked then re-liked)", %{scope: scope, checkin: checkin} do
       {:ok, _} = Likes.like_entry(scope, checkin.uri, "UTC")
       {:ok, _} = Likes.unlike_entry(scope, checkin.uri)

@@ -398,6 +398,49 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   @doc """
+  Renders overlapping avatars for the first `max` authors, in the order given,
+  then a `+N` chip for the rest. Missing authors are skipped. Unlinked, the
+  avatars are decorative images, so the stack can sit inside a button.
+  """
+  attr :id, :string, required: true
+  attr :authors, :list, required: true
+  attr :max, :integer, default: 5
+  attr :linked, :boolean, default: true
+
+  def avatar_stack(assigns) do
+    authors = Enum.reject(assigns.authors, &is_nil/1)
+
+    assigns
+    |> assign(:shown, Enum.take(authors, assigns.max))
+    |> assign(:overflow, length(authors) - assigns.max)
+    |> render_avatar_stack()
+  end
+
+  defp render_avatar_stack(%{shown: []} = assigns), do: ~H""
+
+  defp render_avatar_stack(assigns) do
+    ~H"""
+    <span id={@id} class="inline-flex items-center -space-x-2">
+      <span :for={author <- @shown} class="inline-flex rounded-full ring-2 ring-base-100">
+        <%= if @linked do %>
+          <.activity_avatar author={author} width={6} />
+        <% else %>
+          <.avatar_image person={author} alt="" class="w-6 h-6 rounded-full" />
+        <% end %>
+      </span>
+      <span
+        :if={@overflow > 0}
+        data-overflow
+        aria-label={"and #{@overflow} more"}
+        class="inline-flex items-center justify-center min-w-6 h-6 px-1 rounded-full ring-2 ring-base-100 bg-base-300 text-xs font-semibold"
+      >
+        +{@overflow}
+      </span>
+    </span>
+    """
+  end
+
+  @doc """
   A person page's heading and profile as properties of the page's `h-card`:
   name, nickname, urls, photo, and summary. The caller marks the enclosing
   element `h-card`.
