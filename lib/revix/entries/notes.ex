@@ -94,6 +94,40 @@ defmodule Revix.Entries.Notes do
     )
   end
 
+  @doc """
+  Walks up from `note` to the checkin or post its conversation hangs off.
+
+  Returns `{:ok, root, ancestors}`, where `ancestors` are the notes between the
+  root and `note`, oldest first. Federated notes can form cycles or very long
+  chains, so the walk gives up with `{:error, :not_found}` after `max_depth`
+  lookups, as it does when a parent is missing.
+  """
+  def ancestor_chain(%Entry{in_reply_to_uri: parent_uri}, max_depth \\ 50) do
+    walk_to_root(parent_uri, max_depth, [])
+  end
+
+  defp walk_to_root(nil, _hops_left, _ancestors), do: {:error, :not_found}
+  defp walk_to_root(_uri, 0, _ancestors), do: {:error, :not_found}
+
+  defp walk_to_root(uri, hops_left, ancestors) do
+    Entry
+    |> where([e], e.uri == ^uri)
+    |> Repo.one()
+    |> root_or_parent(hops_left - 1, ancestors)
+  end
+
+  defp root_or_parent(%Entry{type: type} = root, _hops_left, ancestors)
+       when type in [:checkin, :post] do
+    root = Repo.preload(root, [:author, :place])
+    notes = Repo.preload(ancestors, [:author, entry_images: ordered_entry_images_query()])
+    {:ok, root, notes}
+  end
+
+  defp root_or_parent(%Entry{in_reply_to_uri: parent_uri} = note, hops_left, ancestors),
+    do: walk_to_root(parent_uri, hops_left, [note | ancestors])
+
+  defp root_or_parent(nil, _hops_left, _ancestors), do: {:error, :not_found}
+
   def get_replies_for_entry(object_uri) do
     Entry
     |> local_comments()

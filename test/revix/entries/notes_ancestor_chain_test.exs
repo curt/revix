@@ -1,0 +1,125 @@
+defmodule Revix.Entries.NotesAncestorChainTest do
+  use Revix.DataCase, async: true
+
+  import Revix.EntriesFixtures
+  import Revix.PeopleFixtures
+  import Revix.PlacesFixtures
+
+  alias Revix.Entries.Notes
+
+  setup do
+    scope = person_scope_fixture()
+    checkin = checkin_fixture(%{place_uri: place_fixture().uri})
+    %{scope: scope, checkin: checkin}
+  end
+
+  defp remote_note(slug, in_reply_to) do
+    {:ok, note} =
+      Revix.Entries.Inbound.create_inbound_note(%{
+        uri: "https://remote.example.com/notes/#{slug}",
+        url: "https://remote.example.com/notes/#{slug}",
+        author_uri: "https://remote.example.com/users/alice",
+        content: slug,
+        in_reply_to_uri: in_reply_to,
+        context: nil,
+        published_at_utc: ~U[2024-01-01 10:00:00Z]
+      })
+
+    note
+  end
+
+  defp reply_chain(root_uri, length) do
+    Enum.reduce(1..length, {root_uri, nil}, fn n, {parent_uri, _} ->
+      note = remote_note("chain-#{System.unique_integer([:positive])}-#{n}", parent_uri)
+      {note.uri, note}
+    end)
+    |> elem(1)
+  end
+
+  test "a reply to a checkin has the checkin as root and no notes between", %{
+    scope: scope,
+    checkin: checkin
+  } do
+    note = comment_fixture(scope, checkin)
+
+    assert {:ok, root, []} = Notes.ancestor_chain(note)
+    assert root.id == checkin.id
+  end
+
+  test "lists the notes between root and note, oldest first", %{scope: scope, checkin: checkin} do
+    first = comment_fixture(scope, checkin)
+    second = reply_fixture(scope, first)
+    third = reply_fixture(scope, second)
+
+    assert {:ok, root, ancestors} = Notes.ancestor_chain(third)
+    assert root.id == checkin.id
+    assert Enum.map(ancestors, & &1.id) == [first.id, second.id]
+  end
+
+  test "preloads what the conversation header and rows display", %{
+    scope: scope,
+    checkin: checkin
+  } do
+    first = comment_fixture(scope, checkin)
+    second = reply_fixture(scope, first)
+
+    assert {:ok, root, [ancestor]} = Notes.ancestor_chain(second)
+    assert root.place.uri == checkin.place_uri
+    assert root.author.uri == checkin.author_uri
+    assert ancestor.author.uri == scope.person.uri
+    assert ancestor.entry_images == []
+  end
+
+  test "finds a post as the root", %{scope: scope} do
+    post = post_fixture()
+    note = comment_fixture(scope, post)
+
+    assert {:ok, root, []} = Notes.ancestor_chain(note)
+    assert root.id == post.id
+  end
+
+  test "is not found for a note that replies to nothing" do
+    assert {:error, :not_found} = Notes.ancestor_chain(remote_note("loose", nil))
+  end
+
+  test "is not found when the parent is unknown" do
+    note = remote_note("lost", "https://remote.example.com/notes/never-fetched")
+
+    assert {:error, :not_found} = Notes.ancestor_chain(note)
+  end
+
+  test "is not found for a note that replies to itself" do
+    note = remote_note("loop", "https://remote.example.com/notes/loop")
+
+    assert {:error, :not_found} = Notes.ancestor_chain(note)
+  end
+
+  test "is not found for two notes that reply to each other" do
+    a = remote_note("a", "https://remote.example.com/notes/b")
+    remote_note("b", "https://remote.example.com/notes/a")
+
+    assert {:error, :not_found} = Notes.ancestor_chain(a)
+  end
+
+  test "follows a chain of 50 replies to its checkin", %{checkin: checkin} do
+    leaf = reply_chain(checkin.uri, 50)
+
+    assert {:ok, root, ancestors} = Notes.ancestor_chain(leaf)
+    assert root.id == checkin.id
+    assert length(ancestors) == 49
+  end
+
+  test "gives up on a chain longer than 50 replies", %{checkin: checkin} do
+    leaf = reply_chain(checkin.uri, 51)
+
+    assert {:error, :not_found} = Notes.ancestor_chain(leaf)
+  end
+
+  test "takes a smaller limit", %{scope: scope, checkin: checkin} do
+    first = comment_fixture(scope, checkin)
+    second = reply_fixture(scope, first)
+
+    assert {:error, :not_found} = Notes.ancestor_chain(second, 1)
+    assert {:ok, _root, [_]} = Notes.ancestor_chain(second, 2)
+  end
+end
