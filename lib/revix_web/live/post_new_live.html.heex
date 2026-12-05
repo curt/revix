@@ -8,6 +8,7 @@
       for={@post_form}
       as={:post}
       id="post-form"
+      phx-hook="UnsavedChanges"
       phx-change="validate"
       phx-debounce="300"
       phx-submit="submit"

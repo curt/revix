@@ -8,6 +8,7 @@
       for={@checkin_form}
       as={:checkin}
       id="checkin-form"
+      phx-hook="UnsavedChanges"
       phx-change="validate"
       phx-debounce="300"
       phx-submit="submit"

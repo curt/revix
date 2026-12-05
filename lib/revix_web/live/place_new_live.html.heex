@@ -6,6 +6,7 @@
       for={@form}
       as={:place}
       id="place-new-form"
+      phx-hook="UnsavedChanges"
       phx-change="validate"
       phx-debounce="300"
       phx-submit="save"

@@ -12,7 +12,7 @@
       </:actions>
     </.header>
 
-    <.form for={@form} id="trace-form" phx-submit="save">
+    <.form for={@form} id="trace-form" phx-hook="UnsavedChanges" phx-submit="save">
       <.input field={@form[:name]} type="text" label="Name" />
       <.input field={@form[:starts_tz]} type="select" label="Time Zone" options={@timezones} />
       <p class="-mt-1 mb-3 text-sm text-base-content/70">

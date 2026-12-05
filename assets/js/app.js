@@ -34,6 +34,7 @@ import { preserveTextareaSize } from "./textarea_resize.js"
 import { installLiveViewHold, preserveHeldState } from "./liveview_hold.js"
 import { connectParams, createTimezoneHook } from "./browser_timezone.js"
 import { createLocalDateHook, localizeDates } from "./local_date.js"
+import { createUnsavedChangesHook } from "./unsaved_changes.js"
 
 const Hooks = {}
 
@@ -47,6 +48,7 @@ Hooks.ConfirmDialog = createConfirmDialogHook()
 
 Hooks.Timezone = createTimezoneHook()
 Hooks.LocalDate = createLocalDateHook()
+Hooks.UnsavedChanges = createUnsavedChangesHook()
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {

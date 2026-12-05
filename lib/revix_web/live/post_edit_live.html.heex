@@ -8,6 +8,8 @@
       for={@form}
       as={:post}
       id="edit-post-form"
+      phx-hook="UnsavedChanges"
+      data-dirty={to_string(@pending_edits)}
       phx-change="validate"
       phx-debounce="300"
       phx-submit="submit"
