@@ -45,6 +45,10 @@ defmodule RevixWeb.ConversationLiveTest do
 
   defp open_reply(lv, _entry), do: lv |> element("#reply-to-entry") |> render_click()
 
+  defp published_at!(entry, at) do
+    entry |> Ecto.Changeset.change(published_at_utc: at) |> Revix.Repo.update!()
+  end
+
   defp open_editor(lv, note), do: lv |> element("#edit-note-#{note.id}") |> render_click()
 
   defp submit_composer(lv, content) do
@@ -151,34 +155,34 @@ defmodule RevixWeb.ConversationLiveTest do
       refute html =~ "return_to"
     end
 
-    test "says Reply when there are no replies", %{conn: conn, checkin: checkin} do
+    test "says Reply, with no count, whether or not there are replies", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      label = fn lv ->
+        lv
+        |> element("#conversation-sign-in")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.text()
+        |> String.trim()
+      end
+
       {:ok, lv, _html} = mount_conversation(conn, checkin)
-      assert lv |> element("#conversation-sign-in") |> render() =~ "Reply"
-    end
+      assert label.(lv) == "Reply"
 
-    test "counts the replies, leaving out deleted ones", %{conn: conn, checkin: checkin} do
-      scope = person_scope_fixture()
-      comment_fixture(scope, checkin)
-      comment_fixture(scope, checkin)
-      {:ok, _} = Entries.tombstone_entry(comment_fixture(scope, checkin))
-
-      {:ok, lv, _html} = mount_conversation(conn, checkin)
-
-      assert lv |> element("#conversation-sign-in") |> render() =~ "2 replies"
-    end
-
-    test "says 1 reply for one", %{conn: conn, checkin: checkin} do
+      comment_fixture(person_scope_fixture(), checkin)
       comment_fixture(person_scope_fixture(), checkin)
       {:ok, lv, _html} = mount_conversation(conn, checkin)
-      assert lv |> element("#conversation-sign-in") |> render() =~ "1 reply"
+      assert label.(lv) == "Reply"
     end
 
-    test "shows the repliers' avatars", %{conn: conn, checkin: checkin} do
+    test "stacks the repliers' avatars", %{conn: conn, checkin: checkin} do
       scope = person_scope_fixture()
       comment_fixture(scope, checkin, %{"content" => "Hello"})
 
-      {:ok, _lv, html} = mount_conversation(conn, checkin)
-      assert html =~ scope.person.id
+      {:ok, lv, _html} = mount_conversation(conn, checkin)
+      assert has_element?(lv, "#reply-avatars a[href='#{scope.person.url}']")
     end
 
     test "leaves the authors of deleted replies out of the avatars", %{
@@ -273,17 +277,45 @@ defmodule RevixWeb.ConversationLiveTest do
       %{conn: conn, token: token, scope: scope}
     end
 
-    test "offers Reply with the count of replies", %{
+    test "offers Reply without a count, beside a stack of repliers first come, first served",
+         %{conn: conn, checkin: checkin, token: token} do
+      first = person_scope_fixture()
+      second = person_scope_fixture()
+      gone = person_scope_fixture()
+
+      for {scope, at} <- [
+            {second, ~U[2026-01-02 00:00:00Z]},
+            {first, ~U[2026-01-01 00:00:00Z]},
+            {first, ~U[2026-01-03 00:00:00Z]}
+          ] do
+        scope |> comment_fixture(checkin) |> published_at!(at)
+      end
+
+      {:ok, _} = Entries.tombstone_entry(comment_fixture(gone, checkin))
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      refute lv |> element("#reply-to-entry") |> render() =~ "·"
+
+      hrefs =
+        lv
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#reply-avatars a")
+        |> Enum.flat_map(&LazyHTML.attribute(&1, "href"))
+
+      assert hrefs == [first.person.url, second.person.url]
+    end
+
+    test "shows no reply stack when there are no replies", %{
       conn: conn,
       checkin: checkin,
       token: token
     } do
-      comment_fixture(person_scope_fixture(), checkin)
-      comment_fixture(person_scope_fixture(), checkin)
-
       {:ok, lv, _html} = mount_conversation(conn, checkin, token)
 
-      assert lv |> element("#reply-to-entry") |> render() =~ "· 2"
+      assert has_element?(lv, "#reply-to-entry")
+      refute has_element?(lv, "#reply-avatars")
     end
 
     test "shows reply text", %{conn: conn, checkin: checkin, token: token} do

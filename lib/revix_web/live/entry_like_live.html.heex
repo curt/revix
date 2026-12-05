@@ -22,39 +22,52 @@
       Like
     </.icon_link>
   <% end %>
-  <%= if @likes != [] do %>
-    <div class={["flex flex-wrap items-center", if(@owner?, do: "gap-3", else: "-space-x-2")]}>
-      <%= for like <- visible_likes(@likes, @show_all_likers), like.author do %>
-        <span class="inline-flex items-center gap-2">
-          <.activity_avatar author={like.author} width={6} />
-          <button
-            :if={@owner? and like.origin == :remote}
-            id={"block-liker-#{like.id}"}
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle relative text-base-content/60 after:absolute after:-inset-x-1.5 after:-inset-y-2.5"
-            phx-click="open"
-            phx-target="#liker-block-dialog"
-            phx-value-uri={like.author_uri}
-            aria-label={"Block #{like.author.display_name || like.author.username || like.author_uri}…"}
-            title="Block…"
-          >
-            <.icon name="hero-no-symbol" class="size-3.5" />
-          </button>
-        </span>
-      <% end %>
-      <%= if length(@likes) > 5 and not @show_all_likers do %>
+  <%= cond do %>
+    <% @likes == [] -> %>
+    <% @owner? and @show_all_likers -> %>
+      <div id="all-likers" class="flex flex-wrap items-center gap-3">
+        <%= for like <- @likes, like.author do %>
+          <span class="inline-flex items-center gap-2">
+            <.activity_avatar author={like.author} width={6} />
+            <button
+              :if={like.origin == :remote}
+              id={"block-liker-#{like.id}"}
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle relative text-base-content/60 after:absolute after:-inset-x-1.5 after:-inset-y-2.5"
+              phx-click="open"
+              phx-target="#liker-block-dialog"
+              phx-value-uri={like.author_uri}
+              aria-label={"Block #{like.author.display_name || like.author.username || like.author_uri}…"}
+              title="Block…"
+            >
+              <.icon name="hero-no-symbol" class="size-3.5" />
+            </button>
+          </span>
+        <% end %>
         <button
-          :if={@owner?}
-          id="show-all-likers"
+          id="hide-all-likers"
           type="button"
           class="btn btn-ghost btn-xs"
-          phx-click="show_all_likers"
+          phx-click="hide_all_likers"
+          phx-mounted={JS.focus()}
         >
-          +{length(@likes) - 5} more
+          Done
         </button>
-        <span :if={not @owner?} class="text-sm ml-1">+{length(@likes) - 5} more</span>
-      <% end %>
-    </div>
+      </div>
+    <% @owner? -> %>
+      <button
+        id="show-all-likers"
+        type="button"
+        class="btn btn-ghost btn-sm px-1 rounded-full"
+        phx-click="show_all_likers"
+        phx-mounted={@likers_closed && JS.focus()}
+        aria-expanded="false"
+        aria-label={"Show all #{length(@likes)} likers"}
+      >
+        <.avatar_stack id="like-avatars" authors={Enum.map(@likes, & &1.author)} linked={false} />
+      </button>
+    <% true -> %>
+      <.avatar_stack id="like-avatars" authors={Enum.map(@likes, & &1.author)} />
   <% end %>
   <.live_component
     module={RevixWeb.BlockDialogComponent}

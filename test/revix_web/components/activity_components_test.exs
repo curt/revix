@@ -563,6 +563,65 @@ defmodule RevixWeb.ActivityComponentsTest do
     end
   end
 
+  describe "avatar_stack/1" do
+    defp stack(authors, opts \\ []) do
+      render_component(
+        &ActivityComponents.avatar_stack/1,
+        Keyword.merge([id: "stack", authors: authors], opts)
+      )
+      |> LazyHTML.from_fragment()
+    end
+
+    defp people(count) do
+      for n <- 1..count, do: %{person_fixture() | display_name: "Person #{n}"}
+    end
+
+    defp avatar_labels(doc),
+      do: doc |> LazyHTML.query("#stack a") |> Enum.map(&LazyHTML.attribute(&1, "aria-label"))
+
+    test "renders every author, in order, up to the max with no overflow chip" do
+      doc = stack(people(5))
+
+      assert avatar_labels(doc) == Enum.map(1..5, &["Person #{&1}"])
+      assert LazyHTML.query(doc, "#stack [data-overflow]") |> Enum.count() == 0
+    end
+
+    test "past the max, shows the first authors and a +N chip for the rest" do
+      doc = stack(people(7), max: 5)
+
+      assert avatar_labels(doc) == Enum.map(1..5, &["Person #{&1}"])
+      chip = LazyHTML.query(doc, "#stack [data-overflow]")
+      assert LazyHTML.text(chip) =~ "+2"
+      assert LazyHTML.attribute(chip, "aria-label") == ["and 2 more"]
+    end
+
+    test "honors a custom max" do
+      doc = stack(people(3), max: 2)
+
+      assert length(avatar_labels(doc)) == 2
+      assert LazyHTML.query(doc, "#stack [data-overflow]") |> LazyHTML.text() =~ "+1"
+    end
+
+    test "skips missing authors without counting them" do
+      [a, b] = people(2)
+      doc = stack([nil, a, nil, b], max: 2)
+
+      assert avatar_labels(doc) == [["Person 1"], ["Person 2"]]
+      assert LazyHTML.query(doc, "#stack [data-overflow]") |> Enum.count() == 0
+    end
+
+    test "unlinked, renders decorative images with no links" do
+      doc = stack(people(2), linked: false)
+
+      assert LazyHTML.query(doc, "#stack a") |> Enum.count() == 0
+      assert LazyHTML.query(doc, "#stack img") |> LazyHTML.attribute("alt") == ["", ""]
+    end
+
+    test "renders nothing for no authors" do
+      assert LazyHTML.query(stack([]), "#stack") |> Enum.count() == 0
+    end
+  end
+
   describe "comment activity targets" do
     test "renders checkin place link for comment on checkin" do
       html =
@@ -754,47 +813,44 @@ defmodule RevixWeb.ActivityComponentsTest do
   end
 
   describe "reply to a reply in the feed" do
-    test "names the reply it answers, after the entry" do
-      html =
-        render_component(&ActivityComponents.comment_activity/1,
-          comment: %{
-            id: "c9",
-            author: nil,
-            in_reply_to: %{
-              type: :note,
-              author: %{display_name: "Parent Pat", username: "pat"},
-              in_reply_to: %{
-                type: :checkin,
-                url: "https://example.com/checkins/9",
-                place: %{name: "Nine Place"}
-              }
-            }
-          }
-        )
-
-      assert html =~ "replied to"
-      assert html =~ ~s(href="/notes/c9")
-      assert html =~ "Nine Place"
-      assert html =~ "(to Parent Pat)"
+    defp reply_to_reply(id, parent_author, root) do
+      render_component(&ActivityComponents.comment_activity/1,
+        comment: %{
+          id: id,
+          author: nil,
+          in_reply_to: %{type: :note, author: parent_author, in_reply_to: root}
+        }
+      )
     end
 
-    test "falls back to the username, and leaves out a missing author" do
-      reply = fn author ->
-        render_component(&ActivityComponents.comment_activity/1,
-          comment: %{
-            id: "c10",
-            author: nil,
-            in_reply_to: %{
-              type: :note,
-              author: author,
-              in_reply_to: %{type: :post, url: "https://example.com/posts/10", name: "Ten"}
-            }
-          }
-        )
-      end
+    test "shows the avatar of who the reply answers, then the entry" do
+      parent = %{person_fixture() | display_name: "Parent Pat"}
 
-      assert reply.(%{display_name: nil, username: "pat"}) =~ "(to pat)"
-      refute reply.(nil) =~ "(to "
+      html =
+        reply_to_reply("c9", parent, %{
+          type: :checkin,
+          url: "https://example.com/checkins/9",
+          place: %{name: "Nine Place"}
+        })
+
+      assert html =~ ~s(href="/notes/c9")
+      assert squish(html) =~ "replied to about Nine Place"
+
+      assert html =~
+               ~r/replied to\s*<a href="#{Regex.escape(parent.url)}"[^>]*aria-label="Parent Pat".*about/s
+
+      refute html =~ "(to "
+    end
+
+    test "labels the avatar with the username, and leaves out a missing author" do
+      root = %{type: :post, url: "https://example.com/posts/10", name: "Ten"}
+      parent = %{person_fixture() | display_name: nil, username: "pat"}
+
+      assert reply_to_reply("c10", parent, root) =~ ~s(aria-label="pat")
+
+      html = reply_to_reply("c10", nil, root)
+      assert squish(html) =~ "replied to Ten"
+      refute html =~ "about"
     end
 
     test "does not name anyone for a reply straight to the entry" do
@@ -812,8 +868,13 @@ defmodule RevixWeb.ActivityComponentsTest do
           }
         )
 
-      refute html =~ "(to "
+      assert squish(html) =~ "replied to Eleven"
+      refute html =~ "about"
     end
+  end
+
+  defp squish(html) do
+    html |> LazyHTML.from_fragment() |> LazyHTML.text() |> String.split() |> Enum.join(" ")
   end
 
   describe "microformats" do

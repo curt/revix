@@ -3,15 +3,9 @@
   <% is_nil(@current_scope) -> %>
     <div id="conversation-signed-out" class="inline-flex items-center gap-3 align-top">
       <.icon_link id="conversation-sign-in" href={@sign_in_path} icon="hero-chat-bubble-left">
-        {replies_label(visible_count(@notes))}
+        Reply
       </.icon_link>
-      <div :if={@notes != []} class="flex -space-x-2">
-        <.activity_avatar
-          :for={author <- @notes |> unique_authors() |> Enum.take(8)}
-          author={author}
-          width={6}
-        />
-      </div>
+      <.avatar_stack id="reply-avatars" authors={unique_authors(@notes)} />
     </div>
   <% note_focus?(assigns) -> %>
     <section id="conversation" class="my-4 basis-full" aria-label="Conversation">
@@ -133,19 +127,19 @@
       </p>
     </section>
   <% true -> %>
-    <button
-      id="reply-to-entry"
-      type="button"
-      class="btn btn-soft p-2"
-      phx-click="open_composer"
-      phx-value-parent_uri={@root.uri}
-      phx-value-trigger="reply-to-entry"
-    >
-      Reply <.icon name="hero-chat-bubble-left" class="w-6 h-6" />
-      <span :if={@notes != []} class="text-base-content/70">
-        · {visible_count(@notes)}
-      </span>
-    </button>
+    <div class="inline-flex items-center gap-2 align-top">
+      <button
+        id="reply-to-entry"
+        type="button"
+        class="btn btn-soft p-2"
+        phx-click="open_composer"
+        phx-value-parent_uri={@root.uri}
+        phx-value-trigger="reply-to-entry"
+      >
+        Reply <.icon name="hero-chat-bubble-left" class="w-6 h-6" />
+      </button>
+      <.avatar_stack id="reply-avatars" authors={unique_authors(@notes)} />
+    </div>
     <section id="conversation" class="basis-full" aria-label="Replies">
       <ol id="conversation-replies" class="list-none m-0 p-0">
         <.note_row
