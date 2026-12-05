@@ -24,7 +24,8 @@ import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import topbar from "../vendor/topbar"
 import { createImageSortHook } from "./image_sort.js"
-import { createPlaceSearchHook, installCheckinErrorFocus } from "./place_search.js"
+import { createPlaceSearchHook } from "./place_search.js"
+import { installFocusElement } from "./focus_element.js"
 import { createPlaceNewHook } from "./place_new.js"
 import { createInfiniteScrollHook } from "./infinite_scroll.js"
 import { createCompanionPickerHook, createTagPickerHook } from "./companion_picker.js"
@@ -71,7 +72,7 @@ window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 installLiveViewHold(document)
 installConfirmDialogTriggers(document)
 installSiteNavigation(document)
-installCheckinErrorFocus(document)
+installFocusElement(document)
 
 // Show author-only dates (e.g. draft "Updated") in the browser's zone
 localizeDates(document)

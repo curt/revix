@@ -129,7 +129,10 @@ defmodule RevixWeb.CommentSectionLive do
 
         Entries.Comments.announce_comment_created(comment)
 
-        {:noreply, assign(socket, new_comment_content: "", comment_error: nil)}
+        {:noreply,
+         socket
+         |> assign(new_comment_content: "", comment_error: nil)
+         |> focus_element("comment-content")}
 
       {:error, changeset} ->
         {:noreply,
@@ -153,7 +156,10 @@ defmodule RevixWeb.CommentSectionLive do
              context: socket.assigns.checkin.context
            ) do
         {:ok, _reply} ->
-          {:noreply, assign(socket, reply_to_id: nil, reply_content: "", reply_error: nil)}
+          {:noreply,
+           socket
+           |> assign(reply_to_id: nil, reply_content: "", reply_error: nil)
+           |> focus_element("reply-to-#{parent.id}")}
 
         {:error, changeset} ->
           {:noreply,
@@ -249,7 +255,7 @@ defmodule RevixWeb.CommentSectionLive do
       Enum.each(plan.removed_ids, &Revix.Media.remove_image_from_entry(comment.id, &1))
       consume_edit_uploads(socket, comment)
       Entries.Comments.announce_comment_updated(updated)
-      {:noreply, reset_edit_assigns(socket)}
+      {:noreply, socket |> reset_edit_assigns() |> focus_element("edit-comment-#{comment.id}")}
     else
       error -> {:noreply, assign(socket, :edit_error, edit_error_message(error))}
     end
@@ -553,8 +559,8 @@ defmodule RevixWeb.CommentSectionLive do
           aria-label="Edit comment"
           class="textarea textarea-bordered w-full text-sm"
           rows="3"
-          phx-mounted={Phoenix.LiveView.JS.focus()}
-          phx-keydown="cancel_edit"
+          phx-mounted={JS.focus()}
+          phx-keydown={JS.push("cancel_edit") |> JS.pop_focus()}
           phx-key="Escape"
           {if @comment_max_length, do: [maxlength: @comment_max_length], else: []}
         >{@edit_content || @comment.content}</textarea>
@@ -627,7 +633,14 @@ defmodule RevixWeb.CommentSectionLive do
         <p :if={@edit_error} role="alert" class="text-error text-sm mt-1">{@edit_error}</p>
         <div class="flex gap-1 mt-1">
           <button type="submit" class="btn btn-primary btn-sm">Save</button>
-          <button type="button" class="btn btn-soft btn-sm" phx-click="cancel_edit">Cancel</button>
+          <button
+            id={"cancel-edit-#{@comment.id}"}
+            type="button"
+            class="btn btn-soft btn-sm"
+            phx-click={JS.push("cancel_edit") |> JS.pop_focus()}
+          >
+            Cancel
+          </button>
         </div>
       </form>
     <% else %>
@@ -701,8 +714,9 @@ defmodule RevixWeb.CommentSectionLive do
             <.activity_avatar author={like.author} width={5} />
           <% end %>
           <button
+            id={"reply-to-#{@comment.id}"}
             class="btn btn-soft btn-sm"
-            phx-click="reply_to"
+            phx-click={JS.push_focus(to: "#reply-to-#{@comment.id}") |> JS.push("reply_to")}
             phx-value-comment_id={@comment.id}
           >
             Reply
@@ -710,8 +724,9 @@ defmodule RevixWeb.CommentSectionLive do
         <% end %>
         <%= if @current_scope && @current_scope.person.uri == @comment.author_uri do %>
           <button
+            id={"edit-comment-#{@comment.id}"}
             class="btn btn-soft btn-sm"
-            phx-click="edit_comment"
+            phx-click={JS.push_focus(to: "#edit-comment-#{@comment.id}") |> JS.push("edit_comment")}
             phx-value-comment_id={@comment.id}
             aria-label="Edit comment"
           >
@@ -752,7 +767,7 @@ defmodule RevixWeb.CommentSectionLive do
         class="textarea textarea-bordered w-full text-sm"
         placeholder="Write a reply..."
         rows="2"
-        phx-mounted={Phoenix.LiveView.JS.focus()}
+        phx-mounted={JS.focus()}
         {if @comment_max_length, do: [maxlength: @comment_max_length], else: []}
       >{@reply_content}</textarea>
       <p :if={@reply_error} role="alert" class="text-error text-sm mt-1">{@reply_error}</p>
@@ -764,11 +779,21 @@ defmodule RevixWeb.CommentSectionLive do
         >
           Reply
         </button>
-        <button type="button" class="btn btn-soft btn-sm" phx-click="cancel_reply">Cancel</button>
+        <button
+          id={"cancel-reply-#{@comment_id}"}
+          type="button"
+          class="btn btn-soft btn-sm"
+          phx-click={JS.push("cancel_reply") |> JS.pop_focus()}
+        >
+          Cancel
+        </button>
       </div>
     </form>
     """
   end
+
+  # The form that had focus is gone once it's saved; put focus somewhere useful.
+  defp focus_element(socket, id), do: push_event(socket, "focus-element", %{id: id})
 
   defp remote_author_label(nil), do: "Unknown"
 

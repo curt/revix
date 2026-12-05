@@ -95,7 +95,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
       assert has_element?(view, "#place_manual_name[aria-invalid=true]")
       assert has_element?(view, "#place_manual_latitude[aria-invalid=true]")
       assert has_element?(view, "#place_manual_longitude[aria-invalid=true]")
-      assert_push_event(view, "focus-checkin-error", %{id: "place_manual_name"})
+      assert_push_event(view, "focus-element", %{id: "place_manual_name"})
       assert Revix.Repo.aggregate(Revix.Places.Place, :count) == 0
 
       corrected = %{"name" => "Review Cafe", "latitude" => "40.0", "longitude" => "-105.0"}
@@ -120,7 +120,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
 
       refute has_element?(view, "dialog")
       assert has_element?(view, "#checkin_starts_at_local[aria-invalid=true]")
-      assert_push_event(view, "focus-checkin-error", %{id: "checkin_starts_at_local"})
+      assert_push_event(view, "focus-element", %{id: "checkin_starts_at_local"})
       assert Revix.Repo.aggregate(Revix.Places.Place, :count) == 0
     end
   end

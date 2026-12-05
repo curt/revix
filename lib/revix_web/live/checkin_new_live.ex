@@ -313,7 +313,7 @@ defmodule RevixWeb.CheckinNewLive do
   end
 
   defp focus_checkin_error(socket, nil), do: socket
-  defp focus_checkin_error(socket, id), do: push_event(socket, "focus-checkin-error", %{id: id})
+  defp focus_checkin_error(socket, id), do: push_event(socket, "focus-element", %{id: id})
 
   defp save_destination(:draft, checkin), do: ~p"/checkins/#{checkin.id}/edit"
   defp save_destination(_mode, checkin), do: CanonicalRoutes.checkin_path(checkin)

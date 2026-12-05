@@ -34,6 +34,10 @@ defmodule RevixWeb.CommentSectionLiveTest do
   end
 
   # Uploads test.jpg into `upload_name` on the form matching `form_selector`.
+  defp js_ops(json) do
+    for [op, args] <- Jason.decode!(json), do: [op, Map.take(args, ["event"])]
+  end
+
   defp upload_photo(lv, form_selector, upload_name, name \\ "photo.jpg") do
     content = File.read!("test/support/fixtures/test.jpg")
 
@@ -163,7 +167,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       {:ok, _lv, html} = mount_comment_section(conn, checkin)
       refute html =~ "phx-submit=\"submit_comment\""
-      refute html =~ "phx-click=\"reply_to\""
+      refute html =~ "reply-to-"
       refute html =~ "Secret comment"
     end
   end
@@ -263,7 +267,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       assert Entries.Comments.get_comment_tree(checkin) == []
     end
 
-    test "Cancel button clears the comment textarea and re-disables the buttons", %{
+    test "Clear button clears the comment textarea and re-disables the buttons", %{
       conn: conn,
       checkin: checkin,
       token: token
@@ -278,7 +282,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       assert typed =~ "draft text"
       refute typed =~ ~r/<button[^>]*type="submit"[^>]*disabled/
 
-      cancelled = lv |> element("button[phx-click='cancel_comment']") |> render_click()
+      cancelled = lv |> element("#clear-comment", "Clear") |> render_click()
 
       refute cancelled =~ "draft text"
       assert cancelled =~ ~r/<button[^>]*type="submit"[^>]*disabled/
@@ -309,7 +313,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       html =
         lv
-        |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='reply_to']")
+        |> element("#reply-to-#{comment.id}")
         |> render_click()
 
       assert html =~ "phx-submit=\"submit_reply\""
@@ -326,7 +330,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='reply_to']")
+      |> element("#reply-to-#{comment.id}")
       |> render_click()
 
       lv
@@ -347,7 +351,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='reply_to']")
+      |> element("#reply-to-#{comment.id}")
       |> render_click()
 
       lv
@@ -375,10 +379,10 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='reply_to']")
+      |> element("#reply-to-#{comment.id}")
       |> render_click()
 
-      html = lv |> element("button[phx-click='cancel_reply']") |> render_click()
+      html = lv |> element("[id^='cancel-reply-']") |> render_click()
 
       refute html =~ "phx-submit=\"submit_reply\""
     end
@@ -395,7 +399,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='reply_to']")
+      |> element("#reply-to-#{comment.id}")
       |> render_click()
 
       assert has_element?(lv, "#{reply_submit}[disabled]")
@@ -424,7 +428,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='reply_to']")
+      |> element("#reply-to-#{comment.id}")
       |> render_click()
 
       lv
@@ -448,7 +452,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='reply_to']")
+      |> element("#reply-to-#{comment.id}")
       |> render_click()
 
       lv
@@ -458,11 +462,11 @@ defmodule RevixWeb.CommentSectionLiveTest do
       })
       |> render_change()
 
-      lv |> element("button[phx-click='cancel_reply']") |> render_click()
+      lv |> element("[id^='cancel-reply-']") |> render_click()
 
       reopened =
         lv
-        |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='reply_to']")
+        |> element("#reply-to-#{comment.id}")
         |> render_click()
 
       refute reopened =~ "half-written"
@@ -550,7 +554,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='reply_to']")
+      |> element("#reply-to-#{comment.id}")
       |> render_click()
 
       [mounted] =
@@ -573,7 +577,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='edit_comment']")
+      |> element("#edit-comment-#{comment.id}")
       |> render_click()
 
       box =
@@ -584,7 +588,8 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       assert [mounted] = LazyHTML.attribute(box, "phx-mounted")
       assert mounted =~ "focus"
-      assert LazyHTML.attribute(box, "phx-keydown") == ["cancel_edit"]
+      assert [keydown] = LazyHTML.attribute(box, "phx-keydown")
+      assert js_ops(keydown) == [["push", %{"event" => "cancel_edit"}], ["pop_focus", %{}]]
       assert LazyHTML.attribute(box, "phx-key") == ["Escape"]
 
       render_keydown(lv, "cancel_edit", %{"key" => "Escape"})
@@ -615,7 +620,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='reply_to']")
+      |> element("#reply-to-#{comment.id}")
       |> render_click()
 
       too_long = String.duplicate("x", Revix.Entries.Comments.comment_max_length(nil) + 1)
@@ -768,7 +773,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       html =
         lv
-        |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='edit_comment']")
+        |> element("#edit-comment-#{comment.id}")
         |> render_click()
 
       assert html =~ "phx-submit=\"update_comment\""
@@ -785,7 +790,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='edit_comment']")
+      |> element("#edit-comment-#{comment.id}")
       |> render_click()
 
       lv
@@ -801,9 +806,9 @@ defmodule RevixWeb.CommentSectionLiveTest do
       other_scope = person_scope_fixture()
       comment = comment_fixture(other_scope, checkin, %{"content" => "Not mine"})
 
-      {:ok, lv, html} = mount_comment_section(conn, checkin, token)
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
-      refute html =~ "phx-value-comment_id=\"#{comment.id}\" phx-click=\"edit_comment\""
+      refute has_element?(lv, "#edit-comment-#{comment.id}")
       assert has_element?(lv, "#comment-#{comment.id}")
     end
 
@@ -833,7 +838,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='edit_comment']")
+      |> element("#edit-comment-#{comment.id}")
       |> render_click()
 
       too_long = String.duplicate("x", Entries.Comments.comment_max_length(scope) + 1)
@@ -952,7 +957,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       # Update via the LiveView handler to use the same DB connection
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='edit_comment']")
+      |> element("#edit-comment-#{comment.id}")
       |> render_click()
 
       lv
@@ -1047,8 +1052,8 @@ defmodule RevixWeb.CommentSectionLiveTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      {:ok, _lv, html} = mount_comment_section(conn, checkin, token)
-      refute html =~ "phx-value-comment_id=\"#{note.id}\" phx-click=\"edit_comment\""
+      {:ok, lv, html} = mount_comment_section(conn, checkin, token)
+      refute has_element?(lv, "#edit-comment-#{note.id}")
       refute html =~ "phx-value-comment_id=\"#{note.id}\" phx-click=\"delete_comment\""
     end
 
@@ -1303,6 +1308,140 @@ defmodule RevixWeb.CommentSectionLiveTest do
       assert html =~ "Remote parent"
       assert html =~ "Remote reply no local author"
       assert html =~ "in reply to"
+    end
+  end
+
+  # ── Focus and labels ─────────────────────────────────────────────────────────
+
+  describe "focus and labels" do
+    setup %{conn: conn} do
+      person = person_fixture()
+      conn = log_in_person(conn, person)
+      token = get_session(conn, :person_token)
+      scope = Revix.People.Scope.for_person(person)
+      %{conn: conn, person: person, token: token, scope: scope}
+    end
+
+    defp attr_ops(lv, selector, attr) do
+      lv
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(selector)
+      |> LazyHTML.attribute(attr)
+      |> then(fn [json] -> js_ops(json) end)
+    end
+
+    test "the image picker has an accessible name", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      person: person
+    } do
+      {:ok, _} = People.set_person_role(person, :owner)
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      assert has_element?(lv, ~s(#comment-form input[type="file"][aria-label="Attach images"]))
+    end
+
+    test "Reply and Edit remember where focus was", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      other = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Theirs"})
+      mine = comment_fixture(scope, checkin, %{"content" => "Mine"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      assert attr_ops(lv, "#reply-to-#{other.id}", "phx-click") ==
+               [["push_focus", %{}], ["push", %{"event" => "reply_to"}]]
+
+      assert attr_ops(lv, "#edit-comment-#{mine.id}", "phx-click") ==
+               [["push_focus", %{}], ["push", %{"event" => "edit_comment"}]]
+    end
+
+    test "cancelling a reply or an edit returns focus", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      other = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Theirs"})
+      mine = comment_fixture(scope, checkin, %{"content" => "Mine"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      lv |> element("#reply-to-#{other.id}") |> render_click()
+
+      assert attr_ops(lv, "#cancel-reply-#{other.id}", "phx-click") ==
+               [["push", %{"event" => "cancel_reply"}], ["pop_focus", %{}]]
+
+      lv |> element("#edit-comment-#{mine.id}") |> render_click()
+
+      assert attr_ops(lv, "#cancel-edit-#{mine.id}", "phx-click") ==
+               [["push", %{"event" => "cancel_edit"}], ["pop_focus", %{}]]
+    end
+
+    test "a posted reply puts focus back on its Reply button", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      other = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Theirs"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      lv |> element("#reply-to-#{other.id}") |> render_click()
+
+      lv
+      |> form("#reply-form-#{other.id}", %{content: "A reply"})
+      |> render_submit()
+
+      render(lv)
+      id = "reply-to-#{other.id}"
+      assert_push_event(lv, "focus-element", %{id: ^id})
+    end
+
+    test "a saved edit puts focus back on its Edit button", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin, %{"content" => "Mine"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      lv |> element("#edit-comment-#{mine.id}") |> render_click()
+
+      lv
+      |> form("#edit-form-#{mine.id}", %{content: "Edited"})
+      |> render_submit()
+
+      render(lv)
+      id = "edit-comment-#{mine.id}"
+      assert_push_event(lv, "focus-element", %{id: ^id})
+    end
+
+    test "a posted comment puts focus back in the comment box", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      lv |> form("#comment-form", %{content: "Hello"}) |> render_submit()
+
+      render(lv)
+      assert_push_event(lv, "focus-element", %{id: "comment-content"})
+      assert has_element?(lv, "#comment-form textarea#comment-content")
+    end
+
+    test "a failed reply leaves focus alone", %{conn: conn, checkin: checkin, token: token} do
+      other = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Theirs"})
+      {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
+
+      lv |> element("#reply-to-#{other.id}") |> render_click()
+      render_submit(lv, "submit_reply", %{"comment_id" => other.id, "content" => ""})
+
+      refute_push_event(lv, "focus-element", %{id: _})
     end
   end
 
@@ -1675,7 +1814,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       render_upload(upload, "photo.jpg")
       assert render(lv) =~ "upload-entry-"
 
-      lv |> element("button[phx-click='cancel_comment']") |> render_click()
+      lv |> element("#clear-comment") |> render_click()
 
       cancelled = render(lv)
       refute cancelled =~ "upload-entry-"
@@ -1713,7 +1852,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
     defp open_editor(lv, comment) do
       lv
-      |> element("button[phx-value-comment_id='#{comment.id}'][phx-click='edit_comment']")
+      |> element("#edit-comment-#{comment.id}")
       |> render_click()
     end
 

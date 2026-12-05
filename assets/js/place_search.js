@@ -1,14 +1,3 @@
-export function installCheckinErrorFocus(doc = document) {
-  const view = doc.defaultView
-  const focusError = ({ detail: { id } }) => {
-    // Let LiveView restore the submitter's focus before pointing to the error.
-    view.requestAnimationFrame(() => doc.getElementById(id)?.focus())
-  }
-
-  view.addEventListener("phx:focus-checkin-error", focusError)
-  return () => view.removeEventListener("phx:focus-checkin-error", focusError)
-}
-
 /**
  * PlaceSearch LiveView hook — pushes browser datetime/timezone on mount for
  * field pre-filling, and wires the optional "Locate me" button to push
