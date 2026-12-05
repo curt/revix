@@ -232,6 +232,17 @@ defmodule RevixWeb.CheckinNewLiveTest do
   describe "locate with mocked Overpass" do
     setup :register_and_log_in_person
 
+    # Locates the person at an empty spot, answers the OSM search with `stub`,
+    # and waits for the search to finish.
+    defp locate_with(conn, stub) do
+      Req.Test.stub(:overpass, stub)
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_hook(view, "locate", %{lat: 0.0, lon: 0.0, accuracy: 5.0})
+      wait_for_place_search(view)
+      view
+    end
+
     test "OSM returns places — shows them after task completes", %{conn: conn} do
       Req.Test.stub(:overpass, fn conn ->
         Req.Test.json(conn, %{
@@ -345,6 +356,50 @@ defmodule RevixWeb.CheckinNewLiveTest do
       html = wait_for_place_search(view)
 
       refute html =~ "loading-spinner"
+    end
+
+    test "a person who can't add places is pointed to Places when nothing is found", %{
+      conn: conn
+    } do
+      view = locate_with(conn, fn conn -> Req.Test.json(conn, %{"elements" => []}) end)
+
+      assert has_element?(view, "#place-search-empty #places-fallback a[href='/places']")
+      assert has_element?(view, "#place-search-empty", "Only contributors can add new places")
+      refute has_element?(view, "#place-search-empty", "administrators")
+    end
+
+    @tag :capture_log
+    test "a person who can't add places is pointed to Places when the search fails", %{
+      conn: conn
+    } do
+      view = locate_with(conn, &Req.Test.transport_error(&1, :timeout))
+
+      assert has_element?(view, "#place-search-error #places-fallback a[href='/places']")
+      refute has_element?(view, "#place-search-error", "manually")
+    end
+
+    test "a contributor is offered manual entry instead of Places when nothing is found", %{
+      conn: conn,
+      person: person
+    } do
+      People.set_person_role(person, :contributor)
+      view = locate_with(conn, fn conn -> Req.Test.json(conn, %{"elements" => []}) end)
+
+      assert has_element?(view, "#place-search-empty", "Add it below")
+      refute has_element?(view, "#places-fallback")
+      assert has_element?(view, "#place_manual_name")
+    end
+
+    @tag :capture_log
+    test "a contributor is told to enter the place manually when the search fails", %{
+      conn: conn,
+      person: person
+    } do
+      People.set_person_role(person, :contributor)
+      view = locate_with(conn, &Req.Test.transport_error(&1, :timeout))
+
+      assert has_element?(view, "#place-search-error", "enter the place manually")
+      refute has_element?(view, "#places-fallback")
     end
 
     test "spinner is shown immediately after locate before OSM completes", %{conn: conn} do

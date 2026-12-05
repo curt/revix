@@ -450,6 +450,16 @@ defmodule RevixWeb.CheckinNewLive do
     """
   end
 
+  # Where a person who can't add places goes when the search finds nothing.
+  defp places_fallback(assigns) do
+    ~H"""
+    <span id="places-fallback">
+      Find the place in <.link href={~p"/places"} class="link">Places</.link>
+      and check in from its page.
+    </span>
+    """
+  end
+
   # Identify the place without creating it or resolving an OpenStreetMap result.
   defp place_source(
          %{assigns: %{place_mode: :selected, selected_place: %{source: _} = result}},
