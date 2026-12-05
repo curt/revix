@@ -137,14 +137,9 @@ defmodule RevixWeb.ConversationLive do
 
   @impl true
   def handle_event("open_composer", %{"parent_uri" => uri} = params, socket) do
-    case reply_parent(socket.assigns, uri) do
-      nil ->
-        {:noreply, socket}
-
-      parent ->
-        composer = %{mode: :reply, parent: parent, return_focus: params["trigger"]}
-        {:noreply, socket |> reset_composer() |> assign(:composer, composer)}
-    end
+    socket.assigns
+    |> reply_parent(uri)
+    |> open_composer(params["trigger"], socket)
   end
 
   @impl true
@@ -379,6 +374,13 @@ defmodule RevixWeb.ConversationLive do
   end
 
   defp cancel_pending_uploads(socket), do: socket
+
+  defp open_composer(nil, _trigger, socket), do: {:noreply, socket}
+
+  defp open_composer(parent, trigger, socket) do
+    composer = %{mode: :reply, parent: parent, return_focus: trigger}
+    {:noreply, socket |> reset_composer() |> assign(:composer, composer)}
+  end
 
   # A reply's parent is the root entry or a note shown in this conversation,
   # so a client can't reply into another thread by naming its URI.

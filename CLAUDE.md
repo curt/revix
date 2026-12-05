@@ -121,9 +121,9 @@ Daily cron workers live in `lib/revix/workers/` and are registered in the `cront
 1. **Explicit sandbox allow + LV shutdown in `on_exit`** — register an `on_exit` callback that monitors and kills the LV process before the sandbox tears down. Because `on_exit` runs LIFO, register it *after* `live_isolated` returns so it fires before the sandbox's own cleanup:
 
 ```elixir
-defp mount_comment_section(conn, checkin, person_token \\ nil) do
-  session = %{"checkin_uri" => checkin.uri, "person_token" => person_token}
-  {:ok, lv, html} = live_isolated(conn, RevixWeb.CommentSectionLive, session: session)
+defp mount_conversation(conn, focus, person_token \\ nil) do
+  session = %{"focus_uri" => focus.uri, "person_token" => person_token}
+  {:ok, lv, html} = live_isolated(conn, RevixWeb.ConversationLive, session: session)
   Ecto.Adapters.SQL.Sandbox.allow(Revix.Repo, self(), lv.pid)
   pid = lv.pid
 

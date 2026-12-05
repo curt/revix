@@ -2,6 +2,7 @@ defmodule RevixWeb.NoteController do
   use RevixWeb, :controller
 
   alias Revix.Entries
+  alias Revix.Entries.Entry
   alias Revix.People.Scope
   alias RevixWeb.ConversationLive
 
@@ -34,7 +35,7 @@ defmodule RevixWeb.NoteController do
   # local entry's one-line header shows, so nothing remote reaches them.
   defp render_note(conn, nil, note, root) do
     render(conn, :gate,
-      root: if(root.origin == :local, do: root),
+      root: gate_root(root),
       sign_in_path: ~p"/people/signin?#{[return_to: ~p"/notes/#{note.id}"]}",
       page_title: "Sign in · #{conn.assigns.site.title}"
     )
@@ -48,4 +49,7 @@ defmodule RevixWeb.NoteController do
         "Reply by #{ConversationLive.author_name(note.author, note.author_uri)} · #{conn.assigns.site.title}"
     )
   end
+
+  defp gate_root(%Entry{origin: :local} = root), do: root
+  defp gate_root(_root), do: nil
 end

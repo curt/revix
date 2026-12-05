@@ -296,6 +296,13 @@ defmodule RevixWeb.ActivityComponents do
     <% else %>
       replied to
       <.activity_avatar author={@comment.in_reply_to && @comment.in_reply_to.author} width={7} />
+      <a
+        :if={is_binary(@comment.id)}
+        href={~p"/notes/#{@comment.id}"}
+        class="font-semibold hover:underline"
+      >
+        a reply
+      </a>
     <% end %>
     <data :if={url = Map.get(@comment, :url)} class="u-url" value={url}></data>
     <data

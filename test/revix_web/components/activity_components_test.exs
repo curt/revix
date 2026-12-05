@@ -710,6 +710,18 @@ defmodule RevixWeb.ActivityComponentsTest do
         )
 
       assert html =~ "replied to"
+      assert html =~ ~s(href="/notes/c5")
+      assert html =~ "a reply"
+    end
+
+    test "has no link for a reply to a note when its id isn't known" do
+      html =
+        render_component(&ActivityComponents.comment_activity/1,
+          comment: %{id: nil, author: nil, in_reply_to: %{type: :note, author: nil}}
+        )
+
+      assert html =~ "replied to"
+      refute html =~ ~s(href="/notes/)
     end
 
     test "walks nested note parents and links to root checkin" do
