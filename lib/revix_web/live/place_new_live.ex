@@ -17,6 +17,7 @@ defmodule RevixWeb.PlaceNewLive do
 
     {:ok,
      socket
+     |> assign(:page_title, "New place")
      |> assign(:form, form)
      |> assign(:osm_form_type, nil)
      |> assign(:osm_form_id, nil)

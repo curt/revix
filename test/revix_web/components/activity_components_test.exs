@@ -117,6 +117,65 @@ defmodule RevixWeb.ActivityComponentsTest do
     end
   end
 
+  describe "activity_feed/1 paging" do
+    defp feed(attrs) do
+      author = person_fixture()
+
+      post =
+        {:post,
+         %{
+           author: author,
+           url: "https://example.com/posts/1",
+           name: "First",
+           published_at_local: ~N[2026-05-26 10:00:00],
+           published_tz: "UTC",
+           published_at_utc: ~U[2026-05-26 10:00:00Z]
+         }}
+
+      render_component(
+        &ActivityComponents.activity_feed/1,
+        Map.merge(%{activities: [post]}, attrs)
+      )
+      |> LazyHTML.from_fragment()
+    end
+
+    defp has?(doc, selector), do: LazyHTML.query(doc, selector) |> Enum.count() > 0
+
+    test "a feed with more pages offers a Load more button and a status region" do
+      doc = feed(%{has_more: true})
+
+      assert has?(doc, ~s(#activity-feed-sentinel button#load-more[type="button"]))
+      assert has?(doc, ~s(#activity-feed-sentinel #activity-feed-status[role="status"]))
+      assert has?(doc, ~s(#activity-feed-status[phx-update="ignore"]))
+      refute has?(doc, "#activity-feed-end")
+    end
+
+    test "a paged feed that has run out says so" do
+      doc = feed(%{has_more: false})
+
+      refute has?(doc, "#load-more")
+
+      assert doc |> LazyHTML.query("#activity-feed-end") |> LazyHTML.text() =~
+               "That's everything."
+
+      # Focus lands here when the focused Load more button goes away.
+      assert doc |> LazyHTML.query("#activity-feed-end") |> LazyHTML.attribute("tabindex") == [
+               "-1"
+             ]
+    end
+
+    test "an empty paged feed doesn't claim to have reached the end" do
+      refute feed(%{has_more: false, activities: []}) |> has?("#activity-feed-end")
+    end
+
+    test "an unpaged feed shows neither the button nor the end" do
+      doc = feed(%{})
+
+      refute has?(doc, "#load-more")
+      refute has?(doc, "#activity-feed-end")
+    end
+  end
+
   describe "like activity targets" do
     test "renders liked comment path for note likes" do
       html =

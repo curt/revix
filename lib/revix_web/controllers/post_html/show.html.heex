@@ -3,16 +3,22 @@
     <link class="u-uid" href={@post.uri} />
     <data class="u-url" value={@post.url}></data>
     <data :if={@post.summary not in [nil, ""]} class="p-summary" value={@post.summary}></data>
-    <article class="my-4">
-      <h1 class="my-4 leading-10 p-name">{@post.name || "Post"}</h1>
-      <.entry_owner_actions
-        current_scope={@current_scope}
-        entry_author_uri={@post.author_uri}
-        has_images={@post.entry_images != []}
-        edit_href={~p"/posts/#{@post.id}/edit"}
-        retransform_href={~p"/posts/#{@post.id}/retransform_images"}
-        entry_label="post"
-      />
+    <article>
+      <.detail_header title_class="p-name">
+        {@post.name || "Post"}
+        <:actions :if={
+          entry_owner_actions?(@current_scope, @post.author_uri, @post.entry_images != [])
+        }>
+          <.entry_owner_actions
+            current_scope={@current_scope}
+            entry_author_uri={@post.author_uri}
+            has_images={@post.entry_images != []}
+            edit_href={~p"/posts/#{@post.id}/edit"}
+            retransform_href={~p"/posts/#{@post.id}/retransform_images"}
+            entry_label="post"
+          />
+        </:actions>
+      </.detail_header>
       <div class="my-4 flex items-start gap-2">
         <div class="shrink-0">
           <.activity_avatar author={@post.author} />

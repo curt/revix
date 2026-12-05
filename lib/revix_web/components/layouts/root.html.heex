@@ -32,29 +32,10 @@
     </script>
     <script nonce={assigns[:csp_nonce]}>
       (() => {
-        const setTheme = (theme) => {
-          if (theme === "system") {
-            localStorage.removeItem("phx:theme");
-            document.documentElement.removeAttribute("data-theme");
-          } else {
-            localStorage.setItem("phx:theme", theme);
-            document.documentElement.setAttribute("data-theme", theme);
-          }
-        };
-        if (!document.documentElement.hasAttribute("data-theme")) {
-          setTheme(localStorage.getItem("phx:theme") || "system");
+        const theme = localStorage.getItem("phx:theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
         }
-        window.addEventListener("storage", (e) => e.key === "phx:theme" && setTheme(e.newValue || "system"));
-
-        document.addEventListener("DOMContentLoaded", () => {
-          document
-            .querySelectorAll("button[data-phx-theme]")
-            .forEach((el) => {
-              el.addEventListener("click", () => {
-                setTheme(el.dataset.phxTheme)
-              })
-            })
-        })
       })();
     </script>
     <%= if assigns[:json_ld] do %>

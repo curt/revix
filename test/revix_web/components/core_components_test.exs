@@ -29,12 +29,12 @@ defmodule RevixWeb.CoreComponentsTest do
   end
 
   describe "draft_submit_buttons/1" do
-    defp render_draft_buttons(attrs \\ []) do
-      assigns = %{attrs: Map.new(attrs)}
+    defp render_draft_buttons do
+      assigns = %{}
 
       html =
         rendered_to_string(~H"""
-        <RevixWeb.CoreComponents.draft_submit_buttons {@attrs} />
+        <RevixWeb.CoreComponents.draft_submit_buttons />
         """)
 
       LazyHTML.from_fragment(html)
@@ -65,18 +65,9 @@ defmodule RevixWeb.CoreComponentsTest do
       end
     end
 
-    test "styles Publish as primary by default" do
+    test "styles Publish as the primary action" do
       [class] = render_draft_buttons() |> button_for("publish") |> LazyHTML.attribute("class")
       assert "btn-primary" in String.split(class)
-    end
-
-    test "takes the Publish button's color from publish_class" do
-      doc = render_draft_buttons(publish_class: "btn-warning")
-      [class] = doc |> button_for("publish") |> LazyHTML.attribute("class")
-      classes = String.split(class)
-
-      assert "btn-warning" in classes
-      refute "btn-primary" in classes
     end
   end
 
@@ -186,6 +177,50 @@ defmodule RevixWeb.CoreComponentsTest do
             do: path
 
       assert offenders == []
+    end
+  end
+
+  describe "flash/1" do
+    test "sits below the header so it doesn't cover the menu and theme controls" do
+      assigns = %{}
+
+      html =
+        rendered_to_string(~H"""
+        <RevixWeb.CoreComponents.flash kind={:info}>Saved.</RevixWeb.CoreComponents.flash>
+        """)
+
+      [class] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#flash-info")
+        |> LazyHTML.attribute("class")
+
+      classes = String.split(class)
+      assert "toast-top" in classes
+      assert "top-16" in classes
+    end
+
+    test "clicking it clears the flash on the server and hides it" do
+      assigns = %{}
+
+      html =
+        rendered_to_string(~H"""
+        <RevixWeb.CoreComponents.flash kind={:error}>Oops.</RevixWeb.CoreComponents.flash>
+        """)
+
+      [click] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#flash-error")
+        |> LazyHTML.attribute("phx-click")
+
+      assert [
+               ["push", %{"event" => "lv:clear-flash", "value" => %{"key" => "error"}}],
+               ["hide", hide]
+             ] =
+               Jason.decode!(click)
+
+      assert hide["to"] == "#flash-error"
     end
   end
 end

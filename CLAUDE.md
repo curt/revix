@@ -22,7 +22,7 @@ Do NOT run `mix test`, `mix precommit`, or `mix coveralls.html` directly outside
 
 ## Git Remotes, Branching, and Commits
 
-- Two remotes: `origin` (`curt/revix-dev`, default branch `dev`) and `public` (`curt/revix`, default branch `main`) — confirm which remote/base a branch tracks (`git branch -vv`, `gh repo view --json nameWithOwner,defaultBranchRef`) before opening a PR; do not assume `dev`.
+- Remote names and branch layout vary between local clones, so don't assume a remote called `origin` or a particular base branch. Before pushing or opening a PR, check what this clone uses (`git remote -v`, `git branch -vv`, `gh repo view --json nameWithOwner,defaultBranchRef`), and target the branch that the work was cut from.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`) without a scope — see `git log` for examples.
 
 ## Code Coverage

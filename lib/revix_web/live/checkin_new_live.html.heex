@@ -8,6 +8,7 @@
       for={@checkin_form}
       as={:checkin}
       id="checkin-form"
+      phx-hook="UnsavedChanges"
       phx-change="validate"
       phx-debounce="300"
       phx-submit="submit"
@@ -43,9 +44,14 @@
           <%!-- OSM search failed — distinct from a successful empty search --%>
           <div
             :if={not @place_loading and @place_search_error}
+            id="place-search-error"
             class="mb-4 text-sm text-error"
           >
-            Couldn't reach OpenStreetMap. Try Locate me again or enter the place manually.
+            <%= if @can_create_place do %>
+              Couldn't reach OpenStreetMap. Try Locate me again or enter the place manually.
+            <% else %>
+              Couldn't reach OpenStreetMap. Try Locate me again. <.places_fallback />
+            <% end %>
           </div>
 
           <%!-- No results — only shown after loading completes --%>
@@ -54,12 +60,15 @@
               not @place_loading and not @place_search_error and @place_searched and
                 @place_results == []
             }
+            id="place-search-empty"
             class="mb-4 text-sm text-base-content/70"
           >
             No places found nearby.
-            <span :if={not @can_create_place}>
-              Only registered place administrators can add new places.
-            </span>
+            <%= if @can_create_place do %>
+              Add it below.
+            <% else %>
+              Only contributors can add new places. <.places_fallback />
+            <% end %>
           </div>
 
           <%!-- Place search results --%>
@@ -197,7 +206,7 @@
       on_cancel="cancel_publish"
       on_confirm="confirm_publish"
       confirm_label="Publish"
-      confirm_class="btn-primary"
+      trigger_form="checkin-form"
     >
       <p class="py-4">
         Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft.

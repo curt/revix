@@ -5,6 +5,8 @@ defmodule RevixWeb.PersonRegistrationController do
   alias Revix.People.Person
   alias RevixWeb.SignInThrottle
 
+  plug :put_page_title, "Register"
+
   def new(conn, _params) do
     changeset = People.change_person_email(%Person{})
     render(conn, :new, changeset: changeset)
@@ -49,10 +51,11 @@ defmodule RevixWeb.PersonRegistrationController do
       )
 
     conn
-    |> put_flash(
-      :info,
-      "An email was sent to #{email}. Use the link in it to confirm your account or sign in."
-    )
+    |> put_flash(:sign_up_link_sent, email)
     |> redirect(to: ~p"/people/signin")
+  end
+
+  defp put_page_title(conn, title) do
+    assign(conn, :page_title, "#{title} · #{conn.assigns.site.title}")
   end
 end

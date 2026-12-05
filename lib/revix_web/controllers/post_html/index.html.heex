@@ -3,10 +3,11 @@
     <.header>
       Posts
       <:actions :if={Revix.People.Scope.owner?(@current_scope)}>
-        <.link href={~p"/posts/new"} class="btn btn-primary btn-sm">New Post</.link>
+        <.collection_action href={~p"/posts/new"}>New Post</.collection_action>
       </:actions>
     </.header>
-    <.map />
+    <.collection_empty :if={@posts == [] and @draft_posts == []}>No posts yet.</.collection_empty>
+    <.map :if={@posts != []} />
     <.inline_list :let={post} title="Drafts" entries={@draft_posts}>
       <a href={post.url} class="inline-block py-1 -my-1 align-middle">
         {post.name || "Untitled Draft"}

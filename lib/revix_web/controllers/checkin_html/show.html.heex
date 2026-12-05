@@ -7,19 +7,23 @@
       class="dt-published"
       value={DateTime.to_iso8601(@checkin.published_at_utc)}
     ></data>
-    <article class="my-4">
-      <h1 class="my-4 leading-10">
+    <article>
+      <.detail_header>
         <.place_hcard place={@place} />
-      </h1>
+        <:actions :if={
+          entry_owner_actions?(@current_scope, @checkin.author_uri, @checkin.entry_images != [])
+        }>
+          <.entry_owner_actions
+            current_scope={@current_scope}
+            entry_author_uri={@checkin.author_uri}
+            has_images={@checkin.entry_images != []}
+            edit_href={~p"/checkins/#{@checkin.id}/edit"}
+            retransform_href={~p"/checkins/#{@checkin.id}/retransform_images"}
+            entry_label="checkin"
+          />
+        </:actions>
+      </.detail_header>
       <.osm_link place={@place} />
-      <.entry_owner_actions
-        current_scope={@current_scope}
-        entry_author_uri={@checkin.author_uri}
-        has_images={@checkin.entry_images != []}
-        edit_href={~p"/checkins/#{@checkin.id}/edit"}
-        retransform_href={~p"/checkins/#{@checkin.id}/retransform_images"}
-        entry_label="checkin"
-      />
       <div class="my-4 flex items-start gap-2">
         <div class="shrink-0">
           <.activity_avatar author={@checkin.author} />

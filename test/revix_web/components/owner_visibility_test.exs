@@ -72,5 +72,31 @@ defmodule RevixWeb.OwnerVisibilityTest do
     test "offers nothing to anyone else" do
       assert actions(scope(:user), "https://example.com/people/someone-else") =~ ~r/\A\s*\z/
     end
+
+    test "offers nothing to a signed-out visitor" do
+      assert actions(nil, "https://example.com/people/me") =~ ~r/\A\s*\z/
+    end
+  end
+
+  describe "entry_owner_actions?/3" do
+    import RevixWeb.ActivityComponents, only: [entry_owner_actions?: 3]
+
+    @me "https://example.com/people/me"
+    @other "https://example.com/people/someone-else"
+
+    test "is true for the entry's author, with or without images" do
+      assert entry_owner_actions?(scope(:user), @me, false)
+      assert entry_owner_actions?(scope(:user), @me, true)
+    end
+
+    test "is true for the owner on someone else's entry only when it has images" do
+      assert entry_owner_actions?(scope(:owner), @other, true)
+      refute entry_owner_actions?(scope(:owner), @other, false)
+    end
+
+    test "is false for anyone else and for a signed-out visitor" do
+      refute entry_owner_actions?(scope(:contributor), @other, true)
+      refute entry_owner_actions?(nil, @me, true)
+    end
   end
 end

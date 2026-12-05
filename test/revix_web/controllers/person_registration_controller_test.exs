@@ -37,8 +37,8 @@ defmodule RevixWeb.PersonRegistrationControllerTest do
       refute get_session(conn, :person_token)
       assert redirected_to(conn) == ~p"/people/signin"
 
-      assert conn.assigns.flash["info"] ==
-               "An email was sent to #{email}. Use the link in it to confirm your account or sign in."
+      assert sent_notice(conn) ==
+               "A link is on its way to #{email}. Use it to confirm your account or sign in."
     end
 
     test "render errors for invalid data", %{conn: conn} do
@@ -68,8 +68,8 @@ defmodule RevixWeb.PersonRegistrationControllerTest do
 
       assert redirected_to(conn) == ~p"/people/signin"
 
-      assert conn.assigns.flash["info"] ==
-               "An email was sent to #{person.email}. Use the link in it to confirm your account or sign in."
+      assert sent_notice(conn) ==
+               "A link is on its way to #{person.email}. Use it to confirm your account or sign in."
     end
 
     test "emails the existing person a sign-in link instead", %{conn: conn} do
@@ -87,7 +87,7 @@ defmodule RevixWeb.PersonRegistrationControllerTest do
 
       conn = register(conn, typed)
 
-      assert conn.assigns.flash["info"] =~ "An email was sent to #{typed}."
+      assert sent_notice(conn) =~ "on its way to #{typed}."
       assert Repo.aggregate(where(Person, email: ^person.email), :count) == 1
     end
   end
@@ -124,5 +124,18 @@ defmodule RevixWeb.PersonRegistrationControllerTest do
       conn = post(conn, ~p"/people/register", %{"person" => %{"email" => person.email}})
       assert conn.status == 429
     end
+  end
+
+  # The notice the sign-in page shows after the registration redirect.
+  defp sent_notice(conn) do
+    conn
+    |> recycle()
+    |> get(redirected_to(conn))
+    |> html_response(200)
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("#sign-in-link-sent p")
+    |> LazyHTML.text()
+    |> String.split()
+    |> Enum.join(" ")
   end
 end

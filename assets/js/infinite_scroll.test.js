@@ -107,4 +107,96 @@ describe("InfiniteScroll hook", () => {
 
     expect(hook.observer.disconnected).toBe(true)
   })
+
+  describe("with a Load more button and status", () => {
+    function sentinel() {
+      document.body.innerHTML = `
+        <div id="activity-feed-sentinel">
+          <button type="button" id="load-more">Load more</button>
+          <span id="activity-feed-status" role="status"></span>
+        </div>
+      `
+      return document.getElementById("activity-feed-sentinel")
+    }
+
+    const status = () => document.getElementById("activity-feed-status").textContent
+
+    it("loads the next page when the button is clicked", () => {
+      const hook = mountHook(sentinel())
+
+      document.getElementById("load-more").click()
+
+      expect(hook.pushEvent).toHaveBeenCalledOnce()
+      expect(hook.pushEvent.mock.calls[0][0]).toBe("load_more")
+    })
+
+    it("says it's loading until the server replies", () => {
+      const hook = mountHook(sentinel())
+
+      lastCallback([{ isIntersecting: true }])
+      expect(status()).toBe("Loading more…")
+
+      hook.pushEvent.mock.calls[0][2]()
+      expect(status()).toBe("")
+    })
+
+    it("shares the in-flight guard between scrolling and clicking", () => {
+      const hook = mountHook(sentinel())
+
+      lastCallback([{ isIntersecting: true }])
+      document.getElementById("load-more").click()
+
+      expect(hook.pushEvent).toHaveBeenCalledOnce()
+    })
+
+    function lastPage(hook) {
+      // The server removes the sentinel and renders the end message.
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        '<p id="activity-feed-end" tabindex="-1">That\'s everything.</p>'
+      )
+      hook.el.remove()
+      hook.destroyed()
+    }
+
+    it("moves focus to the end message when the focused button goes away", () => {
+      const hook = mountHook(sentinel())
+      const button = document.getElementById("load-more")
+      button.focus()
+      button.click()
+
+      lastPage(hook)
+
+      expect(document.activeElement).toBe(document.getElementById("activity-feed-end"))
+    })
+
+    it("leaves focus alone when the person moved on while it loaded", () => {
+      const hook = mountHook(sentinel())
+      const button = document.getElementById("load-more")
+      button.focus()
+      button.click()
+      document.body.insertAdjacentHTML("beforeend", '<a id="elsewhere" href="#">x</a>')
+      document.getElementById("elsewhere").focus()
+
+      lastPage(hook)
+
+      expect(document.activeElement.id).toBe("elsewhere")
+    })
+
+    it("leaves focus alone when scrolling loaded the last page", () => {
+      const hook = mountHook(sentinel())
+      lastPage(hook)
+
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it("stops listening to the button on destroyed()", () => {
+      const hook = mountHook(sentinel())
+      hook.destroyed()
+
+      document.getElementById("load-more").click()
+
+      expect(hook.pushEvent).not.toHaveBeenCalled()
+    })
+  })
 })

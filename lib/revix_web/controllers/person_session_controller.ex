@@ -5,14 +5,29 @@ defmodule RevixWeb.PersonSessionController do
   alias RevixWeb.PersonAuth
   alias RevixWeb.SignInThrottle
 
+  plug :put_page_title, "Sign in"
+
   def new(conn, params) do
-    email = get_in(conn.assigns, [:current_scope, Access.key(:person), Access.key(:email)])
+    link_sent = link_sent(conn.assigns.flash)
+    email = sent_to(link_sent) || current_email(conn)
     form = Phoenix.Component.to_form(%{"email" => email}, as: "person")
 
     conn
     |> PersonAuth.store_return_to(params)
-    |> render(:new, form: form)
+    |> render(:new, form: form, link_sent: link_sent)
   end
+
+  # Set by a sign-in link request here or by registration, just before the
+  # redirect back to this page.
+  defp link_sent(%{"sign_in_link_sent" => email}), do: {:sign_in, email}
+  defp link_sent(%{"sign_up_link_sent" => email}), do: {:sign_up, email}
+  defp link_sent(_flash), do: nil
+
+  defp sent_to({_reason, email}), do: email
+  defp sent_to(nil), do: nil
+
+  defp current_email(conn),
+    do: get_in(conn.assigns, [:current_scope, Access.key(:person), Access.key(:email)])
 
   # magic link login
   def create(conn, %{"person" => %{"token" => token} = person_params} = params) do
@@ -37,14 +52,22 @@ defmodule RevixWeb.PersonSessionController do
     end
   end
 
+  # The sign-in link button, even if a password manager filled the password.
+  def create(conn, %{"person" => %{"via" => "magic_link", "email" => email} = person_params}) do
+    conn
+    |> SignInThrottle.check(:magic_link, email)
+    |> request_magic_link(conn, email, person_params)
+  end
+
   # email + password login
-  def create(conn, %{"person" => %{"email" => email, "password" => password} = person_params}) do
+  def create(conn, %{"person" => %{"email" => email, "password" => password} = person_params})
+      when password != "" do
     conn
     |> SignInThrottle.check(:password, email)
     |> password_sign_in(conn, email, password, person_params)
   end
 
-  # magic link request
+  # magic link request, including Enter in the email field with no password
   def create(conn, %{"person" => %{"email" => email} = person_params}) do
     conn
     |> SignInThrottle.check(:magic_link, email)
@@ -81,11 +104,8 @@ defmodule RevixWeb.PersonSessionController do
       )
     end
 
-    info =
-      "If your email is in our system, you will receive instructions for logging in shortly."
-
     conn
-    |> put_flash(:info, info)
+    |> put_flash(:sign_in_link_sent, email)
     |> redirect(to: ~p"/people/signin")
   end
 
@@ -117,5 +137,9 @@ defmodule RevixWeb.PersonSessionController do
     conn
     |> put_flash(:info, "Logged out successfully.")
     |> PersonAuth.log_out_person()
+  end
+
+  defp put_page_title(conn, title) do
+    assign(conn, :page_title, "#{title} · #{conn.assigns.site.title}")
   end
 end

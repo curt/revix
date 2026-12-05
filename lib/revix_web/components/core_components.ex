@@ -29,6 +29,8 @@ defmodule RevixWeb.CoreComponents do
   use Phoenix.Component
   use Gettext, backend: RevixWeb.Gettext
 
+  alias Phoenix.LiveView.JS
+
   @doc """
   Renders flash notices.
 
@@ -54,7 +56,8 @@ defmodule RevixWeb.CoreComponents do
       id={@id}
       data-flash
       role="alert"
-      class="toast toast-top toast-end z-50"
+      class="toast toast-top toast-end top-16 z-50"
+      phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
       {@rest}
     >
       <div class={[
@@ -74,6 +77,26 @@ defmodule RevixWeb.CoreComponents do
         </button>
       </div>
     </div>
+    """
+  end
+
+  @doc """
+  Renders a toggle that shows or hides the password typed into the input with
+  id `for`. `installPasswordReveal` in `password_reveal.js` handles the clicks.
+  """
+  attr :for, :string, required: true
+
+  def password_reveal(assigns) do
+    ~H"""
+    <button
+      type="button"
+      class="btn btn-ghost btn-xs -mt-1 mb-2"
+      data-password-reveal
+      aria-controls={@for}
+    >
+      <span class="hero-eye size-4" data-password-reveal-icon aria-hidden="true"></span>
+      <span data-password-reveal-label>Show password</span>
+    </button>
     """
   end
 
@@ -119,8 +142,6 @@ defmodule RevixWeb.CoreComponents do
   Each submits the form with `action` set to `draft`, `view` or `publish`.
   Labels never wrap inside a button; on a narrow screen the row wraps instead.
   """
-  attr :publish_class, :string, default: "btn-primary"
-
   def draft_submit_buttons(assigns) do
     ~H"""
     <div class="flex flex-wrap gap-2">
@@ -139,7 +160,8 @@ defmodule RevixWeb.CoreComponents do
         type="submit"
         name="action"
         value="publish"
-        class={["btn flex-1 whitespace-nowrap", @publish_class]}
+        class="btn btn-primary flex-1 whitespace-nowrap"
+        data-publish-trigger
       >
         Publish…
       </button>
@@ -174,6 +196,7 @@ defmodule RevixWeb.CoreComponents do
   attr :on_confirm, :string, required: true
   attr :confirm_label, :string, required: true
   attr :confirm_class, :string, default: "btn-primary"
+  attr :trigger_form, :string, default: nil
   slot :inner_block, required: true
 
   def confirm_dialog(assigns) do
@@ -183,8 +206,9 @@ defmodule RevixWeb.CoreComponents do
       id={@id}
       class="modal"
       aria-labelledby={"#{@id}-title"}
+      data-confirm-dialog-form={@trigger_form}
       phx-hook="ConfirmDialog"
-      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+      phx-mounted={JS.ignore_attributes(["open"])}
     >
       <div class="modal-box">
         <h3 id={"#{@id}-title"} class="font-bold text-lg">{@title}</h3>
@@ -328,6 +352,7 @@ defmodule RevixWeb.CoreComponents do
           name={@name}
           class={[@class || "w-full select", @errors != [] && (@error_class || "select-error")]}
           multiple={@multiple}
+          aria-invalid={@errors != [] && "true"}
           {@rest}
         >
           <option :if={@prompt} value="">{@prompt}</option>
@@ -395,6 +420,7 @@ defmodule RevixWeb.CoreComponents do
             @class || "w-full input",
             @errors != [] && (@error_class || "input-error")
           ]}
+          aria-invalid={@errors != [] && "true"}
           {@rest}
         />
       </label>
@@ -433,6 +459,55 @@ defmodule RevixWeb.CoreComponents do
       </div>
       <div class="flex-none">{render_slot(@actions)}</div>
     </header>
+    """
+  end
+
+  @doc "Renders the shared title and action row for a detail page."
+  attr :title_class, :string, default: nil
+  slot :inner_block, required: true
+  slot :subtitle
+  slot :actions
+
+  def detail_header(assigns) do
+    ~H"""
+    <header class="detail-header mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="min-w-0">
+        <h1 class={[
+          "text-3xl font-bold leading-tight wrap-break-word sm:text-4xl sm:leading-10",
+          @title_class
+        ]}>
+          {render_slot(@inner_block)}
+        </h1>
+        <div :if={@subtitle != []} class="mt-2 text-sm text-base-content/70">
+          {render_slot(@subtitle)}
+        </div>
+      </div>
+      <div
+        :if={@actions != []}
+        class="detail-actions flex flex-wrap items-center gap-2 empty:hidden sm:max-w-1/2 sm:justify-end"
+      >
+        {render_slot(@actions)}
+      </div>
+    </header>
+    """
+  end
+
+  @doc "Renders the primary creation link for a collection index."
+  attr :href, :any, required: true
+  slot :inner_block, required: true
+
+  def collection_action(assigns) do
+    ~H"""
+    <.link href={@href} class="btn btn-primary btn-sm whitespace-nowrap">{render_slot(@inner_block)}</.link>
+    """
+  end
+
+  @doc "Indicates that a collection has no entries."
+  slot :inner_block, required: true
+
+  def collection_empty(assigns) do
+    ~H"""
+    <p class="collection-empty my-4 text-sm text-base-content/70">{render_slot(@inner_block)}</p>
     """
   end
 
@@ -590,6 +665,29 @@ defmodule RevixWeb.CoreComponents do
     >
     </div>
     """
+  end
+
+  @doc "Shows the element matching `selector` with a short fade and slide."
+  def show(js \\ %JS{}, selector) do
+    JS.show(js,
+      to: selector,
+      time: 300,
+      transition:
+        {"transition-all ease-out duration-300",
+         "opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95",
+         "opacity-100 translate-y-0 sm:scale-100"}
+    )
+  end
+
+  @doc "Hides the element matching `selector` with a short fade and slide."
+  def hide(js \\ %JS{}, selector) do
+    JS.hide(js,
+      to: selector,
+      time: 200,
+      transition:
+        {"transition-all ease-in duration-200", "opacity-100 translate-y-0 sm:scale-100",
+         "opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"}
+    )
   end
 
   @doc """

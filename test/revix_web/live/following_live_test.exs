@@ -51,8 +51,15 @@ defmodule RevixWeb.FollowingLiveTest do
         |> form("form", %{"target_uri" => target_uri})
         |> render_submit()
 
-      assert html =~ "Follow request sent"
+      assert html
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("#follow-form button[disabled]")
+             |> LazyHTML.text() =~ "Following…"
+
+      assert render_async(lv) =~ "Follow request sent"
       assert Follows.following?(person.uri, target_uri)
+      assert_follow_ready(lv)
+      refute has_element?(lv, "#follow-target[value='#{target_uri}']")
     end
 
     test "follow event shows self-follow error", %{conn: conn} do
@@ -61,12 +68,10 @@ defmodule RevixWeb.FollowingLiveTest do
 
       {:ok, lv, _html} = live(conn, ~p"/following")
 
-      html =
-        lv
-        |> form("form", %{"target_uri" => person.uri})
-        |> render_submit()
+      lv |> form("form", %{"target_uri" => person.uri}) |> render_submit()
 
-      assert html =~ "cannot follow yourself"
+      assert render_async(lv) =~ "cannot follow yourself"
+      assert_follow_ready(lv)
     end
 
     test "follow event shows error when actor cannot be resolved", %{conn: conn} do
@@ -77,12 +82,42 @@ defmodule RevixWeb.FollowingLiveTest do
 
       stub_actor_not_found()
 
-      html =
-        lv
-        |> form("form", %{"target_uri" => "https://remote.example.com/users/missing"})
-        |> render_submit()
+      lv
+      |> form("form", %{"target_uri" => "https://remote.example.com/users/missing"})
+      |> render_submit()
 
-      assert html =~ "Failed to send follow request"
+      assert render_async(lv) =~ "Failed to send follow request"
+      assert_follow_ready(lv)
+      refute has_element?(lv, "#follow-target[aria-invalid=true]")
+      assert has_element?(lv, "#follow-target[value='https://remote.example.com/users/missing']")
+    end
+
+    test "typing keeps the entered URI in the form", %{conn: conn} do
+      {:ok, lv, _html} = live(log_in_person(conn, person_fixture()), ~p"/following")
+      target_uri = "https://remote.example.com/users/dana"
+
+      lv |> form("#follow-form", %{"target_uri" => target_uri}) |> render_change()
+
+      assert has_element?(lv, "#follow-target[value='#{target_uri}']")
+    end
+
+    test "blank and malformed actor URIs stay inline without starting a request", %{conn: conn} do
+      {:ok, lv, _html} = live(log_in_person(conn, person_fixture()), ~p"/following")
+
+      for value <- ["", "not-an-actor", "https:///users/alice", "http://remote.example.com/alice"] do
+        html = lv |> form("#follow-form", %{"target_uri" => value}) |> render_submit()
+
+        assert has_element?(
+                 lv,
+                 "#follow-target[aria-invalid=true][aria-describedby=follow-target-error]"
+               )
+
+        assert has_element?(lv, "#follow-target-error", "https://example.com/users/alice")
+        refute html =~ "Failed to send follow request"
+        refute has_element?(lv, "#follow-form button[disabled]")
+      end
+
+      assert has_element?(lv, "#follow-target[value='http://remote.example.com/alice']")
     end
 
     test "unfollow event soft-deletes the follow", %{conn: conn} do
@@ -123,12 +158,8 @@ defmodule RevixWeb.FollowingLiveTest do
           origin: :remote
         })
 
+      # Pending requests open the followers tab, where Accept is.
       {:ok, lv, _html} = live(conn, ~p"/following")
-
-      # Switch to followers tab to reveal the Accept button
-      lv
-      |> element("button[phx-click='switch_tab'][phx-value-tab='followers']")
-      |> render_click()
 
       html =
         lv
@@ -146,28 +177,63 @@ defmodule RevixWeb.FollowingLiveTest do
       )
     end
 
-    test "tab switch shows followers tab", %{conn: conn} do
-      person = person_fixture()
-      conn = log_in_person(conn, person)
-
+    test "the followers tab link keeps the tab in the URL", %{conn: conn} do
+      conn = log_in_person(conn, person_fixture())
       {:ok, lv, _html} = live(conn, ~p"/following")
+      assert has_element?(lv, ~s(#following-tab[aria-current="page"]))
 
-      html =
-        lv
-        |> element("button[phx-click='switch_tab'][phx-value-tab='followers']")
-        |> render_click()
+      html = lv |> element("#followers-tab") |> render_click()
 
+      assert_patch(lv, ~p"/following?tab=followers")
       assert html =~ "No followers yet"
+      assert has_element?(lv, ~s(#followers-tab[aria-current="page"]))
+      refute has_element?(lv, "#following-tab[aria-current]")
     end
 
-    test "invalid tab value does not crash and falls back safely", %{conn: conn} do
+    test "a tab in the URL opens that tab", %{conn: conn} do
+      conn = log_in_person(conn, person_fixture())
+      {:ok, lv, _html} = live(conn, ~p"/following?tab=followers")
+
+      assert has_element?(lv, ~s(#followers-tab[aria-current="page"]))
+    end
+
+    test "an unknown tab in the URL falls back to Following", %{conn: conn} do
+      conn = log_in_person(conn, person_fixture())
+      {:ok, lv, _html} = live(conn, ~p"/following?tab=not-a-tab")
+
+      assert has_element?(lv, ~s(#following-tab[aria-current="page"]))
+    end
+
+    test "pending requests open Followers and are counted apart", %{conn: conn} do
       person = person_fixture()
+      insert_pending_follow(person)
       conn = log_in_person(conn, person)
 
       {:ok, lv, _html} = live(conn, ~p"/following")
-      html = render_hook(lv, "switch_tab", %{"tab" => "not-a-tab"})
 
-      assert html =~ "Following"
+      assert has_element?(lv, ~s(#followers-tab[aria-current="page"]))
+      assert tab_text(lv) == "Followers (0) · 1 request"
+
+      insert_pending_follow(person)
+      {:ok, lv, _html} = live(conn, ~p"/following")
+      assert tab_text(lv) == "Followers (0) · 2 requests"
+    end
+
+    test "an explicit Following tab wins over pending requests", %{conn: conn} do
+      person = person_fixture()
+      insert_pending_follow(person)
+      conn = log_in_person(conn, person)
+
+      {:ok, lv, _html} = live(conn, ~p"/following?tab=following")
+
+      assert has_element?(lv, ~s(#following-tab[aria-current="page"]))
+    end
+
+    test "no requests means no request count", %{conn: conn} do
+      conn = log_in_person(conn, person_fixture())
+      {:ok, lv, _html} = live(conn, ~p"/following")
+
+      assert tab_text(lv) == "Followers (0)"
     end
 
     test "unfollow shows not-found error when not following that URI", %{conn: conn} do
@@ -214,12 +280,7 @@ defmodule RevixWeb.FollowingLiveTest do
         origin: :remote
       })
 
-      {:ok, lv, _html} = live(conn, ~p"/following")
-
-      html =
-        lv
-        |> element("button[phx-click='switch_tab'][phx-value-tab='followers']")
-        |> render_click()
+      {:ok, _lv, html} = live(conn, ~p"/following?tab=followers")
 
       assert html =~ follower_uri
     end
@@ -269,5 +330,36 @@ defmodule RevixWeb.FollowingLiveTest do
 
       assert render(lv) =~ target_uri
     end
+  end
+
+  # Once a follow attempt finishes, the form can be used again.
+  defp assert_follow_ready(lv) do
+    refute has_element?(lv, "#follow-form button[disabled]")
+    refute has_element?(lv, "#follow-target[readonly]")
+    assert has_element?(lv, "#follow-form button[type=submit]", "Follow")
+  end
+
+  defp tab_text(lv) do
+    lv
+    |> element("#followers-tab")
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.text()
+    |> String.trim()
+  end
+
+  # A follow request that hasn't been accepted yet.
+  defp insert_pending_follow(person) do
+    Application.put_env(:revix, :follows, auto_accept: false)
+    on_exit(fn -> Application.put_env(:revix, :follows, auto_accept: true) end)
+    id = Revix.Ecto.Base58Id.autogenerate()
+
+    Repo.insert!(%Follow{
+      id: id,
+      uri: "https://remote.example.com/follows/#{id}",
+      follower_uri: "https://remote.example.com/users/#{id}",
+      following_uri: person.uri,
+      origin: :remote
+    })
   end
 end

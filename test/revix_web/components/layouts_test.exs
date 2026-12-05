@@ -23,9 +23,86 @@ defmodule RevixWeb.LayoutsTest do
   test "the menu button has an accessible name" do
     doc = render_app(nil)
 
-    assert doc |> LazyHTML.query("nav [role=button]") |> LazyHTML.attribute("aria-label") == [
+    assert doc
+           |> LazyHTML.query("nav button[aria-expanded=false][aria-controls=site-menu]")
+           |> LazyHTML.attribute("aria-label") == [
              "Menu"
            ]
+
+    assert [_] = doc |> LazyHTML.query("#site-menu[hidden]") |> Enum.to_list()
+  end
+
+  test "theme controls name each mode and expose the selected one" do
+    doc = render_app(nil)
+    buttons = LazyHTML.query(doc, "button[data-phx-theme]")
+
+    assert LazyHTML.attribute(buttons, "aria-label") == [
+             "System theme",
+             "Light theme",
+             "Dark theme"
+           ]
+
+    assert LazyHTML.attribute(buttons, "aria-pressed") == ["true", "false", "false"]
+  end
+
+  # Attributes the browser changes must survive LiveView patches of the header.
+  defp ignored_attrs(doc, selector) do
+    doc
+    |> LazyHTML.query(selector)
+    |> LazyHTML.attribute("phx-mounted")
+    |> Enum.map(fn json ->
+      for ["ignore_attrs", %{"attrs" => attrs}] <- Jason.decode!(json), attr <- attrs, do: attr
+    end)
+  end
+
+  test "LiveView patches keep the menu state the browser set" do
+    doc = render_app(nil)
+
+    assert ignored_attrs(doc, "nav button[aria-controls=site-menu]") == [["aria-expanded"]]
+    assert ignored_attrs(doc, "#site-menu") == [["hidden"]]
+  end
+
+  test "LiveView patches keep the theme the browser marked as pressed" do
+    doc = render_app(nil)
+
+    assert ignored_attrs(doc, "button[data-phx-theme]") ==
+             [["aria-pressed"], ["aria-pressed"], ["aria-pressed"]]
+  end
+
+  defp js_ops(doc, selector, attr) do
+    doc |> LazyHTML.query(selector) |> LazyHTML.attribute(attr) |> Enum.map(&Jason.decode!/1)
+  end
+
+  defp op_targets(ops, kind), do: for([^kind, %{"to" => to}] <- ops, do: to)
+
+  test "a hidden notice appears while the live connection is lost" do
+    doc = render_app(nil)
+
+    assert [_] = doc |> LazyHTML.query("#client-error[hidden][role=alert]") |> Enum.to_list()
+    assert doc |> LazyHTML.query("#client-error") |> LazyHTML.text() =~ "can't find the internet"
+
+    [disconnected] = js_ops(doc, "#client-error", "phx-disconnected")
+    assert op_targets(disconnected, "show") == [".phx-client-error #client-error"]
+    assert ["remove_attr", %{"attr" => "hidden"}] in disconnected
+
+    [connected] = js_ops(doc, "#client-error", "phx-connected")
+    assert op_targets(connected, "hide") == ["#client-error"]
+    assert ["set_attr", %{"attr" => ["hidden", ""]}] in connected
+  end
+
+  test "a hidden notice appears while the server is unreachable" do
+    doc = render_app(nil)
+
+    assert [_] = doc |> LazyHTML.query("#server-error[hidden][role=alert]") |> Enum.to_list()
+    assert doc |> LazyHTML.query("#server-error") |> LazyHTML.text() =~ "Something went wrong"
+
+    [disconnected] = js_ops(doc, "#server-error", "phx-disconnected")
+    assert op_targets(disconnected, "show") == [".phx-server-error #server-error"]
+    assert ["remove_attr", %{"attr" => "hidden"}] in disconnected
+
+    [connected] = js_ops(doc, "#server-error", "phx-connected")
+    assert op_targets(connected, "hide") == ["#server-error"]
+    assert ["set_attr", %{"attr" => ["hidden", ""]}] in connected
   end
 
   test "the site title links home" do

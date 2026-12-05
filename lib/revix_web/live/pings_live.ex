@@ -13,6 +13,7 @@ defmodule RevixWeb.PingsLive do
 
     {:ok,
      socket
+     |> assign(:page_title, "Pings")
      |> assign(:pings, pings)
      |> assign(:people, load_people(pings))
      |> assign(:target_uri, "")

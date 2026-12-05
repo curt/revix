@@ -45,6 +45,7 @@ defmodule RevixWeb.CheckinEditLive do
             socket =
               socket
               |> assign(:checkin, checkin)
+              |> assign(:page_title, "Edit checkin at #{checkin.place.name}")
               |> assign(:checkin_published, not is_nil(checkin.published_at_utc))
               |> assign(:can_edit_datetime, Scope.owner?(scope))
               |> assign(:timezones, Tzdata.zone_list() |> Enum.sort())

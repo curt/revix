@@ -80,6 +80,49 @@ defmodule RevixWeb.CheckinNewLiveTest do
       assert html =~ place.name
       assert html =~ "Enter manually..."
     end
+
+    test "publish validates manual place fields before opening the dialog", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+
+      params = %{
+        "action" => "publish",
+        "checkin" => checkin_params(),
+        "place_manual" => %{"name" => "", "latitude" => "", "longitude" => ""}
+      }
+
+      render_submit(view, "submit", params)
+      refute has_element?(view, "dialog")
+      assert has_element?(view, "#place_manual_name[aria-invalid=true]")
+      assert has_element?(view, "#place_manual_latitude[aria-invalid=true]")
+      assert has_element?(view, "#place_manual_longitude[aria-invalid=true]")
+      assert_push_event(view, "focus-element", %{id: "place_manual_name"})
+      assert Revix.Repo.aggregate(Revix.Places.Place, :count) == 0
+
+      corrected = %{"name" => "Review Cafe", "latitude" => "40.0", "longitude" => "-105.0"}
+      render_submit(view, "submit", %{params | "place_manual" => corrected})
+      assert has_element?(view, "#publish-checkin-modal")
+      assert Revix.Repo.aggregate(Revix.Places.Place, :count) == 0
+      assert {:error, {:redirect, _}} = render_click(view, "confirm_publish", %{})
+    end
+
+    test "publish validates check-in details before creating a manual place", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+
+      render_submit(view, "submit", %{
+        "action" => "publish",
+        "checkin" => %{"starts_at_local" => "", "starts_tz" => "Etc/UTC"},
+        "place_manual" => %{
+          "name" => "Review Cafe",
+          "latitude" => "40.0",
+          "longitude" => "-105.0"
+        }
+      })
+
+      refute has_element?(view, "dialog")
+      assert has_element?(view, "#checkin_starts_at_local[aria-invalid=true]")
+      assert_push_event(view, "focus-element", %{id: "checkin_starts_at_local"})
+      assert Revix.Repo.aggregate(Revix.Places.Place, :count) == 0
+    end
   end
 
   # ── Place Search (locate event) ──────────────────────────────────────────────
@@ -188,6 +231,17 @@ defmodule RevixWeb.CheckinNewLiveTest do
 
   describe "locate with mocked Overpass" do
     setup :register_and_log_in_person
+
+    # Locates the person at an empty spot, answers the OSM search with `stub`,
+    # and waits for the search to finish.
+    defp locate_with(conn, stub) do
+      Req.Test.stub(:overpass, stub)
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_hook(view, "locate", %{lat: 0.0, lon: 0.0, accuracy: 5.0})
+      wait_for_place_search(view)
+      view
+    end
 
     test "OSM returns places — shows them after task completes", %{conn: conn} do
       Req.Test.stub(:overpass, fn conn ->
@@ -302,6 +356,50 @@ defmodule RevixWeb.CheckinNewLiveTest do
       html = wait_for_place_search(view)
 
       refute html =~ "loading-spinner"
+    end
+
+    test "a person who can't add places is pointed to Places when nothing is found", %{
+      conn: conn
+    } do
+      view = locate_with(conn, fn conn -> Req.Test.json(conn, %{"elements" => []}) end)
+
+      assert has_element?(view, "#place-search-empty #places-fallback a[href='/places']")
+      assert has_element?(view, "#place-search-empty", "Only contributors can add new places")
+      refute has_element?(view, "#place-search-empty", "administrators")
+    end
+
+    @tag :capture_log
+    test "a person who can't add places is pointed to Places when the search fails", %{
+      conn: conn
+    } do
+      view = locate_with(conn, &Req.Test.transport_error(&1, :timeout))
+
+      assert has_element?(view, "#place-search-error #places-fallback a[href='/places']")
+      refute has_element?(view, "#place-search-error", "manually")
+    end
+
+    test "a contributor is offered manual entry instead of Places when nothing is found", %{
+      conn: conn,
+      person: person
+    } do
+      People.set_person_role(person, :contributor)
+      view = locate_with(conn, fn conn -> Req.Test.json(conn, %{"elements" => []}) end)
+
+      assert has_element?(view, "#place-search-empty", "Add it below")
+      refute has_element?(view, "#places-fallback")
+      assert has_element?(view, "#place_manual_name")
+    end
+
+    @tag :capture_log
+    test "a contributor is told to enter the place manually when the search fails", %{
+      conn: conn,
+      person: person
+    } do
+      People.set_person_role(person, :contributor)
+      view = locate_with(conn, &Req.Test.transport_error(&1, :timeout))
+
+      assert has_element?(view, "#place-search-error", "enter the place manually")
+      refute has_element?(view, "#places-fallback")
     end
 
     test "spinner is shown immediately after locate before OSM completes", %{conn: conn} do
@@ -1493,19 +1591,20 @@ defmodule RevixWeb.CheckinNewLiveTest do
       Req.Test.allow(:overpass, self(), view.pid)
       render_hook(view, "locate", %{lat: 40.0, lon: -105.0, accuracy: 30.0})
 
-      render_submit(view, "submit", %{
-        "action" => "publish",
-        "checkin" => checkin_params(),
-        "place_manual" => %{
-          "name" => "Corner Cafe",
-          "latitude" => "40.0",
-          "longitude" => "-105.0"
-        }
-      })
-
-      html = render_click(view, "confirm_publish", %{})
+      html =
+        render_submit(view, "submit", %{
+          "action" => "publish",
+          "checkin" => checkin_params(),
+          "place_manual" => %{
+            "name" => "Corner Cafe",
+            "latitude" => "40.0",
+            "longitude" => "-105.0"
+          }
+        })
 
       assert html =~ "Still searching for nearby places"
+      refute has_element?(view, "dialog")
+      render_click(view, "confirm_publish", %{})
       assert Revix.Repo.aggregate(Revix.Places.Place, :count) == 0
       assert Revix.Repo.aggregate(Revix.Entries.Entry, :count) == 0
 

@@ -8,6 +8,8 @@
       for={@form}
       as={:post}
       id="edit-post-form"
+      phx-hook="UnsavedChanges"
+      data-dirty={to_string(@pending_edits)}
       phx-change="validate"
       phx-debounce="300"
       phx-submit="submit"
@@ -130,14 +132,19 @@
               id="view-entry"
               class="btn btn-ghost"
               phx-click="view"
-              disabled={@pending_edits}
-              title={@pending_edits && "Save your changes first"}
             >
               View
             </button>
           </div>
+          <p
+            :if={@pending_edits}
+            id="pending-edits-note"
+            class="mt-2 text-sm text-base-content/70"
+          >
+            Save or discard your changes before viewing.
+          </p>
         <% else %>
-          <.draft_submit_buttons publish_class="btn-warning" />
+          <.draft_submit_buttons />
         <% end %>
 
         <button
@@ -157,7 +164,7 @@
       on_cancel="cancel_publish"
       on_confirm="confirm_publish"
       confirm_label="Publish"
-      confirm_class="btn-warning"
+      trigger_form="edit-post-form"
     >
       <p class="py-4">
         Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft.

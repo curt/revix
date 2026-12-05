@@ -553,5 +553,23 @@ defmodule RevixWeb.HomeFeedLiveTest do
       assert html_after =~ c1.url
       refute html_after =~ "activity-feed-sentinel"
     end
+
+    test "the Load more button stands in for scrolling, and the end is announced", %{
+      conn: conn
+    } do
+      place = place_fixture()
+      for i <- 3..1//-1, do: checkin_at(place, -i)
+
+      {:ok, lv, _html} = live(log_in_person(conn, person_fixture()), ~p"/")
+      Ecto.Adapters.SQL.Sandbox.allow(Revix.Repo, self(), lv.pid)
+
+      assert has_element?(lv, "#activity-feed-sentinel #load-more", "Load more")
+      refute has_element?(lv, "#activity-feed-end")
+
+      render_hook(lv, "load_more", %{})
+
+      refute has_element?(lv, "#load-more")
+      assert has_element?(lv, "#activity-feed-end", "That's everything.")
+    end
   end
 end

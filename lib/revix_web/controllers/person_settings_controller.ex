@@ -6,6 +6,7 @@ defmodule RevixWeb.PersonSettingsController do
 
   import RevixWeb.PersonAuth, only: [require_sudo_mode: 2]
 
+  plug :put_page_title, "Account settings"
   plug :require_sudo_for_credentials
   plug :assign_person_changesets
 
@@ -138,5 +139,9 @@ defmodule RevixWeb.PersonSettingsController do
     |> assign(:email_changeset, People.change_person_email(person))
     |> assign(:password_changeset, People.change_person_password(person))
     |> assign(:avatar_changeset, People.change_person_avatar(person, %{avatar: nil}))
+  end
+
+  defp put_page_title(conn, title) do
+    assign(conn, :page_title, "#{title} · #{conn.assigns.site.title}")
   end
 end

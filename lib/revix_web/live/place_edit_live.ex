@@ -20,6 +20,7 @@ defmodule RevixWeb.PlaceEditLive do
         {:ok,
          socket
          |> assign(:place, place)
+         |> assign(:page_title, "Edit #{place.name}")
          |> assign(:form, form)
          |> assign(:osm_form_type, place.osm_type && to_string(place.osm_type))
          |> assign(:osm_form_id, place.osm_id && to_string(place.osm_id))

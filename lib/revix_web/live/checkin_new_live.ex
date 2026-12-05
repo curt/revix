@@ -21,6 +21,7 @@ defmodule RevixWeb.CheckinNewLive do
 
     socket =
       socket
+      |> assign(:page_title, "New checkin")
       |> assign(:checkin_form, Entries.change_checkin(scope.role) |> to_form(as: :checkin))
       |> assign(:place_changeset, Places.change_place())
       |> assign(:place_results, [])
@@ -167,13 +168,19 @@ defmodule RevixWeb.CheckinNewLive do
         %{"checkin" => checkin_params, "action" => "publish"} = params,
         socket
       ) do
-    {:noreply,
-     socket
-     |> assign(:show_publish_modal, true)
-     |> assign(:pending_publish_params, %{
-       checkin: checkin_params,
-       place: params["place_manual"] || %{}
-     })}
+    place_params = params["place_manual"] || %{}
+
+    case validate_publish(clear_publish(socket), checkin_params, place_params) do
+      {:ok, socket} ->
+        {:noreply,
+         assign(socket,
+           show_publish_modal: true,
+           pending_publish_params: %{checkin: checkin_params, place: place_params}
+         )}
+
+      {:error, socket} ->
+        {:noreply, socket}
+    end
   end
 
   def handle_event("submit", %{"checkin" => checkin_params, "action" => "view"} = params, socket) do
@@ -184,35 +191,24 @@ defmodule RevixWeb.CheckinNewLive do
     do_create_checkin(socket, checkin_params, params["place_manual"] || %{}, :draft)
   end
 
-  def handle_event("confirm_publish", _params, socket) do
-    %{checkin: checkin_params, place: place_params} = socket.assigns.pending_publish_params
-    do_create_checkin(socket, checkin_params, place_params, :publish)
+  def handle_event(
+        "confirm_publish",
+        _params,
+        %{assigns: %{pending_publish_params: %{checkin: checkin, place: place}}} = socket
+      ) do
+    case validate_publish(clear_publish(socket), checkin, place) do
+      {:ok, socket} -> do_create_checkin(socket, checkin, place, :publish)
+      {:error, socket} -> {:noreply, socket}
+    end
   end
 
-  # A search still in flight means the manual fields were never meant to be
-  # submitted, so don't fall back to creating a manual place from them.
-  defp do_create_checkin(
-         %{assigns: %{place_mode: :none, place_loading: true}} = socket,
-         _checkin_params,
-         _place_params,
-         _mode
-       ) do
-    {:noreply,
-     socket
-     |> assign(:show_publish_modal, false)
-     |> put_flash(:error, "Still searching for nearby places — pick one when the list appears.")}
-  end
+  def handle_event("confirm_publish", _params, socket), do: {:noreply, socket}
 
   defp do_create_checkin(socket, checkin_params, place_params, mode) do
     scope = socket.assigns.current_scope
     companion_uris = Enum.map(socket.assigns.companions, & &1.uri)
 
-    case resolve_place(
-           scope,
-           socket.assigns.place_mode,
-           socket.assigns.selected_place,
-           place_params
-         ) do
+    case resolve_place(socket, place_params) do
       {:ok, place} ->
         case Entries.create_local_checkin_with_companions(
                scope,
@@ -237,35 +233,87 @@ defmodule RevixWeb.CheckinNewLive do
              |> redirect(to: save_destination(mode, checkin))}
 
           {:error, changeset} ->
-            {:noreply,
-             socket
-             |> assign(:show_publish_modal, false)
-             |> assign(
-               checkin_form: Map.put(changeset, :action, :insert) |> to_form(as: :checkin)
-             )}
+            {:noreply, show_checkin_errors(socket, changeset)}
         end
 
-      {:error, :unauthorized} ->
-        {:noreply,
-         socket
-         |> assign(:show_publish_modal, false)
-         |> put_flash(:error, "You do not have permission to create places.")
-         |> assign(:place_mode, :none)
-         |> assign(:selected_place, nil)}
-
-      {:error, :no_place_selected} ->
-        {:noreply,
-         socket
-         |> assign(:show_publish_modal, false)
-         |> put_flash(:error, "Please select a place before submitting.")}
-
-      {:error, changeset} ->
-        {:noreply,
-         socket
-         |> assign(:show_publish_modal, false)
-         |> assign(place_changeset: Map.put(changeset, :action, :insert))}
+      {:error, reason} ->
+        {:noreply, show_place_error(socket, reason)}
     end
   end
+
+  defp clear_publish(socket),
+    do: assign(socket, show_publish_modal: false, pending_publish_params: nil)
+
+  defp validate_publish(socket, checkin_params, place_params) do
+    checkin = Entries.change_checkin(socket.assigns.current_scope.role, checkin_params)
+
+    with {:ok, source} <- place_source(socket, place_params),
+         :ok <- validate_place_source(source) do
+      checked_checkin(socket, checkin)
+    else
+      {:error, reason} ->
+        {:error, socket |> assign_checkin_form(checkin) |> show_place_error(reason)}
+    end
+  end
+
+  defp checked_checkin(socket, %Ecto.Changeset{valid?: true}), do: {:ok, socket}
+  defp checked_checkin(socket, changeset), do: {:error, show_checkin_errors(socket, changeset)}
+
+  defp assign_checkin_form(socket, changeset),
+    do:
+      assign(
+        socket,
+        :checkin_form,
+        changeset |> Map.put(:action, :insert) |> to_form(as: :checkin)
+      )
+
+  defp show_checkin_errors(socket, changeset) do
+    field = Enum.find([:starts_at_local, :starts_tz], &Keyword.has_key?(changeset.errors, &1))
+
+    socket
+    |> assign_checkin_form(changeset)
+    |> focus_checkin_error(if(field, do: "checkin_#{field}"))
+  end
+
+  defp show_place_error(socket, :search_loading) do
+    put_flash(
+      socket,
+      :error,
+      "Still searching for nearby places — pick one when the list appears."
+    )
+  end
+
+  defp show_place_error(socket, :unauthorized) do
+    socket
+    |> put_flash(:error, "You do not have permission to create places.")
+    |> assign(place_mode: :none, selected_place: nil)
+    |> focus_checkin_error("locate-btn")
+  end
+
+  defp show_place_error(socket, :no_place_selected) do
+    socket
+    |> put_flash(:error, "Please select a place before submitting.")
+    |> assign(:place_list_open, true)
+    |> focus_checkin_error("locate-btn")
+  end
+
+  defp show_place_error(socket, :not_found) do
+    socket
+    |> assign(place_mode: :none, selected_place: nil)
+    |> show_place_error(:no_place_selected)
+  end
+
+  defp show_place_error(socket, %Ecto.Changeset{} = changeset) do
+    field = Enum.find([:name, :latitude, :longitude], &Keyword.has_key?(changeset.errors, &1))
+    id = if field, do: "place_manual_#{field}", else: "locate-btn"
+
+    socket
+    |> assign(:place_changeset, Map.put(changeset, :action, :insert))
+    |> focus_checkin_error(id)
+  end
+
+  defp focus_checkin_error(socket, nil), do: socket
+  defp focus_checkin_error(socket, id), do: push_event(socket, "focus-element", %{id: id})
 
   defp save_destination(:draft, checkin), do: ~p"/checkins/#{checkin.id}/edit"
   defp save_destination(_mode, checkin), do: CanonicalRoutes.checkin_path(checkin)
@@ -348,6 +396,7 @@ defmodule RevixWeb.CheckinNewLive do
     ~H"""
     <div class="mt-2">
       <.input
+        id="place_manual_name"
         name="place_manual[name]"
         type="text"
         label="Place Name"
@@ -363,6 +412,7 @@ defmodule RevixWeb.CheckinNewLive do
       <div class="sm:flex sm:gap-4">
         <div class="sm:w-1/2">
           <.input
+            id="place_manual_latitude"
             name="place_manual[latitude]"
             type="number"
             label="Latitude"
@@ -380,6 +430,7 @@ defmodule RevixWeb.CheckinNewLive do
         </div>
         <div class="sm:w-1/2">
           <.input
+            id="place_manual_longitude"
             name="place_manual[longitude]"
             type="number"
             label="Longitude"
@@ -400,30 +451,49 @@ defmodule RevixWeb.CheckinNewLive do
     """
   end
 
-  # Resolve or create a place based on the current mode and selection.
-  defp resolve_place(_scope, :selected, %{source: _} = result, _manual_params),
-    do: PlaceLookup.resolve(result)
-
-  defp resolve_place(scope, :manual, _selected, manual_params) do
-    scope
-    |> Scope.contributor?()
-    |> create_manual_place(manual_params)
+  # Where a person who can't add places goes when the search finds nothing.
+  defp places_fallback(assigns) do
+    ~H"""
+    <span id="places-fallback">
+      Find the place in <.link href={~p"/places"} class="link">Places</.link>
+      and check in from its page.
+    </span>
+    """
   end
 
-  defp resolve_place(scope, :none, _selected, manual_params)
-       when map_size(manual_params) > 0 do
-    resolve_place(scope, :manual, nil, manual_params)
+  # Identify the place without creating it or resolving an OpenStreetMap result.
+  defp place_source(
+         %{assigns: %{place_mode: :selected, selected_place: %{source: _} = result}},
+         _
+       ),
+       do: {:ok, {:selected, result}}
+
+  defp place_source(%{assigns: %{place_mode: :none, place_loading: true}}, _),
+    do: {:error, :search_loading}
+
+  defp place_source(%{assigns: %{current_scope: scope, place_mode: mode}}, params)
+       when mode == :manual or (mode == :none and map_size(params) > 0) do
+    scope |> Scope.contributor?() |> manual_source(params)
   end
 
-  defp resolve_place(_scope, :none, _selected, _manual_params) do
-    {:error, :no_place_selected}
-  end
+  defp place_source(_socket, _params), do: {:error, :no_place_selected}
 
-  defp resolve_place(_scope, _mode, nil, _manual_params) do
-    {:error, :no_place_selected}
-  end
+  defp manual_source(true, params), do: {:ok, {:manual, params}}
+  defp manual_source(false, _params), do: {:error, :unauthorized}
 
-  defp create_manual_place(true, manual_params) do
+  defp validate_place_source({:selected, _result}), do: :ok
+
+  defp validate_place_source({:manual, params}),
+    do: params |> Places.change_new_place() |> checked_place()
+
+  defp checked_place(%Ecto.Changeset{valid?: true}), do: :ok
+  defp checked_place(changeset), do: {:error, changeset}
+
+  defp resolve_place(socket, params), do: socket |> place_source(params) |> resolve_source()
+
+  defp resolve_source({:ok, {:selected, result}}), do: PlaceLookup.resolve(result)
+
+  defp resolve_source({:ok, {:manual, manual_params}}) do
     Places.create_local_place(
       manual_params,
       &CanonicalRoutes.place_uri/1,
@@ -431,7 +501,7 @@ defmodule RevixWeb.CheckinNewLive do
     )
   end
 
-  defp create_manual_place(false, _manual_params), do: {:error, :unauthorized}
+  defp resolve_source({:error, _reason} = error), do: error
 
   defp to_float(val) when is_float(val), do: val
   defp to_float(val) when is_integer(val), do: val * 1.0

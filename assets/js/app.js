@@ -25,14 +25,19 @@ import {LiveSocket} from "phoenix_live_view"
 import topbar from "../vendor/topbar"
 import { createImageSortHook } from "./image_sort.js"
 import { createPlaceSearchHook } from "./place_search.js"
+import { installFocusElement } from "./focus_element.js"
+import { installPasswordReveal } from "./password_reveal.js"
+import { installFlashClose } from "./flash_close.js"
 import { createPlaceNewHook } from "./place_new.js"
 import { createInfiniteScrollHook } from "./infinite_scroll.js"
 import { createCompanionPickerHook, createTagPickerHook } from "./companion_picker.js"
-import { createConfirmDialogHook } from "./confirm_dialog.js"
+import { createConfirmDialogHook, installConfirmDialogTriggers } from "./confirm_dialog.js"
+import { installSiteNavigation } from "./site_navigation.js"
 import { preserveTextareaSize } from "./textarea_resize.js"
 import { installLiveViewHold, preserveHeldState } from "./liveview_hold.js"
 import { connectParams, createTimezoneHook } from "./browser_timezone.js"
 import { createLocalDateHook, localizeDates } from "./local_date.js"
+import { createUnsavedChangesHook } from "./unsaved_changes.js"
 
 const Hooks = {}
 
@@ -46,6 +51,7 @@ Hooks.ConfirmDialog = createConfirmDialogHook()
 
 Hooks.Timezone = createTimezoneHook()
 Hooks.LocalDate = createLocalDateHook()
+Hooks.UnsavedChanges = createUnsavedChangesHook()
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
@@ -66,6 +72,11 @@ window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
 // Hold button clicks until their LiveView is connected and idle, then replay them
 installLiveViewHold(document)
+installConfirmDialogTriggers(document)
+installSiteNavigation(document)
+installFocusElement(document)
+installPasswordReveal(document)
+installFlashClose(document)
 
 // Show author-only dates (e.g. draft "Updated") in the browser's zone
 localizeDates(document)
@@ -114,12 +125,6 @@ window.liveSocket = liveSocket
 //   })
 // }
 
-// Handle flash close
-document.querySelectorAll("[role=alert][data-flash]").forEach((el) => {
-  el.addEventListener("click", () => {
-    el.setAttribute("hidden", "");
-  });
-});
 
 import L from "leaflet";
 // The plugin's UMD build extends the global L that Leaflet sets.

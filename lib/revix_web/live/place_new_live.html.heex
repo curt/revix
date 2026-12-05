@@ -6,6 +6,7 @@
       for={@form}
       as={:place}
       id="place-new-form"
+      phx-hook="UnsavedChanges"
       phx-change="validate"
       phx-debounce="300"
       phx-submit="save"
@@ -33,28 +34,36 @@
         </div>
 
         <div>
-          <h2 class="text-lg font-semibold mb-3">Location Details</h2>
-          <p class="text-sm text-base-content/60 mb-3">
-            Optional. Used to build richer canonical URLs. Country is required for city or secondary.
+          <h2 class="text-lg font-semibold mb-3">Place link</h2>
+          <p id="place-url-help" class="text-sm text-base-content/60 mb-3">
+            Optional. Lowercase, used in the place's link. A city or region needs a country code.
           </p>
           <div class="sm:flex sm:gap-4">
             <div class="sm:w-1/4">
               <.input
                 field={@form[:country]}
                 type="text"
-                label="Country"
+                label="URL country code"
+                aria-describedby="place-url-help"
                 placeholder="us"
                 maxlength="2"
               />
             </div>
             <div class="sm:w-3/8">
-              <.input field={@form[:city]} type="text" label="City" placeholder="scottsdale" />
+              <.input
+                field={@form[:city]}
+                type="text"
+                label="URL city"
+                placeholder="scottsdale"
+                aria-describedby="place-url-help"
+              />
             </div>
             <div class="sm:w-3/8">
               <.input
                 field={@form[:secondary]}
                 type="text"
-                label="State / Province"
+                label="URL region"
+                aria-describedby="place-url-help"
                 placeholder="az"
               />
             </div>

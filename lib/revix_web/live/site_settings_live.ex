@@ -11,6 +11,7 @@ defmodule RevixWeb.SiteSettingsLive do
 
     {:ok,
      socket
+     |> assign(:page_title, "Site settings")
      |> assign(:endpoint, CanonicalRoutes.home_url())
      |> assign(:form, site_form(site))
      |> assign(:description_html, Sites.description_html(site))}
