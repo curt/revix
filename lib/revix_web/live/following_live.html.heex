@@ -35,22 +35,24 @@
       </.form>
     </div>
 
-    <div class="tabs tabs-bordered mb-6">
-      <button
+    <nav class="tabs tabs-bordered mb-6" aria-label="Follow lists">
+      <.link
+        id="following-tab"
+        patch={~p"/following?tab=following"}
         class={["tab", @tab == :following && "tab-active"]}
-        phx-click="switch_tab"
-        phx-value-tab="following"
+        aria-current={@tab == :following && "page"}
       >
         Following ({length(@following)})
-      </button>
-      <button
+      </.link>
+      <.link
+        id="followers-tab"
+        patch={~p"/following?tab=followers"}
         class={["tab", @tab == :followers && "tab-active"]}
-        phx-click="switch_tab"
-        phx-value-tab="followers"
+        aria-current={@tab == :followers && "page"}
       >
-        Followers ({length(@followers) + length(@pending_followers)})
-      </button>
-    </div>
+        Followers ({length(@followers)}){requests_label(@pending_followers)}
+      </.link>
+    </nav>
 
     <%= if @tab == :following do %>
       <%= if @following == [] do %>

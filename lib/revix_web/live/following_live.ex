@@ -14,16 +14,17 @@ defmodule RevixWeb.FollowingLive do
     {:ok,
      socket
      |> assign(:page_title, "Following")
-     |> assign(:tab, :following)
      |> assign_target("")
      |> assign(:target_error, nil)
      |> assign(:follow_loading, false)
      |> load_follows()}
   end
 
+  # With no tab in the URL, pending follow requests open Followers, where
+  # they can be accepted.
   @impl true
-  def handle_event("switch_tab", %{"tab" => tab}, socket) do
-    {:noreply, assign(socket, :tab, parse_tab(tab))}
+  def handle_params(params, _uri, socket) do
+    {:noreply, assign(socket, :tab, parse_tab(params["tab"], socket.assigns.pending_followers))}
   end
 
   @impl true
@@ -152,10 +153,14 @@ defmodule RevixWeb.FollowingLive do
     |> assign(:people, people)
   end
 
-  defp parse_tab("following"), do: :following
-  defp parse_tab("followers"), do: :followers
-  defp parse_tab("pending"), do: :pending
-  defp parse_tab(_), do: :following
+  defp parse_tab("following", _pending), do: :following
+  defp parse_tab("followers", _pending), do: :followers
+  defp parse_tab(_tab, []), do: :following
+  defp parse_tab(_tab, _pending), do: :followers
+
+  defp requests_label([]), do: nil
+  defp requests_label([_request]), do: " · 1 request"
+  defp requests_label(pending), do: " · #{length(pending)} requests"
 
   attr :person, :map, default: nil
   attr :uri, :string, required: true
