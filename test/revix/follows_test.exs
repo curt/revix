@@ -22,7 +22,7 @@ defmodule Revix.FollowsTest do
       assert follow.following_uri == target_uri
       assert follow.origin == :local
       assert is_nil(follow.unfollowed_at)
-      assert String.starts_with?(follow.uri, "tag:")
+      assert follow.uri == Revix.URLs.follow_uri(follow.id)
     end
 
     test "returns {:error, :self_follow} when following self", %{scope: scope} do
@@ -588,6 +588,76 @@ defmodule Revix.FollowsTest do
       {:ok, follow} = Follows.follow(scope, target_uri)
       {:ok, _} = Follows.reject_outbound_follow(follow.uri, target_uri)
       assert Follows.count_following(scope.person.uri) == 0
+    end
+  end
+
+  defp insert_follow(attrs) do
+    id = Revix.Ecto.Base58Id.autogenerate()
+
+    %Follow{id: id}
+    |> Follow.create_changeset(
+      Map.merge(
+        %{
+          uri: "https://remote.example.com/follows/#{id}",
+          follower_uri: "https://remote.example.com/users/alice",
+          following_uri: "https://revix.example/people/bob",
+          origin: :remote
+        },
+        attrs
+      )
+    )
+    |> Repo.insert!()
+  end
+
+  describe "get_local_follow/1" do
+    test "returns a local follow by id", %{scope: scope} do
+      {:ok, follow} = Follows.follow(scope, "https://remote.example.com/users/alice")
+
+      assert {:ok, %Follow{id: id}} = Follows.get_local_follow(follow.id)
+      assert id == follow.id
+    end
+
+    test "returns :not_found for a remote follow" do
+      follow = insert_follow(%{accepted_at: DateTime.utc_now(:second)})
+
+      assert {:error, :not_found} = Follows.get_local_follow(follow.id)
+    end
+
+    test "returns :not_found for an unknown id" do
+      assert {:error, :not_found} = Follows.get_local_follow("11111111111")
+    end
+
+    test "returns :not_found for a malformed id" do
+      assert {:error, :not_found} = Follows.get_local_follow("not-valid")
+    end
+  end
+
+  describe "get_accepted_inbound_follow/1" do
+    test "returns an accepted remote follow by id" do
+      follow = insert_follow(%{accepted_at: DateTime.utc_now(:second)})
+
+      assert {:ok, %Follow{id: id}} = Follows.get_accepted_inbound_follow(follow.id)
+      assert id == follow.id
+    end
+
+    test "returns :not_found for a remote follow not yet accepted" do
+      follow = insert_follow(%{})
+
+      assert {:error, :not_found} = Follows.get_accepted_inbound_follow(follow.id)
+    end
+
+    test "returns :not_found for an accepted local follow" do
+      follow = insert_follow(%{origin: :local, accepted_at: DateTime.utc_now(:second)})
+
+      assert {:error, :not_found} = Follows.get_accepted_inbound_follow(follow.id)
+    end
+
+    test "returns :not_found for an unknown id" do
+      assert {:error, :not_found} = Follows.get_accepted_inbound_follow("11111111111")
+    end
+
+    test "returns :not_found for a malformed id" do
+      assert {:error, :not_found} = Follows.get_accepted_inbound_follow("not-valid")
     end
   end
 end

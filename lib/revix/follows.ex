@@ -2,7 +2,6 @@ defmodule Revix.Follows do
   import Ecto.Query, warn: false
   alias Revix.Repo
   alias Revix.Follows.Follow
-  alias Revix.ActivityPub.TagUri
 
   ## Outbound (local person follows someone)
 
@@ -31,11 +30,11 @@ defmodule Revix.Follows do
   end
 
   defp insert_or_refollow(nil, actor_uri, target_uri, opts) do
-    {id, uri} = TagUri.generate("follow")
+    id = Revix.Ecto.Base58Id.autogenerate()
 
     %Follow{id: id}
     |> Follow.create_changeset(%{
-      uri: uri,
+      uri: Revix.URLs.follow_uri(id),
       follower_uri: actor_uri,
       following_uri: target_uri,
       origin: :local,
@@ -127,9 +126,7 @@ defmodule Revix.Follows do
   end
 
   defp upsert_follow(nil, uri, follower_uri, following_uri, auto_accept) do
-    {id, _} = TagUri.generate("follow")
-
-    %Follow{id: id}
+    %Follow{id: Revix.Ecto.Base58Id.autogenerate()}
     |> Follow.create_changeset(%{
       uri: uri,
       follower_uri: follower_uri,
@@ -183,6 +180,22 @@ defmodule Revix.Follows do
   end
 
   ## Queries
+
+  def get_local_follow(id) do
+    follow_ok_or_not_found(Repo.get_by(Follow, id: id, origin: :local))
+  rescue
+    Ecto.Query.CastError -> {:error, :not_found}
+  end
+
+  # An inbound follow we accepted: the record behind our Accept activity.
+  def get_accepted_inbound_follow(id) do
+    Follow
+    |> where([f], f.id == ^id and f.origin == :remote and not is_nil(f.accepted_at))
+    |> Repo.one()
+    |> follow_ok_or_not_found()
+  rescue
+    Ecto.Query.CastError -> {:error, :not_found}
+  end
 
   def get_followers_for_person(person_uri, opts \\ []) do
     Follow
@@ -279,6 +292,9 @@ defmodule Revix.Follows do
   end
 
   ## Private
+
+  defp follow_ok_or_not_found(nil), do: {:error, :not_found}
+  defp follow_ok_or_not_found(%Follow{} = follow), do: {:ok, follow}
 
   defp get_follow_by_uri(uri) do
     Repo.one(from f in Follow, where: f.uri == ^uri)

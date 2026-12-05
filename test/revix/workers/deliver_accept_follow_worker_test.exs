@@ -74,6 +74,7 @@ defmodule Revix.Workers.DeliverAcceptFollowWorkerTest do
 
       activity = Agent.get(delivered, & &1)
       assert activity["type"] == "Accept"
+      assert activity["id"] == Revix.URLs.accept_uri(follow.id)
       assert activity["actor"] == follow.following_uri
       assert activity["object"]["type"] == "Follow"
       assert activity["object"]["id"] == follow.uri

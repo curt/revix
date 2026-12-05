@@ -171,6 +171,19 @@ defmodule RevixWeb.CanonicalRoutes do
   def entry_replies_url(id),
     do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/entries/#{id}/replies")
 
+  # Activities
+  @impl Revix.URLs
+  def follow_uri(id),
+    do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/follows/#{id}")
+
+  @impl Revix.URLs
+  def like_uri(id),
+    do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/likes/#{id}")
+
+  @impl Revix.URLs
+  def accept_uri(id),
+    do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/accepts/#{id}")
+
   # Notes
   def note_path(id), do: ~p"/notes/#{id}"
 

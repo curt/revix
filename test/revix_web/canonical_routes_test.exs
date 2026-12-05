@@ -118,6 +118,22 @@ defmodule RevixWeb.CanonicalRoutesTest do
     end
   end
 
+  describe "activity URIs" do
+    test "follow_uri is the absolute URL of /follows/:id" do
+      assert CanonicalRoutes.follow_uri("abc123") ==
+               CanonicalRoutes.absolute_url("/follows/abc123")
+    end
+
+    test "like_uri is the absolute URL of /likes/:id" do
+      assert CanonicalRoutes.like_uri("abc123") == CanonicalRoutes.absolute_url("/likes/abc123")
+    end
+
+    test "accept_uri is the absolute URL of /accepts/:id" do
+      assert CanonicalRoutes.accept_uri("abc123") ==
+               CanonicalRoutes.absolute_url("/accepts/abc123")
+    end
+  end
+
   describe "person ActivityPub URLs" do
     test "person_inbox_url returns inbox path" do
       url = CanonicalRoutes.person_inbox_url("abc123")

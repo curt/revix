@@ -17,6 +17,39 @@ defmodule Revix.ActivityPub do
     object_uri <> "#update-" <> Revix.Ecto.Base58Id.autogenerate()
   end
 
+  def to_follow_activity(%Revix.Follows.Follow{} = follow) do
+    %{
+      "type" => "Follow",
+      "id" => follow.uri,
+      "actor" => follow.follower_uri,
+      "object" => follow.following_uri
+    }
+  end
+
+  def to_like_activity(%Revix.Likes.Like{} = like) do
+    %{
+      "type" => "Like",
+      "id" => like.like_uri,
+      "actor" => like.author_uri,
+      "object" => like.object_uri
+    }
+  end
+
+  def to_accept_follow_activity(%Revix.Follows.Follow{} = follow) do
+    %{
+      "type" => "Accept",
+      "id" => Revix.URLs.accept_uri(follow.id),
+      "actor" => follow.following_uri,
+      "object" => to_follow_activity(follow)
+    }
+  end
+
+  # The Undo's id is a fragment of the undone activity's id, which keeps it
+  # on this host and dereferenceable.
+  def to_undo_activity(%{"id" => id, "actor" => actor} = activity) do
+    %{"type" => "Undo", "id" => id <> "#undo", "actor" => actor, "object" => activity}
+  end
+
   def to_person_activity(%Person{} = person) do
     %{
       "followers" => Revix.URLs.person_followers_url(person.id),

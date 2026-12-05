@@ -62,6 +62,7 @@ defmodule Revix.Workers.DeliverUndoFollowWorkerTest do
 
       activity = Agent.get(delivered, & &1)
       assert activity["type"] == "Undo"
+      assert activity["id"] == follow.uri <> "#undo"
       assert activity["actor"] == follow.follower_uri
       assert activity["object"]["type"] == "Follow"
       assert activity["object"]["id"] == follow.uri

@@ -3,6 +3,66 @@ defmodule Revix.ActivityPubTest do
 
   import Revix.ActivityPub
 
+  @follow %Revix.Follows.Follow{
+    id: "FoLLow11111",
+    uri: "https://revix.example/follows/FoLLow11111",
+    follower_uri: "https://remote.example/users/alice",
+    following_uri: "https://revix.example/people/bob"
+  }
+
+  @like %Revix.Likes.Like{
+    id: "LiKe1111111",
+    like_uri: "https://revix.example/likes/LiKe1111111",
+    author_uri: "https://revix.example/people/bob",
+    object_uri: "https://remote.example/notes/1"
+  }
+
+  describe "to_follow_activity/1" do
+    test "returns a Follow with the follow's uri as its id" do
+      assert to_follow_activity(@follow) == %{
+               "type" => "Follow",
+               "id" => @follow.uri,
+               "actor" => @follow.follower_uri,
+               "object" => @follow.following_uri
+             }
+    end
+  end
+
+  describe "to_like_activity/1" do
+    test "returns a Like with the like's uri as its id" do
+      assert to_like_activity(@like) == %{
+               "type" => "Like",
+               "id" => @like.like_uri,
+               "actor" => @like.author_uri,
+               "object" => @like.object_uri
+             }
+    end
+  end
+
+  describe "to_accept_follow_activity/1" do
+    test "returns an Accept from the followed person, wrapping the Follow" do
+      assert to_accept_follow_activity(@follow) == %{
+               "type" => "Accept",
+               "id" => Revix.URLs.accept_uri(@follow.id),
+               "actor" => @follow.following_uri,
+               "object" => to_follow_activity(@follow)
+             }
+    end
+  end
+
+  describe "to_undo_activity/1" do
+    test "wraps the activity, using its actor and its id with #undo appended" do
+      like = to_like_activity(@like)
+
+      assert to_undo_activity(like) == %{
+               "type" => "Undo",
+               "id" => @like.like_uri <> "#undo",
+               "actor" => @like.author_uri,
+               "object" => like
+             }
+    end
+  end
+
   describe "update_activity_id/1" do
     test "suffixes the object URI with #update- and an 11-character Base58 id" do
       uri = "https://example.com/people/abc"
