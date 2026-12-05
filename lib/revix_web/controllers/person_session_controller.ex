@@ -5,6 +5,8 @@ defmodule RevixWeb.PersonSessionController do
   alias RevixWeb.PersonAuth
   alias RevixWeb.SignInThrottle
 
+  plug :put_page_title, "Sign in"
+
   def new(conn, params) do
     link_sent = link_sent(conn.assigns.flash)
     email = sent_to(link_sent) || current_email(conn)
@@ -135,5 +137,9 @@ defmodule RevixWeb.PersonSessionController do
     conn
     |> put_flash(:info, "Logged out successfully.")
     |> PersonAuth.log_out_person()
+  end
+
+  defp put_page_title(conn, title) do
+    assign(conn, :page_title, "#{title} · #{conn.assigns.site.title}")
   end
 end

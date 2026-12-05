@@ -27,6 +27,7 @@ defmodule RevixWeb.CheckinFromPlaceLive do
     socket =
       socket
       |> assign(:place, place)
+      |> assign(:page_title, "Check in at #{place.name}")
       |> assign(:checkin_form, Entries.change_checkin(scope.role) |> to_form(as: :checkin))
       |> assign(:companions, [])
       |> assign(:companion_query, "")

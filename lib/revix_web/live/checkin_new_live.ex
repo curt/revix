@@ -21,6 +21,7 @@ defmodule RevixWeb.CheckinNewLive do
 
     socket =
       socket
+      |> assign(:page_title, "New checkin")
       |> assign(:checkin_form, Entries.change_checkin(scope.role) |> to_form(as: :checkin))
       |> assign(:place_changeset, Places.change_place())
       |> assign(:place_results, [])

@@ -7,7 +7,10 @@ defmodule RevixWeb.NotificationSettingsLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, :form, schedule_form(current_person(socket)))}
+    {:ok,
+     socket
+     |> assign(:page_title, "Email notifications")
+     |> assign(:form, schedule_form(current_person(socket)))}
   end
 
   @impl true

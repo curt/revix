@@ -47,6 +47,7 @@ defmodule RevixWeb.PostEditLive do
             socket =
               socket
               |> assign(:post, post)
+              |> assign(:page_title, edit_title(post))
               |> assign(:timezones, Tzdata.zone_list() |> Enum.sort())
               |> assign(
                 :form,
@@ -384,6 +385,9 @@ defmodule RevixWeb.PostEditLive do
   defp track_pending_edits(socket) do
     assign_pending_edits(socket, socket.assigns.post, @editable_fields)
   end
+
+  defp edit_title(%{name: name}) when is_binary(name) and name != "", do: "Edit #{name}"
+  defp edit_title(_post), do: "Edit post"
 
   defp build_image_captions(entry_images) do
     Map.new(entry_images, fn ei ->

@@ -16,6 +16,7 @@ defmodule RevixWeb.PostNewLive do
 
     socket =
       socket
+      |> assign(:page_title, "New post")
       |> assign(:post_form, Entries.change_post(scope.role) |> to_form(as: :post))
       |> assign(:companions, [])
       |> assign(:companion_query, "")

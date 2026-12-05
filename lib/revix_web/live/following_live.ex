@@ -13,6 +13,7 @@ defmodule RevixWeb.FollowingLive do
 
     {:ok,
      socket
+     |> assign(:page_title, "Following")
      |> assign(:tab, :following)
      |> assign_target("")
      |> assign(:target_error, nil)

@@ -13,6 +13,7 @@ defmodule RevixWeb.PlaceMergeLive do
         {:ok,
          socket
          |> assign(:place, place)
+         |> assign(:page_title, "Merge #{place.name}")
          |> assign(:nearby, nearby)
          |> assign(:selected_ids, MapSet.new())
          |> assign(:confirm, false)}
