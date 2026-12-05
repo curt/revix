@@ -451,6 +451,65 @@ defmodule RevixWeb.ConversationLiveTest do
              )
     end
 
+    test "lists the replies under a note filed outside the entry's thread", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      parent = remote_note(checkin, "stray-top", checkin.uri, %{context: nil})
+      focus = remote_note(checkin, "stray-mid", parent.uri, %{context: nil})
+      child = remote_note(checkin, "stray-low", focus.uri, %{context: nil})
+
+      {:ok, lv, _html} = mount_conversation(conn, focus, token)
+
+      assert dom_ids(lv, "#conversation-replies > li") == ["note-#{child.id}"]
+    end
+
+    test "replies to a note filed outside the entry's thread", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      parent = remote_note(checkin, "stray-p", checkin.uri, %{context: nil})
+      focus = remote_note(checkin, "stray-f", parent.uri, %{context: nil})
+
+      {:ok, lv, _html} = mount_conversation(conn, focus, token)
+      open_reply(lv, focus)
+      assert has_element?(lv, "#composer-parent blockquote", "stray-f")
+
+      submit_composer(lv, "Answering the stray")
+
+      reply =
+        Enum.find(Entries.Notes.get_conversation(checkin), &(&1.content == "Answering the stray"))
+
+      assert reply.in_reply_to_uri == focus.uri
+      assert has_element?(lv, "#conversation-replies #note-#{reply.id}", "Answering the stray")
+    end
+
+    test "edits your own note filed outside the entry's thread", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      parent = remote_note(checkin, "stray-q", checkin.uri, %{context: nil})
+
+      uri_fn = &"https://example.com/notes/#{&1}"
+
+      {:ok, mine} =
+        Entries.Notes.create_reply(
+          scope,
+          parent,
+          %{"content" => "Mine", "published_tz" => "UTC"},
+          uri_fn,
+          uri_fn, context: nil)
+
+      {:ok, lv, _html} = mount_conversation(conn, mine, token)
+      open_editor(lv, mine)
+
+      assert has_element?(lv, "#composer-title", "Edit reply")
+    end
+
     test "says there are no replies yet under a note without any", %{
       conn: conn,
       checkin: checkin,

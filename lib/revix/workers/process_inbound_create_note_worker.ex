@@ -117,7 +117,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorker do
   end
 
   defp broadcast_note(%Entry{context: context_uri} = note) when is_binary(context_uri) do
-    Phoenix.PubSub.broadcast(Revix.PubSub, "context:#{context_uri}", {:note_created, note})
+    Entries.Notes.broadcast_to_conversation(note, {:note_created, note})
     Phoenix.PubSub.broadcast(Revix.PubSub, "feed", {:note_created, note})
   end
 

@@ -82,16 +82,49 @@ defmodule Revix.Entries.Notes do
   def note_max_length(_scope),
     do: Application.get_env(:revix, :entry)[:comment_max_length] || 2000
 
-  def get_conversation(%Entry{uri: checkin_uri, context: context_uri}) do
+  @max_depth 50
+
+  @doc """
+  Loads every note in the conversation under `root`, oldest first: the notes in
+  its thread, those replying to it directly, and the replies below any of
+  them. Some servers send replies with no thread, so the walk down follows
+  `in_reply_to_uri` for up to #{@max_depth} levels.
+  """
+  def get_conversation(%Entry{uri: root_uri, context: context_uri}) do
+    thread_uris =
+      Repo.all(
+        from e in Entry,
+          where:
+            e.type == :note and
+              (e.context == ^context_uri or e.context == ^root_uri or
+                 e.in_reply_to_uri == ^root_uri),
+          select: e.uri
+      )
+
+    uris = with_replies_below(MapSet.new(thread_uris), thread_uris, @max_depth)
+
     Repo.all(
       from e in Entry,
-        where:
-          e.type == :note and
-            (e.context == ^context_uri or e.context == ^checkin_uri or
-               e.in_reply_to_uri == ^checkin_uri),
+        where: e.uri in ^MapSet.to_list(uris),
         order_by: [asc: e.published_at_utc],
         preload: [:author, in_reply_to: :author, entry_images: ^ordered_entry_images_query()]
     )
+  end
+
+  defp with_replies_below(uris, [], _levels_left), do: uris
+  defp with_replies_below(uris, _parents, 0), do: uris
+
+  defp with_replies_below(uris, parent_uris, levels_left) do
+    replies =
+      Repo.all(
+        from e in Entry,
+          where:
+            e.type == :note and e.in_reply_to_uri in ^parent_uris and
+              e.uri not in ^MapSet.to_list(uris),
+          select: e.uri
+      )
+
+    with_replies_below(MapSet.union(uris, MapSet.new(replies)), replies, levels_left - 1)
   end
 
   @doc """
@@ -102,7 +135,7 @@ defmodule Revix.Entries.Notes do
   chains, so the walk gives up with `{:error, :not_found}` after `max_depth`
   lookups, as it does when a parent is missing.
   """
-  def ancestor_chain(%Entry{in_reply_to_uri: parent_uri}, max_depth \\ 50) do
+  def ancestor_chain(%Entry{in_reply_to_uri: parent_uri}, max_depth \\ @max_depth) do
     walk_to_root(parent_uri, max_depth, [])
   end
 
@@ -126,6 +159,22 @@ defmodule Revix.Entries.Notes do
     do: walk_to_root(parent_uri, hops_left, [note | ancestors])
 
   defp root_or_parent(nil, _hops_left, _ancestors), do: {:error, :not_found}
+
+  @doc """
+  Broadcasts `event` to the note's own thread and, when it differs, to the
+  thread of the entry its conversation hangs off. A conversation view listens
+  on the entry's thread, so this lets it hear about replies that arrive filed
+  in another thread or in none.
+  """
+  def broadcast_to_conversation(%Entry{} = note, event) do
+    [note.context | root_context(ancestor_chain(note))]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
+    |> Enum.each(&broadcast_context(&1, event))
+  end
+
+  defp root_context({:ok, root, _ancestors}), do: [root.context]
+  defp root_context({:error, :not_found}), do: []
 
   @doc """
   Preloads what a note row shows: its author and its images, in order.

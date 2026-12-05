@@ -2100,6 +2100,22 @@ defmodule Revix.EntriesTest do
     end
   end
 
+  # A remote note with no thread of its own, as some servers send.
+  defp stray_note(slug, in_reply_to) do
+    {:ok, note} =
+      Entries.Inbound.create_inbound_note(%{
+        uri: "https://remote.example.com/notes/#{slug}",
+        url: "https://remote.example.com/notes/#{slug}",
+        author_uri: "https://remote.example.com/users/alice",
+        content: slug,
+        in_reply_to_uri: in_reply_to,
+        context: nil,
+        published_at_utc: ~U[2024-01-01 10:00:00Z]
+      })
+
+    note
+  end
+
   describe "get_conversation/1" do
     setup do
       scope = person_scope_fixture()
@@ -2407,6 +2423,48 @@ defmodule Revix.EntriesTest do
       [loaded] = tree
       assert length(loaded.entry_images) == 1
       assert hd(loaded.entry_images).image_id == image.id
+    end
+
+    test "includes replies below a note filed outside the entry's thread", %{checkin: checkin} do
+      stray = stray_note("stray", checkin.uri)
+      below = stray_note("below", stray.uri)
+      further = stray_note("further", below.uri)
+
+      uris = checkin |> Entries.Notes.get_conversation() |> Enum.map(& &1.uri)
+
+      assert Enum.sort(uris) == Enum.sort([stray.uri, below.uri, further.uri])
+    end
+
+    test "preloads authors on replies found below the thread", %{checkin: checkin} do
+      stray = stray_note("stray-a", checkin.uri)
+      stray_note("below-a", stray.uri)
+
+      notes = Entries.Notes.get_conversation(checkin)
+
+      assert length(notes) == 2
+      refute Enum.any?(notes, &match?(%Ecto.Association.NotLoaded{}, &1.in_reply_to))
+      refute Enum.any?(notes, &match?(%Ecto.Association.NotLoaded{}, &1.entry_images))
+    end
+
+    test "stops following replies after 50 levels", %{checkin: checkin} do
+      leaf =
+        Enum.reduce(1..52, checkin.uri, fn n, parent_uri ->
+          stray_note("deep-#{n}", parent_uri).uri
+        end)
+
+      uris = checkin |> Entries.Notes.get_conversation() |> Enum.map(& &1.uri)
+
+      assert length(uris) == 51
+      refute leaf in uris
+    end
+
+    test "leaves out notes whose replies never reach the entry", %{checkin: checkin} do
+      top = stray_note("top", checkin.uri)
+      stray_note("loop-a", "https://remote.example.com/notes/loop-b")
+      stray_note("loop-b", "https://remote.example.com/notes/loop-a")
+
+      assert [only] = Entries.Notes.get_conversation(checkin)
+      assert only.uri == top.uri
     end
   end
 
@@ -3044,6 +3102,83 @@ defmodule Revix.EntriesTest do
       scope = person_scope_fixture()
       for _ <- 1..5, do: post_fixture(%{author_uri: scope.person.uri})
       assert length(Entries.get_recent_posts_for_person(scope.person, 2)) == 2
+    end
+  end
+
+  describe "inbound notes filed outside the entry's thread" do
+    setup do
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri})
+      stray = stray_note("ob-stray", checkin.uri)
+      Entries.subscribe_to_context(checkin.context)
+      %{checkin: checkin, stray: stray}
+    end
+
+    defp stray_attrs(slug, in_reply_to) do
+      %{
+        uri: "https://remote.example.com/notes/#{slug}",
+        url: "https://remote.example.com/notes/#{slug}",
+        author_uri: "https://remote.example.com/users/alice",
+        content: slug,
+        in_reply_to_uri: in_reply_to,
+        context: nil,
+        published_at_utc: ~U[2024-01-01 10:00:00Z]
+      }
+    end
+
+    test "a new one is announced to the entry's thread", %{stray: stray} do
+      attrs = stray_attrs("ob-new", stray.uri)
+
+      {:ok, note} =
+        Entries.Inbound.update_inbound_note(attrs.uri, attrs.author_uri, attrs)
+
+      assert_receive {:note_created, %{id: id}}
+      assert id == note.id
+    end
+
+    test "an edit is announced to the entry's thread", %{stray: stray} do
+      attrs = stray_attrs("ob-edit", stray.uri)
+      {:ok, note} = Entries.Inbound.create_inbound_note(attrs)
+
+      Entries.Inbound.update_inbound_note(attrs.uri, attrs.author_uri, %{
+        attrs
+        | content: "edited"
+      })
+
+      assert_receive {:note_updated, %{id: id}}
+      assert id == note.id
+    end
+
+    test "a delete is announced to the entry's thread", %{stray: stray} do
+      attrs = stray_attrs("ob-del", stray.uri)
+      {:ok, note} = Entries.Inbound.create_inbound_note(attrs)
+
+      Entries.Inbound.delete_inbound_note(attrs.uri, attrs.author_uri)
+
+      assert_receive {:note_deleted, id}
+      assert id == note.id
+    end
+
+    test "one in the thread is announced there once", %{checkin: checkin} do
+      attrs = %{stray_attrs("ob-in", checkin.uri) | context: checkin.context}
+
+      Entries.Inbound.update_inbound_note(attrs.uri, attrs.author_uri, attrs)
+
+      assert_receive {:note_created, _}
+      refute_receive {:note_created, _}, 50
+    end
+
+    test "one whose root can't be found is announced only to its own thread" do
+      attrs = %{
+        stray_attrs("ob-lost", "https://elsewhere.example/x")
+        | context: "https://elsewhere.example/ctx"
+      }
+
+      Entries.subscribe_to_context("https://elsewhere.example/ctx")
+
+      Entries.Inbound.update_inbound_note(attrs.uri, attrs.author_uri, attrs)
+
+      assert_receive {:note_created, _}
+      refute_receive {:note_created, _}, 50
     end
   end
 

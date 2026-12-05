@@ -5,6 +5,7 @@ defmodule Revix.Entries.Inbound do
   """
   alias Revix.Repo
   alias Revix.Entries.Entry
+  alias Revix.Entries.Notes
   import Revix.Entries.Events
 
   def create_inbound_note(attrs) do
@@ -26,14 +27,14 @@ defmodule Revix.Entries.Inbound do
         entry
         |> Entry.inbound_note_changeset(attrs)
         |> Repo.update()
-        |> tap_ok(&broadcast_context(&1.context, {:note_updated, &1}))
+        |> tap_ok(&Notes.broadcast_to_conversation(&1, {:note_updated, &1}))
 
       {:ok, %Entry{origin: :remote}} ->
         {:error, :not_owner}
 
       {:error, :not_found} ->
         create_inbound_note(attrs)
-        |> tap_ok(&broadcast_context(&1.context, {:note_created, &1}))
+        |> tap_ok(&Notes.broadcast_to_conversation(&1, {:note_created, &1}))
 
       {:ok, %Entry{origin: :local}} ->
         {:error, :not_remote}
@@ -51,7 +52,7 @@ defmodule Revix.Entries.Inbound do
          actor_uri
        ) do
     with {:ok, deleted} <- Repo.delete(entry) do
-      broadcast_context(deleted.context, {:note_deleted, deleted.id})
+      Notes.broadcast_to_conversation(deleted, {:note_deleted, deleted.id})
       notifications().retract_entry_notifications([deleted.uri])
       {:ok, deleted}
     end
