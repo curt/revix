@@ -14,6 +14,7 @@ defmodule RevixWeb.TraceEditLive do
   alias Revix.Traces
   alias Revix.Traces.{Trace, Waypoint}
   alias RevixWeb.Live.PlaceLookup
+  alias RevixWeb.Live.TagForm
 
   # Waypoints are snapped to the trace, so search close around them.
   @search_accuracy 50.0
@@ -51,7 +52,8 @@ defmodule RevixWeb.TraceEditLive do
      |> assign(:pending_delete, false)
      |> assign(:pending_waypoint, nil)
      |> clear_rename()
-     |> clear_lookup()}
+     |> clear_lookup()
+     |> TagForm.attach_tags({:saved, :trace})}
   end
 
   @impl true

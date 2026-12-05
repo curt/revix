@@ -117,6 +117,34 @@ defmodule Revix.ActivityFeed do
     )
   end
 
+  @doc "The published checkins and posts with `tag`, most recent first."
+  def build_tag_activities(tag, limit) do
+    assemble(
+      [
+        checkin: Entries.get_recent_checkins_for_tag(tag, limit),
+        post: Entries.get_recent_posts_for_tag(tag, limit)
+      ],
+      limit
+    )
+  end
+
+  @doc """
+  Builds one cursor-paginated page of a tag's entries.
+
+  See `build_feed_activities/3` for the cursor/return-value contract.
+  """
+  def build_tag_activities(tag, cursor, page_size) do
+    probe = page_size + 1
+
+    assemble_page(
+      [
+        checkin: Entries.get_recent_checkins_for_tag(tag, probe, before: cursor),
+        post: Entries.get_recent_posts_for_tag(tag, probe, before: cursor)
+      ],
+      page_size
+    )
+  end
+
   @doc """
   Sorts a flat list of activity tuples by `activity_timestamp/1`, descending.
   """

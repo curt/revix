@@ -46,6 +46,40 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
   end
 
   describe "perform/1" do
+    test "replaces the note's tags with the ones it now has" do
+      person = person_fixture()
+      stub_actor(@actor_uri)
+      {:ok, _} = Follows.follow(person_scope_fixture(person), @actor_uri)
+
+      note =
+        []
+        |> base_note()
+        |> Map.put("tag", [
+          %{
+            "type" => "Hashtag",
+            "name" => "#Hiking",
+            "href" => "https://remote.example.com/tags/hiking"
+          }
+        ])
+
+      assert :ok = perform(base_activity(note), person.id)
+
+      note =
+        Map.put(note, "tag", [
+          %{
+            "type" => "Hashtag",
+            "name" => "#Biking",
+            "href" => "https://remote.example.com/tags/biking"
+          }
+        ])
+
+      assert :ok = perform(base_activity(note), person.id)
+
+      entry = Repo.get_by!(Entry, uri: @note_uri)
+      assert [%Revix.Tags.Tag{name: "Biking"}] = Revix.Tags.list_tags_for_entry(entry)
+      refute Repo.get_by(Revix.Tags.Tag, author_uri: @actor_uri, slug: "hiking")
+    end
+
     test "updates an existing remote entry when context is a local entry" do
       person = person_fixture()
       checkin = checkin_fixture()

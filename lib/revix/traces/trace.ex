@@ -27,6 +27,7 @@ defmodule Revix.Traces.Trace do
     has_one :author, Revix.People.Person, foreign_key: :uri, references: :author_uri
     has_many :waypoints, Revix.Traces.Waypoint, preload_order: [asc: :position]
     has_many :entry_traces, Revix.Traces.EntryTrace
+    many_to_many :tags, Revix.Tags.Tag, join_through: Revix.Tags.TraceTag
 
     timestamps()
   end

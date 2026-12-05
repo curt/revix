@@ -12,8 +12,9 @@ A personal location journal with ActivityPub federation. Check in to places, wri
 - **Drafts** — save check-ins and posts as drafts before publishing; the editor's View button saves a draft before opening it, and waits for unsaved edits to be saved on published entries
 - **Places** — backed by a local PostGIS database with live search via the OpenStreetMap Overpass API; results lead with a place's English (or `int_name`) name when it differs from the local one (language configurable). A place created from, or synced with, an OpenStreetMap element takes its postal address and its country, city, and US state from it
 - **Traces** — upload GPX recordings; each is thinned and its stops detected, and the normalized GPX is served from media storage, never stored point by point. Link start, stop, and end waypoints to existing or OpenStreetMap places, then attach traces to posts. Traces appear on their post and place maps, and a slider on each trace's page follows it with time, elevation, and distance (contributors and owners upload)
+- **Tags** — contributors and owners tag their own check-ins, posts, and traces with tags of their own, so authors never share a tag. Each tag has a page with a map of its places and waypoints, its published entries, traces, and places, links to other people's matching tags, here or on other servers, and its own Atom and RSS feeds. Only a tag's author can rename it, change its slug, or delete it; deleting a tag keeps its entries
 - **Activity feeds** — site-wide Atom 1.0 and RSS 2.0 feeds of public check-ins, posts, and likes, plus a per-person Atom and RSS feed linked from every profile
-- **Sitemap** — XML sitemap of public places, posts, and profiles
+- **Sitemap** — XML sitemap of public places, posts, profiles, traces, and tags
 - **Likes and comments** — like any check-in; leave short notes as comments, with up to four photos that the author can remove or add to when editing
 - **Companions** — tag other users who were present at a check-in
 - **Follows** — follow remote ActivityPub actors by URI
@@ -23,7 +24,7 @@ A personal location journal with ActivityPub federation. Check in to places, wri
 
 ## Federation
 
-Revix speaks ActivityPub: per-person RSA keypairs, HTTP Signatures, WebFinger discovery, NodeInfo, and JSON-LD responses for check-ins and places. NodeInfo advertises the Atom 1.0 and RSS 2.0 outbound feeds. Implemented activities: Follow/Accept/Undo (follows), Create/Update/Delete (entries, inbound and outbound), Like/Undo (inbound and outbound), and Ping/Pong. Inbound follows are auto-accepted by default. Local entries are fanned out to followers on create, update, and delete. Likes and unlikes of local entries go to the entry author's followers. Pages include structured data (Schema.org JSON-LD) and microformats2 markup.
+Revix speaks ActivityPub: per-person RSA keypairs, HTTP Signatures, WebFinger discovery, NodeInfo, and JSON-LD responses for check-ins and places. NodeInfo advertises the Atom 1.0 and RSS 2.0 outbound feeds. Implemented activities: Follow/Accept/Undo (follows), Create/Update/Delete (entries, inbound and outbound), Like/Undo (inbound and outbound), and Ping/Pong. Inbound follows are auto-accepted by default. Local entries are fanned out to followers on create, update, and delete. Likes and unlikes of local entries go to the entry author's followers. Tags travel as hashtags linking to their tag pages; linked hashtags on incoming notes become their author's tags. Pages include structured data (Schema.org JSON-LD) and microformats2 markup.
 
 ## Tech Stack
 

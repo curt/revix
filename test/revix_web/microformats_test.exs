@@ -104,6 +104,31 @@ defmodule RevixWeb.MicroformatsTest do
     end
   end
 
+  describe "tags" do
+    test "a checkin names its tags as plain categories", %{conn: conn} do
+      {_place, checkin} = place_with_checkin(%{})
+      tag = Revix.TagsFixtures.tag_fixture(%{name: "Coffee"})
+      Revix.TagsFixtures.entry_tag_fixture(checkin, tag)
+
+      html = page(conn, ~p"/checkins/#{checkin.id}/pearl-cafe")
+
+      assert text(html, ".h-entry a.p-category") == "Coffee"
+      assert count(html, ".h-entry .p-category.h-card") == 0
+    end
+
+    test "the tag page is a named h-feed of h-entries", %{conn: conn} do
+      {_place, checkin} = place_with_checkin(%{})
+      tag = Revix.TagsFixtures.tag_fixture(%{name: "Coffee", author_uri: checkin.author_uri})
+      Revix.TagsFixtures.entry_tag_fixture(checkin, tag)
+
+      html = page(conn, "/tags/#{tag.id}/coffee")
+
+      assert attr(html, ".h-feed > .p-name", "value") == ["Coffee"]
+      assert count(html, ".h-feed .h-entry") == 1
+      assert text(html, ".h-feed .h-entry a.p-category") == "Coffee"
+    end
+  end
+
   describe "post page" do
     test "is an h-entry with url, author, summary, and locations", %{conn: conn} do
       author = person_fixture() |> named(%{display_name: "Ada Walker"})

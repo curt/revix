@@ -2,6 +2,7 @@ defmodule RevixWeb.PostNewLive do
   use RevixWeb, :live_view
 
   alias RevixWeb.Live.EntryForm
+  alias RevixWeb.Live.TagForm
 
   import RevixWeb.Live.EntryHelpers
 
@@ -27,6 +28,7 @@ defmodule RevixWeb.PostNewLive do
       |> assign(:upload_order, [])
       |> assign(:show_publish_modal, false)
       |> EntryForm.attach_companions(:draft)
+      |> TagForm.attach_tags(:draft)
       |> EntryForm.attach_photos(:new)
       |> EntryForm.attach_dialogs()
       |> EntryForm.attach_traces(:draft)
@@ -139,6 +141,7 @@ defmodule RevixWeb.PostNewLive do
          ) do
       {:ok, post} ->
         consume_uploads(socket, post.id, scope.person.uri)
+        TagForm.save_tags(socket, post)
 
         socket =
           EntryForm.save_traces(socket, post, post.published_tz || post_params["published_tz"])

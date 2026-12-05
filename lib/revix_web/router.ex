@@ -104,6 +104,8 @@ defmodule RevixWeb.Router do
       # role, and TraceEditLive the authorship, when they mount.
       live "/traces/new", TraceNewLive, :new
       live "/traces/:id/edit", TraceEditLive, :edit
+      # Only a tag's author; TagEditLive checks when it mounts.
+      live "/tags/:id/edit", TagEditLive, :edit
       live "/settings/notifications", NotificationSettingsLive, :edit
     end
   end
@@ -157,6 +159,12 @@ defmodule RevixWeb.Router do
     get "/notes/:id", NoteController, :show
   end
 
+  # Before the public pages, where "/tags/:id/:slug" would match these.
+  scope "/", RevixWeb do
+    get "/tags/:id/feed.atom", TagFeedController, :atom
+    get "/tags/:id/feed.rss", TagFeedController, :rss
+  end
+
   scope "/", RevixWeb do
     pipe_through [:browser, :robots_index]
 
@@ -180,6 +188,8 @@ defmodule RevixWeb.Router do
     get "/posts/:id", PostController, :show
     get "/posts/:id/:year/:month/:day/:slug", PostController, :show
     get "/traces/:id", TraceController, :show
+    get "/tags/:id", TagController, :show
+    get "/tags/:id/:slug", TagController, :show
   end
 
   scope "/", RevixWeb do
@@ -197,6 +207,7 @@ defmodule RevixWeb.Router do
     get "/sitemap/checkins.xml", SitemapController, :checkins
     get "/sitemap/posts.xml", SitemapController, :posts
     get "/sitemap/traces.xml", SitemapController, :traces
+    get "/sitemap/tags.xml", SitemapController, :tags
   end
 
   if Application.compile_env(:revix, :dev_routes) do

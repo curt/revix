@@ -28,6 +28,7 @@ defmodule RevixWeb.SitemapControllerTest do
       assert body =~ "/sitemap/checkins.xml"
       assert body =~ "/sitemap/posts.xml"
       assert body =~ "/sitemap/traces.xml"
+      assert body =~ "/sitemap/tags.xml"
     end
 
     test "is accessible without authentication", %{conn: conn} do
@@ -196,6 +197,21 @@ defmodule RevixWeb.SitemapControllerTest do
 
       assert body =~ "<loc>#{RevixWeb.CanonicalRoutes.trace_url(trace)}</loc>"
       assert body =~ ~r/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/
+    end
+  end
+
+  describe "GET /sitemap/tags.xml" do
+    test "lists each local tag's canonical URL, not remote ones", %{conn: conn} do
+      tag = Revix.TagsFixtures.tag_fixture(%{name: "Hiking"})
+      remote = Revix.TagsFixtures.tag_fixture(%{name: "Biking", origin: :remote})
+
+      conn = get(conn, "/sitemap/tags.xml")
+      body = response(conn, 200)
+
+      assert [content_type] = get_resp_header(conn, "content-type")
+      assert content_type =~ "application/xml"
+      assert body =~ "<loc>#{RevixWeb.CanonicalRoutes.tag_url(tag)}</loc>"
+      refute body =~ remote.id
     end
   end
 end

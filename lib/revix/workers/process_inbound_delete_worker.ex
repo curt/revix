@@ -31,7 +31,7 @@ defmodule Revix.Workers.ProcessInboundDeleteWorker do
 
   defp delete_entry(uri, actor_uri) do
     case Entries.Inbound.delete_inbound_note(uri, actor_uri) do
-      {:ok, _} -> :ok
+      {:ok, _} -> Revix.Tags.delete_unused_remote_tags(actor_uri)
       :ok -> :ok
       {:error, reason} -> {:error, reason}
     end

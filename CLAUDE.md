@@ -70,6 +70,7 @@ Domain contexts under `lib/revix/`:
 - **EntryPeople** — join table for companions (`:companion` type, hard delete)
 - **Media** — image uploads via Waffle + S3; orphan cleanup when last entry detaches
 - **Overpass** — HTTP wrapper for OSM Overpass API with Req.Test mocking support
+- **Tags** — author-scoped tags (`Revix.Tags`) on entries (`entry_tags`) and traces (`trace_tags`), linked by id with cascading FKs; local slugs are unique per author, and each tag's `hashtag` (its name as a lowercased hashtag, `Tag.hashtag_key/1`) is unique per author too. Contributors and owners tag their own items with their own tags; only a tag's author edits or deletes it. Edits re-deliver the published local entries that carry the tag. Tags federate as `Hashtag`s with an `href`; inbound ones are synced as remote tags keyed by author and hashtag. Tag pages link other tags with the same slug or hashtag
 - **Traces** — GPX uploads normalized by `Traces.Processor` (Klaxon's algorithm, pinned by a golden test) and stored as raw and normalized GPX in media storage; only the trace row, its waypoints (linkable to places by `place_uri`), and `entry_traces` live in the DB. Upload is contributor/owner-only; changes are author-only (`Traces.can_edit?/2`)
 
 Web layer under `lib/revix_web/`:
@@ -83,7 +84,7 @@ Web layer under `lib/revix_web/`:
 
 **Custom IDs:** 11-character Base58 strings (`lib/revix/ecto/base58_id.ex`), not UUIDs.
 
-**Migrations:** Use `:text` for string columns, `:char` with `size: 11` for ID primary/foreign keys. No FK constraints (federation compatibility).
+**Migrations:** Use `:text` for string columns, `:char` with `size: 11` for ID primary/foreign keys. No FK constraints on URI references (federation compatibility); the exception is id-keyed join tables between local rows (`entry_traces`, `entry_tags`, `trace_tags`), which use `references(..., on_delete: :delete_all)` so deletes cascade.
 
 **Custom Ecto types** in `lib/revix/ecto/` — follow the `Origin` pattern (atom ↔ string cast/load/dump) when adding new enum-like types. Existing types: `Origin`, `EntryType`, `Role`, `OsmElementType`, `EntryPeopleType`.
 

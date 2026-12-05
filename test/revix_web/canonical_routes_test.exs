@@ -210,4 +210,39 @@ defmodule RevixWeb.CanonicalRoutesTest do
       assert uri =~ "/posts/abc123"
     end
   end
+
+  # ── Tags ─────────────────────────────────────────────────────────────────────
+
+  describe "tag_path/1" do
+    test "returns /tags/:id/:slug" do
+      assert CanonicalRoutes.tag_path(%{id: "abc", slug: "hiking"}) == "/tags/abc/hiking"
+    end
+
+    test "leaves out a slug that would open the edit page" do
+      assert CanonicalRoutes.tag_path(%{id: "abc", slug: "edit"}) == "/tags/abc"
+    end
+
+    test "returns /tags/:id from a bare id" do
+      assert CanonicalRoutes.tag_path("abc") == "/tags/abc"
+    end
+  end
+
+  describe "tag urls" do
+    test "tag_url/1 is the absolute canonical path" do
+      assert CanonicalRoutes.tag_url(%{id: "abc", slug: "hiking"}) ==
+               RevixWeb.Endpoint.url() <> "/tags/abc/hiking"
+    end
+
+    test "tag_uri/1 is the absolute bare-id path" do
+      assert CanonicalRoutes.tag_uri("abc") == RevixWeb.Endpoint.url() <> "/tags/abc"
+    end
+
+    test "feed urls" do
+      assert CanonicalRoutes.tag_feed_atom_url("abc") ==
+               RevixWeb.Endpoint.url() <> "/tags/abc/feed.atom"
+
+      assert CanonicalRoutes.tag_feed_rss_url("abc") ==
+               RevixWeb.Endpoint.url() <> "/tags/abc/feed.rss"
+    end
+  end
 end

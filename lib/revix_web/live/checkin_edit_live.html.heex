@@ -71,6 +71,14 @@
           saves_immediately
         />
 
+        <RevixWeb.TagsComponent.tags_section
+          :if={@can_tag}
+          tags={@tags}
+          tag_query={@tag_query}
+          tag_results={@tag_results}
+          saves_immediately
+        />
+
         <.draft_submit_buttons :if={not @checkin_published} />
         <div :if={@checkin_published} class="flex gap-2">
           <.button type="submit" class="btn btn-primary flex-1">

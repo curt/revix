@@ -43,6 +43,7 @@ defmodule RevixWeb.TraceController do
     |> render(
       trace: trace,
       entries: Traces.list_entries_for_trace(trace),
+      tags: Revix.Tags.list_tags_for_trace(trace),
       can_edit: Traces.can_edit?(conn.assigns.current_scope, trace),
       page_title: "#{trace.name} · #{conn.assigns.site.title}"
     )

@@ -57,6 +57,14 @@ defmodule Revix.Workers.ProcessInboundDeleteWorkerTest do
   end
 
   describe "person deletion" do
+    test "cascade: tags authored by person are deleted" do
+      insert_remote_person()
+      tag = Revix.TagsFixtures.tag_fixture(%{author_uri: @actor_uri, origin: :remote})
+
+      assert :ok = perform(@actor_uri)
+      refute Repo.get(Revix.Tags.Tag, tag.id)
+    end
+
     test "self-delete of remote person removes person from DB" do
       insert_remote_person()
 
@@ -145,6 +153,15 @@ defmodule Revix.Workers.ProcessInboundDeleteWorkerTest do
   end
 
   describe "entry deletion" do
+    test "deletes the author's remote tags the entry alone used" do
+      entry = insert_remote_note()
+      only_here = Revix.TagsFixtures.tag_fixture(%{author_uri: @actor_uri, origin: :remote})
+      Revix.TagsFixtures.entry_tag_fixture(entry, only_here)
+
+      assert :ok = perform(@note_uri)
+      refute Repo.get(Revix.Tags.Tag, only_here.id)
+    end
+
     test "hard-deletes a remote entry when object is a plain URI string" do
       insert_remote_note()
 

@@ -50,6 +50,7 @@
           <% end %>
         </div>
       </div>
+      <RevixWeb.TagComponents.tag_chips tags={@checkin.tags} class="my-2" />
       <%= if @checkin.content_html do %>
         <div class="content e-content">
           {raw(@checkin.content_html)}

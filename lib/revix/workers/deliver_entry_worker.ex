@@ -85,7 +85,8 @@ defmodule Revix.Workers.DeliverEntryWorker do
       :author,
       :place,
       entry_places: [:place],
-      entry_images: ordered_entry_images_query()
+      entry_images: ordered_entry_images_query(),
+      tags: Revix.Entries.Query.ordered_tags_query()
     ]
   end
 

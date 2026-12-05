@@ -86,6 +86,13 @@
           companion_results={@companion_results}
         />
 
+        <RevixWeb.TagsComponent.tags_section
+          :if={@can_tag}
+          tags={@tags}
+          tag_query={@tag_query}
+          tag_results={@tag_results}
+        />
+
         <%!-- Photos Section --%>
         <.traces_section
           can_add={@can_add_traces}
