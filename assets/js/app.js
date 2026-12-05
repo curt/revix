@@ -26,6 +26,7 @@ import topbar from "../vendor/topbar"
 import { createImageSortHook } from "./image_sort.js"
 import { createPlaceSearchHook } from "./place_search.js"
 import { installFocusElement } from "./focus_element.js"
+import { installPasswordReveal } from "./password_reveal.js"
 import { createPlaceNewHook } from "./place_new.js"
 import { createInfiniteScrollHook } from "./infinite_scroll.js"
 import { createCompanionPickerHook, createTagPickerHook } from "./companion_picker.js"
@@ -73,6 +74,7 @@ installLiveViewHold(document)
 installConfirmDialogTriggers(document)
 installSiteNavigation(document)
 installFocusElement(document)
+installPasswordReveal(document)
 
 // Show author-only dates (e.g. draft "Updated") in the browser's zone
 localizeDates(document)

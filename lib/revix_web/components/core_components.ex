@@ -80,6 +80,26 @@ defmodule RevixWeb.CoreComponents do
   end
 
   @doc """
+  Renders a toggle that shows or hides the password typed into the input with
+  id `for`. `installPasswordReveal` in `password_reveal.js` handles the clicks.
+  """
+  attr :for, :string, required: true
+
+  def password_reveal(assigns) do
+    ~H"""
+    <button
+      type="button"
+      class="btn btn-ghost btn-xs -mt-1 mb-2"
+      data-password-reveal
+      aria-controls={@for}
+      aria-pressed="false"
+    >
+      <.icon name="hero-eye" class="size-4" /> Show password
+    </button>
+    """
+  end
+
+  @doc """
   Renders a button with navigation support.
 
   ## Examples

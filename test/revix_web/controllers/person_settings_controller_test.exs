@@ -28,6 +28,52 @@ defmodule RevixWeb.PersonSettingsControllerTest do
     end
   end
 
+  describe "settings page copy and controls" do
+    defp settings_doc(conn) do
+      conn |> get(~p"/people/settings") |> html_response(200) |> LazyHTML.from_document()
+    end
+
+    defp q(doc, selector), do: LazyHTML.query(doc, selector)
+
+    test "the subtitle covers profile and sign-in details", %{conn: conn} do
+      assert settings_doc(conn) |> q("header") |> LazyHTML.text() =~
+               "Your profile and sign-in details"
+    end
+
+    test "the tagline's guidance is help text, not a placeholder", %{conn: conn} do
+      doc = settings_doc(conn)
+      input = q(doc, ~s(#update_summary input[name="person[summary]"]))
+
+      assert LazyHTML.attribute(input, "placeholder") == []
+      assert [help_id] = LazyHTML.attribute(input, "aria-describedby")
+      assert doc |> q("##{help_id}") |> LazyHTML.text() =~ "shown on your profile and feed"
+    end
+
+    test "the avatar field shows the current avatar and has no made-up autocomplete", %{
+      conn: conn
+    } do
+      doc = settings_doc(conn)
+
+      assert LazyHTML.attribute(q(doc, ~s(#update_avatar input[type="file"])), "autocomplete") ==
+               []
+
+      assert Enum.count(q(doc, "#current-avatar img")) == 1
+    end
+
+    test "password fields can be revealed", %{conn: conn} do
+      doc = settings_doc(conn)
+
+      ids = LazyHTML.attribute(q(doc, ~s(#update_password input[type="password"])), "id")
+      assert length(ids) == 2
+
+      for input_id <- ids do
+        button = q(doc, ~s(button[data-password-reveal][aria-controls="#{input_id}"]))
+        assert LazyHTML.attribute(button, "aria-pressed") == ["false"], input_id
+        assert LazyHTML.attribute(button, "type") == ["button"], input_id
+      end
+    end
+  end
+
   describe "outside sudo mode" do
     @describetag token_authenticated_at: DateTime.add(DateTime.utc_now(:second), -11, :minute)
 

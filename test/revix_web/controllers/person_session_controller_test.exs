@@ -10,6 +10,19 @@ defmodule RevixWeb.PersonSessionControllerTest do
     %{unconfirmed_person: unconfirmed_person_fixture(), person: person_fixture()}
   end
 
+  describe "sign-in password reveal" do
+    test "the password field can be revealed", %{conn: conn} do
+      doc = conn |> get(~p"/people/signin") |> html_response(200) |> LazyHTML.from_document()
+
+      [input_id] =
+        doc |> LazyHTML.query(~s(#login_form input[type="password"])) |> LazyHTML.attribute("id")
+
+      button = LazyHTML.query(doc, ~s(button[data-password-reveal][aria-controls="#{input_id}"]))
+      assert LazyHTML.attribute(button, "aria-pressed") == ["false"]
+      assert LazyHTML.attribute(button, "type") == ["button"]
+    end
+  end
+
   describe "GET /people/signin" do
     test "renders login page", %{conn: conn} do
       conn = get(conn, ~p"/people/signin")
