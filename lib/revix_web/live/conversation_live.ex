@@ -86,7 +86,7 @@ defmodule RevixWeb.ConversationLive do
 
   defp chain(%Entry{type: :note} = note, _scope) do
     with {:ok, root, ancestors} <- Entries.Notes.ancestor_chain(note) do
-      {:ok, root, note, ancestors}
+      {:ok, root, Entries.Notes.preload_for_display(note), ancestors}
     end
   end
 

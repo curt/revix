@@ -2,8 +2,8 @@ defmodule RevixWeb.NoteController do
   use RevixWeb, :controller
 
   alias Revix.Entries
-  alias Revix.Entries.Entry
-  alias Revix.Repo
+  alias Revix.People.Scope
+  alias RevixWeb.ConversationLive
 
   action_fallback RevixWeb.FallbackController
 
@@ -22,13 +22,30 @@ defmodule RevixWeb.NoteController do
   end
 
   defp show_by_format(conn, note, _format) do
-    with {:ok, root, _ancestors} <- Entries.Notes.ancestor_chain(note) do
-      redirect(conn, to: "#{thread_path(root)}#comment-#{note.id}")
+    scope = conn.assigns.current_scope
+
+    with {:ok, root, _ancestors} <- Entries.Notes.ancestor_chain(note),
+         :ok <- Entries.authorize_view(root, scope) do
+      render_note(conn, scope, note, root)
     end
   end
 
-  defp thread_path(%Entry{type: :checkin} = checkin),
-    do: checkin |> Repo.preload(:place) |> checkin_path()
+  # Signed-out visitors see a sign-in prompt, never the reply itself. Only a
+  # local entry's one-line header shows, so nothing remote reaches them.
+  defp render_note(conn, nil, note, root) do
+    render(conn, :gate,
+      root: if(root.origin == :local, do: root),
+      sign_in_path: ~p"/people/signin?#{[return_to: ~p"/notes/#{note.id}"]}",
+      page_title: "Sign in · #{conn.assigns.site.title}"
+    )
+  end
 
-  defp thread_path(%Entry{type: :post} = post), do: post_path(post)
+  defp render_note(conn, %Scope{}, note, _root) do
+    render(conn, :show,
+      note: note,
+      person_token: get_session(conn, :person_token),
+      page_title:
+        "Reply by #{ConversationLive.author_name(note.author, note.author_uri)} · #{conn.assigns.site.title}"
+    )
+  end
 end

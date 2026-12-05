@@ -119,14 +119,19 @@ defmodule Revix.Entries.Notes do
   defp root_or_parent(%Entry{type: type} = root, _hops_left, ancestors)
        when type in [:checkin, :post] do
     root = Repo.preload(root, [:author, :place])
-    notes = Repo.preload(ancestors, [:author, entry_images: ordered_entry_images_query()])
-    {:ok, root, notes}
+    {:ok, root, preload_for_display(ancestors)}
   end
 
   defp root_or_parent(%Entry{in_reply_to_uri: parent_uri} = note, hops_left, ancestors),
     do: walk_to_root(parent_uri, hops_left, [note | ancestors])
 
   defp root_or_parent(nil, _hops_left, _ancestors), do: {:error, :not_found}
+
+  @doc """
+  Preloads what a note row shows: its author and its images, in order.
+  """
+  def preload_for_display(notes),
+    do: Repo.preload(notes, [:author, entry_images: ordered_entry_images_query()])
 
   def get_replies_for_entry(object_uri) do
     Entry

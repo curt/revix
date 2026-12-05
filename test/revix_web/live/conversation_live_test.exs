@@ -434,6 +434,23 @@ defmodule RevixWeb.ConversationLiveTest do
       refute has_element?(lv, "#note-#{sibling.id}")
     end
 
+    test "shows a note filed outside the entry's thread, with its author", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      parent = remote_note(checkin, "stray-parent", checkin.uri, %{context: nil})
+      focus = remote_note(checkin, "stray", parent.uri, %{context: nil})
+
+      {:ok, lv, _html} = mount_conversation(conn, focus, token)
+
+      assert has_element?(
+               lv,
+               "article#note-#{focus.id}[data-focused-note]",
+               "@alice@remote.example.com"
+             )
+    end
+
     test "says there are no replies yet under a note without any", %{
       conn: conn,
       checkin: checkin,
