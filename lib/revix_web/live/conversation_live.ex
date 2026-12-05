@@ -29,6 +29,7 @@ defmodule RevixWeb.ConversationLive do
   alias RevixWeb.Live.BrowserTimezone
 
   @max_images 4
+  @unusable_photos "Your photo couldn't be used, and a reply needs words or a photo."
   @image_upload_opts [
     accept: ~w(.jpg .jpeg .gif .png .webp),
     max_entries: @max_images,
@@ -189,7 +190,14 @@ defmodule RevixWeb.ConversationLive do
   @impl true
   def handle_event("save", %{"content" => content}, %{assigns: %{composer: composer}} = socket)
       when is_map(composer) do
-    save(composer.mode, content, assign(socket, :composer_content, content))
+    socket = assign(socket, :composer_content, content)
+
+    save_when_uploaded(
+      uploading?(Map.get(socket.assigns, :uploads)),
+      composer.mode,
+      content,
+      socket
+    )
   end
 
   def handle_event("save", _params, socket), do: {:noreply, socket}
@@ -241,6 +249,18 @@ defmodule RevixWeb.ConversationLive do
 
   # Saving
 
+  # Saving consumes the uploads, which can't happen while one is unfinished.
+  defp save_when_uploaded(true, _mode, _content, socket) do
+    {:noreply,
+     assign(
+       socket,
+       :composer_error,
+       "Your photos are still uploading. Try again once they finish."
+     )}
+  end
+
+  defp save_when_uploaded(false, mode, content, socket), do: save(mode, content, socket)
+
   defp save(:reply, content, socket) do
     %{current_scope: scope, timezone: tz, root: root, composer: %{parent: parent}} =
       socket.assigns
@@ -258,9 +278,8 @@ defmodule RevixWeb.ConversationLive do
            context: root.context
          ) do
       {:ok, note} ->
-        consume_reply_uploads(socket, note)
-        Entries.Notes.announce_note_created(note)
-        {:noreply, socket |> close_after_save() |> focus_element("note-#{note.id}")}
+        attached = consume_reply_uploads(socket, note)
+        finish_reply(left_empty?(content, attached, 0), note, socket)
 
       {:error, changeset} ->
         {:noreply,
@@ -276,13 +295,46 @@ defmodule RevixWeb.ConversationLive do
          :ok <- not_tombstoned(note),
          {:ok, plan} <- edit_image_plan(socket, note),
          {:ok, updated} <- save_edit(scope, note, content, plan) do
-      Enum.each(plan.removed_ids, &Revix.Media.remove_image_from_entry(note.id, &1))
-      consume_edit_uploads(socket, note)
-      Entries.Notes.announce_note_updated(updated)
-      {:noreply, socket |> close_after_save() |> focus_element("note-#{note.id}")}
+      attached = consume_edit_uploads(socket, note)
+      kept = length(note.entry_images) - length(plan.removed_ids)
+      finish_edit(left_empty?(content, attached, kept), note, updated, plan, socket)
     else
       error -> {:noreply, assign(socket, :composer_error, edit_error_message(error))}
     end
+  end
+
+  # A reply with no words is saved only because photos were coming. When none
+  # of them could be used, it would be empty, so it is dropped before anyone
+  # hears of it.
+  defp finish_reply(true, note, socket) do
+    Entries.Notes.discard_unannounced_note(note)
+    {:noreply, assign(socket, :composer_error, @unusable_photos)}
+  end
+
+  defp finish_reply(false, note, socket) do
+    Entries.Notes.announce_note_created(note)
+    {:noreply, socket |> close_after_save() |> focus_element("note-#{note.id}")}
+  end
+
+  # Likewise an edit that would leave the reply empty puts its words back and
+  # removes none of its photos.
+  defp finish_edit(true, note, updated, _plan, socket) do
+    Entries.Notes.update_note(socket.assigns.current_scope, updated, %{"content" => note.content},
+      allow_empty_content: true,
+      announce: false
+    )
+
+    {:noreply, assign(socket, :composer_error, @unusable_photos)}
+  end
+
+  defp finish_edit(false, note, updated, plan, socket) do
+    Enum.each(plan.removed_ids, &Revix.Media.remove_image_from_entry(note.id, &1))
+    Entries.Notes.announce_note_updated(updated)
+    {:noreply, socket |> close_after_save() |> focus_element("note-#{note.id}")}
+  end
+
+  defp left_empty?(content, attached, kept) do
+    String.trim(content) == "" and kept == 0 and Enum.all?(attached, &(&1 == :skipped))
   end
 
   # After a save the uploads have been consumed, so only the assigns reset; the
@@ -459,11 +511,17 @@ defmodule RevixWeb.ConversationLive do
     length(kept) < @max_images
   end
 
-  defp submittable?(%{mode: :edit}, _content, _uploads), do: true
+  defp submittable?(composer, content, uploads),
+    do: not uploading?(uploads) and ready?(composer, content, uploads)
 
-  defp submittable?(_composer, content, uploads) do
+  defp ready?(%{mode: :edit}, _content, _uploads), do: true
+
+  defp ready?(_composer, content, uploads) do
     String.trim(content || "") != "" or pending_uploads?(uploads)
   end
+
+  defp uploading?(%{images: %{entries: entries}}), do: Enum.any?(entries, &(not &1.done?))
+  defp uploading?(_uploads), do: false
 
   defp pending_uploads?(%{images: %{entries: [_ | _]}}), do: true
   defp pending_uploads?(_uploads), do: false

@@ -77,6 +77,13 @@ defmodule Revix.Entries.Notes do
     {:ok, note}
   end
 
+  @doc """
+  Deletes a reply created with `announce: false` that is not going to be
+  announced after all. Nothing was broadcast or delivered for it, so nothing
+  needs retracting.
+  """
+  def discard_unannounced_note(%Entry{type: :note} = note), do: Repo.delete(note)
+
   def note_max_length(%{role: :owner}), do: nil
 
   def note_max_length(_scope),

@@ -53,8 +53,10 @@ defmodule RevixWeb.ConversationLiveTest do
   end
 
   defp upload_photo(lv, name \\ "photo.jpg") do
-    content = File.read!("test/support/fixtures/test.jpg")
+    upload_file(lv, name, File.read!("test/support/fixtures/test.jpg"))
+  end
 
+  defp upload_file(lv, name, content, percent \\ 100) do
     lv
     |> file_input("#composer-form", :images, [
       %{
@@ -65,7 +67,7 @@ defmodule RevixWeb.ConversationLiveTest do
         type: "image/jpeg"
       }
     ])
-    |> render_upload(name)
+    |> render_upload(name, percent)
   end
 
   defp remote_note(checkin, slug, parent_uri, attrs \\ %{}) do
@@ -502,7 +504,9 @@ defmodule RevixWeb.ConversationLiveTest do
           parent,
           %{"content" => "Mine", "published_tz" => "UTC"},
           uri_fn,
-          uri_fn, context: nil)
+          uri_fn,
+          context: nil
+        )
 
       {:ok, lv, _html} = mount_conversation(conn, mine, token)
       open_editor(lv, mine)
@@ -1287,6 +1291,90 @@ defmodule RevixWeb.ConversationLiveTest do
       refute has_element?(lv, "#composer-submit[disabled]")
     end
 
+    test "won't post while a photo is still uploading", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn, :owner)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      upload_file(lv, "slow.jpg", File.read!("test/support/fixtures/test.jpg"), 50)
+
+      for content <- ["", "Some words"] do
+        submit_composer(lv, content)
+
+        assert has_element?(lv, "#composer-error", "still uploading")
+        assert Entries.Notes.get_conversation(checkin) == []
+      end
+    end
+
+    test "waits for every photo, not just the first", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn, :owner)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      upload_photo(lv, "done.jpg")
+      upload_file(lv, "slow.jpg", File.read!("test/support/fixtures/test.jpg"), 50)
+
+      assert has_element?(lv, "#composer-submit[disabled]")
+      submit_composer(lv, "")
+      assert Entries.Notes.get_conversation(checkin) == []
+    end
+
+    @tag :capture_log
+    test "keeps a photo-only reply when one of its photos can be used", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, _scope} = sign_in(conn, :owner)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      upload_photo(lv, "good.jpg")
+      upload_file(lv, "fake.jpg", "not really a picture")
+      submit_composer(lv, "")
+
+      assert [%{entry_images: [_]}] = Entries.Notes.get_conversation(checkin)
+    end
+
+    test "says to wait while a photo is still uploading", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn, :owner)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      upload_file(lv, "slow.jpg", File.read!("test/support/fixtures/test.jpg"), 50)
+
+      assert has_element?(lv, "#composer-submit[disabled]")
+    end
+
+    @tag :capture_log
+    test "drops a reply whose only photo can't be used", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn, :owner)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      upload_file(lv, "fake.jpg", "not really a picture")
+      submit_composer(lv, "")
+
+      assert has_element?(lv, "#composer-error", "couldn't be used")
+      assert Entries.Notes.get_conversation(checkin) == []
+      assert all_enqueued(worker: Revix.Workers.DeliverEntryWorker) == []
+    end
+
+    @tag :capture_log
+    test "keeps a reply with words when its photo can't be used", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, _scope} = sign_in(conn, :owner)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      upload_file(lv, "fake.jpg", "not really a picture")
+      submit_composer(lv, "Words stay")
+
+      assert [%{content: "Words stay", entry_images: []}] =
+               Entries.Notes.get_conversation(checkin)
+    end
+
     test "cancelling a pending upload drops it", %{conn: conn, checkin: checkin} do
       {conn, token, _scope} = sign_in(conn, :owner)
 
@@ -1429,6 +1517,63 @@ defmodule RevixWeb.ConversationLiveTest do
     end
 
     defp image_ids(entry), do: Enum.map(Revix.Media.get_images_for_entry(entry.id), & &1.id)
+
+    test "won't save an edit while a photo is still uploading", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in(conn, :owner)
+      comment = comment_fixture(scope, checkin, %{"content" => "Original"})
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_editor(lv, comment)
+      upload_file(lv, "slow.jpg", File.read!("test/support/fixtures/test.jpg"), 50)
+      submit_composer(lv, "Changed")
+
+      assert has_element?(lv, "#composer-error", "still uploading")
+      assert {:ok, %{content: "Original"}} = Entries.Notes.get_note(comment.id)
+    end
+
+    @tag :capture_log
+    test "an edit that would leave the reply empty keeps it as it was", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in(conn, :owner)
+      comment = comment_fixture(scope, checkin, %{"content" => "Original"})
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_editor(lv, comment)
+      upload_file(lv, "fake.jpg", "not really a picture")
+      submit_composer(lv, "")
+
+      assert has_element?(lv, "#composer-error", "couldn't be used")
+      assert {:ok, %{content: "Original"}} = Entries.Notes.get_note(comment.id)
+
+      refute_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"activity_type" => "Update"}
+      )
+    end
+
+    @tag :capture_log
+    test "an edit can drop the words when a photo stays, even if a new one fails", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, scope} = sign_in(conn, :owner)
+      comment = comment_fixture(scope, checkin, %{"content" => "Original"})
+      kept = attach_image(comment)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_editor(lv, comment)
+      upload_file(lv, "fake.jpg", "not really a picture")
+      submit_composer(lv, "")
+
+      refute has_element?(lv, "#composer")
+      assert {:ok, %{content: nil}} = Entries.Notes.get_note(comment.id)
+      assert image_ids(comment) == [kept.id]
+    end
 
     test "the author removes an image when saving, and the orphaned image is deleted", %{
       conn: conn,
