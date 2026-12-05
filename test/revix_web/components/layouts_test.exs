@@ -69,6 +69,42 @@ defmodule RevixWeb.LayoutsTest do
              [["aria-pressed"], ["aria-pressed"], ["aria-pressed"]]
   end
 
+  defp js_ops(doc, selector, attr) do
+    doc |> LazyHTML.query(selector) |> LazyHTML.attribute(attr) |> Enum.map(&Jason.decode!/1)
+  end
+
+  defp op_targets(ops, kind), do: for([^kind, %{"to" => to}] <- ops, do: to)
+
+  test "a hidden notice appears while the live connection is lost" do
+    doc = render_app(nil)
+
+    assert [_] = doc |> LazyHTML.query("#client-error[hidden][role=alert]") |> Enum.to_list()
+    assert doc |> LazyHTML.query("#client-error") |> LazyHTML.text() =~ "can't find the internet"
+
+    [disconnected] = js_ops(doc, "#client-error", "phx-disconnected")
+    assert op_targets(disconnected, "show") == [".phx-client-error #client-error"]
+    assert ["remove_attr", %{"attr" => "hidden"}] in disconnected
+
+    [connected] = js_ops(doc, "#client-error", "phx-connected")
+    assert op_targets(connected, "hide") == ["#client-error"]
+    assert ["set_attr", %{"attr" => ["hidden", ""]}] in connected
+  end
+
+  test "a hidden notice appears while the server is unreachable" do
+    doc = render_app(nil)
+
+    assert [_] = doc |> LazyHTML.query("#server-error[hidden][role=alert]") |> Enum.to_list()
+    assert doc |> LazyHTML.query("#server-error") |> LazyHTML.text() =~ "Something went wrong"
+
+    [disconnected] = js_ops(doc, "#server-error", "phx-disconnected")
+    assert op_targets(disconnected, "show") == [".phx-server-error #server-error"]
+    assert ["remove_attr", %{"attr" => "hidden"}] in disconnected
+
+    [connected] = js_ops(doc, "#server-error", "phx-connected")
+    assert op_targets(connected, "hide") == ["#server-error"]
+    assert ["set_attr", %{"attr" => ["hidden", ""]}] in connected
+  end
+
   test "the site title links home" do
     doc = render_app(nil)
     assert doc |> LazyHTML.query("nav a[href='/']") |> LazyHTML.text() =~ "Trail Log"

@@ -29,6 +29,8 @@ defmodule RevixWeb.CoreComponents do
   use Phoenix.Component
   use Gettext, backend: RevixWeb.Gettext
 
+  alias Phoenix.LiveView.JS
+
   @doc """
   Renders flash notices.
 
@@ -185,7 +187,7 @@ defmodule RevixWeb.CoreComponents do
       aria-labelledby={"#{@id}-title"}
       data-confirm-dialog-form={@trigger_form}
       phx-hook="ConfirmDialog"
-      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+      phx-mounted={JS.ignore_attributes(["open"])}
     >
       <div class="modal-box">
         <h3 id={"#{@id}-title"} class="font-bold text-lg">{@title}</h3>
@@ -642,6 +644,29 @@ defmodule RevixWeb.CoreComponents do
     >
     </div>
     """
+  end
+
+  @doc "Shows the element matching `selector` with a short fade and slide."
+  def show(js \\ %JS{}, selector) do
+    JS.show(js,
+      to: selector,
+      time: 300,
+      transition:
+        {"transition-all ease-out duration-300",
+         "opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95",
+         "opacity-100 translate-y-0 sm:scale-100"}
+    )
+  end
+
+  @doc "Hides the element matching `selector` with a short fade and slide."
+  def hide(js \\ %JS{}, selector) do
+    JS.hide(js,
+      to: selector,
+      time: 200,
+      transition:
+        {"transition-all ease-in duration-200", "opacity-100 translate-y-0 sm:scale-100",
+         "opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"}
+    )
   end
 
   @doc """
