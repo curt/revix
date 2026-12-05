@@ -82,4 +82,23 @@ defmodule RevixWeb.CompanionsComponentTest do
            |> LazyHTML.query("#companion-results")
            |> LazyHTML.attribute("data-companion-query") == ["Al"]
   end
+
+  describe "search status" do
+    defp status(doc), do: doc |> LazyHTML.query("#companion-search-status") |> LazyHTML.text()
+
+    test "says when a search finds nobody" do
+      doc = render_section(%{companion_query: "zed"})
+
+      assert attr(doc, "#companion-search-status", "role") == ["status"]
+      assert status(doc) =~ "No people match “zed”."
+    end
+
+    test "stays quiet before a search and when there are matches" do
+      assert status(render_section(%{})) |> String.trim() == ""
+      assert status(render_section(%{companion_query: "   "})) |> String.trim() == ""
+
+      assert status(render_section(%{companion_query: "ali", companion_results: [@alice]}))
+             |> String.trim() == ""
+    end
+  end
 end

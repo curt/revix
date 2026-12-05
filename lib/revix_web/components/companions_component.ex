@@ -70,6 +70,11 @@ defmodule RevixWeb.CompanionsComponent do
             </button>
           </li>
         </ul>
+        <p id="companion-search-status" role="status" class="mt-1 text-sm text-base-content/70">
+          <%= if no_matches?(@companion_query, @companion_results) do %>
+            No people match “{String.trim(@companion_query)}”.
+          <% end %>
+        </p>
       </div>
 
       <div :if={@companions != []} class="flex flex-wrap gap-2 mt-3">
@@ -102,4 +107,7 @@ defmodule RevixWeb.CompanionsComponent do
   end
 
   defp companion_name(person), do: person.display_name || person.username || person.uri
+
+  defp no_matches?(query, []), do: String.trim(query || "") != ""
+  defp no_matches?(_query, _results), do: false
 end

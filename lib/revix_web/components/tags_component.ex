@@ -74,6 +74,11 @@ defmodule RevixWeb.TagsComponent do
             </button>
           </li>
         </ul>
+        <p id="tag-search-status" role="status" class="mt-1 text-sm text-base-content/70">
+          <%= if no_matches?(@tag_query, @tag_results, @create_name) do %>
+            No more tags match “{String.trim(@tag_query)}”.
+          <% end %>
+        </p>
       </div>
 
       <div :if={@tags != []} class="flex flex-wrap gap-2 mt-3">
@@ -108,6 +113,10 @@ defmodule RevixWeb.TagsComponent do
 
   defp same_hashtag?(_tag, nil), do: false
   defp same_hashtag?(tag, hashtag), do: tag.hashtag == hashtag
+
+  # Nothing to choose and nothing to create, e.g. the typed tag is already on.
+  defp no_matches?(query, [], nil), do: String.trim(query || "") != ""
+  defp no_matches?(_query, _results, _create_name), do: false
 
   defp unless_taken(name, false), do: name
   defp unless_taken(_name, true), do: nil
