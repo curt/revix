@@ -65,13 +65,24 @@ defmodule Revix.Follows do
   end
 
   def unfollow(%Revix.People.Scope{} = scope, following_uri) when is_binary(following_uri) do
-    with {:ok, person} <- Revix.Federation.Actors.get_or_fetch_person_by_uri(following_uri) do
+    with {:ok, person} <- unfollow_target(following_uri) do
       scope.person.uri
       |> get_active_follow(person.uri)
       |> soft_delete_follow()
       |> tap_ok(&after_unfollow(&1, person.origin))
     end
   end
+
+  # A blocked account is never fetched, but one that was followed before the
+  # block is still stored, so it can be unfollowed.
+  defp unfollow_target(uri) do
+    uri
+    |> Revix.Federation.Actors.get_or_fetch_person_by_uri()
+    |> stored_if_blocked(uri)
+  end
+
+  defp stored_if_blocked({:error, :blocked}, uri), do: Revix.People.get_person_by_uri(uri)
+  defp stored_if_blocked(result, _uri), do: result
 
   defp after_unfollow(follow, :local), do: broadcast_follow_update(follow.following_uri)
   defp after_unfollow(follow, _origin), do: enqueue_deliver_undo_follow(follow)
@@ -210,6 +221,13 @@ defmodule Revix.Follows do
     |> order_by([f], desc: f.inserted_at)
     |> maybe_limit(Keyword.get(opts, :limit))
     |> Repo.all()
+  end
+
+  @doc "Accepted followers to deliver to: every follower except blocked actors."
+  def get_deliverable_followers(person_uri) do
+    person_uri
+    |> get_followers_for_person()
+    |> Revix.Blocks.reject_blocked(& &1.follower_uri)
   end
 
   def get_following_for_person(person_uri, opts \\ []) do

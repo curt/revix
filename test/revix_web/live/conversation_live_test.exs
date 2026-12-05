@@ -1380,6 +1380,15 @@ defmodule RevixWeb.ConversationLiveTest do
       assert has_element?(lv, "#block-dialog-modal [role=alert]")
     end
 
+    test "ignores an open event without a URI", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      lv |> with_target("#block-dialog") |> render_click("open", %{})
+
+      refute has_element?(lv, "#block-dialog-modal")
+      assert Process.alive?(lv.pid)
+    end
+
     test "won't open for a URI that isn't a string", %{
       conn: conn,
       checkin: checkin,

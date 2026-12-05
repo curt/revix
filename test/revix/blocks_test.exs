@@ -26,6 +26,14 @@ defmodule Revix.BlocksTest do
                })
     end
 
+    test "normalizes a user URI's scheme and host case and drops a key fragment" do
+      assert {:ok, %Block{value: "https://remote.example/users/Bob"}} =
+               Blocks.create_block(%{
+                 "kind" => "user",
+                 "value" => "HTTPS://Remote.Example./users/Bob#main-key"
+               })
+    end
+
     test "rejects a user value that is not an http(s) URI" do
       assert {:error, changeset} = Blocks.create_block(%{"kind" => "user", "value" => "bob"})
       assert %{value: ["must be an http or https URI"]} = errors_on(changeset)
@@ -60,6 +68,24 @@ defmodule Revix.BlocksTest do
                Blocks.create_block(%{"kind" => "domain", "value" => "not a host"})
 
       assert %{value: ["must be a domain name"]} = errors_on(changeset)
+    end
+
+    test "refuses a domain block that covers this site" do
+      # The test endpoint's host is localhost.
+      assert {:error, changeset} =
+               Blocks.create_block(%{"kind" => "domain", "value" => "localhost"})
+
+      assert %{value: ["would block this site"]} = errors_on(changeset)
+    end
+
+    test "refuses a user block on a person here" do
+      assert {:error, changeset} =
+               Blocks.create_block(%{
+                 "kind" => "user",
+                 "value" => "http://localhost:4000/people/x"
+               })
+
+      assert %{value: ["is a person on this site"]} = errors_on(changeset)
     end
 
     test "requires kind and value" do
@@ -163,6 +189,22 @@ defmodule Revix.BlocksTest do
       assert Blocks.blocked?("https://a.b.EXAMPLE.com:8443/users/bob")
     end
 
+    test "a domain block matches a host written with a trailing dot" do
+      block!("domain", "example.com")
+
+      assert Blocks.blocked?("https://example.com./users/bob")
+      assert Blocks.blocked?("https://social.example.com./users/bob")
+    end
+
+    test "a user block matches regardless of host case, trailing dot or fragment" do
+      block!("user", "https://remote.example/users/bob")
+
+      assert Blocks.blocked?("https://REMOTE.example/users/bob")
+      assert Blocks.blocked?("https://remote.example./users/bob")
+      assert Blocks.blocked?("https://remote.example/users/bob#main-key")
+      refute Blocks.blocked?("https://remote.example/users/BOB")
+    end
+
     test "a domain block does not match a different host that ends the same way" do
       block!("domain", "example.com")
 
@@ -208,11 +250,14 @@ defmodule Revix.BlocksTest do
 
       assert Blocks.matches?(user, "https://remote.example/users/bob")
       refute Blocks.matches?(user, "https://remote.example/users/bobby")
+      refute Blocks.matches?(user, nil)
       assert Blocks.matches?(domain, "https://example.com/x")
       assert Blocks.matches?(domain, "https://a.example.com/x")
       refute Blocks.matches?(domain, "https://notexample.com/x")
       refute Blocks.matches?(domain, "not a uri")
       refute Blocks.matches?(domain, nil)
+      assert Blocks.matches?(domain, "https://a.example.com./x")
+      assert Blocks.matches?(user, "https://Remote.example/users/bob#key")
     end
   end
 

@@ -212,6 +212,23 @@ defmodule Revix.Workers.DeliverLikeWorkerTest do
       end
     end
 
+    test "skips a blocked follower of the entry's author" do
+      inboxes = capture_inbox_posts()
+
+      author = person_fixture()
+      liker = person_fixture()
+      set_private_key(liker)
+      checkin = checkin_fixture(%{author_uri: author.uri})
+      insert_accepted_follow(remote_actor_uri(), author.uri)
+      insert_accepted_follow(@bob_uri, author.uri)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => @bob_uri})
+      like = insert_like(liker.uri, checkin.uri)
+
+      assert :ok = perform_job(DeliverLikeWorker, %{"like_id" => like.id})
+
+      assert inboxes |> Agent.get(& &1) |> Map.keys() == ["/users/alice/inbox"]
+    end
+
     test "returns :ok without HTTP requests when the author has no followers" do
       Req.Test.stub(:federation, fn conn ->
         flunk("Unexpected HTTP call: #{conn.method} #{conn.request_path}")

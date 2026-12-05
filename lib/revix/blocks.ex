@@ -38,12 +38,23 @@ defmodule Revix.Blocks do
     |> Repo.update()
   end
 
-  def blocked?(uri) when is_binary(uri), do: blocked_host?(uri, host_of(uri))
+  def blocked?(uri) when is_binary(uri),
+    do: blocked_host?(Block.normalize_uri(uri), host_of(uri))
+
   def blocked?(_), do: false
 
   def any_blocked?(uris), do: Enum.any?(uris, &blocked?/1)
 
-  def matches?(%Block{kind: :user, value: value}, uri), do: value == uri
+  @doc """
+  Drops the items whose actor URI (given by `uri_fun`) a block matches.
+  Loads the blocks once, so it suits filtering a list such as followers.
+  """
+  def reject_blocked(items, uri_fun) do
+    blocks = list_blocks()
+    Enum.reject(items, fn item -> Enum.any?(blocks, &matches?(&1, uri_fun.(item))) end)
+  end
+
+  def matches?(%Block{kind: :user, value: value}, uri), do: value == Block.normalize_uri(uri)
 
   def matches?(%Block{kind: :domain, value: domain}, uri) when is_binary(uri),
     do: domain in host_suffixes(host_of(uri))
@@ -79,12 +90,7 @@ defmodule Revix.Blocks do
     |> Repo.exists?()
   end
 
-  defp host_of(uri) do
-    case URI.parse(uri) do
-      %URI{host: host} when is_binary(host) and host != "" -> String.downcase(host)
-      _ -> nil
-    end
-  end
+  defp host_of(uri), do: Block.normalize_host(URI.parse(uri).host)
 
   # "a.b.example.com" -> ["a.b.example.com", "b.example.com", "example.com", "com"]
   defp host_suffixes(nil), do: []

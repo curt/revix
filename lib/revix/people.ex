@@ -527,16 +527,32 @@ defmodule Revix.People do
   def delete_remote_person(%Person{origin: :local}), do: {:error, :local_person}
 
   @doc """
-  Every remote actor URI that appears anywhere in the database: as a person,
-  or as the author of an entry, like or tag, or the follower in a follow.
+  The remote actor URIs that contain `term` (case-insensitively), from every
+  place one can appear: a person, or the author of an entry, like or tag, or
+  the follower in a follow. A superset for the caller to filter exactly; the
+  database does the narrowing so no caller loads every remote URI.
   """
-  def remote_actor_uris do
+  def remote_actor_uris(term) when is_binary(term) do
+    pattern = "%" <> escape_like(term) <> "%"
+
     [
-      from(p in Person, where: p.origin == :remote, select: p.uri),
-      from(e in Entry, where: e.origin == :remote, select: e.author_uri),
-      from(l in Like, where: l.origin == :remote, select: l.author_uri),
-      from(f in Follow, where: f.origin == :remote, select: f.follower_uri),
-      from(t in Revix.Tags.Tag, where: t.origin == :remote, select: t.author_uri)
+      from(p in Person, where: p.origin == :remote and ilike(p.uri, ^pattern), select: p.uri),
+      from(e in Entry,
+        where: e.origin == :remote and ilike(e.author_uri, ^pattern),
+        select: e.author_uri
+      ),
+      from(l in Like,
+        where: l.origin == :remote and ilike(l.author_uri, ^pattern),
+        select: l.author_uri
+      ),
+      from(f in Follow,
+        where: f.origin == :remote and ilike(f.follower_uri, ^pattern),
+        select: f.follower_uri
+      ),
+      from(t in Revix.Tags.Tag,
+        where: t.origin == :remote and ilike(t.author_uri, ^pattern),
+        select: t.author_uri
+      )
     ]
     |> Enum.reduce(&union(&2, ^&1))
     |> Repo.all()
@@ -578,6 +594,7 @@ defmodule Revix.People do
     Enum.each(images, &Revix.Media.delete_image/1)
     Enum.each(entries, &Revix.Entries.Notes.broadcast_to_conversation(&1, {:note_deleted, &1.id}))
     notifications().retract_entry_notifications(Enum.map(entries, & &1.uri))
+    notifications().retract_actor_notifications(uri)
     :ok
   end
 

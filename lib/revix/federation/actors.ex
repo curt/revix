@@ -9,23 +9,28 @@ defmodule Revix.Federation.Actors do
   alias Revix.Repo
   alias Revix.People.Person
 
-  def get_or_fetch_person_by_uri(uri, opts \\ []) when is_binary(uri),
-    do: get_or_fetch_unless_blocked(uri, opts, Revix.Blocks.blocked?(uri))
+  def get_or_fetch_person_by_uri(uri, opts \\ []) when is_binary(uri) do
+    uri
+    |> Revix.People.get_person_by_uri()
+    |> unless_blocked(uri, opts)
+  end
 
-  defp get_or_fetch_unless_blocked(_uri, _opts, true), do: {:error, :blocked}
+  # Local people are never blocked; a remote actor is checked before any
+  # stored row is returned or the actor is fetched.
+  defp unless_blocked({:ok, %Person{origin: :local}} = local, _uri, _opts), do: local
 
-  defp get_or_fetch_unless_blocked(uri, opts, false) do
+  defp unless_blocked(lookup, uri, opts),
+    do: get_or_fetch_unless_blocked(lookup, uri, opts, Revix.Blocks.blocked?(uri))
+
+  defp get_or_fetch_unless_blocked(_lookup, _uri, _opts, true), do: {:error, :blocked}
+
+  defp get_or_fetch_unless_blocked(lookup, uri, opts, false) do
     force = Keyword.get(opts, :force_refresh, false)
     refresh_hours = Application.get_env(:revix, :federation)[:key_refresh_hours] || 24
     stale_cutoff = DateTime.add(DateTime.utc_now(), -refresh_hours * 3600, :second)
 
-    uri
-    |> Revix.People.get_person_by_uri()
-    |> maybe_refresh_person(uri, force, stale_cutoff)
+    maybe_refresh_person(lookup, uri, force, stale_cutoff)
   end
-
-  defp maybe_refresh_person({:ok, %Person{origin: :local} = person}, _uri, _force, _stale_cutoff),
-    do: {:ok, person}
 
   defp maybe_refresh_person({:ok, person}, _uri, false, stale_cutoff) do
     if DateTime.before?(person.updated_at, stale_cutoff),

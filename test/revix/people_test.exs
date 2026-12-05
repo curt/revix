@@ -852,6 +852,43 @@ defmodule Revix.PeopleTest do
     end
   end
 
+  describe "remote_actor_uris/1" do
+    test "returns the remote actor URIs that contain the term, from every source" do
+      {:ok, _} =
+        Revix.Federation.Actors.upsert_remote_person(%{
+          uri: "https://Blocked.test/users/p",
+          public_key: "k",
+          username: "p"
+        })
+
+      Revix.Likes.upsert_inbound_like(%{
+        author_uri: "https://a.blocked.test/users/l",
+        object_uri: "https://example.com/entries/abc",
+        like_uri: "https://a.blocked.test/likes/1"
+      })
+
+      Revix.Likes.upsert_inbound_like(%{
+        author_uri: "https://ok.test/users/l",
+        object_uri: "https://example.com/entries/abc",
+        like_uri: "https://ok.test/likes/1"
+      })
+
+      assert Enum.sort(People.remote_actor_uris("blocked.test")) ==
+               ["https://Blocked.test/users/p", "https://a.blocked.test/users/l"]
+    end
+
+    test "treats LIKE wildcards in the term literally" do
+      Revix.Likes.upsert_inbound_like(%{
+        author_uri: "https://ok.test/users/l",
+        object_uri: "https://example.com/entries/abc",
+        like_uri: "https://ok.test/likes/1"
+      })
+
+      assert People.remote_actor_uris("%") == []
+      assert People.remote_actor_uris("ok_test") == []
+    end
+  end
+
   describe "purge_remote_actor/1" do
     @purge_uri "https://blocked.test/users/eve"
 

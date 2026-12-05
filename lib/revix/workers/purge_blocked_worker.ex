@@ -16,11 +16,18 @@ defmodule Revix.Workers.PurgeBlockedWorker do
   defp purge(nil), do: :ok
 
   defp purge(%Block{} = block) do
-    People.remote_actor_uris()
+    block
+    |> search_term()
+    |> People.remote_actor_uris()
     |> Enum.filter(&Blocks.matches?(block, &1))
     |> Enum.each(&People.purge_remote_actor/1)
 
     {:ok, _} = Blocks.mark_purged(block)
     :ok
   end
+
+  # A user block's host narrows the search; its exact URI could differ in host
+  # case from what's stored. A domain block searches by the domain itself.
+  defp search_term(%Block{kind: :user, value: uri}), do: URI.parse(uri).host
+  defp search_term(%Block{kind: :domain, value: domain}), do: domain
 end

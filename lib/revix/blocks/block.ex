@@ -19,6 +19,33 @@ defmodule Revix.Blocks.Block do
     |> unique_constraint(:value, name: :blocks_kind_value_index, message: "is already blocked")
   end
 
+  @doc """
+  An actor URI in the form blocks compare: lowercased scheme and host, no
+  trailing dot on the host, and no fragment (a pasted key id like `#main-key`).
+  The path is left alone, since it is case-sensitive. Anything that isn't an
+  http(s) URI with a host is returned unchanged.
+  """
+  def normalize_uri(uri) when is_binary(uri), do: normalize_parsed(URI.parse(uri), uri)
+  def normalize_uri(uri), do: uri
+
+  @doc "A host lowercased and without a trailing dot, or nil."
+  def normalize_host(host) when is_binary(host) and host != "",
+    do: host |> String.trim_trailing(".") |> String.downcase()
+
+  def normalize_host(_host), do: nil
+
+  defp normalize_parsed(%URI{scheme: scheme, host: host} = parsed, uri)
+       when is_binary(scheme) and is_binary(host) and host != "",
+       do: normalize_http(String.downcase(scheme), parsed, uri)
+
+  defp normalize_parsed(_parsed, uri), do: uri
+
+  defp normalize_http(scheme, parsed, _uri) when scheme in ["http", "https"],
+    do:
+      URI.to_string(%{parsed | scheme: scheme, host: normalize_host(parsed.host), fragment: nil})
+
+  defp normalize_http(_scheme, _parsed, uri), do: uri
+
   def mark_purged_changeset(block, now),
     do: change(block, purged_at: DateTime.truncate(now, :second))
 
@@ -29,8 +56,11 @@ defmodule Revix.Blocks.Block do
   end
 
   defp validate_value(:user, changeset) do
-    validate_change(changeset, :value, fn :value, value ->
-      user_uri_errors(URI.parse(value))
+    changeset
+    |> validate_change(:value, fn :value, value -> user_uri_errors(URI.parse(value)) end)
+    |> update_change(:value, &normalize_uri/1)
+    |> validate_change(:value, fn :value, value ->
+      local_user_errors(normalize_host(URI.parse(value).host) == local_host())
     end)
   end
 
@@ -38,13 +68,30 @@ defmodule Revix.Blocks.Block do
     changeset
     |> update_change(:value, &to_host/1)
     |> validate_change(:value, fn :value, host -> host_errors(host) end)
+    |> validate_change(:value, fn :value, host ->
+      local_domain_errors(covers?(host, local_host()))
+    end)
   end
 
+  defp local_host, do: normalize_host(Revix.URLs.local_host())
+
+  defp covers?(domain, host), do: host == domain or String.ends_with?(host, "." <> domain)
+
+  defp local_user_errors(true), do: [value: "is a person on this site"]
+  defp local_user_errors(false), do: []
+
+  defp local_domain_errors(true), do: [value: "would block this site"]
+  defp local_domain_errors(false), do: []
+
   defp user_uri_errors(%URI{scheme: scheme, host: host})
-       when scheme in ["http", "https"] and is_binary(host) and host != "",
-       do: []
+       when is_binary(scheme) and is_binary(host) and host != "" do
+    user_scheme_errors(String.downcase(scheme))
+  end
 
   defp user_uri_errors(_), do: [value: "must be an http or https URI"]
+
+  defp user_scheme_errors(scheme) when scheme in ["http", "https"], do: []
+  defp user_scheme_errors(_scheme), do: [value: "must be an http or https URI"]
 
   # A pasted URL is reduced to its host; a bare host may carry a trailing dot.
   defp to_host(value) do

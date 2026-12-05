@@ -16,6 +16,16 @@ defmodule Revix.Federation.ActorsTest do
       assert {:error, :not_found} = Revix.People.get_person_by_uri(remote_actor_uri())
     end
 
+    test "returns a local person even when a block would match them" do
+      local = Revix.PeopleFixtures.person_fixture()
+
+      # The changeset refuses this; insert it directly, as an older row might be.
+      Revix.Repo.insert!(%Revix.Blocks.Block{kind: :domain, value: "localhost"})
+
+      assert {:ok, %{id: id}} = Actors.get_or_fetch_person_by_uri(local.uri)
+      assert id == local.id
+    end
+
     test "refuses a blocked actor that is already stored" do
       {:ok, _} =
         Actors.upsert_remote_person(%{

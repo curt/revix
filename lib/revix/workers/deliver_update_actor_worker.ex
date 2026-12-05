@@ -7,7 +7,7 @@ defmodule Revix.Workers.DeliverUpdateActorWorker do
   def perform(%Oban.Job{args: %{"person_id" => id}}) do
     with {:ok, actor} <- People.get_local_person(id) do
       activity = build_activity(actor)
-      followers = Follows.get_followers_for_person(actor.uri)
+      followers = Follows.get_deliverable_followers(actor.uri)
 
       Enum.each(followers, fn follow ->
         case Federation.resolve_inbox(follow.follower_uri) do

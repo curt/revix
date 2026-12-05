@@ -26,6 +26,8 @@ defmodule RevixWeb.BlockDialogComponent do
     {:noreply, open(socket, uri, blockable?(socket.assigns.current_scope, uri))}
   end
 
+  def handle_event("open", _params, socket), do: {:noreply, socket}
+
   def handle_event("change", params, socket) do
     {:noreply,
      assign(socket, choice: params["choice"] || "user", purge: params["purge"] == "true")}
