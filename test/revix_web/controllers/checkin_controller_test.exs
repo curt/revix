@@ -505,7 +505,7 @@ defmodule RevixWeb.CheckinControllerTest do
       checkin = checkin_fixture(%{place_uri: place.uri})
 
       conn = get(conn, ~p"/checkins/#{checkin.id}/test-cafe")
-      assert html_response(conn, 200) =~ "comment-section"
+      assert html_response(conn, 200) =~ ~s(id="conversation-signed-out")
     end
 
     test "the signed-out Comment link returns to this checkin after sign-in", %{conn: conn} do

@@ -575,11 +575,10 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   @doc """
-  Renders the Likes and Comments sections for a show-entity page.
+  Renders the Like button and the conversation for a show-entity page.
 
-  For unauthenticated users the two sections sit inline as wrapping flex
-  items; authenticated users get the full stacked layout each LiveView
-  renders internally.
+  The Like and Reply buttons sit side by side as wrapping flex items; the
+  conversation's list of replies takes the full width below them.
   """
   attr :conn, :map, required: true
   attr :current_scope, :any, required: true
@@ -589,7 +588,7 @@ defmodule RevixWeb.ActivityComponents do
 
   def entry_interactions(assigns) do
     ~H"""
-    <div class={if @current_scope, do: "my-4", else: "flex flex-wrap items-start gap-2 my-4"}>
+    <div class="flex flex-wrap items-start gap-2 my-4">
       {live_render(@conn, RevixWeb.EntryLikeLive,
         id: "like-section",
         session: %{
@@ -598,10 +597,10 @@ defmodule RevixWeb.ActivityComponents do
           "person_token" => @person_token
         }
       )}
-      {live_render(@conn, RevixWeb.CommentSectionLive,
-        id: "comment-section",
+      {live_render(@conn, RevixWeb.ConversationLive,
+        id: "conversation-section",
         session: %{
-          "checkin_uri" => @entry_uri,
+          "focus_uri" => @entry_uri,
           "person_token" => @person_token,
           "return_to" => Phoenix.Controller.current_path(@conn)
         }

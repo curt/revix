@@ -277,7 +277,7 @@ defmodule RevixWeb.PostControllerTest do
         })
 
       conn = get(conn, "/posts/#{post.id}/2026/05/10/comment-post")
-      assert html_response(conn, 200) =~ "comment-section"
+      assert html_response(conn, 200) =~ ~s(id="conversation-signed-out")
     end
 
     test "shows edit link for author when authenticated", %{conn: conn} do

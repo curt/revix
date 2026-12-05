@@ -633,11 +633,18 @@ defmodule RevixWeb.CoreComponents do
   attr :patch, :string, default: nil
   attr :icon, :string, required: true
   attr :icon_class, :string, default: "w-6 h-6"
+  attr :rest, :global
   slot :inner_block, required: true
 
   def icon_link(assigns) do
     ~H"""
-    <.link href={@href} navigate={@navigate} patch={@patch} class="btn btn-soft p-2 no-underline">
+    <.link
+      href={@href}
+      navigate={@navigate}
+      patch={@patch}
+      class="btn btn-soft p-2 no-underline"
+      {@rest}
+    >
       {render_slot(@inner_block)} <.icon name={@icon} class={@icon_class} />
     </.link>
     """
