@@ -112,6 +112,55 @@ defmodule Revix.FollowsTest do
       assert is_nil(refollowed.unfollowed_at)
     end
 
+    test "re-following after unfollowing sends the Follow under a fresh id", %{scope: scope} do
+      target_uri = "https://remote.example.com/users/alice"
+      {:ok, follow} = Follows.follow(scope, target_uri)
+      {:ok, _} = Follows.unfollow(scope, target_uri)
+      {:ok, refollowed} = Follows.follow(scope, target_uri)
+
+      assert refollowed.uri != follow.uri
+      assert "/follows/" <> _ = URI.parse(refollowed.uri).path
+      assert Repo.get!(Follow, follow.id).uri == refollowed.uri
+    end
+
+    test "re-following after a reject sends the Follow under a fresh id", %{scope: scope} do
+      target_uri = "https://remote.example.com/users/alice"
+      {:ok, follow} = Follows.follow(scope, target_uri)
+      {:ok, _} = Follows.reject_outbound_follow(follow.uri, target_uri)
+      {:ok, refollowed} = Follows.follow(scope, target_uri)
+
+      assert refollowed.uri != follow.uri
+      assert Repo.get!(Follow, follow.id).uri == refollowed.uri
+    end
+
+    test "re-following replaces a legacy tag: id with an HTTPS one", %{scope: scope} do
+      target_uri = "https://remote.example.com/users/alice"
+
+      legacy =
+        insert_follow(%{
+          uri: "tag:revix,2026-08-01:follow:legacy",
+          follower_uri: scope.person.uri,
+          following_uri: target_uri,
+          origin: :local
+        })
+        |> Follow.unfollow_changeset()
+        |> Repo.update!()
+
+      {:ok, refollowed} = Follows.follow(scope, target_uri)
+
+      assert refollowed.id == legacy.id
+      assert {:ok, %Follow{id: id}} = Follows.get_local_follow(token(refollowed.uri))
+      assert id == legacy.id
+    end
+
+    test "re-sending a pending follow keeps its id", %{scope: scope} do
+      target_uri = "https://remote.example.com/users/alice"
+      {:ok, original} = Follows.follow(scope, target_uri)
+      {:ok, again} = Follows.follow(scope, target_uri)
+
+      assert again.uri == original.uri
+    end
+
     test "enqueues a DeliverFollowWorker", %{scope: scope} do
       target_uri = "https://remote.example.com/users/alice"
       {:ok, follow} = Follows.follow(scope, target_uri)
@@ -591,6 +640,8 @@ defmodule Revix.FollowsTest do
     end
   end
 
+  defp token(uri), do: uri |> URI.parse() |> Map.fetch!(:path) |> Path.basename()
+
   defp insert_follow(attrs) do
     id = Revix.Ecto.Base58Id.autogenerate()
 
@@ -617,10 +668,15 @@ defmodule Revix.FollowsTest do
       assert id == follow.id
     end
 
-    test "returns :not_found for a remote follow" do
-      follow = insert_follow(%{accepted_at: DateTime.utc_now(:second)})
+    test "returns :not_found for a remote follow, even one claiming a local URI" do
+      follow =
+        insert_follow(%{
+          uri: Revix.URLs.follow_uri("SpOoF111111"),
+          accepted_at: DateTime.utc_now(:second)
+        })
 
-      assert {:error, :not_found} = Follows.get_local_follow(follow.id)
+      assert follow.origin == :remote
+      assert {:error, :not_found} = Follows.get_local_follow("SpOoF111111")
     end
 
     test "returns :not_found for an unknown id" do

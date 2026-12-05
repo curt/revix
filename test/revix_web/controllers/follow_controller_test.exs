@@ -46,6 +46,16 @@ defmodule RevixWeb.FollowControllerTest do
       assert Jason.decode!(conn.resp_body)["id"] == Revix.URLs.follow_uri(follow.id)
     end
 
+    test "serves a follow at a URI token that differs from its row id", %{conn: conn} do
+      follow = insert_follow(%{uri: Revix.URLs.follow_uri("ToKen111111")})
+
+      conn = get_activity(conn, "ToKen111111")
+
+      assert conn.status == 200
+      assert Jason.decode!(conn.resp_body)["id"] == follow.uri
+      assert get_activity(build_conn(), follow.id).status == 404
+    end
+
     test "returns 410 for a follow that was undone", %{conn: conn} do
       follow = insert_follow(%{}) |> Follow.unfollow_changeset() |> Repo.update!()
 

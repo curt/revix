@@ -55,8 +55,13 @@ defmodule Revix.Follows do
     follow |> Follow.local_refollow_changeset() |> Repo.update()
   end
 
+  # A re-follow is a new Follow activity, so it gets a fresh id. Reusing the
+  # old one would resend a legacy tag: id, or one the remote already handled.
   defp insert_or_refollow(%Follow{} = follow, _actor_uri, _target_uri, accepted: false) do
-    follow |> Follow.refollow_changeset() |> Repo.update()
+    follow
+    |> Follow.refollow_changeset()
+    |> Ecto.Changeset.put_change(:uri, Revix.URLs.follow_uri(Revix.Ecto.Base58Id.autogenerate()))
+    |> Repo.update()
   end
 
   def unfollow(%Revix.People.Scope{} = scope, following_uri) when is_binary(following_uri) do
@@ -181,10 +186,10 @@ defmodule Revix.Follows do
 
   ## Queries
 
-  def get_local_follow(id) do
-    follow_ok_or_not_found(Repo.get_by(Follow, id: id, origin: :local))
-  rescue
-    Ecto.Query.CastError -> {:error, :not_found}
+  # `token` is the last segment of the follow's URI. It starts as the row id,
+  # but a re-follow mints a new one.
+  def get_local_follow(token) do
+    follow_ok_or_not_found(Repo.get_by(Follow, uri: Revix.URLs.follow_uri(token), origin: :local))
   end
 
   # An inbound follow we accepted: the record behind our Accept activity.
