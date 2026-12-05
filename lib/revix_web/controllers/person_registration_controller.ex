@@ -49,10 +49,7 @@ defmodule RevixWeb.PersonRegistrationController do
       )
 
     conn
-    |> put_flash(
-      :info,
-      "An email was sent to #{email}. Use the link in it to confirm your account or sign in."
-    )
+    |> put_flash(:sign_up_link_sent, email)
     |> redirect(to: ~p"/people/signin")
   end
 end

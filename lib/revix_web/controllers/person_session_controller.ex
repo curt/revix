@@ -6,13 +6,26 @@ defmodule RevixWeb.PersonSessionController do
   alias RevixWeb.SignInThrottle
 
   def new(conn, params) do
-    email = get_in(conn.assigns, [:current_scope, Access.key(:person), Access.key(:email)])
+    link_sent = link_sent(conn.assigns.flash)
+    email = sent_to(link_sent) || current_email(conn)
     form = Phoenix.Component.to_form(%{"email" => email}, as: "person")
 
     conn
     |> PersonAuth.store_return_to(params)
-    |> render(:new, form: form)
+    |> render(:new, form: form, link_sent: link_sent)
   end
+
+  # Set by a sign-in link request here or by registration, just before the
+  # redirect back to this page.
+  defp link_sent(%{"sign_in_link_sent" => email}), do: {:sign_in, email}
+  defp link_sent(%{"sign_up_link_sent" => email}), do: {:sign_up, email}
+  defp link_sent(_flash), do: nil
+
+  defp sent_to({_reason, email}), do: email
+  defp sent_to(nil), do: nil
+
+  defp current_email(conn),
+    do: get_in(conn.assigns, [:current_scope, Access.key(:person), Access.key(:email)])
 
   # magic link login
   def create(conn, %{"person" => %{"token" => token} = person_params} = params) do
@@ -81,11 +94,8 @@ defmodule RevixWeb.PersonSessionController do
       )
     end
 
-    info =
-      "If your email is in our system, you will receive instructions for logging in shortly."
-
     conn
-    |> put_flash(:info, info)
+    |> put_flash(:sign_in_link_sent, email)
     |> redirect(to: ~p"/people/signin")
   end
 

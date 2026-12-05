@@ -294,8 +294,45 @@ defmodule RevixWeb.PersonSessionControllerTest do
           "person" => %{"email" => person.email}
         })
 
-      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "If your email is in our system"
+      assert redirected_to(conn) == ~p"/people/signin"
       assert Revix.Repo.get_by!(People.PersonToken, person_id: person.id).context == "login"
+    end
+
+    test "says on the page that a link is on its way, the same for any address", %{
+      conn: conn,
+      person: person
+    } do
+      known = conn |> request_link(person.email) |> follow_to_sign_in()
+      unknown = conn |> request_link("nobody@example.com") |> follow_to_sign_in()
+
+      assert notice_text(known) ==
+               "If #{person.email} has an account here, a sign-in link is on its way. " <>
+                 "It works once and expires soon. Use a different email"
+
+      assert notice_text(unknown) ==
+               String.replace(notice_text(known), person.email, "nobody@example.com")
+    end
+
+    test "keeps the address in the email field after asking for a link", %{
+      conn: conn,
+      person: person
+    } do
+      doc = conn |> request_link(person.email) |> follow_to_sign_in()
+
+      assert doc
+             |> LazyHTML.query("input[type=email]")
+             |> LazyHTML.attribute("value")
+             |> Enum.uniq() ==
+               [person.email]
+
+      assert doc |> LazyHTML.query("#sign-in-link-sent a") |> LazyHTML.attribute("href") == [
+               ~p"/people/signin"
+             ]
+    end
+
+    test "a fresh visit to the sign-in page shows no link notice", %{conn: conn} do
+      doc = conn |> get(~p"/people/signin") |> html_response(200) |> LazyHTML.from_document()
+      assert doc |> LazyHTML.query("#sign-in-link-sent") |> Enum.empty?()
     end
 
     test "logs the person in", %{conn: conn, person: person} do
@@ -477,5 +514,24 @@ defmodule RevixWeb.PersonSessionControllerTest do
         assert redirected_to(sign_in(client, %{"email" => "proxied#{n}@example.com"}))
       end
     end
+  end
+
+  defp request_link(conn, email),
+    do: post(conn, ~p"/people/signin", %{"person" => %{"email" => email}})
+
+  defp follow_to_sign_in(conn) do
+    conn
+    |> recycle()
+    |> get(redirected_to(conn))
+    |> html_response(200)
+    |> LazyHTML.from_document()
+  end
+
+  defp notice_text(doc) do
+    doc
+    |> LazyHTML.query("#sign-in-link-sent")
+    |> LazyHTML.text()
+    |> String.split()
+    |> Enum.join(" ")
   end
 end
