@@ -75,7 +75,7 @@ defmodule RevixWeb.TagPage do
   attr :tag, :map, required: true
   attr :can_edit, :boolean, required: true
   attr :activities, :list, required: true
-  attr :has_more, :boolean, default: false
+  attr :has_more, :boolean, default: nil
   attr :traces, :list, required: true
   attr :places, :list, required: true
   attr :others, :list, required: true

@@ -19,12 +19,14 @@ defmodule RevixWeb.ActivityComponents do
   event, sorted chronologically (see `Revix.ActivityFeed.group_activities/1`).
 
   When `has_more` is `true`, a sentinel element is rendered after the list with
-  `phx-hook="InfiniteScroll"`; scrolling it into view pushes a `load_more` event
-  to the parent LiveView. Omit `has_more` (defaults to `false`) for feeds that
-  don't support pagination, e.g. the unauthenticated static-template feed.
+  `phx-hook="InfiniteScroll"` and a "Load more" button; scrolling it into view
+  or clicking the button pushes a `load_more` event to the parent LiveView.
+  When it is `false`, the feed says it has reached the end. Omit `has_more`
+  (defaults to `nil`) for feeds that don't support pagination, e.g. the
+  unauthenticated static-template feed.
   """
   attr :activities, :list, required: true
-  attr :has_more, :boolean, default: false
+  attr :has_more, :boolean, default: nil
   attr :name, :string, default: nil, doc: "the feed's name, for its h-feed"
 
   def activity_feed(assigns) do
@@ -64,7 +66,27 @@ defmodule RevixWeb.ActivityComponents do
           </div>
         </li>
       </ol>
-      <div :if={@has_more} id="activity-feed-sentinel" phx-hook="InfiniteScroll"></div>
+      <div
+        :if={@has_more}
+        id="activity-feed-sentinel"
+        phx-hook="InfiniteScroll"
+        class="my-6 flex flex-col items-center gap-2"
+      >
+        <button type="button" id="load-more" class="btn btn-ghost btn-sm">Load more</button>
+        <span
+          id="activity-feed-status"
+          role="status"
+          phx-update="ignore"
+          class="text-sm text-base-content/60"
+        ></span>
+      </div>
+      <p
+        :if={@has_more == false and @activities != []}
+        id="activity-feed-end"
+        class="my-6 text-center text-sm text-base-content/60"
+      >
+        That's everything.
+      </p>
     </div>
     """
   end

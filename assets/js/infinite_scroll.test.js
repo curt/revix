@@ -107,4 +107,55 @@ describe("InfiniteScroll hook", () => {
 
     expect(hook.observer.disconnected).toBe(true)
   })
+
+  describe("with a Load more button and status", () => {
+    function sentinel() {
+      document.body.innerHTML = `
+        <div id="activity-feed-sentinel">
+          <button type="button" id="load-more">Load more</button>
+          <span id="activity-feed-status" role="status"></span>
+        </div>
+      `
+      return document.getElementById("activity-feed-sentinel")
+    }
+
+    const status = () => document.getElementById("activity-feed-status").textContent
+
+    it("loads the next page when the button is clicked", () => {
+      const hook = mountHook(sentinel())
+
+      document.getElementById("load-more").click()
+
+      expect(hook.pushEvent).toHaveBeenCalledOnce()
+      expect(hook.pushEvent.mock.calls[0][0]).toBe("load_more")
+    })
+
+    it("says it's loading until the server replies", () => {
+      const hook = mountHook(sentinel())
+
+      lastCallback([{ isIntersecting: true }])
+      expect(status()).toBe("Loading more…")
+
+      hook.pushEvent.mock.calls[0][2]()
+      expect(status()).toBe("")
+    })
+
+    it("shares the in-flight guard between scrolling and clicking", () => {
+      const hook = mountHook(sentinel())
+
+      lastCallback([{ isIntersecting: true }])
+      document.getElementById("load-more").click()
+
+      expect(hook.pushEvent).toHaveBeenCalledOnce()
+    })
+
+    it("stops listening to the button on destroyed()", () => {
+      const hook = mountHook(sentinel())
+      hook.destroyed()
+
+      document.getElementById("load-more").click()
+
+      expect(hook.pushEvent).not.toHaveBeenCalled()
+    })
+  })
 })
