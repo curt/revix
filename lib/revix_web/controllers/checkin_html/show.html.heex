@@ -73,10 +73,10 @@
                   )
                 }
                 alt={entry_image.image.alt || ""}
-                class="entry-photo rounded max-w-full h-auto max-h-[min(80vh,800px)] object-contain u-photo"
+                class="entry-photo rounded max-w-full h-auto max-h-[min(80vh,800px)] w-auto u-photo"
                 loading="lazy"
                 {dimension_attrs(entry_image.image, :medium)}
-                {srcset_attrs(entry_image.image, "(max-width: 800px) 100vw, 800px")}
+                {srcset_attrs(entry_image.image, fit_sizes(entry_image.image, :medium))}
               />
             </a>
             <%= if entry_image.image.caption_html do %>

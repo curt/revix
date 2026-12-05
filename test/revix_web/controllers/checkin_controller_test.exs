@@ -834,7 +834,8 @@ defmodule RevixWeb.CheckinControllerTest do
       assert attachment_img =~ ~s(height="400")
 
       assert attachment_img =~ "entry-photo"
-      refute attachment_img =~ "w-auto"
+      assert attachment_img =~ "w-auto"
+      refute attachment_img =~ "object-contain"
     end
 
     test "renders srcset/sizes matching the real captured dimensions", %{conn: conn} do
@@ -855,7 +856,9 @@ defmodule RevixWeb.CheckinControllerTest do
 
       attachment_img = extract_attachment_img(html)
 
-      assert attachment_img =~ "sizes=\"(max-width: 800px) 100vw, 800px\""
+      assert attachment_img =~
+               "sizes=\"(max-height: 500px) calc(80vh * 800 / 400), (max-width: 800px) 100vw, 800px\""
+
       assert attachment_img =~ "uploads/images/#{image.id}/medium.jpg"
       assert attachment_img =~ "800w"
       assert attachment_img =~ "uploads/images/#{image.id}/large.jpg"

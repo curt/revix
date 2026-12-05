@@ -11,14 +11,33 @@ defmodule RevixWeb.ImageHelpers do
 
   @srcset_versions [:medium, :large]
 
-  def dimension_attrs(%{dimensions: dimensions}, version) when is_list(dimensions) do
-    case Enum.find(dimensions, &(&1.version == version)) do
-      nil -> []
-      dim -> [width: dim.width, height: dim.height]
-    end
-  end
+  def dimension_attrs(image, version),
+    do: image |> find_dimension(version) |> size_attrs()
 
-  def dimension_attrs(_image, _version), do: []
+  defp size_attrs(nil), do: []
+  defp size_attrs(%{width: w, height: h}), do: [width: w, height: h]
+
+  @doc """
+  Returns a `sizes` value for a show-page photo, which renders no wider than
+  its own width or the window, and no taller than 80vh (the template's
+  `max-h-[min(80vh,800px)]`; medium versions are at most 800px tall, so 80vh
+  is the cap that binds). On a window shorter than 1.25x the photo's height,
+  the height cap sets the width, so the browser can pick a smaller candidate.
+  Without dimensions it falls back to an 800px-wide layout.
+  """
+  def fit_sizes(image, version),
+    do: image |> find_dimension(version) |> fit_sizes_for()
+
+  defp find_dimension(%{dimensions: dimensions}, version) when is_list(dimensions),
+    do: Enum.find(dimensions, &(&1.version == version))
+
+  defp find_dimension(_image, _version), do: nil
+
+  defp fit_sizes_for(nil), do: "(max-width: 800px) 100vw, 800px"
+
+  defp fit_sizes_for(%{width: w, height: h}),
+    do:
+      "(max-height: #{div(h * 5, 4)}px) calc(80vh * #{w} / #{h}), (max-width: #{w}px) 100vw, #{w}px"
 
   @doc """
   Returns `srcset`/`sizes` attributes built from `:medium`/`:large`'s real
