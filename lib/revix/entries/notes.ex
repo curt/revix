@@ -1,7 +1,7 @@
-defmodule Revix.Entries.Comments do
+defmodule Revix.Entries.Notes do
   @moduledoc """
-  Comments and replies on checkins and posts: creating, editing, and the
-  queries for comment threads and feeds.
+  Notes: replies to checkins, posts, and other notes. Creating and editing
+  them, and the queries for conversations and feeds.
   """
   import Ecto.Query
   alias Revix.Repo
@@ -14,7 +14,7 @@ defmodule Revix.Entries.Comments do
   Counts local, non-tombstoned comments (notes). Used for the NodeInfo
   `usage.localComments` figure.
   """
-  def count_local_comments do
+  def count_local_notes do
     Entry
     |> local_comments()
     |> Repo.aggregate(:count)
@@ -52,7 +52,7 @@ defmodule Revix.Entries.Comments do
       context: context_uri
     }
     |> Entry.comment_changeset(attrs, Keyword.take(opts, [:allow_empty_content]))
-    |> validate_comment_length(comment_max_length(scope))
+    |> validate_comment_length(note_max_length(scope))
     |> Repo.insert()
     |> maybe_announce_created(Keyword.get(opts, :announce, true))
   end
@@ -62,7 +62,7 @@ defmodule Revix.Entries.Comments do
   defp validate_comment_length(changeset, max_length),
     do: Ecto.Changeset.validate_length(changeset, :content, max: max_length)
 
-  defp maybe_announce_created({:ok, note}, true), do: announce_comment_created(note)
+  defp maybe_announce_created({:ok, note}, true), do: announce_note_created(note)
   defp maybe_announce_created(result, _announce), do: result
 
   @doc """
@@ -71,21 +71,21 @@ defmodule Revix.Entries.Comments do
   given `announce: false`, which lets a caller attach images first so the
   Create carries them.
   """
-  def announce_comment_created(%Entry{} = note) do
+  def announce_note_created(%Entry{} = note) do
     note = Repo.preload(note, :author)
-    broadcast_context(note.context, {:comment_created, note})
-    broadcast_feed({:comment_created, note})
+    broadcast_context(note.context, {:note_created, note})
+    broadcast_feed({:note_created, note})
     enqueue_deliver_entry(note, "Create")
     notifications().notify_reply(note)
     {:ok, note}
   end
 
-  def comment_max_length(%{role: :owner}), do: nil
+  def note_max_length(%{role: :owner}), do: nil
 
-  def comment_max_length(_scope),
+  def note_max_length(_scope),
     do: Application.get_env(:revix, :entry)[:comment_max_length] || 2000
 
-  def get_comment_tree(%Entry{uri: checkin_uri, context: context_uri}) do
+  def get_conversation(%Entry{uri: checkin_uri, context: context_uri}) do
     Repo.all(
       from e in Entry,
         where:
@@ -97,7 +97,7 @@ defmodule Revix.Entries.Comments do
     )
   end
 
-  def get_comments_for_entry(object_uri) do
+  def get_replies_for_entry(object_uri) do
     Entry
     |> local_comments()
     |> where([e], e.in_reply_to_uri == ^object_uri)
@@ -106,7 +106,7 @@ defmodule Revix.Entries.Comments do
     |> Repo.all()
   end
 
-  def get_comment(id) do
+  def get_note(id) do
     Entry
     |> where([e], e.id == ^id and e.type == :note)
     |> Repo.one()
@@ -115,7 +115,7 @@ defmodule Revix.Entries.Comments do
     Ecto.Query.CastError -> {:error, :not_found}
   end
 
-  def get_comment_with_author(id) do
+  def get_note_with_author(id) do
     Entry
     |> where([e], e.id == ^id and e.type == :note)
     |> preload([:author, entry_images: ^ordered_entry_images_query()])
@@ -125,7 +125,7 @@ defmodule Revix.Entries.Comments do
     Ecto.Query.CastError -> {:error, :not_found}
   end
 
-  def get_comment_for_feed(id) do
+  def get_note_for_feed(id) do
     Entry
     |> where([e], e.id == ^id and e.type == :note)
     |> with_comment_preloads()
@@ -135,7 +135,7 @@ defmodule Revix.Entries.Comments do
     Ecto.Query.CastError -> {:error, :not_found}
   end
 
-  def change_comment_for_update(%Entry{} = entry) do
+  def change_note_for_update(%Entry{} = entry) do
     Entry.update_comment_changeset(entry, %{})
   end
 
@@ -143,26 +143,26 @@ defmodule Revix.Entries.Comments do
   Saves an edit to a local comment. `allow_empty_content: true` lets the text
   be blank, for a comment that keeps at least one image. `announce: false`
   skips the broadcast and the federated Update so a caller can change the
-  comment's images first and then call `announce_comment_updated/1`.
+  comment's images first and then call `announce_note_updated/1`.
   """
-  def update_comment(scope, %Entry{} = entry, attrs, opts \\ []) do
+  def update_note(scope, %Entry{} = entry, attrs, opts \\ []) do
     entry
     |> Entry.update_comment_changeset(attrs, Keyword.take(opts, [:allow_empty_content]))
-    |> validate_comment_length(comment_max_length(scope))
+    |> validate_comment_length(note_max_length(scope))
     |> Repo.update()
     |> maybe_announce_updated(Keyword.get(opts, :announce, true))
   end
 
-  defp maybe_announce_updated({:ok, updated}, true), do: announce_comment_updated(updated)
+  defp maybe_announce_updated({:ok, updated}, true), do: announce_note_updated(updated)
   defp maybe_announce_updated(result, _announce), do: result
 
-  def announce_comment_updated(%Entry{} = updated) do
-    broadcast_context(updated.context, {:comment_updated, updated})
+  def announce_note_updated(%Entry{} = updated) do
+    broadcast_context(updated.context, {:note_updated, updated})
     enqueue_deliver_entry(updated, "Update")
     {:ok, updated}
   end
 
-  def get_recent_comments_for_person(%Person{} = person, opts \\ []) do
+  def get_recent_notes_for_person(%Person{} = person, opts \\ []) do
     Entry
     |> local_comments()
     |> where([e], e.author_uri == ^person.uri)
@@ -172,7 +172,7 @@ defmodule Revix.Entries.Comments do
     |> Repo.all()
   end
 
-  def get_recent_comments_for_feed(limit \\ 50, opts \\ []) do
+  def get_recent_notes_for_feed(limit \\ 50, opts \\ []) do
     include_replies = Keyword.get(opts, :include_replies, false)
 
     Entry
@@ -185,7 +185,7 @@ defmodule Revix.Entries.Comments do
     |> Repo.all()
   end
 
-  def get_recent_comments_for_person_feed(%Person{} = person, limit \\ 50, opts \\ []) do
+  def get_recent_notes_for_person_feed(%Person{} = person, limit \\ 50, opts \\ []) do
     include_replies = Keyword.get(opts, :include_replies, false)
 
     Entry

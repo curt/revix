@@ -26,14 +26,14 @@ defmodule Revix.Entries.Inbound do
         entry
         |> Entry.inbound_note_changeset(attrs)
         |> Repo.update()
-        |> tap_ok(&broadcast_context(&1.context, {:comment_updated, &1}))
+        |> tap_ok(&broadcast_context(&1.context, {:note_updated, &1}))
 
       {:ok, %Entry{origin: :remote}} ->
         {:error, :not_owner}
 
       {:error, :not_found} ->
         create_inbound_note(attrs)
-        |> tap_ok(&broadcast_context(&1.context, {:comment_created, &1}))
+        |> tap_ok(&broadcast_context(&1.context, {:note_created, &1}))
 
       {:ok, %Entry{origin: :local}} ->
         {:error, :not_remote}
@@ -51,7 +51,7 @@ defmodule Revix.Entries.Inbound do
          actor_uri
        ) do
     with {:ok, deleted} <- Repo.delete(entry) do
-      broadcast_context(deleted.context, {:comment_deleted, deleted.id})
+      broadcast_context(deleted.context, {:note_deleted, deleted.id})
       notifications().retract_entry_notifications([deleted.uri])
       {:ok, deleted}
     end

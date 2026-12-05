@@ -105,7 +105,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
       updated = Repo.get!(Entry, existing.id)
       assert updated.content == "<p>Updated!</p>"
 
-      assert_received {:comment_updated, _}
+      assert_received {:note_updated, _}
     end
 
     test "creates entry when not found (upsert path)" do
@@ -133,7 +133,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
       assert Repo.get_by(Entry, uri: squatted) == nil
     end
 
-    test "upsert broadcasts :comment_created when entry did not exist" do
+    test "upsert broadcasts :note_created when entry did not exist" do
       person = person_fixture()
       checkin = checkin_fixture()
 
@@ -143,7 +143,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
       activity = base_activity(note)
 
       assert :ok = perform(activity, person.id)
-      assert_received {:comment_created, _}
+      assert_received {:note_created, _}
     end
 
     test "persists when actor is followed by a local user (no local context)" do

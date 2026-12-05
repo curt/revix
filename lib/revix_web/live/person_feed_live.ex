@@ -140,11 +140,11 @@ defmodule RevixWeb.PersonFeedLive do
   end
 
   @impl true
-  def handle_info({:comment_created, comment}, socket) do
+  def handle_info({:note_created, comment}, socket) do
     scope = socket.assigns.current_scope
 
     if comment.author_uri == socket.assigns.person.uri and show_comment?(comment, scope) do
-      case Entries.Comments.get_comment_for_feed(comment.id) do
+      case Entries.Notes.get_note_for_feed(comment.id) do
         {:ok, full_comment} ->
           {:noreply, prepend_activity(socket, {:comment, full_comment})}
 

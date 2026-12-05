@@ -489,7 +489,7 @@ defmodule Revix.Entries do
 
     with {:ok, tombstoned} <- result do
       detach_all_images(tombstoned)
-      broadcast_context(tombstoned.context, {:comment_tombstoned, tombstoned.id})
+      broadcast_context(tombstoned.context, {:note_tombstoned, tombstoned.id})
       enqueue_deliver_entry(tombstoned, "Delete")
       {:ok, tombstoned}
     end

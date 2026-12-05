@@ -22,7 +22,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
     uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
     {:ok, comment} =
-      Entries.Comments.create_comment(
+      Entries.Notes.create_comment(
         scope,
         checkin,
         Map.merge(%{"published_tz" => "UTC"}, attrs),
@@ -37,7 +37,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
     uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
     {:ok, reply} =
-      Entries.Comments.create_reply(
+      Entries.Notes.create_reply(
         scope,
         comment,
         Map.merge(%{"published_tz" => "UTC"}, attrs),
@@ -474,7 +474,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, _c1} =
-        Entries.Comments.create_comment(
+        Entries.Notes.create_comment(
           scope,
           checkin,
           %{"published_tz" => "UTC", "content" => "First"},
@@ -491,7 +491,7 @@ defmodule RevixWeb.PersonFeedLiveTest do
       assert comment_count_before == 1
 
       {:ok, _c2} =
-        Entries.Comments.create_comment(
+        Entries.Notes.create_comment(
           scope,
           checkin,
           %{"published_tz" => "UTC", "content" => "Second"},

@@ -310,7 +310,7 @@ defmodule Revix.NotificationsWiringTest do
 
       expect(Revix.NotificationsMock, :refresh_entry_notifications, 0, fn _ -> :ok end)
 
-      {:ok, _} = Entries.Comments.update_comment(scope, comment, %{"content" => "edited comment"})
+      {:ok, _} = Entries.Notes.update_note(scope, comment, %{"content" => "edited comment"})
     end
 
     test "saving a draft post does not fire refresh_entry_notifications" do
@@ -470,7 +470,7 @@ defmodule Revix.NotificationsWiringTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, _comment} =
-        Entries.Comments.create_comment(
+        Entries.Notes.create_comment(
           scope,
           checkin,
           %{"content" => "hi", "published_tz" => "UTC"},
@@ -511,7 +511,7 @@ defmodule Revix.NotificationsWiringTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, comment} =
-        Entries.Comments.create_comment(
+        Entries.Notes.create_comment(
           author_scope,
           checkin,
           %{"content" => "local comment", "published_tz" => "UTC"},

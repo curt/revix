@@ -37,7 +37,7 @@ defmodule RevixWeb.CommentSectionLive do
       Entries.subscribe_to_context(checkin.context)
     end
 
-    comment_tree = Entries.Comments.get_comment_tree(checkin)
+    comment_tree = Entries.Notes.get_conversation(checkin)
 
     can_upload = Scope.contributor?(scope)
 
@@ -46,7 +46,7 @@ defmodule RevixWeb.CommentSectionLive do
       |> assign(:checkin, checkin)
       |> assign(:sign_in_path, sign_in_path(session["return_to"]))
       |> assign(:current_scope, scope)
-      |> assign(:comment_max_length, Entries.Comments.comment_max_length(scope))
+      |> assign(:comment_max_length, Entries.Notes.note_max_length(scope))
       |> assign(:comment_tree, comment_tree)
       |> assign_like_state(comment_tree)
       |> assign(:timezone, BrowserTimezone.from_connect_params(socket))
@@ -106,7 +106,7 @@ defmodule RevixWeb.CommentSectionLive do
     tz = socket.assigns.timezone
     has_media? = socket.assigns.can_upload_images and socket.assigns.uploads.images.entries != []
 
-    case Entries.Comments.create_comment(
+    case Entries.Notes.create_comment(
            scope,
            checkin,
            %{"content" => content, "published_tz" => tz},
@@ -127,7 +127,7 @@ defmodule RevixWeb.CommentSectionLive do
             socket
           end
 
-        Entries.Comments.announce_comment_created(comment)
+        Entries.Notes.announce_note_created(comment)
 
         {:noreply,
          socket
@@ -145,9 +145,9 @@ defmodule RevixWeb.CommentSectionLive do
     scope = socket.assigns.current_scope
     tz = socket.assigns.timezone
 
-    with {:ok, parent} <- Entries.Comments.get_comment(parent_id),
+    with {:ok, parent} <- Entries.Notes.get_note(parent_id),
          :ok <- in_thread(parent, socket.assigns.checkin) do
-      case Entries.Comments.create_reply(
+      case Entries.Notes.create_reply(
              scope,
              parent,
              %{"content" => content, "published_tz" => tz},
@@ -247,14 +247,14 @@ defmodule RevixWeb.CommentSectionLive do
   def handle_event("update_comment", %{"comment_id" => id, "content" => content}, socket) do
     scope = socket.assigns.current_scope
 
-    with {:ok, comment} <- Entries.Comments.get_comment_with_author(id),
+    with {:ok, comment} <- Entries.Notes.get_note_with_author(id),
          :ok <- authorize_edit(comment, scope),
          :ok <- not_tombstoned(comment),
          {:ok, plan} <- edit_image_plan(socket, comment),
          {:ok, updated} <- save_edit(scope, comment, content, plan) do
       Enum.each(plan.removed_ids, &Revix.Media.remove_image_from_entry(comment.id, &1))
       consume_edit_uploads(socket, comment)
-      Entries.Comments.announce_comment_updated(updated)
+      Entries.Notes.announce_note_updated(updated)
       {:noreply, socket |> reset_edit_assigns() |> focus_element("edit-comment-#{comment.id}")}
     else
       error -> {:noreply, assign(socket, :edit_error, edit_error_message(error))}
@@ -263,7 +263,7 @@ defmodule RevixWeb.CommentSectionLive do
 
   @impl true
   def handle_event("delete_comment", %{"comment_id" => id}, socket) do
-    with {:ok, comment} <- Entries.Comments.get_comment(id),
+    with {:ok, comment} <- Entries.Notes.get_note(id),
          :ok <- authorize_edit(comment, socket.assigns.current_scope) do
       Entries.tombstone_entry(comment)
       {:noreply, socket}
@@ -277,22 +277,22 @@ defmodule RevixWeb.CommentSectionLive do
   end
 
   @impl true
-  def handle_info({:comment_created, _comment}, socket) do
+  def handle_info({:note_created, _comment}, socket) do
     {:noreply, reload_comments(socket)}
   end
 
   @impl true
-  def handle_info({:comment_updated, _comment}, socket) do
+  def handle_info({:note_updated, _comment}, socket) do
     {:noreply, reload_comments(socket)}
   end
 
   @impl true
-  def handle_info({:comment_tombstoned, _comment_id}, socket) do
+  def handle_info({:note_tombstoned, _comment_id}, socket) do
     {:noreply, reload_comments(socket)}
   end
 
   @impl true
-  def handle_info({:comment_deleted, _comment_id}, socket) do
+  def handle_info({:note_deleted, _comment_id}, socket) do
     {:noreply, reload_comments(socket)}
   end
 
@@ -307,7 +307,7 @@ defmodule RevixWeb.CommentSectionLive do
   end
 
   defp reload_comments(socket) do
-    comment_tree = Entries.Comments.get_comment_tree(socket.assigns.checkin)
+    comment_tree = Entries.Notes.get_conversation(socket.assigns.checkin)
 
     socket
     |> assign(:comment_tree, comment_tree)
@@ -315,7 +315,7 @@ defmodule RevixWeb.CommentSectionLive do
   end
 
   defp reload_like_counts(socket) do
-    assign_like_state(socket, Entries.Comments.get_comment_tree(socket.assigns.checkin))
+    assign_like_state(socket, Entries.Notes.get_conversation(socket.assigns.checkin))
   end
 
   defp assign_like_state(socket, comment_tree) do
@@ -402,7 +402,7 @@ defmodule RevixWeb.CommentSectionLive do
   # Saves the text without announcing it, so the image changes land before
   # the broadcast and the federated Update.
   defp save_edit(scope, comment, content, %{total: total}) do
-    Entries.Comments.update_comment(scope, comment, %{"content" => content},
+    Entries.Notes.update_note(scope, comment, %{"content" => content},
       allow_empty_content: total > 0,
       announce: false
     )
@@ -458,7 +458,7 @@ defmodule RevixWeb.CommentSectionLive do
   defp sign_in_path(nil), do: ~p"/people/signin"
   defp sign_in_path(return_to), do: ~p"/people/signin?#{[return_to: return_to]}"
 
-  # The same three links get_comment_tree/1 uses to show a comment in this thread.
+  # The same three links get_conversation/1 uses to show a comment in this thread.
   defp in_thread(%{context: context}, %{context: context}), do: :ok
   defp in_thread(%{context: uri}, %{uri: uri}), do: :ok
   defp in_thread(%{in_reply_to_uri: uri}, %{uri: uri}), do: :ok

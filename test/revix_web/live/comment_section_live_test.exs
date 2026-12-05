@@ -247,7 +247,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       render(lv)
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       assert Enum.any?(tree, fn c -> c.content == "Persisted" end)
     end
 
@@ -264,7 +264,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       render(lv)
 
-      assert Entries.Comments.get_comment_tree(checkin) == []
+      assert Entries.Notes.get_conversation(checkin) == []
     end
 
     test "Clear button clears the comment textarea and re-disables the buttons", %{
@@ -286,7 +286,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       refute cancelled =~ "draft text"
       assert cancelled =~ ~r/<button[^>]*type="submit"[^>]*disabled/
-      assert Entries.Comments.get_comment_tree(checkin) == []
+      assert Entries.Notes.get_conversation(checkin) == []
     end
   end
 
@@ -360,7 +360,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       render(lv)
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       replies = Enum.filter(tree, &(&1.in_reply_to_uri == comment.uri))
       assert length(replies) == 1
       reply = hd(replies)
@@ -437,7 +437,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       render(lv)
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       refute Enum.any?(tree, &(&1.in_reply_to_uri == comment.uri))
     end
 
@@ -602,12 +602,12 @@ defmodule RevixWeb.CommentSectionLiveTest do
       token: token
     } do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
-      too_long = String.duplicate("x", Revix.Entries.Comments.comment_max_length(nil) + 1)
+      too_long = String.duplicate("x", Revix.Entries.Notes.note_max_length(nil) + 1)
 
       render_hook(lv, "submit_comment", %{"content" => too_long})
 
       assert lv |> element("#comment-form [role=alert]") |> render() =~ "at most"
-      assert Revix.Entries.Comments.get_comment_tree(checkin) == []
+      assert Revix.Entries.Notes.get_conversation(checkin) == []
     end
 
     test "a reply that's too long says so under the reply form", %{
@@ -623,7 +623,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       |> element("#reply-to-#{comment.id}")
       |> render_click()
 
-      too_long = String.duplicate("x", Revix.Entries.Comments.comment_max_length(nil) + 1)
+      too_long = String.duplicate("x", Revix.Entries.Notes.note_max_length(nil) + 1)
 
       render_hook(lv, "submit_reply", %{"comment_id" => comment.id, "content" => too_long})
 
@@ -637,7 +637,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       token: token
     } do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
-      too_long = String.duplicate("x", Revix.Entries.Comments.comment_max_length(nil) + 1)
+      too_long = String.duplicate("x", Revix.Entries.Notes.note_max_length(nil) + 1)
       render_hook(lv, "submit_comment", %{"content" => too_long})
 
       render_hook(lv, "submit_comment", %{"content" => "Short and fine"})
@@ -654,7 +654,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       render_hook(lv, "submit_comment", %{"content" => "Sneaky"})
 
       assert Process.alive?(lv.pid)
-      assert Entries.Comments.get_comment_tree(checkin) == []
+      assert Entries.Notes.get_conversation(checkin) == []
     end
 
     test "submit_reply is refused without crashing", %{conn: conn, checkin: checkin} do
@@ -664,7 +664,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       render_hook(lv, "submit_reply", %{"comment_id" => comment.id, "content" => "Sneaky"})
 
       assert Process.alive?(lv.pid)
-      assert [%{uri: uri}] = Entries.Comments.get_comment_tree(checkin)
+      assert [%{uri: uri}] = Entries.Notes.get_conversation(checkin)
       assert uri == comment.uri
     end
 
@@ -724,7 +724,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
         render(lv)
 
         assert Enum.any?(
-                 Revix.Entries.Comments.get_comment_tree(checkin),
+                 Revix.Entries.Notes.get_conversation(checkin),
                  &(&1.in_reply_to_uri == parent.uri)
                )
       end
@@ -747,7 +747,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       render_hook(lv, "submit_reply", %{"comment_id" => foreign.id, "content" => "Hijack"})
       render(lv)
 
-      assert [%{uri: uri}] = Entries.Comments.get_comment_tree(other_checkin)
+      assert [%{uri: uri}] = Entries.Notes.get_conversation(other_checkin)
       assert uri == foreign.uri
     end
   end
@@ -824,7 +824,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       html = render(lv)
       refute html =~ "Sneaky"
       assert html =~ "[deleted]"
-      assert {:ok, unchanged} = Entries.Comments.get_comment(comment.id)
+      assert {:ok, unchanged} = Entries.Notes.get_note(comment.id)
       assert unchanged.content == "Original"
     end
 
@@ -841,11 +841,11 @@ defmodule RevixWeb.CommentSectionLiveTest do
       |> element("#edit-comment-#{comment.id}")
       |> render_click()
 
-      too_long = String.duplicate("x", Entries.Comments.comment_max_length(scope) + 1)
+      too_long = String.duplicate("x", Entries.Notes.note_max_length(scope) + 1)
       render_click(lv, "update_comment", %{"comment_id" => comment.id, "content" => too_long})
 
       assert render(lv) =~ "Couldn&#39;t save your edit. Content should be at most"
-      assert {:ok, unchanged} = Entries.Comments.get_comment(comment.id)
+      assert {:ok, unchanged} = Entries.Notes.get_note(comment.id)
       assert unchanged.content == "Original"
     end
   end
@@ -878,7 +878,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       html = render(lv)
       refute html |> String.contains?("To delete")
       assert html =~ "[deleted]"
-      assert {:ok, tombstoned} = Entries.Comments.get_comment(comment.id)
+      assert {:ok, tombstoned} = Entries.Notes.get_note(comment.id)
       assert tombstoned.tombstoned_at
     end
 
@@ -908,7 +908,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       scope = person_scope_fixture()
       comment = comment_fixture(scope, checkin, %{"content" => "Live update"})
 
-      send(lv.pid, {:comment_created, comment})
+      send(lv.pid, {:note_created, comment})
 
       html = render(lv)
       assert html =~ "Live update"
@@ -940,7 +940,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
     } do
       {:ok, lv, _html} = mount_comment_section(conn, checkin, token)
 
-      send(lv.pid, {:comment_deleted, "some-id"})
+      send(lv.pid, {:note_deleted, "some-id"})
 
       assert render(lv)
     end
@@ -1095,7 +1095,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      send(lv.pid, {:comment_created, note})
+      send(lv.pid, {:note_created, note})
       assert render(lv) =~ "Live remote comment"
     end
 
@@ -1160,7 +1160,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, _reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           scope,
           remote_comment,
           %{"content" => "Local reply to nil-ctx remote", "published_tz" => "UTC"},
@@ -1182,7 +1182,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, local_comment} =
-        Entries.Comments.create_comment(
+        Entries.Notes.create_comment(
           scope,
           checkin,
           %{"content" => "Level 1 local comment", "published_tz" => "UTC"},
@@ -1227,7 +1227,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, comment} =
-        Entries.Comments.create_comment(
+        Entries.Notes.create_comment(
           scope,
           checkin,
           %{"content" => "Top level comment", "published_tz" => "UTC"},
@@ -1238,7 +1238,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       reply_scope = person_scope_fixture()
 
       {:ok, _reply} =
-        Entries.Comments.create_reply(
+        Entries.Notes.create_reply(
           reply_scope,
           comment,
           %{"content" => "A nested reply", "published_tz" => "UTC"},
@@ -1262,7 +1262,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
       {:ok, _comment} =
-        Entries.Comments.create_comment(
+        Entries.Notes.create_comment(
           scope,
           checkin,
           %{"content" => "Only top level", "published_tz" => "UTC"},
@@ -1698,7 +1698,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       render(lv)
 
       assert_received {:delivery_jobs_at_attach, []}
-      assert_received {:comment_created, %{id: id}}
+      assert_received {:note_created, %{id: id}}
 
       assert [%{args: %{"activity_type" => "Create"}}] =
                all_enqueued(worker: Revix.Workers.DeliverEntryWorker, args: %{"entry_id" => id})
@@ -1735,7 +1735,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       render(lv)
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       [comment] = tree
       assert length(comment.entry_images) == 1
     end
@@ -1768,7 +1768,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
       render(lv)
 
-      tree = Entries.Comments.get_comment_tree(checkin)
+      tree = Entries.Notes.get_conversation(checkin)
       [comment] = tree
       assert comment.content == nil
       assert length(comment.entry_images) == 1
@@ -1819,7 +1819,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
       cancelled = render(lv)
       refute cancelled =~ "upload-entry-"
       assert cancelled =~ ~r/<button[^>]*type="submit"[^>]*disabled/
-      assert Entries.Comments.get_comment_tree(checkin) == []
+      assert Entries.Notes.get_conversation(checkin) == []
     end
   end
 
@@ -2318,7 +2318,7 @@ defmodule RevixWeb.CommentSectionLiveTest do
 
     defp authored_comment(checkin, content) do
       checkin
-      |> Entries.Comments.get_comment_tree()
+      |> Entries.Notes.get_conversation()
       |> Enum.find(&(&1.content == content))
     end
 
