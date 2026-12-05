@@ -874,7 +874,7 @@ defmodule RevixWeb.ConversationLiveTest do
       assert Entries.Notes.get_conversation(checkin) == []
     end
 
-    test "closing clears the draft and the error", %{conn: conn, checkin: checkin, token: token} do
+    test "closing clears the error", %{conn: conn, checkin: checkin, token: token} do
       {:ok, lv, _html} = mount_conversation(conn, checkin, token)
       open_reply(lv, checkin)
       lv |> form("#composer-form", %{content: "half-written"}) |> render_change()
@@ -1283,7 +1283,7 @@ defmodule RevixWeb.ConversationLiveTest do
       open_reply(lv, checkin)
 
       assert has_element?(lv, ~s(#composer-form[phx-change="validate"]))
-      assert has_element?(lv, ~s(#composer-form input[type="file"][aria-label="Attach images"]))
+      assert has_element?(lv, ~s(#composer-form input[type="file"][aria-label="Add photos"]))
     end
 
     test "a reply to a note can carry an image", %{conn: conn, checkin: checkin} do
@@ -1645,7 +1645,7 @@ defmodule RevixWeb.ConversationLiveTest do
       assert %DateTime{} = Revix.Repo.get!(Entries.Entry, comment.id).modified_at_utc
     end
 
-    test "text typed survives toggling a removal; closing discards it", %{
+    test "text typed survives toggling a removal, and closing keeps both", %{
       conn: conn,
       checkin: checkin
     } do
@@ -1662,8 +1662,8 @@ defmodule RevixWeb.ConversationLiveTest do
 
       lv |> element("#composer-close") |> render_click()
       open_editor(lv, comment)
-      assert lv |> element("#composer-content") |> render() =~ "Original"
-      assert has_element?(lv, "#edit-image-#{image.id}[data-removed='false']")
+      assert lv |> element("#composer-content") |> render() =~ "Typed so far"
+      assert has_element?(lv, "#edit-image-#{image.id}[data-removed='true']")
     end
 
     test "undoing a removal keeps the image", %{conn: conn, checkin: checkin} do
@@ -1681,7 +1681,7 @@ defmodule RevixWeb.ConversationLiveTest do
       assert image_ids(comment) == [image.id]
     end
 
-    test "editing another reply drops the first one's staged removals", %{
+    test "editing another reply keeps the first one's staged removals apart", %{
       conn: conn,
       checkin: checkin
     } do
@@ -1694,9 +1694,12 @@ defmodule RevixWeb.ConversationLiveTest do
       open_editor(lv, first)
       toggle_removal(lv, image)
       render_click(lv, "edit_note", %{"note_id" => second.id})
-      render_click(lv, "edit_note", %{"note_id" => first.id})
+      refute has_element?(lv, "#edit-image-#{image.id}")
+      submit_composer(lv, "Second, edited")
+      assert image_ids(first) == [image.id]
 
-      assert has_element?(lv, "#edit-image-#{image.id}[data-removed='false'] button")
+      render_click(lv, "edit_note", %{"note_id" => first.id})
+      assert has_element?(lv, "#edit-image-#{image.id}[data-removed='true'] button")
     end
 
     test "a regular user gets no file input in the editor", %{conn: conn, checkin: checkin} do
@@ -1873,6 +1876,411 @@ defmodule RevixWeb.ConversationLiveTest do
                )
 
       refute has_element?(lv, "#note-#{comment.id} img[src*='#{removed.id}']")
+    end
+  end
+
+  # ── Drafts ─────────────────────────────────────────────────────────────────
+
+  describe "drafts" do
+    setup %{conn: conn} do
+      {conn, token, scope} = sign_in(conn)
+      %{conn: conn, token: token, scope: scope}
+    end
+
+    defp type_draft(lv, content),
+      do: lv |> form("#composer-form", %{content: content}) |> render_change()
+
+    defp close_dialog(lv), do: lv |> element("#composer-close") |> render_click()
+
+    test "closing keeps the reply being written", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      type_draft(lv, "Half written")
+      close_dialog(lv)
+      refute has_element?(lv, "#composer")
+
+      open_reply(lv, checkin)
+      assert has_element?(lv, "#composer-content", "Half written")
+      refute has_element?(lv, "#composer-submit[disabled]")
+    end
+
+    test "each reply keeps its own draft", %{conn: conn, checkin: checkin, token: token} do
+      parent = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Parent"})
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      type_draft(lv, "For the entry")
+      open_reply(lv, parent)
+      refute has_element?(lv, "#composer-content", "For the entry")
+      type_draft(lv, "For the parent")
+      close_dialog(lv)
+
+      open_reply(lv, checkin)
+      assert has_element?(lv, "#composer-content", "For the entry")
+      open_reply(lv, parent)
+      assert has_element?(lv, "#composer-content", "For the parent")
+    end
+
+    test "a posted reply leaves no draft behind", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      type_draft(lv, "Posted")
+      close_dialog(lv)
+      open_reply(lv, checkin)
+      submit_composer(lv, "Posted")
+
+      open_reply(lv, checkin)
+      refute has_element?(lv, "#composer-content", "Posted")
+      assert has_element?(lv, "#composer-submit[disabled]")
+    end
+
+    test "a blanked draft is forgotten", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      type_draft(lv, "Something")
+      render_change(lv, "validate", %{"content" => "   "})
+      close_dialog(lv)
+
+      open_reply(lv, checkin)
+      refute has_element?(lv, "#composer-photos-dropped")
+      assert lv |> element("#composer-content") |> render() =~ ~r/<textarea[^>]*><\/textarea>/
+    end
+
+    test "a blanked edit goes back to the reply's own words", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin, %{"content" => "Original"})
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_editor(lv, mine)
+      type_draft(lv, "")
+      close_dialog(lv)
+
+      open_editor(lv, mine)
+      assert has_element?(lv, "#composer-content", "Original")
+    end
+
+    test "a blanked edit still keeps its photo removals", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin, %{"content" => "Original"})
+      image = attach_image(mine)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_editor(lv, mine)
+      type_draft(lv, "")
+      toggle_removal(lv, image)
+      close_dialog(lv)
+
+      open_editor(lv, mine)
+      assert has_element?(lv, "#edit-image-#{image.id}[data-removed='true']")
+    end
+
+    test "closing keeps an unsaved edit, and saving it clears the draft", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin, %{"content" => "Original"})
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_editor(lv, mine)
+      type_draft(lv, "Changed my mind")
+      close_dialog(lv)
+
+      open_editor(lv, mine)
+      assert has_element?(lv, "#composer-content", "Changed my mind")
+      submit_composer(lv, "Saved words")
+
+      open_editor(lv, mine)
+      assert has_element?(lv, "#composer-content", "Saved words")
+      refute has_element?(lv, "#composer-content", "Changed my mind")
+    end
+
+    test "says so when photos were dropped on closing", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn, :owner)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      type_draft(lv, "With a photo")
+      upload_photo(lv)
+      close_dialog(lv)
+
+      open_reply(lv, checkin)
+      assert has_element?(lv, "#composer-content", "With a photo")
+      assert has_element?(lv, "#composer-photos-dropped", "weren't kept")
+      refute has_element?(lv, "#composer-form [id^='upload-entry-']")
+
+      close_dialog(lv)
+      open_reply(lv, checkin)
+      refute has_element?(lv, "#composer-photos-dropped")
+    end
+
+    test "a photo-only draft is remembered for its photos", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn, :owner)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      upload_photo(lv)
+      close_dialog(lv)
+
+      open_reply(lv, checkin)
+      assert has_element?(lv, "#composer-photos-dropped")
+    end
+  end
+
+  # ── Focus after actions ────────────────────────────────────────────────────
+
+  describe "focus after actions" do
+    setup %{conn: conn} do
+      {conn, token, scope} = sign_in(conn)
+      %{conn: conn, token: token, scope: scope}
+    end
+
+    test "deleting moves focus to the deleted reply's placeholder", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      lv |> element("#delete-note-#{mine.id}") |> render_click()
+      render(lv)
+
+      id = "note-#{mine.id}"
+      assert_push_event(lv, "focus-element", %{id: ^id})
+      assert has_element?(lv, "#note-#{mine.id}[data-tombstoned][tabindex='-1']")
+    end
+
+    test "a refused delete moves focus nowhere", %{conn: conn, checkin: checkin, token: token} do
+      theirs = comment_fixture(person_scope_fixture(), checkin)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      render_click(lv, "delete_note", %{"note_id" => theirs.id})
+
+      refute_push_event(lv, "focus-element", %{id: _})
+    end
+
+    test "showing earlier replies moves focus to the first of them", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      one = comment_fixture(person_scope_fixture(), checkin)
+      two = reply_fixture(person_scope_fixture(), one)
+      three = reply_fixture(person_scope_fixture(), two)
+      focus = reply_fixture(person_scope_fixture(), three)
+
+      {:ok, lv, _html} = mount_conversation(conn, focus, token)
+
+      [click] =
+        lv
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#show-earlier-replies")
+        |> LazyHTML.attribute("phx-click")
+
+      assert ["focus", %{"to" => "#earlier-replies > li:first-child"}] in Jason.decode!(click)
+    end
+  end
+
+  # ── Accessible names ───────────────────────────────────────────────────────
+
+  describe "row button names" do
+    setup %{conn: conn} do
+      {conn, token, scope} = sign_in(conn)
+      %{conn: conn, token: token, scope: scope}
+    end
+
+    defp label(lv, selector) do
+      [label] =
+        lv
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query(selector)
+        |> LazyHTML.attribute("aria-label")
+
+      label
+    end
+
+    defp name_of(scope), do: RevixWeb.ConversationLive.author_name(scope.person, scope.person.uri)
+
+    test "name whose reply they act on", %{conn: conn, checkin: checkin, token: token} do
+      other = person_scope_fixture()
+      note = comment_fixture(other, checkin)
+      name = name_of(other)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      assert label(lv, "#reply-to-#{note.id}") == "Reply to #{name}"
+      assert label(lv, "#like-#{note.id}") == "Like reply by #{name}"
+    end
+
+    test "include the counts", %{conn: conn, checkin: checkin, token: token, scope: scope} do
+      other = person_scope_fixture()
+      note = comment_fixture(other, checkin)
+      reply_fixture(person_scope_fixture(), note)
+      {:ok, _} = Likes.like_entry(scope, note.uri, "UTC", checkin.context)
+      name = name_of(other)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      assert label(lv, "#reply-to-#{note.id}") == "Reply to #{name}, 1 reply"
+      assert label(lv, "#like-#{note.id}") == "Unlike reply by #{name}, 1 like"
+    end
+
+    test "pluralize the counts", %{conn: conn, checkin: checkin, token: token} do
+      other = person_scope_fixture()
+      note = comment_fixture(other, checkin)
+      reply_fixture(person_scope_fixture(), note)
+      reply_fixture(person_scope_fixture(), note)
+
+      for _ <- 1..2 do
+        {:ok, _} = Likes.like_entry(person_scope_fixture(), note.uri, "UTC", checkin.context)
+      end
+
+      name = name_of(other)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      assert label(lv, "#reply-to-#{note.id}") == "Reply to #{name}, 2 replies"
+      assert label(lv, "#like-#{note.id}") == "Like reply by #{name}, 2 likes"
+    end
+
+    test "edit and delete name the reply by its time", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      [time] =
+        lv
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#note-#{mine.id} [data-note-link] time")
+        |> LazyHTML.text()
+        |> List.wrap()
+        |> Enum.map(&String.trim/1)
+
+      assert time != ""
+      assert label(lv, "#edit-note-#{mine.id}") == "Edit your reply from #{time}"
+      assert label(lv, "#delete-note-#{mine.id}") == "Delete your reply from #{time}"
+    end
+  end
+
+  # ── Status messages ────────────────────────────────────────────────────────
+
+  describe "status messages" do
+    test "a refused delete says why", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn)
+      theirs = comment_fixture(person_scope_fixture(), checkin)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      assert has_element?(lv, "#conversation-notice[role='status']")
+      refute has_element?(lv, "#conversation-notice", "Not authorized")
+
+      render_click(lv, "delete_note", %{"note_id" => theirs.id})
+      assert has_element?(lv, "#conversation-notice", "Not authorized.")
+    end
+
+    test "a delete of a missing reply says so", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      render_click(lv, "delete_note", %{"note_id" => "nonexistent"})
+
+      assert has_element?(lv, "#conversation-notice", "Reply not found.")
+    end
+
+    test "the next action clears it", %{conn: conn, checkin: checkin} do
+      {conn, token, scope} = sign_in(conn)
+      mine = comment_fixture(scope, checkin)
+      other = comment_fixture(person_scope_fixture(), checkin)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      for action <- [
+            fn -> lv |> element("#like-#{other.id}") |> render_click() end,
+            fn -> lv |> element("#like-#{other.id}") |> render_click() end,
+            fn -> lv |> element("#delete-note-#{mine.id}") |> render_click() end
+          ] do
+        render_click(lv, "delete_note", %{"note_id" => "nonexistent"})
+        assert has_element?(lv, "#conversation-notice", "Reply not found.")
+        action.()
+        render(lv)
+        refute has_element?(lv, "#conversation-notice", "Reply not found.")
+      end
+    end
+
+    test "an event from a signed-out viewer says to sign in", %{conn: conn, checkin: checkin} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin)
+      render_hook(lv, "open_composer", %{"parent_uri" => checkin.uri})
+
+      assert has_element?(lv, "#conversation-notice", "You must sign in to do that.")
+    end
+  end
+
+  # ── Composer details ───────────────────────────────────────────────────────
+
+  describe "composer details" do
+    test "the counter says what it counts and describes the text box", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, _scope} = sign_in(conn)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+
+      assert has_element?(lv, "#composer-remaining", "characters left")
+      assert has_element?(lv, "#composer-content[aria-describedby='composer-remaining']")
+    end
+
+    test "an owner's text box points at no counter", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn, :owner)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+
+      refute has_element?(lv, "#composer-content[aria-describedby]")
+    end
+
+    test "the submit button says what it is doing", %{conn: conn, checkin: checkin} do
+      {conn, token, scope} = sign_in(conn, :owner)
+      mine = comment_fixture(scope, checkin)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      assert has_element?(lv, "#composer-submit[phx-disable-with='Posting…']", "Reply")
+
+      upload_file(lv, "slow.jpg", File.read!("test/support/fixtures/test.jpg"), 50)
+      assert has_element?(lv, "#composer-submit[disabled]", "Uploading…")
+
+      open_editor(lv, mine)
+      assert has_element?(lv, "#composer-submit[phx-disable-with='Saving…']", "Save")
+    end
+
+    test "the photo picker is called the same in both modes", %{conn: conn, checkin: checkin} do
+      {conn, token, scope} = sign_in(conn, :owner)
+      mine = comment_fixture(scope, checkin)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+      assert has_element?(lv, ~s(#composer-form input[type="file"][aria-label="Add photos"]))
+      open_editor(lv, mine)
+      assert has_element?(lv, ~s(#composer-form input[type="file"][aria-label="Add photos"]))
     end
   end
 

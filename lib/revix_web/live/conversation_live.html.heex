@@ -36,7 +36,11 @@
             id="show-earlier-replies"
             type="button"
             class="btn btn-ghost btn-sm w-full border-t border-base-300 rounded-none"
-            phx-click={JS.show(to: "#earlier-replies") |> JS.hide()}
+            phx-click={
+              JS.show(to: "#earlier-replies")
+              |> JS.hide()
+              |> JS.focus(to: "#earlier-replies > li:first-child")
+            }
           >
             Show {length(@ancestors) - 1} earlier replies
           </button>
@@ -160,6 +164,14 @@
       </p>
     </section>
 <% end %>
+<p
+  :if={@root}
+  id="conversation-notice"
+  role="status"
+  class="basis-full px-4 py-2 text-sm text-error empty:hidden"
+>
+  {@notice}
+</p>
 <.reply_dialog
   :if={@composer}
   composer={@composer}
@@ -168,5 +180,6 @@
   error={@composer_error}
   max_length={@note_max_length}
   removed_image_ids={@removed_image_ids}
+  photos_dropped={@photos_dropped}
   uploads={if @can_upload_images, do: @uploads}
 />

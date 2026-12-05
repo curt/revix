@@ -30,6 +30,7 @@ defmodule RevixWeb.ConversationLive do
 
   @max_images 4
   @unusable_photos "Your photo couldn't be used, and a reply needs words or a photo."
+  @row_action "btn btn-ghost btn-sm gap-1 max-sm:min-h-11 max-sm:min-w-11"
   @image_upload_opts [
     accept: ~w(.jpg .jpeg .gif .png .webp),
     max_entries: @max_images,
@@ -114,6 +115,9 @@ defmodule RevixWeb.ConversationLive do
       composer_content: "",
       composer_error: nil,
       removed_image_ids: MapSet.new(),
+      photos_dropped: false,
+      drafts: %{},
+      notice: nil,
       note_max_length: Entries.Notes.note_max_length(socket.assigns.current_scope),
       can_upload_images: !!Scope.contributor?(socket.assigns.current_scope)
     )
@@ -132,7 +136,7 @@ defmodule RevixWeb.ConversationLive do
   @impl true
   def handle_event(event, _params, %{assigns: %{current_scope: nil}} = socket)
       when event in ~w(open_composer edit_note save like_note unlike_note delete_note) do
-    {:noreply, put_flash(socket, :error, "You must sign in to do that.")}
+    {:noreply, assign(socket, :notice, "You must sign in to do that.")}
   end
 
   @impl true
@@ -150,11 +154,7 @@ defmodule RevixWeb.ConversationLive do
          :ok <- authorize_edit(note, scope),
          :ok <- not_tombstoned(note) do
       composer = %{mode: :edit, note: note, return_focus: params["trigger"]}
-
-      {:noreply,
-       socket
-       |> reset_composer()
-       |> assign(composer: composer, composer_content: note.content || "")}
+      {:noreply, start_composer(socket, composer, note.content || "")}
     else
       _ -> {:noreply, socket}
     end
@@ -162,7 +162,7 @@ defmodule RevixWeb.ConversationLive do
 
   @impl true
   def handle_event("close_composer", _params, socket) do
-    {:noreply, reset_composer(socket)}
+    {:noreply, socket |> stash_draft() |> reset_composer()}
   end
 
   # Keeps the typed text so re-renders (an upload finishing, a photo being
@@ -203,10 +203,10 @@ defmodule RevixWeb.ConversationLive do
 
     case Likes.like_entry(scope, uri, tz, root.context) do
       {:error, reason} when reason != :self_like ->
-        {:noreply, put_flash(socket, :error, "Could not like that reply.")}
+        {:noreply, assign(socket, :notice, "Could not like that reply.")}
 
       _ ->
-        {:noreply, socket}
+        {:noreply, assign(socket, :notice, nil)}
     end
   end
 
@@ -214,7 +214,7 @@ defmodule RevixWeb.ConversationLive do
   def handle_event("unlike_note", %{"uri" => uri}, socket) do
     %{current_scope: scope, root: root} = socket.assigns
     Likes.unlike_entry(scope, uri, root.context)
-    {:noreply, socket}
+    {:noreply, assign(socket, :notice, nil)}
   end
 
   @impl true
@@ -222,10 +222,10 @@ defmodule RevixWeb.ConversationLive do
     with {:ok, note} <- Entries.Notes.get_note(id),
          :ok <- authorize_edit(note, socket.assigns.current_scope) do
       Entries.tombstone_entry(note)
-      {:noreply, socket}
+      {:noreply, socket |> assign(:notice, nil) |> focus_element("note-#{note.id}")}
     else
-      {:error, :unauthorized} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
-      _ -> {:noreply, put_flash(socket, :error, "Reply not found.")}
+      {:error, :unauthorized} -> {:noreply, assign(socket, :notice, "Not authorized.")}
+      _ -> {:noreply, assign(socket, :notice, "Reply not found.")}
     end
   end
 
@@ -319,7 +319,7 @@ defmodule RevixWeb.ConversationLive do
 
   defp finish_reply(false, note, socket) do
     Entries.Notes.announce_note_created(note)
-    {:noreply, socket |> close_after_save() |> focus_element("note-#{note.id}")}
+    {:noreply, socket |> drop_draft() |> close_after_save() |> focus_element("note-#{note.id}")}
   end
 
   # Likewise an edit that would leave the reply empty puts its words back and
@@ -336,7 +336,7 @@ defmodule RevixWeb.ConversationLive do
   defp finish_edit(false, note, updated, plan, socket) do
     Enum.each(plan.removed_ids, &Revix.Media.remove_image_from_entry(note.id, &1))
     Entries.Notes.announce_note_updated(updated)
-    {:noreply, socket |> close_after_save() |> focus_element("note-#{note.id}")}
+    {:noreply, socket |> drop_draft() |> close_after_save() |> focus_element("note-#{note.id}")}
   end
 
   defp left_empty?(content, attached, kept) do
@@ -350,7 +350,8 @@ defmodule RevixWeb.ConversationLive do
       composer: nil,
       composer_content: "",
       composer_error: nil,
-      removed_image_ids: MapSet.new()
+      removed_image_ids: MapSet.new(),
+      photos_dropped: false
     )
     |> reset_upload_meta()
   end
@@ -379,8 +380,61 @@ defmodule RevixWeb.ConversationLive do
 
   defp open_composer(parent, trigger, socket) do
     composer = %{mode: :reply, parent: parent, return_focus: trigger}
-    {:noreply, socket |> reset_composer() |> assign(:composer, composer)}
+    {:noreply, start_composer(socket, composer, "")}
   end
+
+  # Opens the dialog for a target, keeping whatever was being written for the
+  # one open before and bringing back this target's own draft, if it has one.
+  defp start_composer(socket, composer, default_content) do
+    socket = socket |> stash_draft() |> reset_composer()
+
+    draft =
+      Map.get(socket.assigns.drafts, draft_key(composer), %{
+        content: default_content,
+        removed_image_ids: MapSet.new(),
+        photos_dropped?: false
+      })
+
+    assign(socket,
+      composer: composer,
+      composer_content: draft.content,
+      removed_image_ids: draft.removed_image_ids,
+      photos_dropped: draft.photos_dropped?
+    )
+  end
+
+  # Drafts are kept per target until saved, so closing the dialog (Escape, the
+  # backdrop, Close) or opening another one never throws away typed words.
+  # Photos can't be kept: their uploads are cancelled, and the draft remembers
+  # to say so.
+  defp stash_draft(%{assigns: %{composer: nil}} = socket), do: socket
+
+  defp stash_draft(socket) do
+    %{composer: composer, composer_content: content, removed_image_ids: removed} =
+      socket.assigns
+
+    draft = %{
+      content: content,
+      removed_image_ids: removed,
+      photos_dropped?: pending_uploads?(Map.get(socket.assigns, :uploads))
+    }
+
+    update(socket, :drafts, &put_draft(&1, draft_key(composer), draft))
+  end
+
+  defp put_draft(drafts, key, draft), do: put_draft(drafts, key, draft, blank_draft?(draft))
+
+  defp put_draft(drafts, key, _draft, true), do: Map.delete(drafts, key)
+  defp put_draft(drafts, key, draft, false), do: Map.put(drafts, key, draft)
+
+  defp blank_draft?(%{content: content, removed_image_ids: removed, photos_dropped?: dropped}),
+    do: String.trim(content) == "" and MapSet.size(removed) == 0 and not dropped
+
+  defp drop_draft(%{assigns: %{composer: composer}} = socket),
+    do: update(socket, :drafts, &Map.delete(&1, draft_key(composer)))
+
+  defp draft_key(%{mode: :reply, parent: %{uri: uri}}), do: {:reply, uri}
+  defp draft_key(%{mode: :edit, note: %{id: id}}), do: {:edit, id}
 
   # A reply's parent is the root entry or a note shown in this conversation,
   # so a client can't reply into another thread by naming its URI.
@@ -539,6 +593,19 @@ defmodule RevixWeb.ConversationLive do
   defp pending_uploads?(%{images: %{entries: [_ | _]}}), do: true
   defp pending_uploads?(_uploads), do: false
 
+  defp limit_attrs(nil), do: []
+  defp limit_attrs(max), do: [maxlength: max, "aria-describedby": "composer-remaining"]
+
+  defp submit_label(composer, uploads), do: submit_label_for(composer.mode, uploading?(uploads))
+
+  defp submit_label_for(_mode, true), do: "Uploading…"
+  defp submit_label_for(:edit, false), do: "Save"
+  defp submit_label_for(:reply, false), do: "Reply"
+
+  defp with_count(label, 0, _one, _many), do: label
+  defp with_count(label, 1, one, _many), do: "#{label}, 1 #{one}"
+  defp with_count(label, count, _one, many), do: "#{label}, #{count} #{many}"
+
   defp remaining(nil, _content), do: nil
   defp remaining(max, content), do: max - String.length(content || "")
 
@@ -638,7 +705,11 @@ defmodule RevixWeb.ConversationLive do
     ~H"""
     <li
       id={"note-#{@row.note.id}"}
-      class={["flex gap-3 px-4 py-3", !@row.follows_parent? && "border-t border-base-300"]}
+      tabindex="-1"
+      class={[
+        "flex gap-3 px-4 py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+        !@row.follows_parent? && "border-t border-base-300"
+      ]}
       data-tombstoned
     >
       <div class="flex flex-col items-center">
@@ -794,19 +865,22 @@ defmodule RevixWeb.ConversationLive do
         liked?: MapSet.member?(assigns.liked_uris, assigns.note.uri),
         likes: Map.get(assigns.like_counts, assigns.note.uri, 0),
         replies: Map.get(assigns.reply_counts, assigns.note.uri, 0),
-        own?: own?(assigns.note, assigns.current_scope)
+        own?: own?(assigns.note, assigns.current_scope),
+        name: author_name(assigns.note.author, assigns.note.author_uri),
+        time: note_time(assigns.note),
+        row_action: @row_action
       )
 
     ~H"""
-    <div class="flex items-center gap-1 mt-1 -ml-2 text-sm text-base-content/70">
+    <div class="flex items-center gap-1 max-sm:gap-2 mt-1 -ml-2 text-sm text-base-content/70">
       <button
         id={"reply-to-#{@note.id}"}
         type="button"
-        class="btn btn-ghost btn-sm gap-1"
+        class={@row_action}
         phx-click="open_composer"
         phx-value-parent_uri={@note.uri}
         phx-value-trigger={"reply-to-#{@note.id}"}
-        aria-label="Reply"
+        aria-label={with_count("Reply to #{@name}", @replies, "reply", "replies")}
       >
         <.icon name="hero-chat-bubble-left" class="w-4 h-4" />
         <span :if={@replies > 0}>{@replies}</span>
@@ -814,11 +888,18 @@ defmodule RevixWeb.ConversationLive do
       <button
         id={"like-#{@note.id}"}
         type="button"
-        class="btn btn-ghost btn-sm gap-1"
+        class={@row_action}
         phx-click={if @liked?, do: "unlike_note", else: "like_note"}
         phx-value-uri={@note.uri}
         disabled={@own?}
-        aria-label={if @liked?, do: "Unlike", else: "Like"}
+        aria-label={
+          with_count(
+            "#{if @liked?, do: "Unlike", else: "Like"} reply by #{@name}",
+            @likes,
+            "like",
+            "likes"
+          )
+        }
         aria-pressed={to_string(@liked?)}
       >
         <.icon
@@ -831,21 +912,21 @@ defmodule RevixWeb.ConversationLive do
         <button
           id={"edit-note-#{@note.id}"}
           type="button"
-          class="btn btn-ghost btn-sm"
+          class={@row_action}
           phx-click="edit_note"
           phx-value-note_id={@note.id}
           phx-value-trigger={"edit-note-#{@note.id}"}
-          aria-label="Edit reply"
+          aria-label={"Edit your reply from #{@time}"}
         >
           <.icon name="hero-pencil-square" class="w-4 h-4" />
         </button>
         <button
           id={"delete-note-#{@note.id}"}
           type="button"
-          class="btn btn-ghost btn-sm text-error"
+          class={[@row_action, "text-error"]}
           phx-click="delete_note"
           phx-value-note_id={@note.id}
-          aria-label="Delete reply"
+          aria-label={"Delete your reply from #{@time}"}
           data-confirm="Delete this reply?"
         >
           <.icon name="hero-trash" class="w-4 h-4" />
@@ -854,7 +935,7 @@ defmodule RevixWeb.ConversationLive do
       <a
         :if={@show_original and @note.origin == :remote and is_binary(@note.url)}
         href={@note.url}
-        class="btn btn-ghost btn-sm gap-1"
+        class={@row_action}
         rel="nofollow noopener"
         data-original-link
       >
@@ -870,6 +951,7 @@ defmodule RevixWeb.ConversationLive do
   attr :error, :string, default: nil
   attr :max_length, :integer, default: nil
   attr :removed_image_ids, :any, required: true
+  attr :photos_dropped, :boolean, default: false
   attr :uploads, :any, default: nil
 
   defp reply_dialog(assigns) do
@@ -890,8 +972,15 @@ defmodule RevixWeb.ConversationLive do
           placeholder="Write a reply…"
           rows="4"
           data-dialog-initial-focus
-          {if @max_length, do: [maxlength: @max_length], else: []}
+          {limit_attrs(@max_length)}
         >{@content}</textarea>
+        <p
+          :if={@photos_dropped}
+          id="composer-photos-dropped"
+          class="text-sm text-base-content/70 mt-1"
+        >
+          Photos you added before closing weren't kept.
+        </p>
         <.composer_images
           :if={@composer.mode == :edit}
           note={@composer.note}
@@ -901,7 +990,7 @@ defmodule RevixWeb.ConversationLive do
           <.live_file_input
             :if={@composer.mode == :reply or edit_slots_left?(@composer.note, @removed_image_ids)}
             upload={@uploads.images}
-            aria-label={if @composer.mode == :edit, do: "Add photos", else: "Attach images"}
+            aria-label="Add photos"
             class="file-input file-input-bordered file-input-sm w-full"
           />
           <div
@@ -938,15 +1027,16 @@ defmodule RevixWeb.ConversationLive do
             id="composer-remaining"
             class={["text-sm", if(left < 0, do: "text-error", else: "text-base-content/60")]}
           >
-            {left}
+            {left}<span class="sr-only"> characters left</span>
           </span>
           <button
             id="composer-submit"
             type="submit"
             class="btn btn-primary btn-sm"
             disabled={not submittable?(@composer, @content, @uploads)}
+            phx-disable-with={if @composer.mode == :edit, do: "Saving…", else: "Posting…"}
           >
-            {if @composer.mode == :edit, do: "Save", else: "Reply"}
+            {submit_label(@composer, @uploads)}
           </button>
         </div>
       </form>
