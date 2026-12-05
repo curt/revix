@@ -17,7 +17,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
     with {:ok, actor} <- People.get_local_person_by_uri(entry.author_uri) do
       activity = build_activity(type, entry)
-      followers = Follows.get_followers_for_person(entry.author_uri)
+      followers = Follows.get_deliverable_followers(entry.author_uri)
 
       Enum.each(followers, fn follow ->
         case Federation.resolve_inbox(follow.follower_uri) do

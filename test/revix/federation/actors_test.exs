@@ -8,6 +8,38 @@ defmodule Revix.Federation.ActorsTest do
   @jpeg File.read!("test/support/fixtures/test.jpg")
 
   describe "get_or_fetch_person_by_uri/2" do
+    test "refuses a blocked actor without fetching it" do
+      Req.Test.stub(:federation, fn _conn -> flunk("fetched a blocked actor") end)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "example.com"})
+
+      assert {:error, :blocked} = Actors.get_or_fetch_person_by_uri(remote_actor_uri())
+      assert {:error, :not_found} = Revix.People.get_person_by_uri(remote_actor_uri())
+    end
+
+    test "returns a local person even when a block would match them" do
+      local = Revix.PeopleFixtures.person_fixture()
+
+      # The changeset refuses this; insert it directly, as an older row might be.
+      Revix.Repo.insert!(%Revix.Blocks.Block{kind: :domain, value: "localhost"})
+
+      assert {:ok, %{id: id}} = Actors.get_or_fetch_person_by_uri(local.uri)
+      assert id == local.id
+    end
+
+    test "refuses a blocked actor that is already stored" do
+      {:ok, _} =
+        Actors.upsert_remote_person(%{
+          uri: remote_actor_uri(),
+          public_key: public_key_pem(),
+          username: "alice",
+          display_name: "Alice"
+        })
+
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => remote_actor_uri()})
+
+      assert {:error, :blocked} = Actors.get_or_fetch_person_by_uri(remote_actor_uri())
+    end
+
     test "stores an actor whose document has no id under the URI it was fetched from" do
       uri = "https://remote.example.com/users/no-id"
 

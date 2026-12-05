@@ -21,4 +21,6 @@ defmodule Revix.Notifications.Behaviour do
   @callback refresh_entry_notifications(entry :: Entry.t()) :: :ok
 
   @callback retract_entry_notifications(entry_uris :: [String.t()]) :: :ok
+
+  @callback retract_actor_notifications(actor_uri :: String.t()) :: :ok
 end

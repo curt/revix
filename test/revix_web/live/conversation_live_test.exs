@@ -1261,6 +1261,301 @@ defmodule RevixWeb.ConversationLiveTest do
     end
   end
 
+  describe "blocking a remote author" do
+    setup %{conn: conn} do
+      {conn, token, scope} = sign_in(conn, :owner)
+      %{conn: conn, token: token, scope: scope}
+    end
+
+    defp open_block(lv, note), do: lv |> element("#block-author-#{note.id}") |> render_click()
+
+    defp choose_block(lv, choice, purge) do
+      lv |> form("#block-dialog-form", %{choice: choice, purge: purge}) |> render_change()
+    end
+
+    defp confirm_block(lv), do: lv |> element("#block-dialog-modal .btn-error") |> render_click()
+
+    test "offers Block on remote replies only", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      local = comment_fixture(scope, checkin)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      assert has_element?(lv, "#block-author-#{remote.id}")
+      refute has_element?(lv, "#block-author-#{local.id}")
+    end
+
+    test "is not offered to someone who isn't the owner", %{conn: conn, checkin: checkin} do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {conn, token, _scope} = sign_in(conn)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      refute has_element?(lv, "#block-author-#{remote.id}")
+    end
+
+    test "offers the author and each domain level", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+
+      assert has_element?(lv, "#block-dialog-modal", "https://remote.example.com/users/alice")
+      assert has_element?(lv, "#block-dialog-form input[value='user'][checked]")
+      assert has_element?(lv, "#block-dialog-form input[value='domain:remote.example.com']")
+      assert has_element?(lv, "#block-dialog-form input[value='domain:example.com']")
+      refute has_element?(lv, "#block-dialog-form input[value='domain:com']")
+    end
+
+    test "blocks the author", %{conn: conn, checkin: checkin, token: token} do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+      confirm_block(lv)
+
+      assert [%{kind: :user, value: "https://remote.example.com/users/alice"}] =
+               Revix.Blocks.list_blocks()
+
+      refute has_element?(lv, "#block-dialog-modal")
+      assert has_element?(lv, "#block-dialog-status", "Blocked")
+      refute_enqueued(worker: Revix.Workers.PurgeBlockedWorker)
+    end
+
+    test "blocks a domain and queues a purge when asked", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+      choose_block(lv, "domain:example.com", "true")
+      confirm_block(lv)
+
+      assert [%{kind: :domain, value: "example.com"} = block] = Revix.Blocks.list_blocks()
+      assert_enqueued(worker: Revix.Workers.PurgeBlockedWorker, args: %{block_id: block.id})
+      assert has_element?(lv, "#block-dialog-status", "deleted")
+    end
+
+    test "refuses a domain that wasn't offered", %{conn: conn, checkin: checkin, token: token} do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+
+      lv
+      |> with_target("#block-dialog")
+      |> render_change("change", %{"choice" => "domain:other.test", "purge" => "false"})
+
+      confirm_block(lv)
+
+      assert Revix.Blocks.list_blocks() == []
+      assert has_element?(lv, "#block-dialog-modal [role=alert]")
+    end
+
+    test "refuses an unrecognised choice", %{conn: conn, checkin: checkin, token: token} do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+
+      lv
+      |> with_target("#block-dialog")
+      |> render_change("change", %{"choice" => "everything", "purge" => "false"})
+
+      confirm_block(lv)
+
+      assert Revix.Blocks.list_blocks() == []
+      assert has_element?(lv, "#block-dialog-modal [role=alert]")
+    end
+
+    test "ignores an open event without a URI", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      lv |> with_target("#block-dialog") |> render_click("open", %{})
+
+      refute has_element?(lv, "#block-dialog-modal")
+      assert Process.alive?(lv.pid)
+    end
+
+    test "won't open for a URI that isn't a string", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      lv |> with_target("#block-dialog") |> render_click("open", %{"uri" => 42})
+
+      refute has_element?(lv, "#block-dialog-modal")
+    end
+
+    test "treats a block that already exists as done", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+
+      {:ok, _} =
+        Revix.Blocks.create_block(%{
+          "kind" => "user",
+          "value" => "https://remote.example.com/users/alice"
+        })
+
+      confirm_block(lv)
+
+      refute has_element?(lv, "#block-dialog-modal")
+      assert has_element?(lv, "#block-dialog-status", "Already blocked")
+      assert length(Revix.Blocks.list_blocks()) == 1
+    end
+
+    test "says which block already covers the author", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "example.com"})
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+
+      assert has_element?(lv, "#block-dialog-existing", "example.com")
+    end
+
+    test "says nothing about an existing block when there is none", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+
+      refute has_element?(lv, "#block-dialog-existing")
+    end
+
+    test "says plainly when deleting stored content is chosen", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+      refute has_element?(lv, "#block-dialog-purge-warning")
+      refute has_element?(lv, "#block-dialog-modal .btn-error", "delete")
+
+      choose_block(lv, "user", "true")
+
+      assert has_element?(lv, "#block-dialog-purge-warning", "can't be restored")
+      assert has_element?(lv, "#block-dialog-modal .btn-error", "Block and delete content")
+    end
+
+    test "keeps an empty status region on the page for announcements", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      assert has_element?(lv, "#block-dialog-status[role=status]")
+      refute has_element?(lv, "#block-dialog-status", "Blocked")
+    end
+
+    test "marks the author's replies as blocked once blocked", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      refute has_element?(lv, "#blocked-author-#{remote.id}")
+
+      open_block(lv, remote)
+      confirm_block(lv)
+
+      assert has_element?(lv, "#blocked-author-#{remote.id}", "Blocked")
+    end
+
+    test "marks replies from an already-blocked author", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      local = comment_fixture(scope, checkin)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "example.com"})
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      assert has_element?(lv, "#blocked-author-#{remote.id}")
+      refute has_element?(lv, "#blocked-author-#{local.id}")
+    end
+
+    test "doesn't show blocks to someone who isn't the owner", %{conn: conn, checkin: checkin} do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "example.com"})
+      {conn, token, _scope} = sign_in(conn)
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      refute has_element?(lv, "#blocked-author-#{remote.id}")
+    end
+
+    test "cancelling blocks nothing", %{conn: conn, checkin: checkin, token: token} do
+      remote = remote_note(checkin, "r-block", checkin.uri)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      open_block(lv, remote)
+      lv |> element("#block-dialog-modal [data-confirm-dialog-cancel]") |> render_click()
+
+      refute has_element?(lv, "#block-dialog-modal")
+      assert Revix.Blocks.list_blocks() == []
+    end
+
+    test "won't open for a local person", %{conn: conn, checkin: checkin, token: token} do
+      local = person_fixture()
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      lv |> with_target("#block-dialog") |> render_click("open", %{"uri" => local.uri})
+
+      refute has_element?(lv, "#block-dialog-modal")
+    end
+
+    test "won't open or block for someone who isn't the owner", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      lv
+      |> with_target("#block-dialog")
+      |> render_click("open", %{"uri" => "https://remote.example.com/users/alice"})
+
+      refute has_element?(lv, "#block-dialog-modal")
+
+      lv |> with_target("#block-dialog") |> render_click("confirm", %{})
+      assert Revix.Blocks.list_blocks() == []
+    end
+  end
+
   # ── Images ─────────────────────────────────────────────────────────────────
 
   describe "image upload in the dialog" do

@@ -260,6 +260,22 @@ defmodule Revix.Notifications do
       :ok
   end
 
+  @impl true
+  def retract_actor_notifications(actor_uri) when is_binary(actor_uri) do
+    Repo.delete_all(
+      from n in Notification, where: n.actor_uri == ^actor_uri and is_nil(n.sent_at)
+    )
+
+    :ok
+  rescue
+    error ->
+      Logger.warning(
+        "notification retract crashed: actor=#{inspect(actor_uri)} " <> Exception.message(error)
+      )
+
+      :ok
+  end
+
   # Only published entries notify; the author tagging themselves does not.
   defp emit_companion_tag(%Entry{published_at_utc: nil}, _person_uri), do: :ok
 

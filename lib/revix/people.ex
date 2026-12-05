@@ -523,13 +523,59 @@ defmodule Revix.People do
     {:ok, count}
   end
 
-  def delete_remote_person(%Person{origin: :remote} = person) do
-    uri = person.uri
+  def delete_remote_person(%Person{origin: :remote, uri: uri}), do: purge_remote_actor(uri)
+  def delete_remote_person(%Person{origin: :local}), do: {:error, :local_person}
 
-    {:ok, entry_uris} =
+  @doc """
+  The remote actor URIs that contain `term` (case-insensitively), from every
+  place one can appear: a person, or the author of an entry, like or tag, or
+  the follower in a follow. A superset for the caller to filter exactly; the
+  database does the narrowing so no caller loads every remote URI.
+  """
+  def remote_actor_uris(term) when is_binary(term) do
+    pattern = "%" <> escape_like(term) <> "%"
+
+    [
+      from(p in Person, where: p.origin == :remote and ilike(p.uri, ^pattern), select: p.uri),
+      from(e in Entry,
+        where: e.origin == :remote and ilike(e.author_uri, ^pattern),
+        select: e.author_uri
+      ),
+      from(l in Like,
+        where: l.origin == :remote and ilike(l.author_uri, ^pattern),
+        select: l.author_uri
+      ),
+      from(f in Follow,
+        where: f.origin == :remote and ilike(f.follower_uri, ^pattern),
+        select: f.follower_uri
+      ),
+      from(t in Revix.Tags.Tag,
+        where: t.origin == :remote and ilike(t.author_uri, ^pattern),
+        select: t.author_uri
+      )
+    ]
+    |> Enum.reduce(&union(&2, ^&1))
+    |> Repo.all()
+  end
+
+  @doc """
+  Deletes everything stored for a remote actor: their entries, likes, follows,
+  companion rows, tags, images and person record. Works whether or not the
+  person record exists. Sends nothing to other servers.
+  """
+  def purge_remote_actor(uri) when is_binary(uri), do: purge_actor(uri, get_person_by_uri(uri))
+
+  defp purge_actor(_uri, {:ok, %Person{origin: :local}}), do: {:error, :local_person}
+
+  defp purge_actor(uri, _lookup) do
+    images = Repo.all(from i in Revix.Media.Image, where: i.author_uri == ^uri)
+
+    {:ok, entries} =
       Repo.transaction(fn ->
-        {_count, entry_uris} =
-          Repo.delete_all(from e in Entry, where: e.author_uri == ^uri, select: e.uri)
+        {_count, entries} =
+          Repo.delete_all(
+            from e in Entry, where: e.author_uri == ^uri and e.origin == :remote, select: e
+          )
 
         Repo.delete_all(from l in Like, where: l.author_uri == ^uri)
 
@@ -539,16 +585,18 @@ defmodule Revix.People do
 
         Repo.delete_all(from ep in EntryPerson, where: ep.person_uri == ^uri)
         Repo.delete_all(from t in Revix.Tags.Tag, where: t.author_uri == ^uri)
-        Repo.delete!(person)
-        entry_uris
+        Repo.delete_all(from p in Person, where: p.uri == ^uri and p.origin == :remote)
+        entries
       end)
 
-    # After commit, so a notification failure can't roll back the deletion.
-    notifications().retract_entry_notifications(entry_uris)
+    # After commit, so a file, broadcast or notification failure can't roll
+    # back the deletion. Entry deletes already removed the images' entry links.
+    Enum.each(images, &Revix.Media.delete_image/1)
+    Enum.each(entries, &Revix.Entries.Notes.broadcast_to_conversation(&1, {:note_deleted, &1.id}))
+    notifications().retract_entry_notifications(Enum.map(entries, & &1.uri))
+    notifications().retract_actor_notifications(uri)
     :ok
   end
-
-  def delete_remote_person(%Person{origin: :local}), do: {:error, :local_person}
 
   def purge_inactive_remote_people(grace_period_hours)
       when is_integer(grace_period_hours) and grace_period_hours > 0 do

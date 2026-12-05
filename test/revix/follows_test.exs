@@ -172,10 +172,41 @@ defmodule Revix.FollowsTest do
     end
   end
 
+  describe "get_deliverable_followers/1" do
+    test "returns accepted followers except blocked ones", %{scope: scope} do
+      person_uri = scope.person.uri
+
+      for follower <- ["https://ok.test/users/a", "https://blocked.test/users/b"] do
+        {:ok, follow} =
+          Follows.upsert_inbound_follow(%{
+            uri: "#{follower}/follows/1",
+            follower_uri: follower,
+            following_uri: person_uri
+          })
+
+        follow |> Follow.accept_changeset() |> Revix.Repo.update!()
+      end
+
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "blocked.test"})
+
+      assert [%Follow{follower_uri: "https://ok.test/users/a"}] =
+               Follows.get_deliverable_followers(person_uri)
+    end
+  end
+
   describe "unfollow/2" do
     test "soft-deletes an active follow", %{scope: scope} do
       target_uri = "https://remote.example.com/users/alice"
       {:ok, _} = Follows.follow(scope, target_uri)
+      assert {:ok, %Follow{} = follow} = Follows.unfollow(scope, target_uri)
+      assert follow.unfollowed_at != nil
+    end
+
+    test "unfollows an account that was blocked after the follow", %{scope: scope} do
+      target_uri = "https://remote.example.com/users/alice"
+      {:ok, _} = Follows.follow(scope, target_uri)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => target_uri})
+
       assert {:ok, %Follow{} = follow} = Follows.unfollow(scope, target_uri)
       assert follow.unfollowed_at != nil
     end

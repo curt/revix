@@ -3,9 +3,12 @@ defmodule Revix.Workers.ProcessInboundLikeWorker do
 
   alias Revix.{Entries, Likes}
   alias Revix.Workers.LocalUriResolver
+  alias Revix.Workers.BlockedActorGuard
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"activity" => activity, "person_id" => _person_id}}) do
+  def perform(job), do: BlockedActorGuard.unless_blocked(job, &process/1)
+
+  defp process(%Oban.Job{args: %{"activity" => activity, "person_id" => _person_id}}) do
     actor_uri = activity["actor"]
     raw_object = activity["object"]
 

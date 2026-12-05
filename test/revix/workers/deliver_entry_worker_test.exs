@@ -42,7 +42,58 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
     comment
   end
 
+  # Records every request path, so a test can assert one was never made.
+  defp record_requests do
+    {:ok, agent} = Agent.start_link(fn -> [] end)
+
+    Req.Test.stub(:federation, fn conn ->
+      Agent.update(agent, &[conn.request_path | &1])
+
+      case conn.method do
+        "GET" ->
+          name = conn.request_path |> String.split("/") |> List.last()
+          Req.Test.json(conn, remote_actor_map("https://remote.example.com/users/#{name}"))
+
+        _ ->
+          conn
+          |> Plug.Conn.put_resp_header("content-type", "text/plain")
+          |> Plug.Conn.send_resp(202, "")
+      end
+    end)
+
+    agent
+  end
+
+  defp requested_paths(agent), do: Agent.get(agent, & &1)
+
   describe "perform/1" do
+    test "skips a blocked follower" do
+      person = person_fixture()
+
+      Repo.update!(
+        Ecto.Changeset.change(Repo.get!(Revix.People.Person, person.id),
+          private_key: private_key_pem()
+        )
+      )
+
+      checkin = checkin_fixture(%{author_uri: person.uri})
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      insert_accepted_follow("https://remote.example.com/users/bob", person.uri)
+
+      {:ok, _} =
+        Revix.Blocks.create_block(%{
+          "kind" => "user",
+          "value" => "https://remote.example.com/users/bob"
+        })
+
+      requests = record_requests()
+      assert :ok = perform(checkin.id, "Create")
+
+      paths = requested_paths(requests)
+      assert "/users/alice/inbox" in paths
+      refute Enum.any?(paths, &String.contains?(&1, "bob"))
+    end
+
     test "delivers Create activity to each accepted follower" do
       person = person_fixture()
       person = %{person | private_key: private_key_pem()}

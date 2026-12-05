@@ -20,6 +20,7 @@ defmodule RevixWeb.ConversationLive do
 
   import RevixWeb.Live.EntryHelpers
 
+  alias Revix.Blocks
   alias Revix.Entries
   alias Revix.Entries.Conversation
   alias Revix.Entries.Entry
@@ -68,9 +69,17 @@ defmodule RevixWeb.ConversationLive do
         |> assign(:rows, rows(root, focus, notes))
         |> assign(:reply_counts, Conversation.reply_counts(notes))
         |> assign_like_state([focus | ancestors] ++ notes)
+        |> assign_blocked_uris()
 
       :none ->
-        assign(socket, root: nil, focus: nil, ancestors: [], notes: [], rows: [])
+        assign(socket,
+          root: nil,
+          focus: nil,
+          ancestors: [],
+          notes: [],
+          rows: [],
+          blocked_uris: MapSet.new()
+        )
     end
   end
 
@@ -241,6 +250,9 @@ defmodule RevixWeb.ConversationLive do
     %{focus: focus, ancestors: ancestors, notes: notes} = socket.assigns
     {:noreply, assign_like_state(socket, [focus | ancestors] ++ notes)}
   end
+
+  # Sent by BlockDialogComponent, which runs in this process.
+  def handle_info({:blocked, _block}, socket), do: {:noreply, assign_blocked_uris(socket)}
 
   # Saving
 
@@ -524,6 +536,24 @@ defmodule RevixWeb.ConversationLive do
     Enum.join([lead | details], " ")
   end
 
+  # Blocks
+
+  # Only the owner sees which remote authors are blocked.
+  defp assign_blocked_uris(%{assigns: assigns} = socket) do
+    assign(socket, :blocked_uris, blocked_uris(assigns, Scope.owner?(assigns.current_scope)))
+  end
+
+  defp blocked_uris(%{focus: focus, ancestors: ancestors, notes: notes}, true) do
+    [focus | ancestors]
+    |> Kernel.++(notes)
+    |> Enum.filter(&(&1.origin == :remote))
+    |> Enum.map(& &1.author_uri)
+    |> Enum.uniq()
+    |> Blocks.blocked_among()
+  end
+
+  defp blocked_uris(_assigns, false), do: MapSet.new()
+
   # Likes
 
   defp assign_like_state(socket, notes) do
@@ -698,6 +728,7 @@ defmodule RevixWeb.ConversationLive do
   attr :focus_uri, :string, required: true
   attr :current_scope, :any, required: true
   attr :liked_uris, :any, required: true
+  attr :blocked_uris, :any, default: MapSet.new()
   attr :like_counts, :map, required: true
   attr :reply_counts, :map, required: true
 
@@ -762,6 +793,7 @@ defmodule RevixWeb.ConversationLive do
           note={@note}
           current_scope={@current_scope}
           liked_uris={@liked_uris}
+          blocked_uris={@blocked_uris}
           like_counts={@like_counts}
           reply_counts={@reply_counts}
         />
@@ -855,6 +887,7 @@ defmodule RevixWeb.ConversationLive do
   attr :note, :map, required: true
   attr :current_scope, :any, required: true
   attr :liked_uris, :any, required: true
+  attr :blocked_uris, :any, default: MapSet.new()
   attr :like_counts, :map, required: true
   attr :reply_counts, :map, required: true
   attr :show_original, :boolean, default: false
@@ -932,6 +965,26 @@ defmodule RevixWeb.ConversationLive do
           <.icon name="hero-trash" class="w-4 h-4" />
         </button>
       <% end %>
+      <span
+        :if={MapSet.member?(@blocked_uris, @note.author_uri)}
+        id={"blocked-author-#{@note.id}"}
+        class="badge badge-ghost badge-sm"
+      >
+        Blocked
+      </span>
+      <button
+        :if={@note.origin == :remote and Scope.owner?(@current_scope)}
+        id={"block-author-#{@note.id}"}
+        type="button"
+        class={@row_action}
+        phx-click="open"
+        phx-target="#block-dialog"
+        phx-value-uri={@note.author_uri}
+        aria-label={"Block #{@name}…"}
+        title="Block…"
+      >
+        <.icon name="hero-no-symbol" class="w-4 h-4" />
+      </button>
       <a
         :if={@show_original and @note.origin == :remote and is_binary(@note.url)}
         href={@note.url}

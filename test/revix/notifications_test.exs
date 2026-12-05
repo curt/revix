@@ -35,6 +35,7 @@ defmodule Revix.NotificationsTest do
     def retract_companion_tag(_, _), do: :ok
     def refresh_entry_notifications(_), do: :ok
     def retract_entry_notifications(_), do: :ok
+    def retract_actor_notifications(_), do: :ok
   end
 
   defp owner_fixture(attrs \\ %{}) do
@@ -1017,6 +1018,31 @@ defmodule Revix.NotificationsTest do
         end)
 
       assert log =~ "notification refresh crashed"
+    end
+  end
+
+  describe "retract_actor_notifications/1" do
+    test "drops the actor's unsent notifications and keeps the rest" do
+      actor = "https://blocked.test/users/eve"
+      pending = notification_fixture(%{actor_uri: actor})
+      sent = notification_fixture(%{actor_uri: actor, sent_at: ~U[2026-01-01 00:00:00Z]})
+      other = notification_fixture(%{actor_uri: "https://ok.test/users/a"})
+
+      assert :ok = Notifications.retract_actor_notifications(actor)
+
+      refute Repo.get(Notification, pending.id)
+      assert Repo.get(Notification, sent.id)
+      assert Repo.get(Notification, other.id)
+    end
+
+    test "logs and returns :ok instead of raising when the retract fails" do
+      log =
+        capture_log(fn ->
+          # Postgres rejects a NUL byte in text, so the delete raises.
+          assert :ok = Notifications.retract_actor_notifications("https://bad.test/\0")
+        end)
+
+      assert log =~ "notification retract crashed"
     end
   end
 

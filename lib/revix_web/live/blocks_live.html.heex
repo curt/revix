@@ -1,0 +1,135 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+  <div class="mx-auto max-w-3xl">
+    <.header>
+      Blocks
+      <:subtitle>
+        Activity from blocked people and servers is dropped. A domain block also covers its subdomains.
+      </:subtitle>
+    </.header>
+
+    <.form
+      for={@form}
+      id="block-form"
+      phx-change="validate"
+      phx-submit="save"
+      class="mt-6 mb-8 rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm"
+    >
+      <div class="grid gap-3 sm:grid-cols-[10rem_1fr]">
+        <.input
+          field={@form[:kind]}
+          type="select"
+          label="Block"
+          options={[{"User", "user"}, {"Domain", "domain"}]}
+        />
+        <%!-- Shows what was typed: the changeset holds the normalized value, and
+             swapping a pasted URL for its host would hide what's being blocked. --%>
+        <div>
+          <.input
+            field={@form[:value]}
+            value={@typed_value}
+            type="text"
+            label="Domain, or a person's account URI"
+            placeholder="example.com or https://example.com/users/alice"
+            autocomplete="off"
+            phx-debounce="blur"
+          />
+          <p :if={@domain_hint} id="block-domain-hint" class="-mt-1 mb-2 text-sm text-warning">
+            <.icon name="hero-exclamation-triangle" class="size-4" />
+            This blocks everyone on <span class="font-mono">{@domain_hint}</span>.
+            To block only this person, choose User.
+          </p>
+          <p
+            :if={@unknown_person?}
+            id="block-unknown-person"
+            class="-mt-1 mb-2 text-sm text-base-content/70"
+          >
+            No known account has this exact address. A user block matches the account's
+            URI, which can differ from its profile page.
+          </p>
+        </div>
+      </div>
+      <.input
+        id="block-purge"
+        type="checkbox"
+        name="purge"
+        value={@purge}
+        label="Also delete content already stored from them"
+      />
+      <p :if={@purge} id="block-purge-warning" class="-mt-1 mb-2 text-sm text-error">
+        Deleted content can't be restored.
+      </p>
+      <div class="flex justify-end">
+        <.button
+          type="submit"
+          class={["btn", if(@purge, do: "btn-error", else: "btn-primary btn-soft")]}
+          phx-disable-with="Blocking…"
+        >
+          {if @purge, do: "Add block and delete content", else: "Add block"}
+        </.button>
+      </div>
+    </.form>
+
+    <ul
+      id="blocks"
+      tabindex="-1"
+      aria-label="Blocks"
+      class="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-100"
+    >
+      <li
+        :for={block <- @blocks}
+        id={"block-#{block.id}"}
+        class="flex items-center gap-3 p-4 transition hover:bg-base-200/40"
+      >
+        <span class={[
+          "badge badge-sm shrink-0",
+          if(block.kind == :domain, do: "badge-warning", else: "badge-ghost")
+        ]}>
+          {block_kind_label(block.kind)}
+        </span>
+        <div class="min-w-0 grow">
+          <p class="truncate font-mono text-sm" title={block.value}>{block.value}</p>
+          <p class="text-xs text-base-content/60">
+            Added {Calendar.strftime(block.inserted_at, "%b %-d, %Y")}
+            <span :if={block.purged_at} data-purged>
+              · stored content deleted {Calendar.strftime(block.purged_at, "%b %-d, %Y")}
+            </span>
+          </p>
+        </div>
+        <button
+          type="button"
+          id={"remove-block-#{block.id}"}
+          class="btn btn-ghost btn-sm"
+          phx-click="request_remove"
+          phx-value-id={block.id}
+          aria-label={"Remove block on #{block.value}"}
+        >
+          <.icon name="hero-trash" class="size-4" /> Remove
+        </button>
+      </li>
+    </ul>
+
+    <div
+      :if={@blocks == []}
+      id="blocks-empty"
+      class="rounded-xl border border-dashed border-base-300 bg-base-200/40 p-8 text-center text-base-content/70"
+    >
+      Nothing is blocked.
+    </div>
+
+    <.confirm_dialog
+      id="remove-block-modal"
+      show={@pending_remove != nil}
+      title="Remove this block?"
+      on_cancel="cancel_remove"
+      on_confirm="confirm_remove"
+      confirm_label="Remove"
+      confirm_class="btn-error"
+      return_focus="#blocks"
+    >
+      <p :if={@pending_remove} class="py-4">
+        Activity from <span class="font-mono">{@pending_remove.value}</span>
+        will be accepted again. Content that was already deleted won't come back.
+      </p>
+    </.confirm_dialog>
+  </div>
+</Layouts.app>

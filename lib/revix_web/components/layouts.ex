@@ -107,6 +107,7 @@ defmodule RevixWeb.Layouts do
                   <li><.link href={~p"/settings/notifications"}>Notifications</.link></li>
                   <%= if Scope.owner?(@current_scope) do %>
                     <li><.link href={~p"/settings/site"}>Site</.link></li>
+                    <li><.link href={~p"/settings/blocks"}>Blocks</.link></li>
                   <% end %>
                 </ul>
               </li>

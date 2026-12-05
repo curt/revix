@@ -655,8 +655,15 @@ defmodule Revix.NotificationsWiringTest do
         :ok
       end)
 
+      expect(Revix.NotificationsMock, :retract_actor_notifications, 1, fn uri ->
+        send(test_pid, {:retracted_actor, uri})
+        :ok
+      end)
+
       assert :ok = People.delete_remote_person(person)
 
+      actor_uri = person.uri
+      assert_receive {:retracted_actor, ^actor_uri}
       expected = Enum.sort([note_a.uri, note_b.uri])
       assert_receive {:retracted, ^expected}
       refute other.uri in expected
@@ -666,6 +673,7 @@ defmodule Revix.NotificationsWiringTest do
       local = person_fixture()
 
       expect(Revix.NotificationsMock, :retract_entry_notifications, 0, fn _ -> :ok end)
+      expect(Revix.NotificationsMock, :retract_actor_notifications, 0, fn _ -> :ok end)
 
       assert {:error, :local_person} = People.delete_remote_person(local)
     end

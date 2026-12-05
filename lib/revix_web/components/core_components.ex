@@ -197,6 +197,12 @@ defmodule RevixWeb.CoreComponents do
   attr :confirm_label, :string, required: true
   attr :confirm_class, :string, default: "btn-primary"
   attr :trigger_form, :string, default: nil
+  attr :target, :any, default: nil, doc: "phx-target for the buttons, e.g. a component's @myself"
+
+  attr :return_focus, :string,
+    default: nil,
+    doc: "selector to focus on close when the button that opened the dialog has gone"
+
   slot :inner_block, required: true
 
   def confirm_dialog(assigns) do
@@ -207,6 +213,7 @@ defmodule RevixWeb.CoreComponents do
       class="modal"
       aria-labelledby={"#{@id}-title"}
       data-confirm-dialog-form={@trigger_form}
+      data-confirm-dialog-return={@return_focus}
       phx-hook="ConfirmDialog"
       phx-mounted={JS.ignore_attributes(["open"])}
     >
@@ -214,15 +221,26 @@ defmodule RevixWeb.CoreComponents do
         <h3 id={"#{@id}-title"} class="font-bold text-lg">{@title}</h3>
         {render_slot(@inner_block)}
         <div class="modal-action">
-          <button type="button" class="btn" phx-click={@on_cancel} data-confirm-dialog-cancel>
+          <button
+            type="button"
+            class="btn"
+            phx-click={@on_cancel}
+            phx-target={@target}
+            data-confirm-dialog-cancel
+          >
             Cancel
           </button>
-          <button type="button" class={["btn", @confirm_class]} phx-click={@on_confirm}>
+          <button
+            type="button"
+            class={["btn", @confirm_class]}
+            phx-click={@on_confirm}
+            phx-target={@target}
+          >
             {@confirm_label}
           </button>
         </div>
       </div>
-      <div class="modal-backdrop" phx-click={@on_cancel}></div>
+      <div class="modal-backdrop" phx-click={@on_cancel} phx-target={@target}></div>
     </dialog>
     """
   end

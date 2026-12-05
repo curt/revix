@@ -96,6 +96,10 @@ defmodule RevixWeb.FollowingLive do
     {:noreply, socket |> follow_done() |> put_flash(:error, "You cannot follow yourself.")}
   end
 
+  def handle_async(:follow, {:ok, {:error, :blocked}}, socket) do
+    {:noreply, socket |> follow_done() |> put_flash(:error, "That account is blocked.")}
+  end
+
   def handle_async(:follow, _result, socket) do
     {:noreply, socket |> follow_done() |> put_flash(:error, "Failed to send follow request.")}
   end

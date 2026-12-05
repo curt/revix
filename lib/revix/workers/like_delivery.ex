@@ -18,7 +18,7 @@ defmodule Revix.Workers.LikeDelivery do
 
   defp deliver_for_object({:ok, entry}, _like, activity, actor) do
     entry.author_uri
-    |> Follows.get_followers_for_person()
+    |> Follows.get_deliverable_followers()
     |> Enum.each(&deliver_to_follower(&1, activity, actor))
   end
 
