@@ -5,7 +5,12 @@ defmodule Revix.Repo.Migrations.MoveRemoteContentToContentHtmlTest do
 
   alias Revix.Entries.Entry
 
-  Code.require_file("priv/repo/migrations/20261206130000_move_remote_content_to_content_html.exs")
+  # Running migrations in the same VM (as CI does) already defines it.
+  unless Code.ensure_loaded?(Revix.Repo.Migrations.MoveRemoteContentToContentHtml) do
+    Code.require_file(
+      "priv/repo/migrations/20261206130000_move_remote_content_to_content_html.exs"
+    )
+  end
 
   defp remote_row(content, content_html) do
     id = Revix.Ecto.Base58Id.autogenerate()
