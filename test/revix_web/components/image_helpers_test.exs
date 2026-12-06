@@ -25,6 +25,32 @@ defmodule RevixWeb.ImageHelpersTest do
     end
   end
 
+  describe "fit_sizes/2" do
+    test "uses the height-capped width on windows too short for the photo" do
+      image = %{dimensions: [%{version: :medium, width: 600, height: 800}]}
+
+      assert ImageHelpers.fit_sizes(image, :medium) ==
+               "(max-height: 1000px) calc(80vh * 600 / 800), (max-width: 600px) 100vw, 600px"
+    end
+
+    test "rounds the window-height breakpoint down for odd heights" do
+      image = %{dimensions: [%{version: :medium, width: 800, height: 401}]}
+
+      assert ImageHelpers.fit_sizes(image, :medium) ==
+               "(max-height: 501px) calc(80vh * 800 / 401), (max-width: 800px) 100vw, 800px"
+    end
+
+    test "falls back to the 800px layout when the version has no dimensions" do
+      image = %{dimensions: [%{version: :large, width: 1200, height: 600}]}
+      assert ImageHelpers.fit_sizes(image, :medium) == "(max-width: 800px) 100vw, 800px"
+    end
+
+    test "falls back to the 800px layout when dimensions are not loaded" do
+      image = %{dimensions: %Ecto.Association.NotLoaded{}}
+      assert ImageHelpers.fit_sizes(image, :medium) == "(max-width: 800px) 100vw, 800px"
+    end
+  end
+
   describe "srcset_attrs/2" do
     defp image_with_dimensions(dimensions) do
       %{

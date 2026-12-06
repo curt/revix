@@ -496,6 +496,7 @@ defmodule RevixWeb.PlaceNewLiveTest do
 
       html_done = wait_for_text(view, "Nearby Cafe")
       assert html_done =~ "Nearby Cafe"
+      assert html_done =~ ~r/— \d+ m</
     end
 
     test "logs abnormal task exits but not normal ones", %{conn: conn} do

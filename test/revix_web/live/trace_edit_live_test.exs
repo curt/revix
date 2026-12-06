@@ -186,6 +186,7 @@ defmodule RevixWeb.TraceEditLiveTest do
       html = view |> element("#place-results") |> render()
 
       assert position(html, "Mesa Trailhead") < position(html, "Trailside Cafe")
+      assert html =~ ~r/— 111 m\s/
     end
 
     test "creates a place from an OpenStreetMap result", %{conn: conn, trace: trace, stop: stop} do

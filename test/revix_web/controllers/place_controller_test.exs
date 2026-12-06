@@ -229,6 +229,11 @@ defmodule RevixWeb.PlaceControllerTest do
       assert response =~ ~s(id="nearby")
       assert response =~ "Nearby Spot"
       refute response =~ "Unlisted Spot"
+
+      nearby_text =
+        response |> LazyHTML.from_document() |> LazyHTML.query("#nearby") |> LazyHTML.text()
+
+      assert nearby_text =~ ~r/Nearby Spot\s+\d{3} m/
     end
 
     test "owner sees 'Check in' link", %{conn: conn} do

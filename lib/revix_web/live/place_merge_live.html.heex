@@ -24,7 +24,7 @@
               phx-value-id={candidate.id}
             />
             <span class="flex-1 font-medium">{candidate.name}</span>
-            <span class="text-sm text-base-content/60">{Float.round(distance / 1000, 2)} km</span>
+            <span class="text-sm text-base-content/60">{format_distance(distance)}</span>
           </label>
         <% end %>
       </div>

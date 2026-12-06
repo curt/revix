@@ -77,6 +77,7 @@ defmodule RevixWeb.PlaceMergeLiveTest do
 
       {:ok, _view, html} = live(conn, ~p"/places/#{target.id}/merge")
       assert html =~ nearby.name
+      assert html =~ ~r/>\s*\d+ m\s*</
     end
 
     test "does not list the target itself as a checkbox candidate", %{conn: conn, target: target} do

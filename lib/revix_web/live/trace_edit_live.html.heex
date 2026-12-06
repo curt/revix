@@ -128,7 +128,8 @@
               <button type="button" phx-click="select_place" phx-value-index={index}>
                 {result.preferred_name || result.name}
                 <span class="text-base-content/60">
-                  — {round(result.distance)}m{if result.source == :osm, do: " · OpenStreetMap"}
+                  — {format_distance(result.distance)}{if result.source == :osm,
+                    do: " · OpenStreetMap"}
                 </span>
               </button>
             </li>

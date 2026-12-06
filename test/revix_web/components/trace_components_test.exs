@@ -4,9 +4,12 @@ defmodule RevixWeb.TraceComponentsTest do
   import Phoenix.LiveViewTest
   import RevixWeb.TraceComponents
 
-  test "format_distance/1 uses meters under a kilometer" do
+  test "format_distance/1 uses meters for anything that would round below 1.0 km" do
     assert format_distance(0.0) == "0 m"
-    assert format_distance(999.4) == "999 m"
+    assert format_distance(949.4) == "949 m"
+    assert format_distance(949.6) == "950 m"
+    assert format_distance(950.0) == "1.0 km"
+    assert format_distance(999.4) == "1.0 km"
     assert format_distance(1000.0) == "1.0 km"
     assert format_distance(12_345.0) == "12.3 km"
   end

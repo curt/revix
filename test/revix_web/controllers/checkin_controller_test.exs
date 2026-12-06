@@ -157,6 +157,18 @@ defmodule RevixWeb.CheckinControllerTest do
              |> LazyHTML.text() =~ "OSM"
     end
 
+    test "puts the OpenStreetMap link right after the map", %{conn: conn} do
+      place = place_fixture(%{slug: "test-cafe", osm_type: :node, osm_id: 12345})
+      checkin = checkin_fixture(%{place_uri: place.uri})
+
+      conn = get(conn, ~p"/checkins/#{checkin.id}/test-cafe")
+      html = html_response(conn, 200) |> LazyHTML.from_document()
+
+      refute html
+             |> LazyHTML.query(~s(#map + a[href="https://www.openstreetmap.org/node/12345"]))
+             |> Enum.empty?()
+    end
+
     test "has no OpenStreetMap link when the place has no OSM data", %{conn: conn} do
       place = place_fixture(%{slug: "test-cafe"})
       checkin = checkin_fixture(%{place_uri: place.uri})
@@ -300,6 +312,11 @@ defmodule RevixWeb.CheckinControllerTest do
       assert response =~ "Nearby Spot"
       assert response =~ "Nearby Places"
       refute response =~ "Unlisted Spot"
+
+      nearby_text =
+        response |> LazyHTML.from_document() |> LazyHTML.query("#nearby") |> LazyHTML.text()
+
+      assert nearby_text =~ ~r/Nearby Spot\s+\d{3} m/
     end
 
     test "displays other checkins for the same place", %{conn: conn} do
@@ -792,6 +809,7 @@ defmodule RevixWeb.CheckinControllerTest do
       refute attachment_img =~ "height="
       refute attachment_img =~ "srcset="
       refute attachment_img =~ "sizes="
+      assert attachment_img =~ "entry-photo"
     end
 
     test "renders width/height matching the real captured dimensions", %{conn: conn} do
@@ -814,6 +832,10 @@ defmodule RevixWeb.CheckinControllerTest do
 
       assert attachment_img =~ ~s(width="800")
       assert attachment_img =~ ~s(height="400")
+
+      assert attachment_img =~ "entry-photo"
+      assert attachment_img =~ "w-auto"
+      refute attachment_img =~ "object-contain"
     end
 
     test "renders srcset/sizes matching the real captured dimensions", %{conn: conn} do
@@ -834,7 +856,9 @@ defmodule RevixWeb.CheckinControllerTest do
 
       attachment_img = extract_attachment_img(html)
 
-      assert attachment_img =~ "sizes=\"(max-width: 800px) 100vw, 800px\""
+      assert attachment_img =~
+               "sizes=\"(max-height: 500px) calc(80vh * 800 / 400), (max-width: 800px) 100vw, 800px\""
+
       assert attachment_img =~ "uploads/images/#{image.id}/medium.jpg"
       assert attachment_img =~ "800w"
       assert attachment_img =~ "uploads/images/#{image.id}/large.jpg"
