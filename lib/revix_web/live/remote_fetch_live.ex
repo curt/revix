@@ -31,13 +31,13 @@ defmodule RevixWeb.RemoteFetchLive do
 
   @impl true
   def handle_async(:fetch, {:ok, {:ok, entry}}, socket),
-    do: {:noreply, push_navigate(socket, to: entry_path(entry))}
+    do: {:noreply, redirect(socket, to: entry_path(entry))}
 
   def handle_async(:fetch, {:ok, {:existing, entry}}, socket) do
     {:noreply,
      socket
      |> put_flash(:info, "That was already saved here, so it wasn't fetched again.")
-     |> push_navigate(to: entry_path(entry))}
+     |> redirect(to: entry_path(entry))}
   end
 
   def handle_async(:fetch, {:ok, {:error, reason}}, socket),
