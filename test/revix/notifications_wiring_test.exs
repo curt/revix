@@ -43,7 +43,7 @@ defmodule Revix.NotificationsWiringTest do
             uri: "https://remote.example.com/notes/#{n}",
             url: "https://remote.example.com/notes/#{n}",
             author_uri: "https://remote.example.com/users/al",
-            content: "<p>Hi</p>",
+            content_html: "<p>Hi</p>",
             published_at_utc: ~U[2026-05-14 10:00:00Z]
           },
           attrs
@@ -497,7 +497,7 @@ defmodule Revix.NotificationsWiringTest do
           author_uri: "https://remote.example.com/users/rae",
           in_reply_to_uri: parent.uri,
           context: parent.context,
-          content: "remote comment",
+          content_html: "remote comment",
           published_at_utc: DateTime.utc_now(:second)
         })
 
@@ -531,7 +531,7 @@ defmodule Revix.NotificationsWiringTest do
           author_uri: "https://remote.example.com/users/rae",
           in_reply_to_uri: comment.uri,
           context: checkin.context,
-          content: "remote reply to the comment",
+          content_html: "remote reply to the comment",
           published_at_utc: DateTime.utc_now(:second)
         })
 

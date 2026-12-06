@@ -5,6 +5,55 @@ defmodule Revix.Snippet do
   # this list (headings, code blocks under `pre`, quotes) are dropped whole.
   @tags ~w(p em strong ol ul li a code del)
 
+  @doc """
+  A plain-text snippet of remote HTML, at most `max` characters, cut at a word
+  boundary with "..." when anything was left out. Paragraphs and line breaks
+  become spaces, entities are decoded, and text the sending server hides (its
+  `invisible` spans, such as a link's `https://`) is left out. The result is
+  plain text, so it must be escaped before it goes into HTML.
+  """
+  def snippify_html(html, max) when is_binary(html) and html != "" do
+    {_tag, _attrs, children} = :mochiweb_html.parse("<div>" <> html <> "</div>")
+
+    children
+    |> Enum.reduce([], &html_text/2)
+    |> Enum.reverse()
+    |> IO.iodata_to_binary()
+    |> String.split()
+    |> take(max)
+    |> postprocess()
+  end
+
+  def snippify_html(_html, _max), do: ""
+
+  @html_breaks ~w(p br div li blockquote h1 h2 h3 h4 h5 h6 ul ol pre)
+
+  defp html_text(text, acc) when is_binary(text), do: [text | acc]
+
+  defp html_text({tag, attrs, children}, acc) when is_binary(tag) do
+    attrs
+    |> hidden?()
+    |> element_text(tag, children, acc)
+  end
+
+  # Comments, doctypes and processing instructions carry no visible text.
+  defp html_text(_node, acc), do: acc
+
+  defp element_text(true, _tag, _children, acc), do: acc
+
+  defp element_text(false, tag, children, acc) when tag in @html_breaks,
+    do: [" " | Enum.reduce(children, [" " | acc], &html_text/2)]
+
+  defp element_text(false, _tag, children, acc), do: Enum.reduce(children, acc, &html_text/2)
+
+  defp hidden?(attrs) do
+    attrs
+    |> List.keyfind("class", 0, {"class", ""})
+    |> elem(1)
+    |> String.split()
+    |> Enum.member?("invisible")
+  end
+
   def snippify(markdown, max) when is_binary(markdown) and is_integer(max) and max > 0 do
     markdown |> preprocess() |> Earmark.as_ast() |> ast_snippet(max)
   end

@@ -29,7 +29,7 @@ defmodule Revix.Workers.PurgeBlockedWorkerTest do
         uri: "#{author_uri}/notes/1",
         url: "#{author_uri}/notes/1",
         author_uri: author_uri,
-        content: "<p>Hi</p>",
+        content_html: "<p>Hi</p>",
         published_at_utc: ~U[2026-05-14 10:00:00Z]
       })
 

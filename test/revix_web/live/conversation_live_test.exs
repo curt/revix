@@ -82,7 +82,7 @@ defmodule RevixWeb.ConversationLiveTest do
             uri: "https://remote.example.com/notes/#{slug}",
             url: "https://remote.example.com/notes/#{slug}",
             author_uri: "https://remote.example.com/users/alice",
-            content: "<p>#{slug}</p>",
+            content_html: "<p>#{slug}</p>",
             in_reply_to_uri: parent_uri,
             context: checkin.context,
             published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -244,16 +244,29 @@ defmodule RevixWeb.ConversationLiveTest do
       refute render(lv) =~ "conversation"
     end
 
-    test "renders nothing for a note whose chain doesn't reach an entry", %{
+    test "renders nothing for a note caught in a reply cycle", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, _scope} = sign_in(conn)
+      looped = remote_note(checkin, "loop", "https://remote.example.com/notes/loop")
+
+      {:ok, _lv, html} = mount_conversation(conn, looped, token)
+
+      refute html =~ "conversation"
+    end
+
+    test "shows a remote note whose parent was never fetched as its own root", %{
       conn: conn,
       checkin: checkin
     } do
       {conn, token, _scope} = sign_in(conn)
       lost = remote_note(checkin, "lost", "https://remote.example.com/notes/never-fetched")
 
-      {:ok, _lv, html} = mount_conversation(conn, lost, token)
+      {:ok, lv, _html} = mount_conversation(conn, lost, token)
 
-      refute html =~ "conversation"
+      assert has_element?(lv, "#note-#{lost.id}[data-focused-note]")
+      refute has_element?(lv, "#conversation-root")
     end
   end
 
@@ -1243,6 +1256,88 @@ defmodule RevixWeb.ConversationLiveTest do
   end
 
   # ── Remote replies ─────────────────────────────────────────────────────────
+
+  describe "a fetched entry" do
+    test "says in focus that it's removed unless someone here engages", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, _scope} = sign_in(conn)
+
+      fetched =
+        checkin
+        |> remote_note("fetched-root", nil, %{context: nil})
+        |> Ecto.Changeset.change(fetched_at: ~U[2026-12-01 12:00:00Z])
+        |> Revix.Repo.update!()
+
+      {:ok, lv, _html} = mount_conversation(conn, fetched, token)
+
+      assert has_element?(lv, "#note-#{fetched.id} #fetched-notice")
+    end
+
+    test "says nothing on a delivered entry", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn)
+      delivered = remote_note(checkin, "delivered-root", nil, %{context: nil})
+
+      {:ok, lv, _html} = mount_conversation(conn, delivered, token)
+
+      refute has_element?(lv, "#fetched-notice")
+    end
+  end
+
+  describe "a remote root with no context" do
+    setup %{conn: conn, checkin: checkin} do
+      {conn, token, scope} = sign_in(conn)
+      root = remote_note(checkin, "no-ctx-root", nil, %{context: nil})
+      %{conn: conn, token: token, scope: scope, root: root}
+    end
+
+    test "can be liked", %{conn: conn, token: token, root: root} do
+      {:ok, lv, _html} = mount_conversation(conn, root, token)
+
+      lv |> element("#like-#{root.id}") |> render_click()
+      render(lv)
+
+      assert Likes.count_active_likes(root.uri) == 1
+    end
+
+    test "files a reply written on its page under the root", %{
+      conn: conn,
+      token: token,
+      root: root
+    } do
+      {:ok, lv, _html} = mount_conversation(conn, root, token)
+
+      open_reply(lv, root)
+      submit_composer(lv, "Filed under the root")
+
+      assert [reply] = Entries.Notes.get_conversation(root)
+      assert reply.context == root.uri
+    end
+
+    test "shows a reply posted elsewhere as it arrives", %{conn: conn, token: token, root: root} do
+      {:ok, lv, _html} = mount_conversation(conn, root, token)
+
+      reply = comment_fixture(person_scope_fixture(), root, %{"content" => "From afar"})
+
+      assert reply.context == root.uri
+      assert render(lv) =~ "From afar"
+    end
+
+    test "doesn't hear events from another context-less root", %{
+      conn: conn,
+      token: token,
+      root: root,
+      checkin: checkin
+    } do
+      other = remote_note(checkin, "no-ctx-other", nil, %{context: nil})
+      {:ok, lv, _html} = mount_conversation(conn, root, token)
+
+      comment_fixture(person_scope_fixture(), other, %{"content" => "Elsewhere"})
+
+      refute render(lv) =~ "Elsewhere"
+    end
+  end
 
   describe "remote replies" do
     setup %{conn: conn} do

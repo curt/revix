@@ -98,13 +98,17 @@ defmodule Revix.Entries.Notes do
   `in_reply_to_uri` for up to #{@max_depth} levels.
   """
   def get_conversation(%Entry{uri: root_uri, context: context_uri}) do
+    in_thread =
+      in_context(
+        dynamic([e], e.context == ^root_uri or e.in_reply_to_uri == ^root_uri),
+        context_uri
+      )
+
     thread_uris =
       Repo.all(
         from e in Entry,
-          where:
-            e.type == :note and
-              (e.context == ^context_uri or e.context == ^root_uri or
-                 e.in_reply_to_uri == ^root_uri),
+          where: e.type == :note and e.uri != ^root_uri,
+          where: ^in_thread,
           select: e.uri
       )
 
@@ -117,6 +121,12 @@ defmodule Revix.Entries.Notes do
         preload: [:author, in_reply_to: :author, entry_images: ^ordered_entry_images_query()]
     )
   end
+
+  # A top-level remote note may have no context of its own.
+  defp in_context(in_thread, nil), do: in_thread
+
+  defp in_context(in_thread, context_uri),
+    do: dynamic([e], ^in_thread or e.context == ^context_uri)
 
   defp with_replies_below(uris, [], _levels_left), do: uris
   defp with_replies_below(uris, _parents, 0), do: uris
@@ -138,34 +148,72 @@ defmodule Revix.Entries.Notes do
   Walks up from `note` to the checkin or post its conversation hangs off.
 
   Returns `{:ok, root, ancestors}`, where `ancestors` are the notes between the
-  root and `note`, oldest first. Federated notes can form cycles or very long
-  chains, so the walk gives up with `{:error, :not_found}` after `max_depth`
-  lookups, as it does when a parent is missing.
+  root and `note`, oldest first. A remote note with no stored parent (a
+  top-level remote note, or one whose parent was never fetched) is the root of
+  its own conversation. Federated notes can form cycles or very long chains, so
+  the walk gives up with `{:error, :not_found}` after `max_depth` lookups, as it
+  does when a local note's parent is missing.
   """
-  def ancestor_chain(%Entry{in_reply_to_uri: parent_uri}, max_depth \\ @max_depth) do
-    walk_to_root(parent_uri, max_depth, [])
+  def ancestor_chain(entry, max_depth \\ @max_depth)
+
+  def ancestor_chain(%Entry{type: type} = root, _max_depth) when type in [:checkin, :post],
+    do: {:ok, Repo.preload(root, [:author, :place]), []}
+
+  def ancestor_chain(%Entry{in_reply_to_uri: parent_uri} = note, max_depth) do
+    walk_to_root(parent_uri, max_depth, [], note)
   end
 
-  defp walk_to_root(nil, _hops_left, _ancestors), do: {:error, :not_found}
-  defp walk_to_root(_uri, 0, _ancestors), do: {:error, :not_found}
+  # `below` is the note whose parent is being looked up.
+  defp walk_to_root(nil, _hops_left, ancestors, below), do: top_note_root(below, ancestors)
+  defp walk_to_root(_uri, 0, _ancestors, _below), do: {:error, :not_found}
 
-  defp walk_to_root(uri, hops_left, ancestors) do
+  defp walk_to_root(uri, hops_left, ancestors, below) do
     Entry
     |> where([e], e.uri == ^uri)
     |> Repo.one()
-    |> root_or_parent(hops_left - 1, ancestors)
+    |> root_or_parent(hops_left - 1, ancestors, below)
   end
 
-  defp root_or_parent(%Entry{type: type} = root, _hops_left, ancestors)
+  defp root_or_parent(%Entry{type: type} = root, _hops_left, ancestors, _below)
        when type in [:checkin, :post] do
     root = Repo.preload(root, [:author, :place])
     {:ok, root, preload_for_display(ancestors)}
   end
 
-  defp root_or_parent(%Entry{in_reply_to_uri: parent_uri} = note, hops_left, ancestors),
-    do: walk_to_root(parent_uri, hops_left, [note | ancestors])
+  defp root_or_parent(%Entry{in_reply_to_uri: parent_uri} = note, hops_left, ancestors, _below),
+    do: walk_to_root(parent_uri, hops_left, [note | ancestors], note)
 
-  defp root_or_parent(nil, _hops_left, _ancestors), do: {:error, :not_found}
+  defp root_or_parent(nil, _hops_left, ancestors, below), do: top_note_root(below, ancestors)
+
+  defp top_note_root(%Entry{origin: :remote, type: :note} = top, ancestors) do
+    root = Repo.preload(top, [:author, :place])
+    {:ok, root, preload_for_display(List.delete(ancestors, top))}
+  end
+
+  defp top_note_root(_below, _ancestors), do: {:error, :not_found}
+
+  @doc """
+  The note, or the remote checkin, a `/notes/:id` page shows, with its author,
+  place and images.
+  """
+  def get_note_page_entry(id) do
+    Entry
+    |> where([e], e.id == ^id)
+    |> where([e], e.type == :note or (e.type == :checkin and e.origin == :remote))
+    |> preload([:author, :place, entry_images: ^ordered_entry_images_query()])
+    |> Repo.one()
+    |> entry_ok_or_not_found()
+  rescue
+    Ecto.Query.CastError -> {:error, :not_found}
+  end
+
+  @doc """
+  The URI a conversation is filed under: the root's `context`, or for a remote
+  root that came with none, its own URI (which is what replies to it take as
+  their context).
+  """
+  def thread_uri(%Entry{context: nil, uri: uri}), do: uri
+  def thread_uri(%Entry{context: context}), do: context
 
   @doc """
   Broadcasts `event` to the note's own thread and, when it differs, to the
@@ -180,7 +228,7 @@ defmodule Revix.Entries.Notes do
     |> Enum.each(&broadcast_context(&1, event))
   end
 
-  defp root_context({:ok, root, _ancestors}), do: [root.context]
+  defp root_context({:ok, root, _ancestors}), do: [thread_uri(root)]
   defp root_context({:error, :not_found}), do: []
 
   @doc """
@@ -267,6 +315,20 @@ defmodule Revix.Entries.Notes do
   def get_recent_notes_for_feed(limit \\ 50, opts \\ []) do
     Entry
     |> local_comments()
+    |> maybe_before_published(Keyword.get(opts, :before))
+    |> order_by_published()
+    |> maybe_limit(limit)
+    |> with_comment_preloads()
+    |> Repo.all()
+  end
+
+  @doc """
+  Remote notes by authors `viewer_uri` follows, for that person's home feed,
+  most recent first.
+  """
+  def get_recent_followed_remote_notes(viewer_uri, limit \\ 50, opts \\ []) do
+    Entry
+    |> followed_remote_notes(viewer_uri)
     |> maybe_before_published(Keyword.get(opts, :before))
     |> order_by_published()
     |> maybe_limit(limit)

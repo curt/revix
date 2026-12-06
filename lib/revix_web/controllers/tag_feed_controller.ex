@@ -21,7 +21,7 @@ defmodule RevixWeb.TagFeedController do
 
   defp render_for_tag({:ok, tag}, conn, format) do
     limit = Application.get_env(:revix, :home)[:activity_limit] || 50
-    activities = ActivityFeed.build_tag_activities(tag, limit)
+    activities = ActivityFeed.build_tag_activities(tag, nil, limit)
     site = Sites.get_site_or_default(CanonicalRoutes.home_url())
 
     FeedController.render_feed(conn, format, activities, tag_feed_meta(tag, site, format))

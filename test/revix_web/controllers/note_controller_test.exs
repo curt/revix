@@ -154,17 +154,99 @@ defmodule RevixWeb.NoteControllerTest do
       assert get_resp_header(conn, "x-robots-tag") == ["noindex, follow"]
     end
 
-    test "returns 404 when note has no in_reply_to_uri", %{conn: conn} do
+    test "shows only the gate for a top-level remote note", %{conn: conn} do
       orphan = remote_note("orphan", nil)
 
-      assert get(conn, ~p"/notes/#{orphan.id}").status == 404
+      html = conn |> get(~p"/notes/#{orphan.id}") |> html_response(200)
+
+      assert html =~ ~s(id="note-gate")
+      refute html =~ "remote.example.com"
+      refute html =~ ">orphan<"
     end
 
-    test "returns 404 when in_reply_to_uri points to unknown entry", %{conn: conn} do
-      dangling = remote_note("dangling", "https://remote.example.com/notes/unknown-parent")
+    test "shows only the gate for a remote checkin", %{conn: conn} do
+      checkin = remote_checkin_fixture()
 
-      assert get(conn, ~p"/notes/#{dangling.id}").status == 404
+      html = conn |> get(~p"/notes/#{checkin.id}") |> html_response(200)
+
+      assert html =~ ~s(id="note-gate")
+      refute html =~ "Remote Diner"
+      refute html =~ "remote.example.com"
     end
+
+    test "returns 404 for a local checkin", %{conn: conn} do
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri})
+      assert get(conn, ~p"/notes/#{checkin.id}").status == 404
+    end
+  end
+
+  describe "GET /notes/:id signed in, remote roots" do
+    setup :register_and_log_in_person
+
+    test "renders a top-level remote note as the focus with no root line", %{conn: conn} do
+      note = remote_note("toplevel", nil)
+      reply = comment_fixture(person_scope_fixture(), note, %{"content" => "Local answer"})
+
+      html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
+
+      assert html =~ ~s(id="note-#{note.id}")
+      assert html =~ "data-focused-note"
+      assert html =~ "toplevel"
+
+      doc = LazyHTML.from_document(html)
+      body = LazyHTML.query(doc, "#note-#{note.id} .note-content")
+      assert LazyHTML.text(body) =~ "toplevel"
+      refute html =~ ~s(id="conversation-root")
+      assert html =~ ~s(id="note-#{reply.id}")
+      assert html =~ "Local answer"
+    end
+
+    test "links a reply's root line to the remote root's local page", %{conn: conn} do
+      root = remote_note("rootnote", nil)
+      reply = comment_fixture(person_scope_fixture(), root, %{"content" => "Under it"})
+
+      html = conn |> get(~p"/notes/#{reply.id}") |> html_response(200)
+
+      assert html =~ ~s(id="conversation-root")
+      assert html =~ ~s(href="/notes/#{root.id}")
+      refute html =~ ~s(href="#{root.url}" class)
+    end
+
+    test "renders a remote checkin with its place", %{conn: conn} do
+      checkin = remote_checkin_fixture()
+
+      html = conn |> get(~p"/notes/#{checkin.id}") |> html_response(200)
+
+      assert html =~ ~s(id="note-#{checkin.id}")
+      assert html =~ "data-focused-note"
+      assert html =~ "Remote Diner"
+      assert html =~ "Pancakes"
+      refute html =~ ~s(id="conversation-root")
+    end
+  end
+
+  defp remote_checkin_fixture do
+    {:ok, place} =
+      Revix.Places.upsert_remote_place(%{
+        uri: "https://remote.example.com/places/diner",
+        name: "Remote Diner",
+        latitude: 40.0,
+        longitude: -105.0,
+        url: "https://remote.example.com/places/diner"
+      })
+
+    {:ok, checkin} =
+      Revix.Entries.Inbound.create_inbound_checkin(%{
+        uri: "https://remote.example.com/checkins/c1",
+        url: "https://remote.example.com/checkins/c1",
+        author_uri: "https://remote.example.com/users/alice",
+        content_html: "Pancakes",
+        place_uri: place.uri,
+        starts_at_utc: ~U[2024-01-01 09:00:00Z],
+        published_at_utc: ~U[2024-01-01 10:00:00Z]
+      })
+
+    checkin
   end
 
   defp remote_note(slug, in_reply_to) do
@@ -173,7 +255,7 @@ defmodule RevixWeb.NoteControllerTest do
         uri: "https://remote.example.com/notes/#{slug}",
         url: "https://remote.example.com/notes/#{slug}",
         author_uri: "https://remote.example.com/users/alice",
-        content: slug,
+        content_html: slug,
         in_reply_to_uri: in_reply_to,
         context: nil,
         published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -247,6 +329,13 @@ defmodule RevixWeb.NoteControllerTest do
   end
 
   describe "GET /notes/:id activity format" do
+    test "returns 404 for a remote note rather than re-serving it", %{conn: conn} do
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri})
+      note = remote_note("someone-elses", checkin.uri)
+
+      assert get(conn, "/notes/#{note.id}?_format=activity").status == 404
+    end
+
     test "returns ActivityStreams Note for a comment", %{conn: conn} do
       place = place_fixture()
       checkin = checkin_fixture(%{place_uri: place.uri})

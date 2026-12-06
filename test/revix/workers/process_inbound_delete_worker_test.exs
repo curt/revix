@@ -37,7 +37,7 @@ defmodule Revix.Workers.ProcessInboundDeleteWorkerTest do
         uri: uri,
         url: uri,
         author_uri: actor_uri,
-        content: "<p>Hello</p>",
+        content_html: "<p>Hello</p>",
         published_at_utc: ~U[2026-05-14 10:00:00Z]
       })
 

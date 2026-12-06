@@ -40,6 +40,7 @@ defmodule Revix.Entries.Entry do
 
     field :modified_at_utc, :utc_datetime
     field :tombstoned_at, :utc_datetime
+    field :fetched_at, :utc_datetime
 
     # URI-based references (no foreign key constraints)
     field :author_uri, :string
@@ -174,7 +175,7 @@ defmodule Revix.Entries.Entry do
       :uri,
       :url,
       :author_uri,
-      :content,
+      :content_html,
       :in_reply_to_uri,
       :context,
       :published_at_utc,
@@ -187,9 +188,17 @@ defmodule Revix.Entries.Entry do
     |> validate_required([:uri, :url, :author_uri])
     |> validate_same_origin_as_author()
     |> unique_constraint(:uri)
-    |> maybe_convert_content_to_html()
+    |> sanitize_inbound_html()
     |> set_inbound_published_fields()
     |> set_inbound_starts_fields()
+  end
+
+  # A remote note arrives as HTML. It's stored, sanitized, as the rendered copy;
+  # `content` holds only local Markdown source, so it stays empty.
+  defp sanitize_inbound_html(changeset) do
+    changeset
+    |> update_change(:content_html, &Revix.Markdown.sanitize/1)
+    |> put_change(:content, nil)
   end
 
   # A remote server may only create notes it hosts, so a note can't claim a URI

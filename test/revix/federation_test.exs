@@ -49,6 +49,117 @@ defmodule Revix.FederationTest do
     end
   end
 
+  describe "fetch_object/1" do
+    @note_uri "https://remote.example.com/users/alice/statuses/1"
+
+    defp note_map(id \\ @note_uri), do: %{"id" => id, "type" => "Note"}
+
+    test "asks for ActivityPub JSON in both media types" do
+      test_pid = self()
+
+      Req.Test.stub(:federation, fn conn ->
+        send(test_pid, {:accept, Plug.Conn.get_req_header(conn, "accept")})
+        Req.Test.json(conn, note_map())
+      end)
+
+      assert {:ok, _} = Federation.fetch_object(@note_uri)
+      assert_received {:accept, [accept]}
+      assert accept =~ "application/activity+json"
+      assert accept =~ ~s(application/ld+json; profile="https://www.w3.org/ns/activitystreams")
+    end
+
+    test "returns the object when its id is the requested URL" do
+      Req.Test.stub(:federation, fn conn -> Req.Test.json(conn, note_map()) end)
+
+      assert Federation.fetch_object(@note_uri) == {:ok, note_map()}
+    end
+
+    test "refetches from the object's own id when it differs and returns that copy" do
+      test_pid = self()
+
+      Req.Test.stub(:federation, fn conn ->
+        send(test_pid, {:path, conn.request_path})
+
+        case conn.request_path do
+          "/@alice/1" -> Req.Test.json(conn, note_map())
+          "/users/alice/statuses/1" -> Req.Test.json(conn, Map.put(note_map(), "content", "real"))
+        end
+      end)
+
+      assert {:ok, %{"id" => @note_uri, "content" => "real"}} =
+               Federation.fetch_object("https://remote.example.com/@alice/1")
+
+      assert_received {:path, "/@alice/1"}
+      assert_received {:path, "/users/alice/statuses/1"}
+    end
+
+    test "refuses an object whose own id does not return itself" do
+      Req.Test.stub(:federation, fn conn ->
+        case conn.host do
+          "evil.example" ->
+            Req.Test.json(conn, note_map())
+
+          "remote.example.com" ->
+            Req.Test.json(conn, note_map("https://remote.example.com/other"))
+        end
+      end)
+
+      assert Federation.fetch_object("https://evil.example/forged") == {:error, :id_mismatch}
+    end
+
+    test "passes through an error from the refetch" do
+      Req.Test.stub(:federation, fn conn ->
+        case conn.request_path do
+          "/@alice/1" -> Req.Test.json(conn, note_map())
+          _ -> Plug.Conn.send_resp(conn, 404, "")
+        end
+      end)
+
+      assert Federation.fetch_object("https://remote.example.com/@alice/1") ==
+               {:error, {:http_error, 404}}
+    end
+
+    test "refuses an object with no id" do
+      Req.Test.stub(:federation, fn conn -> Req.Test.json(conn, %{"type" => "Note"}) end)
+
+      assert Federation.fetch_object(@note_uri) == {:error, :invalid_object}
+    end
+
+    test "returns the HTTP status on a non-200 response" do
+      Req.Test.stub(:federation, fn conn -> Plug.Conn.send_resp(conn, 401, "") end)
+
+      assert Federation.fetch_object(@note_uri) == {:error, {:http_error, 401}}
+    end
+
+    test "refuses a body that is not JSON" do
+      Req.Test.stub(:federation, fn conn ->
+        conn
+        |> Plug.Conn.put_resp_header("content-type", "text/html")
+        |> Plug.Conn.send_resp(200, "<html></html>")
+      end)
+
+      assert Federation.fetch_object(@note_uri) == {:error, :invalid_json}
+    end
+
+    test "refuses a body larger than the cap" do
+      big = Jason.encode!(%{"id" => @note_uri, "content" => String.duplicate("a", 1_100_000)})
+
+      Req.Test.stub(:federation, fn conn ->
+        conn
+        |> Plug.Conn.put_resp_header("content-type", "application/activity+json")
+        |> Plug.Conn.send_resp(200, big)
+      end)
+
+      assert Federation.fetch_object(@note_uri) == {:error, :too_large}
+    end
+
+    test "refuses a private address" do
+      Req.Test.stub(:federation, fn _conn -> flunk("request should not be sent") end)
+
+      assert Federation.fetch_object("https://internal.example/notes/1") == {:error, :unsafe_url}
+    end
+  end
+
   describe "resolve_inbox/1" do
     test "returns inbox URL from actor document" do
       assert {:ok, inbox} = Federation.resolve_inbox(FederationFixtures.remote_actor_uri())

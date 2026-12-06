@@ -14,7 +14,8 @@ defmodule RevixWeb.TagController do
     end
   end
 
-  defp show_by_format(conn, tag, "geo"), do: geo(conn, TagPage.geo_features(tag))
+  defp show_by_format(conn, tag, "geo"),
+    do: geo(conn, TagPage.geo_features(tag, conn.assigns.current_scope))
 
   defp show_by_format(conn, tag, _format) do
     tag
@@ -42,7 +43,7 @@ defmodule RevixWeb.TagController do
       Map.put(
         TagPage.page_assigns(tag, nil),
         :activities,
-        ActivityFeed.build_tag_activities(tag, limit)
+        ActivityFeed.build_tag_activities(tag, nil, limit)
       )
     )
   end

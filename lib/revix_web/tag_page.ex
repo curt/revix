@@ -9,6 +9,7 @@ defmodule RevixWeb.TagPage do
   import RevixWeb.ActivityComponents, only: [activity_feed: 1, author_hcard: 1]
   import RevixWeb.TraceComponents, only: [map_traces: 1, trace_list: 1, kind_label: 1]
 
+  alias Revix.People.Scope
   alias Revix.Repo
   alias Revix.Tags
   alias RevixWeb.CanonicalRoutes
@@ -17,7 +18,7 @@ defmodule RevixWeb.TagPage do
   def page_assigns(tag, scope) do
     tag = Repo.preload(tag, :author)
     traces = Tags.list_traces_for_tag(tag)
-    places = Tags.list_places_for_tag(tag)
+    places = Tags.list_places_for_tag(tag, viewer_uri: viewer_uri(scope))
 
     %{
       tag: tag,
@@ -49,10 +50,13 @@ defmodule RevixWeb.TagPage do
   end
 
   @doc "A pin for each place on the page, and for each waypoint of its traces."
-  def geo_features(tag) do
-    place_features(Tags.list_places_for_tag(tag)) ++
+  def geo_features(tag, scope) do
+    place_features(Tags.list_places_for_tag(tag, viewer_uri: viewer_uri(scope))) ++
       waypoint_features(Tags.list_waypoints_for_tag(tag))
   end
+
+  defp viewer_uri(%Scope{person: %{uri: uri}}), do: uri
+  defp viewer_uri(nil), do: nil
 
   defp place_features(places) do
     Enum.map(places, fn place ->

@@ -130,6 +130,7 @@ defmodule RevixWeb.Router do
       live "/posts/new", PostNewLive, :new
       live "/settings/site", SiteSettingsLive, :edit
       live "/settings/blocks", BlocksLive, :index
+      live "/fetch", RemoteFetchLive, :new
     end
   end
 

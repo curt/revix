@@ -133,6 +133,12 @@ button.phx-held::after {
     margin-top: calc(var(--spacing) * 4);
     margin-bottom: calc(var(--spacing) * 4);
   }
+
+  /* Replies and remote notes get the same gap between paragraphs as
+     `.content`, without its space above the first or below the last. */
+  .note-content p + p {
+    margin-top: calc(var(--spacing) * 4);
+  }
 }
 
 @import "../node_modules/leaflet/dist/leaflet.css";

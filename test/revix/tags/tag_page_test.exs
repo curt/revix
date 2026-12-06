@@ -49,7 +49,7 @@ defmodule Revix.Tags.TagPageTest do
       assert id == tag.id
     end
 
-    test "posts: published and tagged, including top-level remote notes", %{
+    test "posts: published and tagged; top-level remote notes only for the author's followers", %{
       tag: tag,
       author: author
     } do
@@ -67,13 +67,30 @@ defmodule Revix.Tags.TagPageTest do
       reply = post_fixture(%{type: :note, author_uri: author.uri, in_reply_to_uri: post.uri})
       for e <- [post, draft, note, reply], do: entry_tag_fixture(e, tag)
 
-      assert ids(Entries.get_recent_posts_for_tag(tag, 10)) == [post.id, note.id]
+      assert ids(Entries.get_recent_posts_for_tag(tag, 10)) == [post.id]
 
-      assert ids(Entries.get_recent_posts_for_tag(tag, 10, before: post.published_at_utc)) ==
-               [note.id]
+      follower = person_fixture()
+
+      Revix.Repo.insert!(%Revix.Follows.Follow{
+        uri: "https://example.com/follows/#{System.unique_integer([:positive])}",
+        follower_uri: follower.uri,
+        following_uri: author.uri,
+        origin: :local,
+        accepted_at: ~U[2026-01-01 00:00:00Z]
+      })
+
+      assert ids(Entries.get_recent_posts_for_tag(tag, 10, viewer_uri: follower.uri)) ==
+               [post.id, note.id]
+
+      assert ids(
+               Entries.get_recent_posts_for_tag(tag, 10,
+                 before: post.published_at_utc,
+                 viewer_uri: follower.uri
+               )
+             ) == [note.id]
     end
 
-    test "build_tag_activities/2 interleaves checkins and posts", %{tag: tag, author: author} do
+    test "build_tag_activities/3 interleaves checkins and posts", %{tag: tag, author: author} do
       checkin =
         checkin_fixture(%{author_uri: author.uri, starts_at_utc: ~U[2026-01-01 00:00:00Z]})
 
@@ -82,13 +99,13 @@ defmodule Revix.Tags.TagPageTest do
       entry_tag_fixture(post, tag)
 
       assert [{:post, %{id: p}}, {:checkin, %{id: c}}] =
-               ActivityFeed.build_tag_activities(tag, 10)
+               ActivityFeed.build_tag_activities(tag, nil, 10)
 
       assert {p, c} == {post.id, checkin.id}
-      assert [{:post, _}] = ActivityFeed.build_tag_activities(tag, 1)
+      assert [{:post, _}] = ActivityFeed.build_tag_activities(tag, nil, 1)
     end
 
-    test "build_tag_activities/3 pages by cursor", %{tag: tag, author: author} do
+    test "build_tag_activities/4 pages by cursor", %{tag: tag, author: author} do
       checkin =
         checkin_fixture(%{author_uri: author.uri, starts_at_utc: ~U[2026-01-01 00:00:00Z]})
 
@@ -96,10 +113,10 @@ defmodule Revix.Tags.TagPageTest do
       entry_tag_fixture(checkin, tag)
       entry_tag_fixture(post, tag)
 
-      assert {[{:post, _}], true} = ActivityFeed.build_tag_activities(tag, nil, 1)
+      assert {[{:post, _}], true} = ActivityFeed.build_tag_activities(tag, nil, nil, 1)
 
       assert {[{:checkin, _}], false} =
-               ActivityFeed.build_tag_activities(tag, post.published_at_utc, 1)
+               ActivityFeed.build_tag_activities(tag, nil, post.published_at_utc, 1)
     end
   end
 
@@ -143,6 +160,48 @@ defmodule Revix.Tags.TagPageTest do
       trace_tag_fixture(trace, tag)
 
       assert Enum.map(Tags.list_places_for_tag(tag), & &1.name) == ["Cafe", "Park", "Summit"]
+    end
+
+    test "places of remote entries show only to people who follow their author", %{tag: tag} do
+      remote_author = "https://remote.example.com/users/alice"
+      [checkin_place, note_place] = for n <- ~w(Faraway Elsewhere), do: place_fixture(%{name: n})
+
+      checkin =
+        checkin_fixture(%{
+          origin: :remote,
+          author_uri: remote_author,
+          place_uri: checkin_place.uri
+        })
+
+      note = post_fixture(%{author_uri: remote_author})
+      note = note |> Ecto.Changeset.change(origin: :remote, type: :note) |> Repo.update!()
+      Repo.insert!(%Revix.EntryPlaces.EntryPlace{entry_uri: note.uri, place_uri: note_place.uri})
+      for e <- [checkin, note], do: entry_tag_fixture(e, tag)
+
+      follower = person_fixture()
+
+      Repo.insert!(%Revix.Follows.Follow{
+        uri: "https://example.com/follows/#{System.unique_integer([:positive])}",
+        follower_uri: follower.uri,
+        following_uri: remote_author,
+        origin: :local,
+        accepted_at: ~U[2026-01-01 00:00:00Z]
+      })
+
+      names = &Enum.map(&1, fn place -> place.name end)
+
+      assert Tags.list_places_for_tag(tag) == []
+      assert Tags.list_places_for_tag(tag, viewer_uri: person_fixture().uri) == []
+
+      assert names.(Tags.list_places_for_tag(tag, viewer_uri: follower.uri)) ==
+               ["Elsewhere", "Faraway"]
+
+      assert RevixWeb.TagPage.geo_features(tag, nil) == []
+      assert RevixWeb.TagPage.page_assigns(tag, nil).places == []
+
+      follower_scope = Revix.People.Scope.for_person(follower)
+      assert length(RevixWeb.TagPage.geo_features(tag, follower_scope)) == 2
+      assert length(RevixWeb.TagPage.page_assigns(tag, follower_scope).places) == 2
     end
 
     test "list_waypoints_for_tag/1 lists tagged traces' waypoints with their trace", %{

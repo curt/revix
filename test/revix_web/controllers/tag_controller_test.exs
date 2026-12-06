@@ -195,5 +195,39 @@ defmodule RevixWeb.TagControllerTest do
       names = response["features"] |> Enum.map(& &1["properties"]["name"]) |> Enum.sort()
       assert names == ["Cafe", "Lunch"]
     end
+
+    test "pins a remote entry's place only for someone who follows its author", %{
+      conn: conn,
+      tag: tag,
+      path: path
+    } do
+      remote_author = "https://remote.example.com/users/alice"
+      faraway = place_fixture(%{name: "Faraway"})
+
+      checkin =
+        checkin_fixture(%{origin: :remote, author_uri: remote_author, place_uri: faraway.uri})
+
+      entry_tag_fixture(checkin, tag)
+      follower = person_fixture()
+
+      Revix.Repo.insert!(%Revix.Follows.Follow{
+        uri: "https://example.com/follows/#{System.unique_integer([:positive])}",
+        follower_uri: follower.uri,
+        following_uri: remote_author,
+        origin: :local,
+        accepted_at: ~U[2026-01-01 00:00:00Z]
+      })
+
+      geo_names = fn conn ->
+        conn
+        |> get(path <> "?_format=geo")
+        |> json_response(200)
+        |> Map.fetch!("features")
+        |> Enum.map(& &1["properties"]["name"])
+      end
+
+      assert geo_names.(conn) == []
+      assert geo_names.(log_in_person(build_conn(), follower)) == ["Faraway"]
+    end
   end
 end

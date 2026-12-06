@@ -91,6 +91,9 @@ defmodule Revix.Media do
     end
   end
 
+  @doc "Deletes each of these images that no entry uses any more."
+  def delete_orphaned_images(image_ids), do: Enum.each(image_ids, &maybe_delete_orphaned_image/1)
+
   defp maybe_delete_orphaned_image(image_id) do
     remaining =
       Repo.aggregate(from(ei in EntryImage, where: ei.image_id == ^image_id), :count)

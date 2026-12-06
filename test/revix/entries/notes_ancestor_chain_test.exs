@@ -19,7 +19,7 @@ defmodule Revix.Entries.NotesAncestorChainTest do
         uri: "https://remote.example.com/notes/#{slug}",
         url: "https://remote.example.com/notes/#{slug}",
         author_uri: "https://remote.example.com/users/alice",
-        content: slug,
+        content_html: slug,
         in_reply_to_uri: in_reply_to,
         context: nil,
         published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -78,12 +78,65 @@ defmodule Revix.Entries.NotesAncestorChainTest do
     assert root.id == post.id
   end
 
-  test "is not found for a note that replies to nothing" do
-    assert {:error, :not_found} = Notes.ancestor_chain(remote_note("loose", nil))
+  test "a remote note that replies to nothing is its own root" do
+    note = remote_note("loose", nil)
+
+    assert {:ok, root, []} = Notes.ancestor_chain(note)
+    assert root.id == note.id
+    refute match?(%Ecto.Association.NotLoaded{}, root.author)
   end
 
-  test "is not found when the parent is unknown" do
+  test "a remote note whose parent is unknown is its own root" do
     note = remote_note("lost", "https://remote.example.com/notes/never-fetched")
+
+    assert {:ok, root, []} = Notes.ancestor_chain(note)
+    assert root.id == note.id
+  end
+
+  test "the topmost stored remote note is the root when the chain breaks above it" do
+    top = remote_note("top", "https://remote.example.com/notes/never-fetched")
+    middle = remote_note("middle", top.uri)
+    note = remote_note("bottom", middle.uri)
+
+    assert {:ok, root, [between]} = Notes.ancestor_chain(note)
+    assert root.id == top.id
+    assert between.id == middle.id
+  end
+
+  describe "get_note_page_entry/1" do
+    test "finds a remote checkin and a note, but not a local checkin", %{checkin: checkin} do
+      note = remote_note("page", nil)
+      assert {:ok, %{id: id}} = Notes.get_note_page_entry(note.id)
+      assert id == note.id
+      assert {:error, :not_found} = Notes.get_note_page_entry(checkin.id)
+    end
+
+    test "is not found for a malformed id" do
+      assert {:error, :not_found} = Notes.get_note_page_entry("not-an-id")
+    end
+  end
+
+  test "a checkin is its own root", %{checkin: checkin} do
+    assert {:ok, root, []} = Notes.ancestor_chain(checkin)
+    assert root.id == checkin.id
+    refute match?(%Ecto.Association.NotLoaded{}, root.place)
+  end
+
+  test "is not found for a local note that replies to nothing", %{checkin: checkin, scope: scope} do
+    note = comment_fixture(scope, checkin)
+    {:ok, note} = note |> Ecto.Changeset.change(in_reply_to_uri: nil) |> Revix.Repo.update()
+
+    assert {:error, :not_found} = Notes.ancestor_chain(note)
+  end
+
+  test "is not found when a local note tops a broken chain", %{checkin: checkin, scope: scope} do
+    top = comment_fixture(scope, checkin)
+    note = remote_note("under-local", top.uri)
+
+    {:ok, _} =
+      top
+      |> Ecto.Changeset.change(in_reply_to_uri: "https://example.com/gone")
+      |> Revix.Repo.update()
 
     assert {:error, :not_found} = Notes.ancestor_chain(note)
   end

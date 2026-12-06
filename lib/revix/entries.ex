@@ -55,11 +55,15 @@ defmodule Revix.Entries do
     |> Repo.all()
   end
 
-  @doc "Published checkins with `tag`, local or remote, most recent first."
+  @doc """
+  Published checkins with `tag`, most recent first. Remote ones are included
+  only for a `:viewer_uri` who follows their author.
+  """
   def get_recent_checkins_for_tag(%Revix.Tags.Tag{} = tag, limit \\ 50, opts \\ []) do
     Entry
     |> tagged(tag)
     |> where([e], e.type == :checkin)
+    |> visible_to(Keyword.get(opts, :viewer_uri))
     |> published_checkins()
     |> maybe_before_recency(Keyword.get(opts, :before))
     |> order_by_recency()
@@ -70,12 +74,14 @@ defmodule Revix.Entries do
 
   @doc """
   Published posts with `tag`, most recent first. Remote notes that aren't
-  replies count as posts: that's how other servers' posts arrive.
+  replies count as posts: that's how other servers' posts arrive. Remote ones
+  are included only for a `:viewer_uri` who follows their author.
   """
   def get_recent_posts_for_tag(%Revix.Tags.Tag{} = tag, limit \\ 50, opts \\ []) do
     Entry
     |> tagged(tag)
     |> where([e], e.type == :post or (e.type == :note and is_nil(e.in_reply_to_uri)))
+    |> visible_to(Keyword.get(opts, :viewer_uri))
     |> published_posts()
     |> maybe_before_published(Keyword.get(opts, :before))
     |> order_by_published()

@@ -3,6 +3,43 @@ defmodule Revix.SnippetTest do
 
   alias Revix.Snippet
 
+  describe "snippify_html/2" do
+    test "reads every paragraph as plain text, separated by spaces" do
+      assert Snippet.snippify_html("<p>One.</p><p>Two<br/>three.</p>", 120) == "One. Two three."
+    end
+
+    test "keeps inline markup's text joined to its neighbours" do
+      html = ~s(<p>See <a href="https://x.example/tags/walk">#<span>walk</span></a>s here</p>)
+      assert Snippet.snippify_html(html, 120) == "See #walks here"
+    end
+
+    test "leaves out text the remote server hides" do
+      html =
+        ~s(<p><a href="https://example.com/a/long"><span class="invisible">https://</span>) <>
+          ~s(<span class="ellipsis">example.com/a</span><span class="invisible">/long</span></a></p>)
+
+      assert Snippet.snippify_html(html, 120) == "example.com/a"
+    end
+
+    test "skips HTML comments" do
+      assert Snippet.snippify_html("<p>Before<!-- hidden --> after</p>", 120) == "Before after"
+    end
+
+    test "decodes entities to plain text" do
+      assert Snippet.snippify_html("<p>Fish &amp; chips &lt;3</p>", 120) == "Fish & chips <3"
+    end
+
+    test "truncates at a word boundary with an ellipsis" do
+      assert Snippet.snippify_html("<p>one two three four</p>", 9) == "one two ..."
+      assert Snippet.snippify_html("<p>one two</p>", 7) == "one two"
+    end
+
+    test "is empty for nil or empty HTML" do
+      assert Snippet.snippify_html(nil, 120) == ""
+      assert Snippet.snippify_html("", 120) == ""
+    end
+  end
+
   describe "smarten/1" do
     test "converts triple hyphens to an em dash, not an en dash plus hyphen" do
       assert Snippet.smarten("wait --- what") == "wait — what"

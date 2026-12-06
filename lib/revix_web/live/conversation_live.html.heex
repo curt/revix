@@ -10,8 +10,9 @@
   <% note_focus?(assigns) -> %>
     <section id="conversation" class="my-4 basis-full" aria-label="Conversation">
       <a
+        :if={@root.uri != @focus.uri}
         id="conversation-root"
-        href={@root.url}
+        href={root_href(@root)}
         class="flex items-center gap-2 px-4 py-2 text-sm text-base-content/80 hover:no-underline hover:bg-base-200 rounded-box"
       >
         <.unlinked_avatar author={@root.author} />
@@ -93,6 +94,17 @@
             <.note_avatar author={@focus.author} author_uri={@focus.author_uri} width={10} />
             <.note_header note={@focus} root={@root} large />
           </div>
+          <p
+            :if={@focus.fetched_at}
+            id="fetched-notice"
+            class="mt-2 flex items-center gap-1.5 text-xs text-base-content/60"
+          >
+            <.icon name="hero-clock" class="size-4 shrink-0" />
+            Fetched from its server. It's removed after a week unless someone here engages with it.
+          </p>
+          <p :if={@focus.type == :checkin} class="mt-2 text-sm" data-checkin-place>
+            <.root_summary root={@focus} />
+          </p>
           <.note_body note={@focus} large />
           <.note_actions
             note={@focus}
