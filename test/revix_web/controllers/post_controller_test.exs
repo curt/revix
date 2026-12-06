@@ -5,6 +5,7 @@ defmodule RevixWeb.PostControllerTest do
   import Revix.PeopleFixtures
   import Revix.PlacesFixtures
   import Revix.MediaFixtures
+  import Revix.TracesFixtures
 
   alias Revix.Likes
   alias Revix.Media
@@ -343,6 +344,67 @@ defmodule RevixWeb.PostControllerTest do
   end
 
   # ── GET /posts/:id image attachments ─────────────────────────────────────────
+
+  describe "GET /posts/:id OpenStreetMap link" do
+    defp map_post do
+      post_fixture(%{
+        name: "Map Post",
+        published_at_local: ~N[2026-05-10 12:00:00],
+        published_tz: "UTC"
+      })
+    end
+
+    defp show_html(conn, post) do
+      conn
+      |> get("/posts/#{post.id}/2026/05/10/map-post")
+      |> html_response(200)
+    end
+
+    test "puts the link right after the map when the post has one OSM place", %{conn: conn} do
+      place = place_fixture(%{osm_type: :relation, osm_id: 77777})
+      post = map_post()
+      {:ok, _} = Revix.EntryPlaces.add_place(post.uri, place.uri)
+
+      html = conn |> show_html(post) |> LazyHTML.from_document()
+
+      refute html
+             |> LazyHTML.query(~s(#map + a[href="https://www.openstreetmap.org/relation/77777"]))
+             |> Enum.empty?()
+    end
+
+    test "has no link when the post has more than one place", %{conn: conn} do
+      place = place_fixture(%{osm_type: :relation, osm_id: 77777})
+      other = place_fixture(%{name: "Other Place"})
+      post = map_post()
+      {:ok, _} = Revix.EntryPlaces.add_place(post.uri, place.uri)
+      {:ok, _} = Revix.EntryPlaces.add_place(post.uri, other.uri)
+
+      refute show_html(conn, post) =~ "openstreetmap.org/"
+    end
+
+    test "has no link when the post also has a trace", %{conn: conn} do
+      place = place_fixture(%{osm_type: :relation, osm_id: 77777})
+      post = map_post()
+      {:ok, _} = Revix.EntryPlaces.add_place(post.uri, place.uri)
+      entry_trace_fixture(post, trace_fixture(%{author_uri: post.author_uri}))
+
+      html = show_html(conn, post)
+
+      assert html =~ ~s(id="map")
+      refute html =~ "openstreetmap.org/"
+    end
+
+    test "has no link when the post's one place has no OSM data", %{conn: conn} do
+      place = place_fixture()
+      post = map_post()
+      {:ok, _} = Revix.EntryPlaces.add_place(post.uri, place.uri)
+
+      html = show_html(conn, post)
+
+      assert html =~ ~s(id="map")
+      refute html =~ "openstreetmap.org/"
+    end
+  end
 
   describe "GET /posts/:id image attachments" do
     test "attachment link uses :large version not :original", %{conn: conn} do

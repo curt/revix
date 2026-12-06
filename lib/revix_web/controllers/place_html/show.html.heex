@@ -31,7 +31,6 @@
         <data class="p-latitude" value={lat}></data>
         <data class="p-longitude" value={lon}></data>
       <% end %>
-      <.osm_link place={@place} />
       <%= if @place.content_html do %>
         <div class="content p-note">
           {raw(@place.content_html)}
@@ -39,6 +38,7 @@
       <% end %>
     </article>
     <.map traces={map_traces(Enum.take(@traces, @map_trace_limit))} />
+    <.osm_link place={@place} />
     <div :if={@traces != []} id="traces">
       <.trace_list traces={@traces} title="Traces" />
     </div>

@@ -110,6 +110,7 @@
       </div>
       <%= if traces != [] or Enum.any?(@post.entry_places, & &1.place.coordinates) do %>
         <.map traces={map_traces(traces)} />
+        <.osm_link place={map_osm_place(@post.entry_places, traces)} />
       <% end %>
     </article>
   </div>
