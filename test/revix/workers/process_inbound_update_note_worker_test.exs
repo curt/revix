@@ -89,7 +89,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
           uri: @note_uri,
           url: @note_uri,
           author_uri: @actor_uri,
-          content: "<p>Original</p>",
+          content_html: "<p>Original</p>",
           in_reply_to_uri: checkin.uri,
           context: checkin.uri,
           published_at_utc: ~U[2026-05-14 10:00:00Z]
@@ -103,7 +103,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
       assert :ok = perform(activity, person.id)
 
       updated = Repo.get!(Entry, existing.id)
-      assert updated.content == "<p>Updated!</p>"
+      assert updated.content_html == "<p>Updated!</p>"
 
       assert_received {:note_updated, _}
     end
@@ -199,7 +199,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
           uri: @note_uri,
           url: @note_uri,
           author_uri: @actor_uri,
-          content: "<p>Original</p>",
+          content_html: "<p>Original</p>",
           in_reply_to_uri: checkin.uri,
           context: checkin.uri,
           published_at_utc: ~U[2026-05-14 10:00:00Z]
@@ -217,7 +217,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
       assert :ok = perform(activity, person.id)
 
       unchanged = Repo.get!(Entry, existing.id)
-      assert unchanged.content == "<p>Original</p>"
+      assert unchanged.content_html == "<p>Original</p>"
       assert unchanged.author_uri == @actor_uri
     end
 
@@ -278,7 +278,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
           uri: @note_uri,
           url: @note_uri,
           author_uri: @actor_uri,
-          content: "<p>Original</p>",
+          content_html: "<p>Original</p>",
           in_reply_to_uri: checkin.uri,
           context: checkin.uri,
           published_at_utc: ~U[2026-05-14 10:00:00Z]
@@ -309,7 +309,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
           uri: @note_uri,
           url: @note_uri,
           author_uri: @actor_uri,
-          content: "<p>Original</p>",
+          content_html: "<p>Original</p>",
           in_reply_to_uri: checkin.uri,
           context: checkin.uri,
           published_at_utc: ~U[2026-05-14 10:00:00Z]
@@ -345,7 +345,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
           uri: @note_uri,
           url: @note_uri,
           author_uri: @actor_uri,
-          content: "<p>Original</p>",
+          content_html: "<p>Original</p>",
           in_reply_to_uri: checkin.uri,
           context: checkin.uri,
           published_at_utc: ~U[2026-05-14 10:00:00Z]
@@ -380,7 +380,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
           uri: @note_uri,
           url: @note_uri,
           author_uri: @actor_uri,
-          content: "<p>Original</p>",
+          content_html: "<p>Original</p>",
           in_reply_to_uri: checkin.uri,
           context: checkin.uri,
           published_at_utc: ~U[2026-05-14 10:00:00Z]
@@ -417,7 +417,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
           uri: @note_uri,
           url: @note_uri,
           author_uri: @actor_uri,
-          content: "<p>Original</p>",
+          content_html: "<p>Original</p>",
           in_reply_to_uri: checkin.uri,
           context: checkin.uri,
           published_at_utc: ~U[2026-05-14 10:00:00Z]
@@ -457,7 +457,7 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
           uri: @note_uri,
           url: @note_uri,
           author_uri: @actor_uri,
-          content: "<p>Original</p>",
+          content_html: "<p>Original</p>",
           in_reply_to_uri: checkin.uri,
           context: checkin.uri,
           published_at_utc: ~U[2026-05-14 10:00:00Z]

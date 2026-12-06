@@ -1958,7 +1958,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/nil-parent",
           url: "https://remote.example.com/notes/nil-parent",
           author_uri: "https://remote.example.com/users/alice",
-          content: "Remote with nil context",
+          content_html: "Remote with nil context",
           in_reply_to_uri: checkin.uri,
           context: nil,
           published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -1988,7 +1988,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/nil-parent2",
           url: "https://remote.example.com/notes/nil-parent2",
           author_uri: "https://remote.example.com/users/alice",
-          content: "Remote with nil context",
+          content_html: "Remote with nil context",
           in_reply_to_uri: checkin.uri,
           context: nil,
           published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -2107,7 +2107,7 @@ defmodule Revix.EntriesTest do
         uri: "https://remote.example.com/notes/#{slug}",
         url: "https://remote.example.com/notes/#{slug}",
         author_uri: "https://remote.example.com/users/alice",
-        content: slug,
+        content_html: slug,
         in_reply_to_uri: in_reply_to,
         context: nil,
         published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -2254,7 +2254,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/order-1",
           url: "https://remote.example.com/notes/order-1",
           author_uri: "https://remote.example.com/users/alice",
-          content: "Level 1",
+          content_html: "Level 1",
           in_reply_to_uri: checkin.uri,
           context: checkin.context,
           published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -2265,7 +2265,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/order-2",
           url: "https://remote.example.com/notes/order-2",
           author_uri: "https://remote.example.com/users/bob",
-          content: "Level 2",
+          content_html: "Level 2",
           in_reply_to_uri: n1.uri,
           context: checkin.context,
           published_at_utc: ~U[2024-01-01 11:00:00Z]
@@ -2276,7 +2276,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/order-3",
           url: "https://remote.example.com/notes/order-3",
           author_uri: "https://remote.example.com/users/alice",
-          content: "Level 3",
+          content_html: "Level 3",
           in_reply_to_uri: n2.uri,
           context: checkin.context,
           published_at_utc: ~U[2024-01-01 12:00:00Z]
@@ -2293,7 +2293,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/1",
           url: "https://remote.example.com/notes/1",
           author_uri: "https://remote.example.com/users/alice",
-          content: "Remote hello",
+          content_html: "Remote hello",
           in_reply_to_uri: checkin.uri,
           context: checkin.context,
           published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -2315,7 +2315,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/2",
           url: "https://remote.example.com/notes/2",
           author_uri: "https://remote.example.com/users/bob",
-          content: "Remote reply",
+          content_html: "Remote reply",
           in_reply_to_uri: parent.uri,
           context: checkin.context,
           published_at_utc: ~U[2024-01-01 11:00:00Z]
@@ -2333,7 +2333,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/3",
           url: "https://remote.example.com/notes/3",
           author_uri: "https://remote.example.com/users/carol",
-          content: "No local person",
+          content_html: "No local person",
           in_reply_to_uri: checkin.uri,
           context: checkin.context,
           published_at_utc: ~U[2024-01-01 12:00:00Z]
@@ -2352,7 +2352,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/nil-ctx",
           url: "https://remote.example.com/notes/nil-ctx",
           author_uri: "https://remote.example.com/users/alice",
-          content: "Nil context comment",
+          content_html: "Nil context comment",
           in_reply_to_uri: checkin.uri,
           context: nil,
           published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -2361,7 +2361,7 @@ defmodule Revix.EntriesTest do
       tree = Entries.Notes.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
-      assert comment.content == "Nil context comment"
+      assert comment.content_html == "Nil context comment"
     end
 
     test "includes remote comment with foreign context when in_reply_to_uri matches checkin", %{
@@ -2372,7 +2372,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/foreign-ctx",
           url: "https://remote.example.com/notes/foreign-ctx",
           author_uri: "https://remote.example.com/users/alice",
-          content: "Foreign context comment",
+          content_html: "Foreign context comment",
           in_reply_to_uri: checkin.uri,
           context: "https://mastodon.social/contexts/abc",
           published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -2381,7 +2381,7 @@ defmodule Revix.EntriesTest do
       tree = Entries.Notes.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
-      assert comment.content == "Foreign context comment"
+      assert comment.content_html == "Foreign context comment"
     end
 
     test "includes a remote reply-to-remote-reply", %{checkin: checkin} do
@@ -2390,7 +2390,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/rp1",
           url: "https://remote.example.com/notes/rp1",
           author_uri: "https://remote.example.com/users/alice",
-          content: "Remote top-level",
+          content_html: "Remote top-level",
           in_reply_to_uri: checkin.uri,
           context: checkin.context,
           published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -2401,7 +2401,7 @@ defmodule Revix.EntriesTest do
           uri: "https://remote.example.com/notes/rp2",
           url: "https://remote.example.com/notes/rp2",
           author_uri: "https://remote.example.com/users/bob",
-          content: "Remote reply to remote",
+          content_html: "Remote reply to remote",
           in_reply_to_uri: remote_parent.uri,
           context: checkin.context,
           published_at_utc: ~U[2024-01-01 11:00:00Z]
@@ -3118,7 +3118,7 @@ defmodule Revix.EntriesTest do
         uri: "https://remote.example.com/notes/#{slug}",
         url: "https://remote.example.com/notes/#{slug}",
         author_uri: "https://remote.example.com/users/alice",
-        content: slug,
+        content_html: slug,
         in_reply_to_uri: in_reply_to,
         context: nil,
         published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -3141,7 +3141,7 @@ defmodule Revix.EntriesTest do
 
       Entries.Inbound.update_inbound_note(attrs.uri, attrs.author_uri, %{
         attrs
-        | content: "edited"
+        | content_html: "edited"
       })
 
       assert_receive {:note_updated, %{id: id}}
@@ -3191,7 +3191,7 @@ defmodule Revix.EntriesTest do
         uri: uri,
         url: uri,
         author_uri: @remote_actor_uri,
-        content: "<p>Hello</p>",
+        content_html: "<p>Hello</p>",
         published_at_utc: ~U[2026-05-14 10:00:00Z]
       }
     end
@@ -3199,7 +3199,7 @@ defmodule Revix.EntriesTest do
     test "updates an existing remote entry" do
       {:ok, existing} = Entries.Inbound.create_inbound_note(note_attrs())
 
-      updated_attrs = Map.put(note_attrs(), :content, "<p>Updated</p>")
+      updated_attrs = Map.put(note_attrs(), :content_html, "<p>Updated</p>")
 
       assert {:ok, updated} =
                Entries.Inbound.update_inbound_note(
@@ -3209,7 +3209,7 @@ defmodule Revix.EntriesTest do
                )
 
       assert updated.id == existing.id
-      assert updated.content == "<p>Updated</p>"
+      assert updated.content_html == "<p>Updated</p>"
     end
 
     test "creates the entry when not found (upsert path)" do
@@ -3238,7 +3238,7 @@ defmodule Revix.EntriesTest do
     test "returns {:error, :not_owner} when actor does not match entry author_uri" do
       {:ok, existing} = Entries.Inbound.create_inbound_note(note_attrs())
 
-      updated_attrs = Map.put(note_attrs(), :content, "<p>Hijacked</p>")
+      updated_attrs = Map.put(note_attrs(), :content_html, "<p>Hijacked</p>")
 
       assert {:error, :not_owner} =
                Entries.Inbound.update_inbound_note(
@@ -3247,7 +3247,7 @@ defmodule Revix.EntriesTest do
                  updated_attrs
                )
 
-      assert Repo.get!(Entry, existing.id).content == "<p>Hello</p>"
+      assert Repo.get!(Entry, existing.id).content_html == "<p>Hello</p>"
     end
   end
 
@@ -3261,7 +3261,7 @@ defmodule Revix.EntriesTest do
           uri: @del_note_uri,
           url: @del_note_uri,
           author_uri: @del_actor_uri,
-          content: "<p>Hi</p>",
+          content_html: "<p>Hi</p>",
           published_at_utc: ~U[2026-05-14 10:00:00Z]
         })
 

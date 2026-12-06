@@ -22,7 +22,9 @@ defmodule RevixWeb.TagFeedLive do
 
   defp mount_tag({:ok, tag}, socket) do
     limit = Application.get_env(:revix, :home)[:activity_limit] || 50
-    {activities, has_more} = ActivityFeed.build_tag_activities(tag, nil, limit)
+
+    {activities, has_more} =
+      ActivityFeed.build_tag_activities(tag, socket.assigns.current_scope, nil, limit)
 
     {:ok,
      socket
@@ -39,7 +41,9 @@ defmodule RevixWeb.TagFeedLive do
   @impl true
   def handle_event("load_more", _params, socket) do
     %{tag: tag, activities: activities, cursor: cursor, limit: page_size} = socket.assigns
-    {new_activities, has_more} = ActivityFeed.build_tag_activities(tag, cursor, page_size)
+
+    {new_activities, has_more} =
+      ActivityFeed.build_tag_activities(tag, socket.assigns.current_scope, cursor, page_size)
 
     {:noreply,
      assign(socket,

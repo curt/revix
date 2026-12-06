@@ -3,28 +3,74 @@ defmodule Revix.Federation do
 
   alias Revix.Federation.SafeHttp
 
-  @activity_type "application/activity+json"
+  @accept ~s(application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams")
+  @max_body_bytes 1_048_576
+  @receive_timeout 10_000
 
-  def fetch_actor(uri) do
-    opts = req_opts(headers: [{"accept", @activity_type}])
+  def fetch_actor(uri), do: get_activity_json(uri)
 
-    case SafeHttp.get(uri, opts) do
-      {:ok, %{status: 200, body: body}} when is_map(body) ->
-        {:ok, body}
-
-      {:ok, %{status: 200, body: body}} when is_binary(body) ->
-        case Jason.decode(body) do
-          {:ok, map} when is_map(map) -> {:ok, map}
-          _ -> {:error, {:http_error, 200}}
-        end
-
-      {:ok, %{status: status}} ->
-        {:error, {:http_error, status}}
-
-      {:error, reason} ->
-        {:error, reason}
+  @doc """
+  Fetches any ActivityPub object by URL. A permalink may redirect or answer
+  with an object whose `id` is a different URL; the object is then fetched
+  again from its own `id`, which must return itself. That way a server can
+  only vouch for objects it hosts.
+  """
+  def fetch_object(uri) do
+    with {:ok, object} <- get_activity_json(uri) do
+      authoritative(object, uri)
     end
   end
+
+  defp authoritative(%{"id" => uri} = object, uri) when is_binary(uri), do: {:ok, object}
+
+  defp authoritative(%{"id" => id}, _uri) when is_binary(id) do
+    case get_activity_json(id) do
+      {:ok, %{"id" => ^id} = object} -> {:ok, object}
+      {:ok, _other} -> {:error, :id_mismatch}
+      error -> error
+    end
+  end
+
+  defp authoritative(_object, _uri), do: {:error, :invalid_object}
+
+  defp get_activity_json(uri) do
+    opts =
+      req_opts(
+        headers: [{"accept", @accept}],
+        decode_body: false,
+        receive_timeout: @receive_timeout,
+        into: &capped_body/2
+      )
+
+    uri
+    |> SafeHttp.get(opts)
+    |> decode_activity_json()
+  end
+
+  # Collects the body, giving up once it grows past the cap so a hostile
+  # server can't make us hold an endless response in memory.
+  defp capped_body({:data, chunk}, {request, response}) do
+    body = response.body <> chunk
+
+    if byte_size(body) > @max_body_bytes do
+      {:halt,
+       {request, %{response | body: "", private: Map.put(response.private, :too_large, true)}}}
+    else
+      {:cont, {request, %{response | body: body}}}
+    end
+  end
+
+  defp decode_activity_json({:ok, %{private: %{too_large: true}}}), do: {:error, :too_large}
+
+  defp decode_activity_json({:ok, %{status: 200, body: body}}) do
+    case Jason.decode(body) do
+      {:ok, map} when is_map(map) -> {:ok, map}
+      _ -> {:error, :invalid_json}
+    end
+  end
+
+  defp decode_activity_json({:ok, %{status: status}}), do: {:error, {:http_error, status}}
+  defp decode_activity_json({:error, reason}), do: {:error, reason}
 
   def resolve_inbox(actor_uri) do
     with {:ok, actor} <- fetch_actor(actor_uri) do

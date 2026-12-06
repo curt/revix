@@ -82,7 +82,7 @@ defmodule RevixWeb.ConversationLiveTest do
             uri: "https://remote.example.com/notes/#{slug}",
             url: "https://remote.example.com/notes/#{slug}",
             author_uri: "https://remote.example.com/users/alice",
-            content: "<p>#{slug}</p>",
+            content_html: "<p>#{slug}</p>",
             in_reply_to_uri: parent_uri,
             context: checkin.context,
             published_at_utc: ~U[2024-01-01 10:00:00Z]
@@ -244,16 +244,29 @@ defmodule RevixWeb.ConversationLiveTest do
       refute render(lv) =~ "conversation"
     end
 
-    test "renders nothing for a note whose chain doesn't reach an entry", %{
+    test "renders nothing for a note caught in a reply cycle", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, _scope} = sign_in(conn)
+      looped = remote_note(checkin, "loop", "https://remote.example.com/notes/loop")
+
+      {:ok, _lv, html} = mount_conversation(conn, looped, token)
+
+      refute html =~ "conversation"
+    end
+
+    test "shows a remote note whose parent was never fetched as its own root", %{
       conn: conn,
       checkin: checkin
     } do
       {conn, token, _scope} = sign_in(conn)
       lost = remote_note(checkin, "lost", "https://remote.example.com/notes/never-fetched")
 
-      {:ok, _lv, html} = mount_conversation(conn, lost, token)
+      {:ok, lv, _html} = mount_conversation(conn, lost, token)
 
-      refute html =~ "conversation"
+      assert has_element?(lv, "#note-#{lost.id}[data-focused-note]")
+      refute has_element?(lv, "#conversation-root")
     end
   end
 

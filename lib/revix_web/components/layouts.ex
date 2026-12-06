@@ -99,6 +99,9 @@ defmodule RevixWeb.Layouts do
                 <li>
                   <.link href={~p"/pings"}>Pings</.link>
                 </li>
+                <li>
+                  <.link href={~p"/fetch"}>Fetch remote entry</.link>
+                </li>
               <% end %>
               <li>
                 <span class="text-accent">Settings</span>

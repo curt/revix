@@ -47,6 +47,8 @@ config :revix, :purge_unverified_local_people, grace_period_days: 7
 
 config :revix, :purge_inactive_remote_people, grace_period_hours: 3
 
+config :revix, :purge_unused_fetched_entries, grace_period_hours: 168
+
 config :revix, :activity_logs, retention_hours: 72
 
 config :revix, :notifications, retention_hours: 168, send_offset_minutes: 30
@@ -61,6 +63,7 @@ config :revix, Oban,
        {"1 0 * * *", Revix.Workers.PurgePingsWorker},
        {"2 0 * * *", Revix.Workers.PurgeUnverifiedLocalPeopleWorker},
        {"3 * * * *", Revix.Workers.PurgeInactiveRemotePeopleWorker},
+       {"7 * * * *", Revix.Workers.PurgeUnusedFetchedEntriesWorker},
        {"4 0 * * *", Revix.Workers.PurgeActivityLogsWorker},
        {"6 0 * * *", Revix.Workers.PurgeSentNotificationsWorker},
        {"5 * * * *", Revix.Workers.NotificationDigestWorker, args: %{"schedule" => "hourly"}},

@@ -344,6 +344,54 @@ defmodule RevixWeb.HomeFeedLiveTest do
 
   # ── Live updates (PubSub) — authenticated only ───────────────────────────
 
+  describe "live updates of remote notes" do
+    @author "https://remote.example.com/users/alice"
+
+    setup %{conn: conn} do
+      {:ok, _} = Revix.Federation.Actors.upsert_remote_person(%{uri: @author})
+      person = person_fixture()
+      %{conn: log_in_person(conn, person), person: person}
+    end
+
+    defp mount_and_receive_remote_note(conn) do
+      {:ok, lv, _html} = live(conn, ~p"/")
+      Ecto.Adapters.SQL.Sandbox.allow(Revix.Repo, self(), lv.pid)
+
+      {:ok, note} =
+        Entries.Inbound.create_inbound_note(%{
+          uri: "https://remote.example.com/notes/live1",
+          url: "https://remote.example.com/notes/live1",
+          author_uri: @author,
+          content_html: "Live remote words",
+          published_at_utc: DateTime.utc_now(:second)
+        })
+
+      send(lv.pid, {:note_created, note})
+      {render(lv), note}
+    end
+
+    test "leaves out a remote note by someone the viewer doesn't follow", %{conn: conn} do
+      {html, _note} = mount_and_receive_remote_note(conn)
+      refute html =~ "Live remote words"
+    end
+
+    test "adds a remote note by someone the viewer follows", %{conn: conn, person: person} do
+      Revix.Repo.insert!(%Revix.Follows.Follow{
+        uri: "https://example.com/follows/live",
+        follower_uri: person.uri,
+        following_uri: @author,
+        origin: :local,
+        accepted_at: DateTime.utc_now(:second)
+      })
+
+      {html, note} = mount_and_receive_remote_note(conn)
+      assert html =~ "Live remote words"
+      assert html =~ ~s(href="/notes/#{note.id}")
+      assert html =~ "posted"
+      refute html =~ "replied to"
+    end
+  end
+
   describe "live updates" do
     test "prepends new checkin after broadcast", %{conn: conn} do
       person = person_fixture()

@@ -6,17 +6,145 @@ defmodule Revix.Entries.Inbound do
   alias Revix.Repo
   alias Revix.Entries.Entry
   alias Revix.Entries.Notes
+  alias Revix.EntryPlaces
+  alias Revix.Federation.SafeHttp
+  alias Revix.Media
+  alias Revix.Places
+  alias Revix.Workers.InboundNoteHelpers
+  alias Revix.Workers.LocalUriResolver
   import Revix.Entries.Events
 
-  def create_inbound_note(attrs) do
+  @doc """
+  Stores an ActivityPub note by `actor_uri` as a remote entry, whether it was
+  delivered to the inbox or fetched by the owner. One location plus a
+  `startTime` makes it a checkin; otherwise it's a note, with its locations,
+  image attachments and linked hashtags imported alongside.
+
+  Options:
+    * `:fetched_at` — when the owner fetched it (nil for delivered notes)
+    * `:broadcast_feed` — also announce it on the home feed topic (default true)
+
+  A note already stored under the same URI is returned as is.
+  """
+  def import_note(note, actor_uri, opts \\ []) do
+    note = LocalUriResolver.normalize_note(note)
+    attrs = InboundNoteHelpers.extract_note_attrs(note, actor_uri)
+    locations = InboundNoteHelpers.extract_locations(note)
+    {create_fn, attrs} = resolve_entry_type(note, attrs, locations)
+
+    attrs
+    |> create_fn.(Keyword.take(opts, [:fetched_at]))
+    |> imported(note, locations, opts)
+  end
+
+  defp imported({:ok, entry}, note, locations, opts) do
+    import_locations(entry, locations)
+    import_attachments(entry, InboundNoteHelpers.extract_attachments(note))
+    Revix.Tags.sync_remote_entry_tags(entry, InboundNoteHelpers.extract_tags(note))
+    broadcast_note(entry, Keyword.get(opts, :broadcast_feed, true))
+    {:ok, entry}
+  end
+
+  defp imported(
+         {:error, %Ecto.Changeset{errors: [{:uri, {"has already been taken", _}} | _]}},
+         note,
+         _locations,
+         _opts
+       ),
+       do: Revix.Entries.get_entry_by_uri(note["id"])
+
+  defp imported(error, _note, _locations, _opts), do: error
+
+  defp resolve_entry_type(note, attrs, [loc]) do
+    note["startTime"]
+    |> checkin_attrs(loc, attrs)
+    |> entry_type_for(attrs)
+  end
+
+  defp resolve_entry_type(_note, attrs, _locations), do: {&create_inbound_note/2, attrs}
+
+  defp checkin_attrs(start_time, loc, attrs) when is_binary(start_time) do
+    with place_attrs when is_map(place_attrs) <- InboundNoteHelpers.extract_place_attrs(loc),
+         {:ok, place} <- Places.upsert_remote_place(place_attrs) do
+      starts_at = InboundNoteHelpers.parse_datetime(start_time)
+      {:ok, Map.merge(attrs, %{place_uri: place.uri, starts_at_utc: starts_at})}
+    end
+  end
+
+  defp checkin_attrs(_start_time, _loc, _attrs), do: :not_checkin
+
+  defp entry_type_for({:ok, checkin_attrs}, _attrs),
+    do: {&create_inbound_checkin/2, checkin_attrs}
+
+  defp entry_type_for(_not_checkin, attrs), do: {&create_inbound_note/2, attrs}
+
+  defp import_locations(%Entry{type: :checkin}, _locations), do: :ok
+
+  defp import_locations(%Entry{} = entry, locations) do
+    Enum.each(locations, fn loc ->
+      with place_attrs when not is_nil(place_attrs) <-
+             InboundNoteHelpers.extract_place_attrs(loc),
+           {:ok, place} <- Places.upsert_remote_place(place_attrs) do
+        EntryPlaces.add_place(entry.uri, place.uri)
+      end
+    end)
+  end
+
+  defp import_attachments(%Entry{} = entry, attachments) do
+    attachments
+    |> Enum.with_index()
+    |> Enum.each(fn {att, position} -> import_attachment(entry, att, position) end)
+  end
+
+  defp import_attachment(entry, att, position) do
+    with {:ok, %{status: 200, body: body}} <-
+           SafeHttp.get(att["url"],
+             retry: false,
+             decode_body: false,
+             stub: :inbound_attachment_req_plug
+           ),
+         type when type in [:jpeg, :gif, :png, :webp] <- ExImageInfo.seems?(body),
+         {:ok, image} <-
+           Media.create_image(%{
+             file: %{filename: "attachment.#{image_ext(type)}", binary: body},
+             author_uri: entry.author_uri,
+             content_type: image_mime(type),
+             alt: att["name"],
+             caption: att["summary"]
+           }) do
+      Media.attach_image_to_entry(entry.id, image.id, position)
+    end
+  end
+
+  defp image_ext(:jpeg), do: "jpg"
+  defp image_ext(type), do: to_string(type)
+
+  defp image_mime(:jpeg), do: "image/jpeg"
+  defp image_mime(type), do: "image/#{type}"
+
+  defp broadcast_note(%Entry{context: context_uri} = note, feed?) when is_binary(context_uri) do
+    Notes.broadcast_to_conversation(note, {:note_created, note})
+    broadcast_feed(note, feed?)
+  end
+
+  defp broadcast_note(_note, _feed?), do: :ok
+
+  defp broadcast_feed(note, true),
+    do: Phoenix.PubSub.broadcast(Revix.PubSub, "feed", {:note_created, note})
+
+  defp broadcast_feed(_note, false), do: :ok
+
+  def create_inbound_note(attrs, fields \\ []) do
     %Entry{type: :note, origin: :remote}
+    |> struct(fields)
     |> Entry.inbound_note_changeset(attrs)
     |> Repo.insert()
     |> tap_ok(fn note -> notifications().notify_reply(note) end)
   end
 
-  def create_inbound_checkin(attrs) do
+  def create_inbound_checkin(attrs, fields \\ []) do
     %Entry{type: :checkin, origin: :remote}
+    |> struct(fields)
     |> Entry.inbound_note_changeset(attrs)
     |> Repo.insert()
   end

@@ -49,7 +49,7 @@ defmodule Revix.Tags.TagPageTest do
       assert id == tag.id
     end
 
-    test "posts: published and tagged, including top-level remote notes", %{
+    test "posts: published and tagged; top-level remote notes only for the author's followers", %{
       tag: tag,
       author: author
     } do
@@ -67,13 +67,30 @@ defmodule Revix.Tags.TagPageTest do
       reply = post_fixture(%{type: :note, author_uri: author.uri, in_reply_to_uri: post.uri})
       for e <- [post, draft, note, reply], do: entry_tag_fixture(e, tag)
 
-      assert ids(Entries.get_recent_posts_for_tag(tag, 10)) == [post.id, note.id]
+      assert ids(Entries.get_recent_posts_for_tag(tag, 10)) == [post.id]
 
-      assert ids(Entries.get_recent_posts_for_tag(tag, 10, before: post.published_at_utc)) ==
-               [note.id]
+      follower = person_fixture()
+
+      Revix.Repo.insert!(%Revix.Follows.Follow{
+        uri: "https://example.com/follows/#{System.unique_integer([:positive])}",
+        follower_uri: follower.uri,
+        following_uri: author.uri,
+        origin: :local,
+        accepted_at: ~U[2026-01-01 00:00:00Z]
+      })
+
+      assert ids(Entries.get_recent_posts_for_tag(tag, 10, viewer_uri: follower.uri)) ==
+               [post.id, note.id]
+
+      assert ids(
+               Entries.get_recent_posts_for_tag(tag, 10,
+                 before: post.published_at_utc,
+                 viewer_uri: follower.uri
+               )
+             ) == [note.id]
     end
 
-    test "build_tag_activities/2 interleaves checkins and posts", %{tag: tag, author: author} do
+    test "build_tag_activities/3 interleaves checkins and posts", %{tag: tag, author: author} do
       checkin =
         checkin_fixture(%{author_uri: author.uri, starts_at_utc: ~U[2026-01-01 00:00:00Z]})
 
@@ -82,13 +99,13 @@ defmodule Revix.Tags.TagPageTest do
       entry_tag_fixture(post, tag)
 
       assert [{:post, %{id: p}}, {:checkin, %{id: c}}] =
-               ActivityFeed.build_tag_activities(tag, 10)
+               ActivityFeed.build_tag_activities(tag, nil, 10)
 
       assert {p, c} == {post.id, checkin.id}
-      assert [{:post, _}] = ActivityFeed.build_tag_activities(tag, 1)
+      assert [{:post, _}] = ActivityFeed.build_tag_activities(tag, nil, 1)
     end
 
-    test "build_tag_activities/3 pages by cursor", %{tag: tag, author: author} do
+    test "build_tag_activities/4 pages by cursor", %{tag: tag, author: author} do
       checkin =
         checkin_fixture(%{author_uri: author.uri, starts_at_utc: ~U[2026-01-01 00:00:00Z]})
 
@@ -96,10 +113,10 @@ defmodule Revix.Tags.TagPageTest do
       entry_tag_fixture(checkin, tag)
       entry_tag_fixture(post, tag)
 
-      assert {[{:post, _}], true} = ActivityFeed.build_tag_activities(tag, nil, 1)
+      assert {[{:post, _}], true} = ActivityFeed.build_tag_activities(tag, nil, nil, 1)
 
       assert {[{:checkin, _}], false} =
-               ActivityFeed.build_tag_activities(tag, post.published_at_utc, 1)
+               ActivityFeed.build_tag_activities(tag, nil, post.published_at_utc, 1)
     end
   end
 

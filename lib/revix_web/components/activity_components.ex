@@ -16,7 +16,8 @@ defmodule RevixWeb.ActivityComponents do
   left, and a stack of date, action line, and content snippet on the right.
 
   Each activity is a tagged tuple: `{:checkin, checkin}`, `{:post, post}`,
-  `{:draft, entry}`, `{:like, like}`, or `{:comment, comment}` — one row per
+  `{:draft, entry}`, `{:like, like}`, `{:comment, comment}`, or `{:note, note}`
+  (a top-level remote note by someone the viewer follows) — one row per
   event, sorted chronologically (see `Revix.ActivityFeed.group_activities/1`).
 
   When `has_more` is `true`, a sentinel element is rendered after the list with
@@ -62,6 +63,8 @@ defmodule RevixWeb.ActivityComponents do
                   <.like_activity like={like} />
                 <% {:comment, comment} -> %>
                   <.comment_activity comment={comment} />
+                <% {:note, note} -> %>
+                  <.remote_note_activity note={note} />
               <% end %>
             </div>
           </div>
@@ -101,6 +104,7 @@ defmodule RevixWeb.ActivityComponents do
   defp activity_author({:draft, entry}), do: entry.author
   defp activity_author({:like, like}), do: like.author
   defp activity_author({:comment, comment}), do: comment.author
+  defp activity_author({:note, note}), do: note.author
 
   # Drafts are the author's own and not yet published, so they get no h-entry.
   defp published?({:draft, _entry}), do: false
@@ -159,6 +163,9 @@ defmodule RevixWeb.ActivityComponents do
     />
     """
   end
+
+  defp activity_timestamp_fields(%{activity: {:note, note}} = assigns),
+    do: activity_timestamp_fields(%{assigns | activity: {:comment, note}})
 
   defp activity_timestamp_fields(%{activity: {:comment, comment}} = assigns) do
     assigns = assign(assigns, :comment, comment)
@@ -246,6 +253,20 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   @doc """
+  Renders a top-level remote note's row. It links to the note's page here,
+  where it can be liked and replied to, rather than to its own server.
+  """
+  attr :note, :map, required: true
+
+  def remote_note_activity(assigns) do
+    ~H"""
+    posted <a href={~p"/notes/#{@note.id}"} class="font-semibold hover:underline">a note</a>
+    <data :if={url = Map.get(@note, :url)} class="u-url" value={url}></data>
+    <.entry_snippet entry={@note} />
+    """
+  end
+
+  @doc """
   Renders a single like activity item's content (the grid row body).
   """
   attr :like, :map, required: true
@@ -257,12 +278,12 @@ defmodule RevixWeb.ActivityComponents do
     </span>
     <%= if @like.object && @like.object.type == :note do %>
       liked
-      <a href={@like.object.url} class="font-semibold hover:underline u-like-of">
-        a reply
+      <a href={like_target_href(@like.object)} class="font-semibold hover:underline u-like-of">
+        {if top_level_note?(@like.object), do: "a note", else: "a reply"}
       </a>
     <% else %>
       liked
-      <%= if url = @like.object && Map.get(@like.object, :url) do %>
+      <%= if url = @like.object && like_target_href(@like.object) do %>
         <a href={url} class="font-semibold hover:underline u-like-of">
           {like_target_label(@like.object)}
         </a>
@@ -558,6 +579,14 @@ defmodule RevixWeb.ActivityComponents do
     |> render_typography()
   end
 
+  # A remote entry has no Markdown source, only the HTML its server sent.
+  defp entry_snippet_text(%{content_html: html}) when is_binary(html) do
+    html
+    |> Snippet.snippify_html(@snippet_max)
+    |> Phoenix.HTML.html_escape()
+    |> Phoenix.HTML.safe_to_string()
+  end
+
   defp entry_snippet_text(_entry), do: ""
 
   # The snippet is truncated plain text extracted from markdown before Earmark's
@@ -586,6 +615,13 @@ defmodule RevixWeb.ActivityComponents do
     </time>
     """
   end
+
+  # A remote entry's page here is where people can see it and its replies.
+  defp like_target_href(%{origin: :remote, id: id}) when is_binary(id), do: ~p"/notes/#{id}"
+  defp like_target_href(object), do: Map.get(object, :url)
+
+  defp top_level_note?(%{origin: :remote, in_reply_to_uri: nil}), do: true
+  defp top_level_note?(_object), do: false
 
   defp like_target_label(%{type: :post, name: name}) when is_binary(name) and name != "",
     do: name

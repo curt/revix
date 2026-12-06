@@ -176,6 +176,76 @@ defmodule RevixWeb.ActivityComponentsTest do
     end
   end
 
+  describe "remote notes and likes of remote entries" do
+    test "a top-level remote note links to its page here" do
+      note = %{
+        id: "abcdefghijk",
+        type: :note,
+        origin: :remote,
+        author: nil,
+        url: "https://remote.example.com/notes/1",
+        content_html: "<p>Remote words</p><p>and &lt;more&gt;</p>",
+        content: nil,
+        in_reply_to_uri: nil,
+        published_at_local: ~N[2026-05-26 10:00:00],
+        published_tz: "UTC",
+        published_at_utc: ~U[2026-05-26 10:00:00Z]
+      }
+
+      html = render_component(&ActivityComponents.activity_feed/1, activities: [{:note, note}])
+
+      assert html =~ "posted"
+      assert html =~ ~s(href="/notes/abcdefghijk")
+      refute html =~ ~s(href="https://remote.example.com/notes/1")
+      assert html =~ "Remote words and &lt;more&gt;"
+      refute html =~ "<more>"
+    end
+
+    test "a like of a remote note links to its page here and calls it a note" do
+      html =
+        render_component(&ActivityComponents.like_activity/1,
+          like: %{
+            author: nil,
+            object: %{
+              id: "abcdefghijk",
+              type: :note,
+              origin: :remote,
+              in_reply_to_uri: nil,
+              url: "https://remote.example.com/notes/1"
+            },
+            published_at_local: ~N[2026-05-26 10:00:00],
+            published_tz: "UTC",
+            published_at_utc: ~U[2026-05-26 10:00:00Z]
+          }
+        )
+
+      assert html =~ ~s(href="/notes/abcdefghijk")
+      assert html =~ "a note"
+    end
+
+    test "a like of a remote checkin links to its page here" do
+      html =
+        render_component(&ActivityComponents.like_activity/1,
+          like: %{
+            author: nil,
+            object: %{
+              id: "abcdefghijk",
+              type: :checkin,
+              origin: :remote,
+              url: "https://remote.example.com/checkins/1",
+              place: %{name: "Remote Diner"}
+            },
+            published_at_local: ~N[2026-05-26 10:00:00],
+            published_tz: "UTC",
+            published_at_utc: ~U[2026-05-26 10:00:00Z]
+          }
+        )
+
+      assert html =~ ~s(href="/notes/abcdefghijk")
+      refute html =~ "remote.example.com"
+    end
+  end
+
   describe "like activity targets" do
     test "renders liked comment path for note likes" do
       html =

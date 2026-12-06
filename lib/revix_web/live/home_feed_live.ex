@@ -89,7 +89,7 @@ defmodule RevixWeb.HomeFeedLive do
     if show_comment?(comment, scope) do
       case Entries.Notes.get_note_for_feed(comment.id) do
         {:ok, full_comment} ->
-          {:noreply, prepend_activity(socket, {:comment, full_comment})}
+          {:noreply, prepend_activity(socket, ActivityFeed.note_activity(full_comment))}
 
         _ ->
           {:noreply, socket}
@@ -103,6 +103,10 @@ defmodule RevixWeb.HomeFeedLive do
   def handle_info(_msg, socket), do: {:noreply, socket}
 
   defp show_like?(_like, _scope), do: true
+
+  # A remote note reaches the feed only for people who follow its author.
+  defp show_comment?(%{origin: :remote, author_uri: author_uri}, %{person: %{uri: uri}}),
+    do: Revix.Follows.follower_of?(uri, author_uri)
 
   defp show_comment?(_comment, _scope), do: true
 

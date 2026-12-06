@@ -31,6 +31,33 @@ defmodule Revix.Entries.Query do
     where(query, [e], e.origin == :local and e.type == :post)
   end
 
+  @doc """
+  Keeps local entries, plus remote ones by authors `viewer_uri` follows (an
+  accepted, active follow). With no viewer, only local entries.
+  """
+  def visible_to(query, nil), do: where(query, [e], e.origin == :local)
+
+  def visible_to(query, viewer_uri) when is_binary(viewer_uri) do
+    where(query, [e], e.origin == :local or e.author_uri in subquery(followed_by(viewer_uri)))
+  end
+
+  @doc "Remote notes, not deleted, by authors `viewer_uri` follows."
+  def followed_remote_notes(query, viewer_uri) do
+    where(
+      query,
+      [e],
+      e.type == :note and e.origin == :remote and is_nil(e.tombstoned_at) and
+        e.author_uri in subquery(followed_by(viewer_uri))
+    )
+  end
+
+  defp followed_by(viewer_uri) do
+    from f in Revix.Follows.Follow,
+      where: f.follower_uri == ^viewer_uri,
+      where: is_nil(f.unfollowed_at) and not is_nil(f.accepted_at),
+      select: f.following_uri
+  end
+
   def published_posts(query) do
     where(query, [e], not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at))
   end

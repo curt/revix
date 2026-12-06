@@ -4,6 +4,16 @@ defmodule Revix.Workers.LocalUriResolver do
   # Update this list when a new entry type is added
   @local_entry_route_prefixes ~w[checkins notes posts]
 
+  @doc """
+  Maps a note's `inReplyTo` and `context` from any local URL form to the
+  entry's canonical URI.
+  """
+  def normalize_note(note) do
+    note
+    |> Map.update("inReplyTo", nil, &resolve/1)
+    |> Map.update("context", nil, &resolve/1)
+  end
+
   def resolve(nil), do: nil
 
   def resolve(value) when is_binary(value) do

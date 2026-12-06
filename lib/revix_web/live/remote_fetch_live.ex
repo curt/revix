@@ -1,0 +1,125 @@
+defmodule RevixWeb.RemoteFetchLive do
+  @moduledoc """
+  Owner-only page for pulling in a remote note or checkin by its URL. On
+  success it opens the entry's page here; otherwise it keeps the URL and says
+  why the fetch failed.
+  """
+  use RevixWeb, :live_view
+
+  alias Revix.Federation.RemoteEntries
+  alias RevixWeb.CanonicalRoutes
+
+  @impl true
+  def mount(_params, _session, socket) do
+    {:ok,
+     socket
+     |> assign(page_title: "Fetch a remote entry", error: nil, fetching: false)
+     |> assign_form("")}
+  end
+
+  @impl true
+  def handle_event("fetch", %{"fetch" => %{"url" => url}}, socket) do
+    {:noreply,
+     socket
+     |> assign(error: nil, fetching: true)
+     |> assign_form(url)
+     |> start_async(:fetch, fn -> RemoteEntries.fetch_entry(url) end)}
+  end
+
+  @impl true
+  def handle_async(:fetch, {:ok, {:ok, entry}}, socket),
+    do: {:noreply, push_navigate(socket, to: entry_path(entry))}
+
+  def handle_async(:fetch, {:ok, {:error, reason}}, socket),
+    do: {:noreply, assign(socket, error: error_message(reason), fetching: false)}
+
+  def handle_async(:fetch, {:exit, _reason}, socket),
+    do: {:noreply, assign(socket, error: "Something went wrong while fetching.", fetching: false)}
+
+  defp assign_form(socket, url), do: assign(socket, :form, to_form(%{"url" => url}, as: :fetch))
+
+  defp entry_path(%{origin: :remote, id: id}), do: CanonicalRoutes.note_path(id)
+  defp entry_path(%{type: :checkin, id: id}), do: CanonicalRoutes.checkin_path(id)
+  defp entry_path(%{type: :post, id: id}), do: CanonicalRoutes.post_path(id)
+  defp entry_path(%{id: id}), do: CanonicalRoutes.note_path(id)
+
+  @doc false
+  def error_message(:invalid_url), do: "Enter a full URL, starting with https://."
+  def error_message(:unsafe_url), do: "That address isn't allowed. It must be a public https URL."
+  def error_message(:blocked), do: "That person or server is blocked."
+  def error_message(:not_found), do: "Nothing was found at that address."
+
+  def error_message({:http_error, status}) when status in [404, 410],
+    do: "The server says that post doesn't exist, or it was deleted."
+
+  def error_message({:http_error, status}) when status in [401, 403],
+    do: "That server only answers signed requests, which Revix doesn't send yet."
+
+  def error_message({:http_error, status}),
+    do: "The server answered with an error (HTTP #{status})."
+
+  def error_message(:not_public), do: "That post isn't public, so it wasn't saved."
+
+  def error_message(:unsupported_type),
+    do: "That address isn't a note or checkin. Profiles can't be fetched here."
+
+  def error_message(:no_author), do: "That post doesn't say who wrote it."
+
+  def error_message(reason)
+      when reason in [:id_mismatch, :actor_id_origin_mismatch] or
+             is_struct(reason, Ecto.Changeset),
+      do: "The server's answer didn't check out: it claimed to come from somewhere else."
+
+  def error_message(reason) when reason in [:invalid_json, :invalid_object],
+    do: "The server didn't answer with an ActivityPub object."
+
+  def error_message(:too_large), do: "The server's answer was too large."
+  def error_message(:too_many_redirects), do: "That address redirects too many times."
+  def error_message(_reason), do: "Couldn't reach that server."
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+      <div class="mx-auto max-w-3xl">
+        <.header>
+          Fetch a remote entry
+          <:subtitle>
+            Paste the address of a public note or checkin on another server. It's saved here
+            with its author and opened, but it stays out of activity lists unless you follow
+            the author. If nobody here likes, replies to or tags it within a week, it's removed.
+          </:subtitle>
+        </.header>
+
+        <.form
+          for={@form}
+          id="remote-fetch-form"
+          phx-submit="fetch"
+          class="mt-6 rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm"
+        >
+          <.input
+            field={@form[:url]}
+            type="url"
+            label="Address"
+            placeholder="https://example.social/@someone/123"
+            required
+            autocomplete="off"
+          />
+          <p
+            :if={@error}
+            id="remote-fetch-error"
+            role="alert"
+            class="mb-3 flex items-start gap-2 text-sm text-warning"
+          >
+            <.icon name="hero-exclamation-triangle" class="w-5 h-5 shrink-0" />
+            <span>{@error}</span>
+          </p>
+          <.button id="remote-fetch-submit" phx-disable-with="Fetching…" disabled={@fetching}>
+            {if @fetching, do: "Fetching…", else: "Fetch"}
+          </.button>
+        </.form>
+      </div>
+    </Layouts.app>
+    """
+  end
+end

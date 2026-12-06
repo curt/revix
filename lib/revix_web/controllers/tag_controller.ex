@@ -42,7 +42,7 @@ defmodule RevixWeb.TagController do
       Map.put(
         TagPage.page_assigns(tag, nil),
         :activities,
-        ActivityFeed.build_tag_activities(tag, limit)
+        ActivityFeed.build_tag_activities(tag, nil, limit)
       )
     )
   end

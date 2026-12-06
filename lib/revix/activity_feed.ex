@@ -6,12 +6,14 @@ defmodule Revix.ActivityFeed do
   Builds the home activity feed for the given scope and limit.
 
   When scope is nil (unauthenticated), comments are excluded entirely and likes
-  on notes (comments/replies) are filtered out. Remote likes are also excluded.
+  on notes (comments/replies) or remote entries are filtered out. Remote likes
+  are also excluded. Signed in, remote notes by authors the person follows are
+  included: replies as `:comment`, top-level notes as `:note`.
   """
   def build_feed_activities(nil, limit) do
     checkins = Entries.get_recent_checkins(limit)
     posts = Entries.get_recent_posts(limit)
-    likes = Likes.get_recent_likes(limit, include_remote: false) |> Enum.reject(&note_like?/1)
+    likes = Likes.get_recent_likes(limit, include_remote: false) |> Enum.reject(&private_like?/1)
 
     assemble(
       [checkin: checkins, post: posts, like: likes],
@@ -24,10 +26,18 @@ defmodule Revix.ActivityFeed do
     posts = Entries.get_recent_posts(limit)
     likes = Likes.get_recent_likes(limit, include_remote: true)
     comments = Entries.Notes.get_recent_notes_for_feed(limit)
+    {remote_replies, remote_notes} = followed_remote_notes(scope, limit, [])
     drafts = get_drafts_for_scope(scope)
 
     assemble(
-      [checkin: checkins, post: posts, like: likes, comment: comments, draft: drafts],
+      [
+        checkin: checkins,
+        post: posts,
+        like: likes,
+        comment: comments ++ remote_replies,
+        note: remote_notes,
+        draft: drafts
+      ],
       limit
     )
   end
@@ -49,13 +59,36 @@ defmodule Revix.ActivityFeed do
     comments =
       Entries.Notes.get_recent_notes_for_feed(probe, before: cursor)
 
+    {remote_replies, remote_notes} = followed_remote_notes(scope, probe, before: cursor)
     drafts = if is_nil(cursor), do: get_drafts_for_scope(scope), else: []
 
     assemble_page(
-      [checkin: checkins, post: posts, like: likes, comment: comments, draft: drafts],
+      [
+        checkin: checkins,
+        post: posts,
+        like: likes,
+        comment: comments ++ remote_replies,
+        note: remote_notes,
+        draft: drafts
+      ],
       page_size
     )
   end
+
+  @doc """
+  The feed tuple for a note: `{:comment, note}` for a reply, `{:note, note}`
+  for a top-level (remote) note.
+  """
+  def note_activity(%{in_reply_to_uri: nil} = note), do: {:note, note}
+  def note_activity(note), do: {:comment, note}
+
+  defp followed_remote_notes(%{person: %{uri: uri}}, limit, opts) do
+    uri
+    |> Entries.Notes.get_recent_followed_remote_notes(limit, opts)
+    |> Enum.split_with(&is_binary(&1.in_reply_to_uri))
+  end
+
+  defp followed_remote_notes(_scope, _limit, _opts), do: {[], []}
 
   @doc """
   Builds the activity feed for a specific person and scope.
@@ -68,7 +101,7 @@ defmodule Revix.ActivityFeed do
     posts = Entries.get_recent_posts_for_person(person, limit)
 
     likes =
-      Likes.get_recent_likes_for_person(person, limit) |> Enum.reject(&note_like?/1)
+      Likes.get_recent_likes_for_person(person, limit) |> Enum.reject(&private_like?/1)
 
     assemble(
       [checkin: checkins, post: posts, like: likes],
@@ -114,12 +147,17 @@ defmodule Revix.ActivityFeed do
     )
   end
 
-  @doc "The published checkins and posts with `tag`, most recent first."
-  def build_tag_activities(tag, limit) do
+  @doc """
+  The published checkins and posts with `tag`, most recent first. Remote ones
+  appear only to a signed-in person who follows their author.
+  """
+  def build_tag_activities(tag, scope, limit) do
+    opts = [viewer_uri: viewer_uri(scope)]
+
     assemble(
       [
-        checkin: Entries.get_recent_checkins_for_tag(tag, limit),
-        post: Entries.get_recent_posts_for_tag(tag, limit)
+        checkin: Entries.get_recent_checkins_for_tag(tag, limit, opts),
+        post: Entries.get_recent_posts_for_tag(tag, limit, opts)
       ],
       limit
     )
@@ -130,13 +168,14 @@ defmodule Revix.ActivityFeed do
 
   See `build_feed_activities/3` for the cursor/return-value contract.
   """
-  def build_tag_activities(tag, cursor, page_size) do
+  def build_tag_activities(tag, scope, cursor, page_size) do
     probe = page_size + 1
+    opts = [before: cursor, viewer_uri: viewer_uri(scope)]
 
     assemble_page(
       [
-        checkin: Entries.get_recent_checkins_for_tag(tag, probe, before: cursor),
-        post: Entries.get_recent_posts_for_tag(tag, probe, before: cursor)
+        checkin: Entries.get_recent_checkins_for_tag(tag, probe, opts),
+        post: Entries.get_recent_posts_for_tag(tag, probe, opts)
       ],
       page_size
     )
@@ -170,6 +209,7 @@ defmodule Revix.ActivityFeed do
   def activity_timestamp({:post, e}), do: e.published_at_utc || e.updated_at
   def activity_timestamp({:draft, e}), do: e.updated_at
   def activity_timestamp({:comment, e}), do: e.published_at_utc || e.updated_at
+  def activity_timestamp({:note, e}), do: e.published_at_utc || e.updated_at
   def activity_timestamp({:like, l}), do: l.published_at_utc || l.updated_at
 
   # Walk the in_reply_to chain to find the URI of the root entry (checkin or post).
@@ -217,8 +257,14 @@ defmodule Revix.ActivityFeed do
     Enum.flat_map(sources, fn {tag, items} -> Enum.map(items, &{tag, &1}) end)
   end
 
-  defp note_like?(%{object: %{type: :note}}), do: true
-  defp note_like?(_), do: false
+  # Signed-out lists show no likes of replies or of anything from another
+  # server.
+  defp private_like?(%{object: %{type: :note}}), do: true
+  defp private_like?(%{object: %{origin: :remote}}), do: true
+  defp private_like?(_), do: false
+
+  defp viewer_uri(%{person: %{uri: uri}}), do: uri
+  defp viewer_uri(_scope), do: nil
 
   defp resolve_root_uri_from_uri(uri) do
     case Entries.get_entry_by_uri(uri) do

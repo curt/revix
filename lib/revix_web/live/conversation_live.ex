@@ -101,6 +101,13 @@ defmodule RevixWeb.ConversationLive do
     end
   end
 
+  # A remote checkin has no page of its own, so its /notes page shows it in
+  # focus, the way a note is shown.
+  defp chain(%Entry{type: :checkin, origin: :remote} = entry, _scope) do
+    root = entry |> Revix.Repo.preload(:place) |> Entries.Notes.preload_for_display()
+    {:ok, root, root, []}
+  end
+
   defp chain(%Entry{} = entry, _scope) do
     root = Revix.Repo.preload(entry, [:author, :place])
     {:ok, root, root, []}
@@ -583,8 +590,15 @@ defmodule RevixWeb.ConversationLive do
   defp sign_in_path(nil), do: ~p"/people/signin"
   defp sign_in_path(return_to), do: ~p"/people/signin?#{[return_to: return_to]}"
 
-  defp note_focus?(%{root: %{uri: uri}, focus: %{uri: uri}}), do: false
+  # A local checkin or post shows itself on its own page; here only its
+  # replies. Everything else is shown in focus.
+  defp note_focus?(%{root: %{uri: uri, origin: :local}, focus: %{uri: uri}}), do: false
   defp note_focus?(_assigns), do: true
+
+  # A remote root has no page on its own server we want to send people to;
+  # its local /notes page shows it with its replies.
+  defp root_href(%Entry{origin: :remote, id: id}), do: ~p"/notes/#{id}"
+  defp root_href(%Entry{url: url}), do: url
 
   defp unique_authors(notes) do
     notes
@@ -850,7 +864,7 @@ defmodule RevixWeb.ConversationLive do
   defp note_body(assigns) do
     ~H"""
     <div class={[
-      "font-serif mt-1",
+      "note-content font-serif mt-1",
       if(@large, do: "text-lg leading-relaxed", else: "text-base leading-snug")
     ]}>
       {raw(@note.content_html)}

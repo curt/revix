@@ -74,7 +74,8 @@ defmodule Revix.Workers.InboundNoteHelpersTest do
       assert attrs.uri == "https://remote.example.com/notes/1"
       assert attrs.url == "https://remote.example.com/notes/1"
       assert attrs.author_uri == @actor_uri
-      assert attrs.content == "<p>Hello</p>"
+      assert attrs.content_html == "<p>Hello</p>"
+      refute Map.has_key?(attrs, :content)
       assert attrs.in_reply_to_uri == "https://example.com/checkins/abc"
       assert attrs.context == "https://example.com/checkins/abc"
       assert %DateTime{} = attrs.published_at_utc
@@ -137,7 +138,7 @@ defmodule Revix.Workers.InboundNoteHelpersTest do
           uri: "https://remote.example.com/notes/parent",
           url: "https://remote.example.com/notes/parent",
           author_uri: @actor_uri,
-          content: "<p>parent</p>",
+          content_html: "<p>parent</p>",
           in_reply_to_uri: checkin.uri,
           context: checkin.uri,
           published_at_utc: ~U[2026-05-14 10:00:00Z]
@@ -200,51 +201,6 @@ defmodule Revix.Workers.InboundNoteHelpersTest do
     test "returns empty list when all location entries are strings" do
       note = %{"location" => "https://example.com/places/1"}
       assert [] = InboundNoteHelpers.extract_locations(note)
-    end
-  end
-
-  describe "checkin?/1" do
-    test "returns true when there is exactly one location and a startTime" do
-      note = %{
-        "location" => %{"type" => "Place", "id" => "https://ex.com/p/1", "name" => "Cafe"},
-        "startTime" => "2026-05-14T10:00:00Z"
-      }
-
-      assert InboundNoteHelpers.checkin?(note)
-    end
-
-    test "returns true for single-element array location with startTime" do
-      note = %{
-        "location" => [%{"type" => "Place", "id" => "https://ex.com/p/1", "name" => "Cafe"}],
-        "startTime" => "2026-05-14T10:00:00Z"
-      }
-
-      assert InboundNoteHelpers.checkin?(note)
-    end
-
-    test "returns false when there are two locations" do
-      note = %{
-        "location" => [
-          %{"type" => "Place", "id" => "https://ex.com/p/1", "name" => "A"},
-          %{"type" => "Place", "id" => "https://ex.com/p/2", "name" => "B"}
-        ],
-        "startTime" => "2026-05-14T10:00:00Z"
-      }
-
-      refute InboundNoteHelpers.checkin?(note)
-    end
-
-    test "returns false when location is absent" do
-      note = %{"startTime" => "2026-05-14T10:00:00Z"}
-      refute InboundNoteHelpers.checkin?(note)
-    end
-
-    test "returns false when startTime is absent" do
-      note = %{
-        "location" => %{"type" => "Place", "id" => "https://ex.com/p/1", "name" => "Cafe"}
-      }
-
-      refute InboundNoteHelpers.checkin?(note)
     end
   end
 

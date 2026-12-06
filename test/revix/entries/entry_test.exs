@@ -630,7 +630,7 @@ defmodule Revix.Entries.EntryTest do
           "uri" => "https://example.com/notes/1",
           "url" => "https://example.com/notes/1",
           "author_uri" => "https://example.com/people/1",
-          "content" =>
+          "content_html" =>
             ~s{<p>hello <a href="javascript:alert(1)">x</a></p>\n<script>alert(2)</script>}
         })
 
@@ -641,6 +641,53 @@ defmodule Revix.Entries.EntryTest do
     end
   end
 
+  describe "inbound_note_changeset/2 — content" do
+    @inbound %{
+      "uri" => "https://example.com/notes/1",
+      "url" => "https://example.com/notes/1",
+      "author_uri" => "https://example.com/people/1"
+    }
+
+    test "keeps every paragraph of the remote HTML, not just the first" do
+      html =
+        ~s(<p>First with some_snake_case *stars*.</p><p>Second.<br />Line two.</p><p>Third.</p>)
+
+      changeset = Entry.inbound_note_changeset(%Entry{}, Map.put(@inbound, "content_html", html))
+
+      assert Ecto.Changeset.get_change(changeset, :content_html) ==
+               ~s(<p>First with some_snake_case *stars*.</p><p>Second.<br />Line two.</p><p>Third.</p>)
+    end
+
+    test "keeps long remote HTML whole" do
+      long = "<p>" <> String.duplicate("word ", 20_000) <> "end</p>"
+      changeset = Entry.inbound_note_changeset(%Entry{}, Map.put(@inbound, "content_html", long))
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_change(changeset, :content_html) == long
+    end
+
+    test "never stores the remote HTML as local source" do
+      changeset =
+        Entry.inbound_note_changeset(
+          %Entry{content: "<p>old</p>"},
+          @inbound |> Map.put("content_html", "<p>new</p>") |> Map.put("content", "sneaky")
+        )
+
+      assert Ecto.Changeset.get_field(changeset, :content) == nil
+      assert Ecto.Changeset.get_change(changeset, :content_html) == "<p>new</p>"
+    end
+
+    test "clears the HTML when the remote note has none" do
+      changeset =
+        Entry.inbound_note_changeset(
+          %Entry{content_html: "<p>old</p>"},
+          Map.put(@inbound, "content_html", nil)
+        )
+
+      assert Ecto.Changeset.get_field(changeset, :content_html) == nil
+    end
+  end
+
   describe "inbound_note_changeset/2 — set_inbound_published_fields" do
     test "leaves published fields unchanged when published_at_utc is nil" do
       changeset =
@@ -648,7 +695,7 @@ defmodule Revix.Entries.EntryTest do
           "uri" => "https://example.com/notes/1",
           "url" => "https://example.com/notes/1",
           "author_uri" => "https://example.com/people/1",
-          "content" => "hello"
+          "content_html" => "hello"
         })
 
       refute Ecto.Changeset.get_change(changeset, :published_at_local)
@@ -663,7 +710,7 @@ defmodule Revix.Entries.EntryTest do
           "uri" => "https://victim.example/notes/1",
           "url" => "https://victim.example/notes/1",
           "author_uri" => "https://example.com/people/1",
-          "content" => "hello"
+          "content_html" => "hello"
         })
 
       assert %{uri: ["must be on the author's server"]} = errors_on(changeset)
@@ -675,7 +722,7 @@ defmodule Revix.Entries.EntryTest do
           "uri" => "https://example.com/notes/1",
           "url" => "https://example.com/notes/1",
           "author_uri" => "https://example.com/people/1",
-          "content" => "hello"
+          "content_html" => "hello"
         })
 
       assert changeset.valid?

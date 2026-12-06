@@ -15,7 +15,7 @@ defmodule Revix.Workers.InboundNoteHelpers do
       uri: note["id"],
       url: note["url"] || note["id"],
       author_uri: actor_uri,
-      content: note["content"],
+      content_html: note["content"],
       in_reply_to_uri: note["inReplyTo"],
       context: resolve_context(note),
       published_at_utc: parse_datetime(note["published"]),
@@ -47,10 +47,6 @@ defmodule Revix.Workers.InboundNoteHelpers do
     note["location"]
     |> List.wrap()
     |> Enum.filter(&is_map/1)
-  end
-
-  def checkin?(note) do
-    length(extract_locations(note)) == 1 and is_binary(note["startTime"])
   end
 
   def extract_place_attrs(nil), do: nil
