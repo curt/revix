@@ -14,6 +14,10 @@ defmodule Revix.Entries.Inbound do
   alias Revix.Workers.LocalUriResolver
   import Revix.Entries.Events
 
+  # Attachments download one after another, inside an owner's fetch too, so a
+  # slow image server gets the same bound as an ActivityPub object.
+  @attachment_timeout 10_000
+
   @doc """
   Stores an ActivityPub note by `actor_uri` as a remote entry, whether it was
   delivered to the inbox or fetched by the owner. One location plus a
@@ -132,6 +136,7 @@ defmodule Revix.Entries.Inbound do
            SafeHttp.get(att["url"],
              retry: false,
              decode_body: false,
+             receive_timeout: @attachment_timeout,
              stub: :inbound_attachment_req_plug
            ),
          type when type in [:jpeg, :gif, :png, :webp] <- ExImageInfo.seems?(body),

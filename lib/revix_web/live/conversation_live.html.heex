@@ -94,6 +94,14 @@
             <.note_avatar author={@focus.author} author_uri={@focus.author_uri} width={10} />
             <.note_header note={@focus} root={@root} large />
           </div>
+          <p
+            :if={@focus.fetched_at}
+            id="fetched-notice"
+            class="mt-2 flex items-center gap-1.5 text-xs text-base-content/60"
+          >
+            <.icon name="hero-clock" class="size-4 shrink-0" />
+            Fetched from its server. It's removed after a week unless someone here engages with it.
+          </p>
           <p :if={@focus.type == :checkin} class="mt-2 text-sm" data-checkin-place>
             <.root_summary root={@focus} />
           </p>

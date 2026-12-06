@@ -22,8 +22,9 @@ defmodule Revix.Federation.RemoteEntries do
   @public ["https://www.w3.org/ns/activitystreams#Public", "as:Public", "Public"]
 
   @doc """
-  Returns `{:ok, entry}` for the stored (or already known) entry, or
-  `{:error, reason}`.
+  Returns `{:ok, entry}` for an entry it just stored, `{:existing, entry}`
+  when the URL (or the object it names) was already stored here, in which case
+  nothing is refetched, or `{:error, reason}`.
 
   Options: `:now`, the fetch time (defaults to the current time).
   """
@@ -48,7 +49,7 @@ defmodule Revix.Federation.RemoteEntries do
 
   defp check_url(_uri), do: {:error, :invalid_url}
 
-  defp stored_or_fetch({:ok, entry}, _url, _opts), do: {:ok, entry}
+  defp stored_or_fetch({:ok, entry}, _url, _opts), do: {:existing, entry}
 
   defp stored_or_fetch({:error, :not_found}, url, opts) do
     with :ok <- fetchable(url),
@@ -72,7 +73,7 @@ defmodule Revix.Federation.RemoteEntries do
 
   defp local?(url), do: String.downcase(URI.parse(url).host || "") == Revix.URLs.local_host()
 
-  defp stored_or_import({:ok, entry}, _object, _opts), do: {:ok, entry}
+  defp stored_or_import({:ok, entry}, _object, _opts), do: {:existing, entry}
 
   defp stored_or_import({:error, :not_found}, object, opts) do
     with :ok <- entry_type(object["type"]),

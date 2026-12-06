@@ -196,6 +196,67 @@ defmodule RevixWeb.RemoteFetchLiveTest do
       assert has_element?(lv, "#remote-fetch-error", "doesn't exist")
       refute has_element?(lv, "#remote-fetch-error", "full URL")
     end
+
+    test "clears the warning as the address is edited, without fetching", %{conn: conn} do
+      lv = mount(conn)
+      submit_and_wait(lv, "nope")
+      Req.Test.stub(:federation, fn _conn -> flunk("editing should not fetch") end)
+
+      html =
+        lv |> form("#remote-fetch-form", fetch: %{url: "https://x.example/1"}) |> render_change()
+
+      refute has_element?(lv, "#remote-fetch-error")
+      assert html =~ ~s(value="https://x.example/1")
+    end
+
+    test "focuses the address field when the page opens", %{conn: conn} do
+      assert has_element?(mount(conn), "#remote-fetch-form input#fetch_url[autofocus]")
+    end
+
+    test "puts focus back in the address field after a failed fetch", %{conn: conn} do
+      lv = mount(conn)
+      submit_and_wait(lv, "nope")
+      assert_push_event(lv, "focus-element", %{id: "fetch_url"})
+    end
+
+    test "ties the warning to the address field only while there is one", %{conn: conn} do
+      lv = mount(conn)
+      refute has_element?(lv, "#fetch_url[aria-invalid]")
+
+      submit_and_wait(lv, "nope")
+
+      assert has_element?(
+               lv,
+               "#fetch_url[aria-invalid=true][aria-describedby=remote-fetch-error]"
+             )
+    end
+
+    test "says a fetch can take a while while it runs", %{conn: conn} do
+      stub_remote(note())
+      lv = mount(conn)
+      refute has_element?(lv, "#remote-fetch-progress")
+
+      assert submit(lv, @note_uri) =~ ~s(id="remote-fetch-progress")
+      assert_redirect(lv, 1000)
+    end
+
+    test "says when the address was already saved here", %{conn: conn} do
+      checkin = checkin_fixture()
+      lv = mount(conn)
+      submit(lv, checkin.uri)
+
+      {_path, flash} = assert_redirect(lv, 1000)
+      assert flash["info"] =~ "already saved"
+    end
+
+    test "says nothing extra after a fresh fetch", %{conn: conn} do
+      stub_remote(note())
+      lv = mount(conn)
+      submit(lv, @note_uri)
+
+      {_path, flash} = assert_redirect(lv, 1000)
+      refute flash["info"]
+    end
   end
 
   describe "error_message/1" do

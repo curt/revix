@@ -108,7 +108,7 @@ defmodule Revix.Federation.RemoteEntriesTest do
       Req.Test.stub(:federation, fn _conn -> flunk("request should not be sent") end)
       checkin = checkin_fixture()
 
-      assert {:ok, %Entry{id: id}} = fetch(checkin.uri)
+      assert {:existing, %Entry{id: id}} = fetch(checkin.uri)
       assert id == checkin.id
     end
 
@@ -116,7 +116,7 @@ defmodule Revix.Federation.RemoteEntriesTest do
       stub_remote(note())
       {:ok, %Entry{id: id}} = fetch(@note_uri)
 
-      assert {:ok, %Entry{id: ^id, fetched_at: @now}} =
+      assert {:existing, %Entry{id: ^id, fetched_at: @now}} =
                RemoteEntries.fetch_entry("https://remote.example.com/@alice/1",
                  now: ~U[2026-12-07 12:00:00Z]
                )

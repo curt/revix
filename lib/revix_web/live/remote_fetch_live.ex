@@ -18,6 +18,9 @@ defmodule RevixWeb.RemoteFetchLive do
   end
 
   @impl true
+  def handle_event("edit", %{"fetch" => %{"url" => url}}, socket),
+    do: {:noreply, socket |> assign(error: nil) |> assign_form(url)}
+
   def handle_event("fetch", %{"fetch" => %{"url" => url}}, socket) do
     {:noreply,
      socket
@@ -30,11 +33,26 @@ defmodule RevixWeb.RemoteFetchLive do
   def handle_async(:fetch, {:ok, {:ok, entry}}, socket),
     do: {:noreply, push_navigate(socket, to: entry_path(entry))}
 
+  def handle_async(:fetch, {:ok, {:existing, entry}}, socket) do
+    {:noreply,
+     socket
+     |> put_flash(:info, "That was already saved here, so it wasn't fetched again.")
+     |> push_navigate(to: entry_path(entry))}
+  end
+
   def handle_async(:fetch, {:ok, {:error, reason}}, socket),
-    do: {:noreply, assign(socket, error: error_message(reason), fetching: false)}
+    do: {:noreply, failed(socket, error_message(reason))}
 
   def handle_async(:fetch, {:exit, _reason}, socket),
-    do: {:noreply, assign(socket, error: "Something went wrong while fetching.", fetching: false)}
+    do: {:noreply, failed(socket, "Something went wrong while fetching.")}
+
+  # The button was disabled while the fetch ran, which drops keyboard focus;
+  # put it back in the field so the address can be fixed straight away.
+  defp failed(socket, message) do
+    socket
+    |> assign(error: message, fetching: false)
+    |> push_event("focus-element", %{id: "fetch_url"})
+  end
 
   defp assign_form(socket, url), do: assign(socket, :form, to_form(%{"url" => url}, as: :fetch))
 
@@ -94,6 +112,7 @@ defmodule RevixWeb.RemoteFetchLive do
         <.form
           for={@form}
           id="remote-fetch-form"
+          phx-change="edit"
           phx-submit="fetch"
           class="mt-6 rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm"
         >
@@ -104,6 +123,9 @@ defmodule RevixWeb.RemoteFetchLive do
             placeholder="https://example.social/@someone/123"
             required
             autocomplete="off"
+            autofocus
+            aria-invalid={@error && "true"}
+            aria-describedby={@error && "remote-fetch-error"}
           />
           <p
             :if={@error}
@@ -114,9 +136,19 @@ defmodule RevixWeb.RemoteFetchLive do
             <.icon name="hero-exclamation-triangle" class="w-5 h-5 shrink-0" />
             <span>{@error}</span>
           </p>
-          <.button id="remote-fetch-submit" phx-disable-with="Fetching…" disabled={@fetching}>
-            {if @fetching, do: "Fetching…", else: "Fetch"}
-          </.button>
+          <div class="flex flex-wrap items-center gap-3">
+            <.button id="remote-fetch-submit" phx-disable-with="Fetching…" disabled={@fetching}>
+              {if @fetching, do: "Fetching…", else: "Fetch"}
+            </.button>
+            <p
+              :if={@fetching}
+              id="remote-fetch-progress"
+              role="status"
+              class="text-sm text-base-content/70"
+            >
+              This can take a little while for posts with photos.
+            </p>
+          </div>
         </.form>
       </div>
     </Layouts.app>

@@ -1257,6 +1257,34 @@ defmodule RevixWeb.ConversationLiveTest do
 
   # ── Remote replies ─────────────────────────────────────────────────────────
 
+  describe "a fetched entry" do
+    test "says in focus that it's removed unless someone here engages", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, _scope} = sign_in(conn)
+
+      fetched =
+        checkin
+        |> remote_note("fetched-root", nil, %{context: nil})
+        |> Ecto.Changeset.change(fetched_at: ~U[2026-12-01 12:00:00Z])
+        |> Revix.Repo.update!()
+
+      {:ok, lv, _html} = mount_conversation(conn, fetched, token)
+
+      assert has_element?(lv, "#note-#{fetched.id} #fetched-notice")
+    end
+
+    test "says nothing on a delivered entry", %{conn: conn, checkin: checkin} do
+      {conn, token, _scope} = sign_in(conn)
+      delivered = remote_note(checkin, "delivered-root", nil, %{context: nil})
+
+      {:ok, lv, _html} = mount_conversation(conn, delivered, token)
+
+      refute has_element?(lv, "#fetched-notice")
+    end
+  end
+
   describe "a remote root with no context" do
     setup %{conn: conn, checkin: checkin} do
       {conn, token, scope} = sign_in(conn)
