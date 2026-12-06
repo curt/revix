@@ -162,6 +162,48 @@ defmodule Revix.Tags.TagPageTest do
       assert Enum.map(Tags.list_places_for_tag(tag), & &1.name) == ["Cafe", "Park", "Summit"]
     end
 
+    test "places of remote entries show only to people who follow their author", %{tag: tag} do
+      remote_author = "https://remote.example.com/users/alice"
+      [checkin_place, note_place] = for n <- ~w(Faraway Elsewhere), do: place_fixture(%{name: n})
+
+      checkin =
+        checkin_fixture(%{
+          origin: :remote,
+          author_uri: remote_author,
+          place_uri: checkin_place.uri
+        })
+
+      note = post_fixture(%{author_uri: remote_author})
+      note = note |> Ecto.Changeset.change(origin: :remote, type: :note) |> Repo.update!()
+      Repo.insert!(%Revix.EntryPlaces.EntryPlace{entry_uri: note.uri, place_uri: note_place.uri})
+      for e <- [checkin, note], do: entry_tag_fixture(e, tag)
+
+      follower = person_fixture()
+
+      Repo.insert!(%Revix.Follows.Follow{
+        uri: "https://example.com/follows/#{System.unique_integer([:positive])}",
+        follower_uri: follower.uri,
+        following_uri: remote_author,
+        origin: :local,
+        accepted_at: ~U[2026-01-01 00:00:00Z]
+      })
+
+      names = &Enum.map(&1, fn place -> place.name end)
+
+      assert Tags.list_places_for_tag(tag) == []
+      assert Tags.list_places_for_tag(tag, viewer_uri: person_fixture().uri) == []
+
+      assert names.(Tags.list_places_for_tag(tag, viewer_uri: follower.uri)) ==
+               ["Elsewhere", "Faraway"]
+
+      assert RevixWeb.TagPage.geo_features(tag, nil) == []
+      assert RevixWeb.TagPage.page_assigns(tag, nil).places == []
+
+      follower_scope = Revix.People.Scope.for_person(follower)
+      assert length(RevixWeb.TagPage.geo_features(tag, follower_scope)) == 2
+      assert length(RevixWeb.TagPage.page_assigns(tag, follower_scope).places) == 2
+    end
+
     test "list_waypoints_for_tag/1 lists tagged traces' waypoints with their trace", %{
       tag: tag,
       author: author
