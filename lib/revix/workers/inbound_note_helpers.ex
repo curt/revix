@@ -2,13 +2,33 @@ defmodule Revix.Workers.InboundNoteHelpers do
   alias Revix.Entries
   alias Revix.Entries.Entry
 
-  def known_context?(note) do
+  def known_context?(note), do: note |> stored_context() |> Enum.any?()
+
+  @doc """
+  The `fetched_at` to store a remote note with: nil when something here keeps
+  it (its author is followed, or its context or parent is a local entry or a
+  delivered remote one), otherwise `now`, so the fetched-entry purge removes it
+  once nobody engages with it. A fetched context or parent doesn't keep it,
+  since that one may be purged too.
+  """
+  def fetched_at(note, followed?, now) do
+    (followed? or Enum.any?(stored_context(note), &is_nil(&1.fetched_at)))
+    |> unless_kept(now)
+  end
+
+  defp unless_kept(true, _now), do: nil
+  defp unless_kept(false, now), do: DateTime.truncate(now, :second)
+
+  defp stored_context(note) do
     [note["context"], note["inReplyTo"]]
     |> Enum.filter(&is_binary/1)
-    |> Enum.any?(fn uri ->
-      match?({:ok, %Entry{}}, Entries.get_entry_by_uri(uri))
-    end)
+    |> Enum.flat_map(&stored_entry/1)
   end
+
+  defp stored_entry(uri), do: uri |> Entries.get_entry_by_uri() |> entries()
+
+  defp entries({:ok, %Entry{} = entry}), do: [entry]
+  defp entries(_not_found), do: []
 
   def extract_note_attrs(note, actor_uri) do
     %{

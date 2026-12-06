@@ -18,19 +18,24 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorker do
          note_uri when is_binary(note_uri) <- note["id"],
          actor_uri when is_binary(actor_uri) <- actor_uri do
       note = LocalUriResolver.normalize_note(note)
+      followed? = Follows.followed_by_any_local?(actor_uri)
 
       # Accepts if the note replies to a known entry (local or remote) OR the actor is followed by a local user.
-      if InboundNoteHelpers.known_context?(note) or Follows.followed_by_any_local?(actor_uri) do
-        persist_and_broadcast(note, actor_uri)
-      else
-        :ok
-      end
+      note
+      |> InboundNoteHelpers.known_context?()
+      |> Kernel.or(followed?)
+      |> maybe_persist(note, actor_uri, followed?)
     else
       _ -> {:error, :invalid_activity}
     end
   end
 
-  defp persist_and_broadcast(note, actor_uri) do
-    with {:ok, _entry} <- Entries.Inbound.import_note(note, actor_uri), do: :ok
+  defp maybe_persist(false, _note, _actor_uri, _followed?), do: :ok
+
+  defp maybe_persist(true, note, actor_uri, followed?) do
+    fetched_at = InboundNoteHelpers.fetched_at(note, followed?, DateTime.utc_now())
+
+    with {:ok, _entry} <- Entries.Inbound.import_note(note, actor_uri, fetched_at: fetched_at),
+         do: :ok
   end
 end

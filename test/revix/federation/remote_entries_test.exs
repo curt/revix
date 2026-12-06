@@ -42,6 +42,13 @@ defmodule Revix.Federation.RemoteEntriesTest do
 
   defp fetch(input), do: RemoteEntries.fetch_entry(input, now: @now)
 
+  defp fetched_parent(fetched_at) do
+    %{origin: :remote}
+    |> checkin_fixture()
+    |> Ecto.Changeset.change(fetched_at: fetched_at)
+    |> Repo.update!()
+  end
+
   describe "fetch_entry/2" do
     test "stores a public note with its author and marks it fetched" do
       stub_remote(note())
@@ -121,6 +128,20 @@ defmodule Revix.Federation.RemoteEntriesTest do
 
       assert {:ok, %Entry{fetched_at: nil, in_reply_to_uri: in_reply_to}} = fetch(@note_uri)
       assert in_reply_to == checkin.uri
+    end
+
+    test "marks a reply to another fetched entry, which can't keep it" do
+      parent = fetched_parent(~U[2026-12-01 12:00:00Z])
+      stub_remote(note(%{"inReplyTo" => parent.uri, "context" => parent.uri}))
+
+      assert {:ok, %Entry{fetched_at: @now}} = fetch(@note_uri)
+    end
+
+    test "leaves a reply to a delivered remote entry unmarked" do
+      parent = fetched_parent(nil)
+      stub_remote(note(%{"inReplyTo" => parent.uri}))
+
+      assert {:ok, %Entry{fetched_at: nil}} = fetch(@note_uri)
     end
 
     test "does not fetch an unknown URL on this site" do

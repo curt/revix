@@ -208,6 +208,14 @@ defmodule Revix.Entries.Notes do
   end
 
   @doc """
+  The URI a conversation is filed under: the root's `context`, or for a remote
+  root that came with none, its own URI (which is what replies to it take as
+  their context).
+  """
+  def thread_uri(%Entry{context: nil, uri: uri}), do: uri
+  def thread_uri(%Entry{context: context}), do: context
+
+  @doc """
   Broadcasts `event` to the note's own thread and, when it differs, to the
   thread of the entry its conversation hangs off. A conversation view listens
   on the entry's thread, so this lets it hear about replies that arrive filed
@@ -220,7 +228,7 @@ defmodule Revix.Entries.Notes do
     |> Enum.each(&broadcast_context(&1, event))
   end
 
-  defp root_context({:ok, root, _ancestors}), do: [root.context]
+  defp root_context({:ok, root, _ancestors}), do: [thread_uri(root)]
   defp root_context({:error, :not_found}), do: []
 
   @doc """

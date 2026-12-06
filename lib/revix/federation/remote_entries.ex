@@ -62,13 +62,13 @@ defmodule Revix.Federation.RemoteEntries do
 
   # Nothing on this site is fetched over HTTP, and nothing from a blocked
   # actor or domain is fetched at all.
-  defp fetchable(url) do
-    cond do
-      local?(url) -> {:error, :not_found}
-      Blocks.blocked?(url) -> {:error, :blocked}
-      true -> :ok
-    end
-  end
+  defp fetchable(url), do: url |> local?() |> fetchable(url)
+
+  defp fetchable(true = _local, _url), do: {:error, :not_found}
+  defp fetchable(false, url), do: url |> Blocks.blocked?() |> unblocked()
+
+  defp unblocked(true), do: {:error, :blocked}
+  defp unblocked(false), do: :ok
 
   defp local?(url), do: String.downcase(URI.parse(url).host || "") == Revix.URLs.local_host()
 
@@ -104,17 +104,10 @@ defmodule Revix.Federation.RemoteEntries do
   defp author_uri([first | _]), do: author_uri(first)
   defp author_uri(_attributed_to), do: {:error, :no_author}
 
-  # A reply into a conversation stored here would have been accepted from the
-  # inbox, so it isn't marked for the fetched-entry purge.
+  # A reply into a conversation that stays here is kept as if delivered.
   defp fetched_at(object, opts) do
     object
     |> LocalUriResolver.normalize_note()
-    |> InboundNoteHelpers.known_context?()
-    |> fetch_time(opts)
+    |> InboundNoteHelpers.fetched_at(false, Keyword.get(opts, :now, DateTime.utc_now()))
   end
-
-  defp fetch_time(true, _opts), do: nil
-
-  defp fetch_time(false, opts),
-    do: opts |> Keyword.get(:now, DateTime.utc_now()) |> DateTime.truncate(:second)
 end

@@ -1257,6 +1257,60 @@ defmodule RevixWeb.ConversationLiveTest do
 
   # ── Remote replies ─────────────────────────────────────────────────────────
 
+  describe "a remote root with no context" do
+    setup %{conn: conn, checkin: checkin} do
+      {conn, token, scope} = sign_in(conn)
+      root = remote_note(checkin, "no-ctx-root", nil, %{context: nil})
+      %{conn: conn, token: token, scope: scope, root: root}
+    end
+
+    test "can be liked", %{conn: conn, token: token, root: root} do
+      {:ok, lv, _html} = mount_conversation(conn, root, token)
+
+      lv |> element("#like-#{root.id}") |> render_click()
+      render(lv)
+
+      assert Likes.count_active_likes(root.uri) == 1
+    end
+
+    test "files a reply written on its page under the root", %{
+      conn: conn,
+      token: token,
+      root: root
+    } do
+      {:ok, lv, _html} = mount_conversation(conn, root, token)
+
+      open_reply(lv, root)
+      submit_composer(lv, "Filed under the root")
+
+      assert [reply] = Entries.Notes.get_conversation(root)
+      assert reply.context == root.uri
+    end
+
+    test "shows a reply posted elsewhere as it arrives", %{conn: conn, token: token, root: root} do
+      {:ok, lv, _html} = mount_conversation(conn, root, token)
+
+      reply = comment_fixture(person_scope_fixture(), root, %{"content" => "From afar"})
+
+      assert reply.context == root.uri
+      assert render(lv) =~ "From afar"
+    end
+
+    test "doesn't hear events from another context-less root", %{
+      conn: conn,
+      token: token,
+      root: root,
+      checkin: checkin
+    } do
+      other = remote_note(checkin, "no-ctx-other", nil, %{context: nil})
+      {:ok, lv, _html} = mount_conversation(conn, root, token)
+
+      comment_fixture(person_scope_fixture(), other, %{"content" => "Elsewhere"})
+
+      refute render(lv) =~ "Elsewhere"
+    end
+  end
+
   describe "remote replies" do
     setup %{conn: conn} do
       {conn, token, _scope} = sign_in(conn)

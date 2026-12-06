@@ -118,8 +118,8 @@ defmodule RevixWeb.ConversationLive do
 
   defp find_note(notes, uri), do: Enum.find(notes, &(&1.uri == uri))
 
-  defp maybe_subscribe(%{assigns: %{root: %Entry{context: context}}} = socket) do
-    if connected?(socket), do: Entries.subscribe_to_context(context)
+  defp maybe_subscribe(%{assigns: %{root: %Entry{} = root}} = socket) do
+    if connected?(socket), do: Entries.subscribe_to_context(Entries.Notes.thread_uri(root))
     socket
   end
 
@@ -217,7 +217,7 @@ defmodule RevixWeb.ConversationLive do
   def handle_event("like_note", %{"uri" => uri}, socket) do
     %{current_scope: scope, timezone: tz, root: root} = socket.assigns
 
-    case Likes.like_entry(scope, uri, tz, root.context) do
+    case Likes.like_entry(scope, uri, tz, Entries.Notes.thread_uri(root)) do
       {:error, reason} when reason != :self_like ->
         {:noreply, assign(socket, :notice, "Could not like that reply.")}
 
@@ -229,7 +229,7 @@ defmodule RevixWeb.ConversationLive do
   @impl true
   def handle_event("unlike_note", %{"uri" => uri}, socket) do
     %{current_scope: scope, root: root} = socket.assigns
-    Likes.unlike_entry(scope, uri, root.context)
+    Likes.unlike_entry(scope, uri, Entries.Notes.thread_uri(root))
     {:noreply, assign(socket, :notice, nil)}
   end
 
@@ -313,7 +313,7 @@ defmodule RevixWeb.ConversationLive do
       &CanonicalRoutes.note_url/1,
       allow_empty_content: done_uploads(socket) != [],
       announce: false,
-      context: root.context
+      context: Entries.Notes.thread_uri(root)
     )
     |> finish_post(content, socket)
   end

@@ -23,15 +23,14 @@ defmodule Revix.Federation do
 
   defp authoritative(%{"id" => uri} = object, uri) when is_binary(uri), do: {:ok, object}
 
-  defp authoritative(%{"id" => id}, _uri) when is_binary(id) do
-    case get_activity_json(id) do
-      {:ok, %{"id" => ^id} = object} -> {:ok, object}
-      {:ok, _other} -> {:error, :id_mismatch}
-      error -> error
-    end
-  end
+  defp authoritative(%{"id" => id}, _uri) when is_binary(id),
+    do: id |> get_activity_json() |> self_identified(id)
 
   defp authoritative(_object, _uri), do: {:error, :invalid_object}
+
+  defp self_identified({:ok, %{"id" => id} = object}, id), do: {:ok, object}
+  defp self_identified({:ok, _other}, _id), do: {:error, :id_mismatch}
+  defp self_identified(error, _id), do: error
 
   defp get_activity_json(uri) do
     opts =
@@ -51,14 +50,15 @@ defmodule Revix.Federation do
   # server can't make us hold an endless response in memory.
   defp capped_body({:data, chunk}, {request, response}) do
     body = response.body <> chunk
+    collect(byte_size(body) > @max_body_bytes, body, request, response)
+  end
 
-    if byte_size(body) > @max_body_bytes do
+  defp collect(true = _too_large, _body, request, response),
+    do:
       {:halt,
        {request, %{response | body: "", private: Map.put(response.private, :too_large, true)}}}
-    else
-      {:cont, {request, %{response | body: body}}}
-    end
-  end
+
+  defp collect(false, body, request, response), do: {:cont, {request, %{response | body: body}}}
 
   defp decode_activity_json({:ok, %{private: %{too_large: true}}}), do: {:error, :too_large}
 

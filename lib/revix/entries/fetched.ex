@@ -16,22 +16,17 @@ defmodule Revix.Entries.Fetched do
   alias Revix.Follows.Follow
   alias Revix.Likes.Like
   alias Revix.Media.EntryImage
+  alias Revix.Places.Place
   alias Revix.Repo
   alias Revix.Tags.EntryTag
   alias Revix.Tags.Tag
+  alias Revix.Traces.Waypoint
   import Revix.Entries.Events, only: [notifications: 0]
 
   def purge_unused(grace_hours, now \\ DateTime.utc_now())
       when is_integer(grace_hours) and grace_hours > 0 do
     cutoff = DateTime.add(now, -grace_hours * 3_600, :second)
-    entries = Repo.all(unused_query(cutoff))
-    image_ids = image_ids(entries)
-
-    Repo.transaction(fn ->
-      uris = Enum.map(entries, & &1.uri)
-      Repo.delete_all(from ep in EntryPlace, where: ep.entry_uri in ^uris)
-      Repo.delete_all(from e in Entry, where: e.id in ^Enum.map(entries, & &1.id))
-    end)
+    {:ok, {entries, image_ids}} = Repo.transaction(fn -> delete_unused(cutoff) end)
 
     # After commit, so a file, broadcast or notification failure can't roll
     # back the deletion.
@@ -40,6 +35,47 @@ defmodule Revix.Entries.Fetched do
     notifications().retract_entry_notifications(Enum.map(entries, & &1.uri))
     {:ok, length(entries)}
   end
+
+  # The DELETE itself checks every reason to keep a row, so a like or reply
+  # committed before it runs keeps its entry, rather than one picked out by an
+  # earlier SELECT. Image links are read first: they cascade away with the
+  # entry.
+  defp delete_unused(cutoff) do
+    image_links = Repo.all(image_links_query(cutoff))
+    {_count, entries} = Repo.delete_all(select(unused_query(cutoff), [e], e))
+    uris = Enum.map(entries, & &1.uri)
+
+    {_count, linked_place_uris} =
+      Repo.delete_all(from ep in EntryPlace, where: ep.entry_uri in ^uris, select: ep.place_uri)
+
+    delete_unused_remote_places(Enum.map(entries, & &1.place_uri) ++ linked_place_uris)
+    {entries, deleted_images(image_links, MapSet.new(entries, & &1.id))}
+  end
+
+  # Remote places brought in with the purged entries go too, unless an entry,
+  # an entry's place link or a waypoint still points at them.
+  defp delete_unused_remote_places(place_uris) do
+    uris = place_uris |> Enum.reject(&is_nil/1) |> Enum.uniq()
+
+    Repo.delete_all(
+      from p in Place,
+        as: :place,
+        where: p.uri in ^uris and p.origin == :remote,
+        where: not exists(from e in Entry, where: e.place_uri == parent_as(:place).uri),
+        where: not exists(from ep in EntryPlace, where: ep.place_uri == parent_as(:place).uri),
+        where: not exists(from w in Waypoint, where: w.place_uri == parent_as(:place).uri)
+    )
+  end
+
+  defp image_links_query(cutoff) do
+    from ei in EntryImage,
+      join: e in subquery(select(unused_query(cutoff), [e], %{id: e.id})),
+      on: e.id == ei.entry_id,
+      select: {ei.entry_id, ei.image_id}
+  end
+
+  defp deleted_images(links, deleted_ids),
+    do: for({entry_id, image_id} <- links, entry_id in deleted_ids, do: image_id)
 
   defp unused_query(cutoff) do
     from e in Entry,
@@ -63,6 +99,7 @@ defmodule Revix.Entries.Fetched do
       where: r.origin == :local,
       where:
         r.in_reply_to_uri == parent_as(:entry).uri or
+          r.context == parent_as(:entry).uri or
           r.context == parent_as(:entry).context
   end
 
@@ -79,10 +116,5 @@ defmodule Revix.Entries.Fetched do
     from f in Follow,
       where: f.following_uri == parent_as(:entry).author_uri,
       where: f.origin == :local and is_nil(f.unfollowed_at) and not is_nil(f.accepted_at)
-  end
-
-  defp image_ids(entries) do
-    ids = Enum.map(entries, & &1.id)
-    Repo.all(from ei in EntryImage, where: ei.entry_id in ^ids, select: ei.image_id)
   end
 end

@@ -10,6 +10,7 @@ defmodule Revix.Entries.FetchedTest do
   alias Revix.Follows.Follow
   alias Revix.Likes.Like
   alias Revix.Media.Image
+  alias Revix.Places.Place
   alias Revix.Tags.EntryTag
   alias Revix.Tags.Tag
 
@@ -38,6 +39,37 @@ defmodule Revix.Entries.FetchedTest do
         attrs
       )
     )
+  end
+
+  defp remote_place(slug) do
+    {:ok, place} =
+      Revix.Places.upsert_remote_place(%{
+        uri: "https://remote.example.com/places/#{slug}",
+        name: "Remote #{slug}",
+        latitude: 40.0,
+        longitude: -105.0
+      })
+
+    place
+  end
+
+  defp checkin_at(place_uri, attrs) do
+    at = ~U[2026-12-01 00:00:00Z]
+
+    attrs
+    |> Map.merge(%{
+      type: :checkin,
+      place_uri: place_uri,
+      starts_at_utc: at,
+      starts_at_local: DateTime.to_naive(at),
+      starts_tz: "UTC"
+    })
+    |> entry()
+  end
+
+  defp waypoint(place_uri) do
+    Revix.TracesFixtures.trace_fixture()
+    |> Revix.TracesFixtures.waypoint_fixture(%{place_uri: place_uri})
   end
 
   defp purge, do: Fetched.purge_unused(@grace, @now)
@@ -128,6 +160,14 @@ defmodule Revix.Entries.FetchedTest do
       assert exists?(e)
     end
 
+    test "keeps a context-less entry whose thread has a local reply further down" do
+      e = entry()
+      mid = entry(%{fetched_at: nil, in_reply_to_uri: e.uri, context: e.uri})
+      entry(%{origin: :local, fetched_at: nil, in_reply_to_uri: mid.uri, context: e.uri})
+      assert {:ok, 0} = purge()
+      assert exists?(e)
+    end
+
     test "a remote reply does not keep it" do
       e = entry(%{context: "https://remote.example.com/contexts/2"})
 
@@ -210,6 +250,44 @@ defmodule Revix.Entries.FetchedTest do
       assert {:ok, 1} = purge()
       refute Repo.get_by(EntryPlace, entry_uri: e.uri)
       refute Repo.get(Image, image.id)
+    end
+
+    test "removes remote places only the purged entries used" do
+      checkin_place = remote_place("c")
+      linked_place = remote_place("l")
+      shared_place = remote_place("s")
+      local_place = Revix.PlacesFixtures.place_fixture()
+
+      checkin_at(checkin_place.uri, %{})
+      e = entry()
+
+      for place <- [linked_place, shared_place, local_place],
+          do: Repo.insert!(%EntryPlace{entry_uri: e.uri, place_uri: place.uri})
+
+      checkin_at(shared_place.uri, %{fetched_at: nil})
+
+      assert {:ok, 2} = purge()
+      refute Repo.get(Place, checkin_place.id)
+      refute Repo.get(Place, linked_place.id)
+      assert Repo.get(Place, shared_place.id)
+      assert Repo.get(Place, local_place.id)
+    end
+
+    test "keeps a remote place a waypoint or a post's link still uses" do
+      waypoint_place = remote_place("w")
+      linked_place = remote_place("p")
+      e = entry()
+
+      for place <- [waypoint_place, linked_place],
+          do: Repo.insert!(%EntryPlace{entry_uri: e.uri, place_uri: place.uri})
+
+      kept = entry(%{fetched_at: nil})
+      Repo.insert!(%EntryPlace{entry_uri: kept.uri, place_uri: linked_place.uri})
+      waypoint(waypoint_place.uri)
+
+      assert {:ok, 1} = purge()
+      assert Repo.get(Place, waypoint_place.id)
+      assert Repo.get(Place, linked_place.id)
     end
 
     test "announces the deletion to the entry's conversation" do

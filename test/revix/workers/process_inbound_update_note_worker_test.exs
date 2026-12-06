@@ -119,6 +119,53 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
       assert Repo.get_by!(Entry, uri: @note_uri).origin == :remote
     end
 
+    test "upsert path stores one located note with a startTime as a checkin" do
+      checkin = checkin_fixture()
+
+      note =
+        [in_reply_to: checkin.uri, context: checkin.uri]
+        |> base_note()
+        |> Map.put("location", %{
+          "type" => "Place",
+          "id" => "https://remote.example.com/places/up-1",
+          "name" => "Remote Cafe",
+          "latitude" => 40.0,
+          "longitude" => -105.0
+        })
+        |> Map.put("startTime", "2026-05-14T18:00:00Z")
+
+      assert :ok = perform(base_activity(note), person_fixture().id)
+
+      saved = Repo.get_by!(Entry, uri: @note_uri)
+      assert saved.type == :checkin
+      assert saved.starts_at_utc == ~U[2026-05-14 18:00:00Z]
+    end
+
+    test "normalizes a local display URL in inReplyTo before storing" do
+      local_host = Application.get_env(:revix, RevixWeb.Endpoint)[:url][:host]
+      id = Revix.Ecto.Base58Id.autogenerate()
+      checkin_uri = "http://#{local_host}/checkins/#{id}"
+      checkin_fixture(%{id: id, uri: checkin_uri, url: checkin_uri, context: checkin_uri})
+
+      note = base_note(in_reply_to: checkin_uri <> "/some-place-slug")
+
+      assert :ok = perform(base_activity(note), person_fixture().id)
+      assert Repo.get_by!(Entry, uri: @note_uri).in_reply_to_uri == checkin_uri
+    end
+
+    test "upsert path marks a reply that only a fetched entry anchors" do
+      parent =
+        %{origin: :remote}
+        |> checkin_fixture()
+        |> Ecto.Changeset.change(fetched_at: ~U[2026-12-01 12:00:00Z])
+        |> Repo.update!()
+
+      note = base_note(in_reply_to: parent.uri, context: parent.uri)
+
+      assert :ok = perform(base_activity(note), person_fixture().id)
+      assert %DateTime{} = Repo.get_by!(Entry, uri: @note_uri).fetched_at
+    end
+
     test "upsert path rejects a note whose id is on a different server than its actor" do
       person = person_fixture()
       checkin = checkin_fixture()

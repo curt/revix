@@ -42,6 +42,13 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
     }
   end
 
+  defp fetched_parent do
+    %{origin: :remote}
+    |> checkin_fixture()
+    |> Ecto.Changeset.change(fetched_at: ~U[2026-12-01 12:00:00Z])
+    |> Repo.update!()
+  end
+
   defp perform(activity, person_id) do
     perform_job(ProcessInboundCreateNoteWorker, %{
       "activity" => activity,
@@ -273,6 +280,30 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
       assert {:error, :invalid_activity} = perform(activity, person.id)
     end
 
+    test "leaves a reply to a local entry unmarked" do
+      checkin = checkin_fixture()
+
+      assert :ok = perform(base_activity(base_note(checkin.uri)), person_fixture().id)
+      assert Repo.get_by!(Entry, uri: @note_uri).fetched_at == nil
+    end
+
+    test "marks a reply that only a fetched entry anchors, so it's purged with it" do
+      parent = fetched_parent()
+
+      assert :ok = perform(base_activity(base_note(parent.uri)), person_fixture().id)
+      assert %DateTime{} = Repo.get_by!(Entry, uri: @note_uri).fetched_at
+    end
+
+    test "leaves a reply to a fetched entry unmarked when its author is followed here" do
+      parent = fetched_parent()
+      follower = person_fixture()
+      stub_actor(@actor_uri)
+      {:ok, _} = Follows.follow(person_scope_fixture(follower), @actor_uri)
+
+      assert :ok = perform(base_activity(base_note(parent.uri)), follower.id)
+      assert Repo.get_by!(Entry, uri: @note_uri).fetched_at == nil
+    end
+
     test "persists when actor is followed by a local user (no local context)" do
       follower = person_fixture()
       scope = person_scope_fixture(follower)
@@ -328,7 +359,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
       assert received_note.uri == @note_uri
     end
 
-    test "does not broadcast on 'feed' when note context is nil" do
+    test "broadcasts a top-level note with no context on 'feed' and its own thread" do
       follower = person_fixture()
       scope = person_scope_fixture(follower)
       stub_actor(@actor_uri)
@@ -342,13 +373,14 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
       }
 
       Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
+      Phoenix.PubSub.subscribe(Revix.PubSub, "context:#{@note_uri}")
 
       assert :ok = perform(base_activity(note), follower.id)
 
       saved = Repo.get_by(Entry, uri: @note_uri)
-      assert saved != nil
       assert is_nil(saved.context)
-      refute_received {:note_created, _}
+      assert_received {:note_created, %Entry{uri: @note_uri}}
+      assert_received {:note_created, %Entry{uri: @note_uri}}
     end
   end
 

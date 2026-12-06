@@ -37,10 +37,35 @@ defmodule Revix.Entries.Inbound do
     |> imported(note, locations, opts)
   end
 
+  @doc """
+  Applies an ActivityPub Update of a note by `actor_uri`: a stored note is
+  updated and gets its locations, attachments and hashtags imported again; a
+  note not stored yet is imported as `import_note/3` would (`opts` apply only
+  then). `note` should already be normalized
+  (`LocalUriResolver.normalize_note/1`), as the inbox worker does before its
+  acceptance check. Returns `{:error, :not_owner}` for someone else's note and
+  `{:error, :not_remote}` for a local one.
+  """
+  def update_note(note, actor_uri, opts \\ []) do
+    note["id"]
+    |> Revix.Entries.get_entry_by_uri()
+    |> update_or_import(note, actor_uri, opts)
+  end
+
+  defp update_or_import({:error, :not_found}, note, actor_uri, opts),
+    do: import_note(note, actor_uri, opts)
+
+  defp update_or_import({:ok, _entry}, note, actor_uri, _opts) do
+    attrs = InboundNoteHelpers.extract_note_attrs(note, actor_uri)
+
+    with {:ok, entry} <- update_inbound_note(note["id"], actor_uri, attrs) do
+      import_extras(entry, note, InboundNoteHelpers.extract_locations(note))
+      {:ok, entry}
+    end
+  end
+
   defp imported({:ok, entry}, note, locations, opts) do
-    import_locations(entry, locations)
-    import_attachments(entry, InboundNoteHelpers.extract_attachments(note))
-    Revix.Tags.sync_remote_entry_tags(entry, InboundNoteHelpers.extract_tags(note))
+    import_extras(entry, note, locations)
     broadcast_note(entry, Keyword.get(opts, :broadcast_feed, true))
     {:ok, entry}
   end
@@ -54,6 +79,12 @@ defmodule Revix.Entries.Inbound do
        do: Revix.Entries.get_entry_by_uri(note["id"])
 
   defp imported(error, _note, _locations, _opts), do: error
+
+  defp import_extras(entry, note, locations) do
+    import_locations(entry, locations)
+    import_attachments(entry, InboundNoteHelpers.extract_attachments(note))
+    Revix.Tags.sync_remote_entry_tags(entry, InboundNoteHelpers.extract_tags(note))
+  end
 
   defp resolve_entry_type(note, attrs, [loc]) do
     note["startTime"]
@@ -122,12 +153,12 @@ defmodule Revix.Entries.Inbound do
   defp image_mime(:jpeg), do: "image/jpeg"
   defp image_mime(type), do: "image/#{type}"
 
-  defp broadcast_note(%Entry{context: context_uri} = note, feed?) when is_binary(context_uri) do
+  # A note with no context still reaches the thread it hangs off (or its own,
+  # as a root) and the home feed, where followers of its author see it.
+  defp broadcast_note(note, feed?) do
     Notes.broadcast_to_conversation(note, {:note_created, note})
     broadcast_feed(note, feed?)
   end
-
-  defp broadcast_note(_note, _feed?), do: :ok
 
   defp broadcast_feed(note, true),
     do: Phoenix.PubSub.broadcast(Revix.PubSub, "feed", {:note_created, note})
