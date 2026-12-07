@@ -28,6 +28,7 @@ defmodule RevixWeb.ActivityComponents do
   unauthenticated static-template feed.
   """
   attr :activities, :list, required: true
+  attr :excluded_tag_id, :string, default: nil
   attr :has_more, :boolean, default: nil
   attr :name, :string, default: nil, doc: "the feed's name, for its h-feed"
 
@@ -52,9 +53,9 @@ defmodule RevixWeb.ActivityComponents do
             <div class="text-base">
               <%= case activity do %>
                 <% {:checkin, checkin} -> %>
-                  <.checkin_activity checkin={checkin} />
+                  <.checkin_activity checkin={checkin} excluded_tag_id={@excluded_tag_id} />
                 <% {:post, post} -> %>
-                  <.post_activity post={post} />
+                  <.post_activity post={post} excluded_tag_id={@excluded_tag_id} />
                 <% {:draft, %{type: :checkin} = checkin} -> %>
                   <.draft_checkin_activity checkin={checkin} />
                 <% {:draft, post} -> %>
@@ -183,6 +184,7 @@ defmodule RevixWeb.ActivityComponents do
   Renders a single checkin activity item's content (the grid row body).
   """
   attr :checkin, :map, required: true
+  attr :excluded_tag_id, :string, default: nil
 
   def checkin_activity(assigns) do
     ~H"""
@@ -209,7 +211,11 @@ defmodule RevixWeb.ActivityComponents do
       </div>
     <% end %>
     <.entry_snippet entry={@checkin} />
-    <RevixWeb.TagComponents.tag_chips tags={Map.get(@checkin, :tags)} class="mt-1" />
+    <RevixWeb.TagComponents.tag_chips
+      tags={Map.get(@checkin, :tags)}
+      excluded_tag_id={@excluded_tag_id}
+      class="mt-1"
+    />
     """
   end
 
@@ -217,6 +223,7 @@ defmodule RevixWeb.ActivityComponents do
   Renders a single post activity item's content (the grid row body).
   """
   attr :post, :map, required: true
+  attr :excluded_tag_id, :string, default: nil
 
   def post_activity(assigns) do
     ~H"""
@@ -225,7 +232,11 @@ defmodule RevixWeb.ActivityComponents do
       {@post.name || "a post"}
     </a>
     <.entry_snippet entry={@post} />
-    <RevixWeb.TagComponents.tag_chips tags={Map.get(@post, :tags)} class="mt-1" />
+    <RevixWeb.TagComponents.tag_chips
+      tags={Map.get(@post, :tags)}
+      excluded_tag_id={@excluded_tag_id}
+      class="mt-1"
+    />
     """
   end
 

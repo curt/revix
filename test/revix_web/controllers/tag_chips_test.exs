@@ -50,6 +50,20 @@ defmodule RevixWeb.TagChipsTest do
     assert chips(html) == ["Hiking"]
   end
 
+  test "the tag feed shows other tags on its entries", %{conn: conn, tag: tag} do
+    other = tag_fixture(%{name: "Outdoors", author_uri: tag.author_uri})
+    place = place_fixture()
+    checkin = checkin_fixture(%{place_uri: place.uri, author_uri: tag.author_uri})
+    post = post_fixture(%{author_uri: tag.author_uri})
+
+    for entry <- [checkin, post], entry_tag <- [tag, other] do
+      entry_tag_fixture(entry, entry_tag)
+    end
+
+    html = conn |> get(CanonicalRoutes.tag_path(tag)) |> html_response(200)
+    assert chips(html) == ["Outdoors", "Outdoors"]
+  end
+
   test "the public feed shows each entry's tags", %{conn: conn, tag: tag, author_uri: author_uri} do
     place = place_fixture()
     checkin = checkin_fixture(%{place_uri: place.uri, author_uri: author_uri})
