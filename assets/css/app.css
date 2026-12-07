@@ -161,6 +161,12 @@ button.phx-held::after {
   }
 }
 
+/* Let the photo size the figure, then wrap the caption to that width. */
+.entry-photo-caption {
+  contain: inline-size;
+  overflow-wrap: anywhere;
+}
+
 /* Override Leaflet z-index */
 .leaflet-top,
 .leaflet-bottom {

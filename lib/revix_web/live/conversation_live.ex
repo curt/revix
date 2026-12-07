@@ -870,7 +870,7 @@ defmodule RevixWeb.ConversationLive do
       {raw(@note.content_html)}
     </div>
     <div :if={@note.entry_images != []} class="flex flex-wrap gap-2 mt-2">
-      <figure :for={entry_image <- @note.entry_images} class="m-0">
+      <figure :for={entry_image <- @note.entry_images} class="m-0 w-48 max-w-full">
         <a href={Revix.Uploaders.Image.url({entry_image.image.file, entry_image.image}, :large)}>
           <img
             src={Revix.Uploaders.Image.url({entry_image.image.file, entry_image.image}, :medium)}
@@ -883,7 +883,7 @@ defmodule RevixWeb.ConversationLive do
         </a>
         <figcaption
           :if={entry_image.image.caption_html}
-          class="text-xs text-base-content/70 font-serif"
+          class="text-xs text-base-content/70 font-serif [overflow-wrap:anywhere]"
         >
           {raw(entry_image.image.caption_html)}
         </figcaption>
