@@ -504,6 +504,56 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
     end
   end
 
+  describe "perform/1 for an entry deleted outright" do
+    test "delivers the Delete after the row is gone" do
+      delivered = Agent.start_link(fn -> nil end) |> elem(1)
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.method do
+          "POST" ->
+            {:ok, body, conn} = Plug.Conn.read_body(conn)
+            Agent.update(delivered, fn _ -> {conn.request_path, Jason.decode!(body)} end)
+            Plug.Conn.send_resp(conn, 202, "")
+
+          "GET" ->
+            Req.Test.json(conn, remote_actor_map())
+        end
+      end)
+
+      person = person_fixture()
+
+      Repo.update!(
+        Ecto.Changeset.change(Repo.get!(Revix.People.Person, person.id),
+          private_key: private_key_pem()
+        )
+      )
+
+      checkin = checkin_fixture(%{author_uri: person.uri})
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+
+      {:ok, _} = Entries.delete_entry(checkin)
+      [job] = all_enqueued(worker: DeliverEntryWorker)
+
+      assert :ok = perform_job(DeliverEntryWorker, job.args)
+
+      assert {"/users/alice/inbox", activity} = Agent.get(delivered, & &1)
+      assert activity["type"] == "Delete"
+      assert activity["id"] == checkin.uri <> "#delete"
+      assert activity["actor"] == person.uri
+      assert activity["object"]["type"] == "Tombstone"
+      assert activity["object"]["id"] == checkin.uri
+      assert is_binary(activity["object"]["deleted"])
+    end
+
+    test "cancels a job whose entry is gone and whose args don't say what it was" do
+      assert {:cancel, :not_found} = perform(Revix.Ecto.Base58Id.autogenerate(), "Delete")
+    end
+
+    test "cancels a Create whose entry is gone" do
+      assert {:cancel, :not_found} = perform(Revix.Ecto.Base58Id.autogenerate(), "Create")
+    end
+  end
+
   describe "perform/1 for a reply to a remote entry stored here" do
     @bob_uri "https://remote.example.com/users/bob"
 
@@ -612,6 +662,20 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
       end)
 
       assert :ok = perform(reply.id, "Create")
+    end
+
+    test "neither delivers to nor mentions a blocked parent's author" do
+      person = replier()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      reply = reply_to_remote_note(person)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => @bob_uri})
+      posts = capture_posts()
+
+      assert :ok = perform(reply.id, "Create")
+
+      assert [{"/users/alice/inbox", activity}] = Agent.get(posts, & &1)
+      refute @bob_uri in activity["cc"]
+      refute Map.has_key?(activity["object"], "tag")
     end
 
     test "delivers a reply to a local entry only to followers" do

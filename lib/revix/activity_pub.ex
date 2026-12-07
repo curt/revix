@@ -121,10 +121,19 @@ defmodule Revix.ActivityPub do
     ])
   end
 
+  # The handle is guessed from the actor URI's host, as this site's own pages
+  # show remote handles. A server whose accounts live on another domain than
+  # its actors (example.org handles, social.example.org actors) gets the wrong
+  # domain here; that only affects the displayed name, since servers match a
+  # Mention by its `href`. Getting it right would take a WebFinger lookup.
   defp mention_name(%Person{username: username}, uri) when is_binary(username),
-    do: "@#{username}@#{URI.parse(uri).host}"
+    do: handle(username, URI.parse(uri).host, uri)
 
   defp mention_name(_author, uri), do: uri
+
+  defp handle("", _host, uri), do: uri
+  defp handle(_username, host, uri) when host in [nil, ""], do: uri
+  defp handle(username, host, _uri), do: "@#{username}@#{host}"
 
   def to_tombstone_activity(%Revix.Entries.Entry{} = entry) do
     %{

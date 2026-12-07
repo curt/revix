@@ -17,12 +17,25 @@ defmodule Revix.Entries.Events do
   # `enqueue_delivery/2`; simpler flows via `maybe_enqueue_create/3`), so the
   # subscriber-notification trigger lives here too.
   def enqueue_deliver_entry(entry, type) do
-    %{"entry_id" => entry.id, "activity_type" => type}
+    entry
+    |> delivery_args(type)
     |> Revix.Workers.DeliverEntryWorker.new()
     |> Oban.insert()
 
     maybe_notify_subscribers(entry, type)
   end
+
+  # A Delete carries the entry's uri and author, since a checkin or post deleted
+  # outright no longer has a row for the worker to load.
+  defp delivery_args(entry, "Delete" = type),
+    do: %{
+      "entry_id" => entry.id,
+      "activity_type" => type,
+      "uri" => entry.uri,
+      "author_uri" => entry.author_uri
+    }
+
+  defp delivery_args(entry, type), do: %{"entry_id" => entry.id, "activity_type" => type}
 
   # Subscriber notifications for checkins/posts. First publication notifies (and
   # fans out to any companions attached while the entry was still a draft); a

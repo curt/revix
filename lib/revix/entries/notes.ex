@@ -209,8 +209,9 @@ defmodule Revix.Entries.Notes do
 
   @doc """
   The entry `entry` replies to, with its author preloaded, when that entry is
-  stored here and came from another server; otherwise `nil`. A local reply to
-  it is addressed and delivered to that author too.
+  stored here and came from another server, and its author isn't blocked;
+  otherwise `nil`. A local reply to it is addressed and delivered to that
+  author too.
   """
   def remote_parent(%Entry{in_reply_to_uri: nil}), do: nil
 
@@ -219,7 +220,16 @@ defmodule Revix.Entries.Notes do
     |> where([e], e.uri == ^parent_uri and e.origin == :remote)
     |> preload(:author)
     |> Repo.one()
+    |> unless_author_blocked()
   end
+
+  defp unless_author_blocked(nil), do: nil
+
+  defp unless_author_blocked(%Entry{author_uri: author_uri} = parent),
+    do: unless_blocked(Revix.Blocks.blocked?(author_uri), parent)
+
+  defp unless_blocked(true, _parent), do: nil
+  defp unless_blocked(false, parent), do: parent
 
   @doc """
   The URI a conversation is filed under: the root's `context`, or for a remote

@@ -175,6 +175,27 @@ defmodule Revix.Workers.DeliverUndoLikeWorkerTest do
     end
   end
 
+  describe "perform/1 with a blocked remote author" do
+    test "sends no Undo{Like} to a blocked author of a stored remote entry" do
+      inboxes = capture_inbox_posts()
+      liker = person_fixture()
+      set_private_key(liker)
+
+      checkin_fixture(%{
+        origin: :remote,
+        type: :note,
+        uri: @remote_object_uri,
+        author_uri: @bob_uri
+      })
+
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => @bob_uri})
+      like = insert_unliked(liker.uri, @remote_object_uri)
+
+      assert :ok = perform_job(DeliverUndoLikeWorker, %{"like_id" => like.id})
+      assert Agent.get(inboxes, & &1) == %{}
+    end
+  end
+
   describe "perform/1 with local object" do
     test "delivers the Undo{Like} to each follower of the entry's author" do
       inboxes = capture_inbox_posts()

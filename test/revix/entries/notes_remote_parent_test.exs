@@ -39,6 +39,22 @@ defmodule Revix.Entries.NotesRemoteParentTest do
       assert uri == parent.uri
     end
 
+    test "returns nil when the parent's author is blocked" do
+      parent = checkin_fixture(%{origin: :remote, type: :note, author_uri: @bob_uri})
+      reply = comment_fixture(person_scope_fixture(), parent)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => @bob_uri})
+
+      assert Notes.remote_parent(reply) == nil
+    end
+
+    test "returns nil when the parent's author's domain is blocked" do
+      parent = checkin_fixture(%{origin: :remote, type: :note, author_uri: @bob_uri})
+      reply = comment_fixture(person_scope_fixture(), parent)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "remote.example.com"})
+
+      assert Notes.remote_parent(reply) == nil
+    end
+
     test "returns nil when the parent is local" do
       reply = comment_fixture(person_scope_fixture(), checkin_fixture())
 

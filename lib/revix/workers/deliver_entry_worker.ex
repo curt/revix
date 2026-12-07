@@ -8,13 +8,37 @@ defmodule Revix.Workers.DeliverEntryWorker do
   alias Revix.Media.EntryImage
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"entry_id" => id, "activity_type" => type}}) do
-    entry =
-      Entry
-      |> where([e], e.id == ^id)
-      |> preload(^entry_preloads())
-      |> Repo.one!()
+  def perform(%Oban.Job{args: %{"entry_id" => id, "activity_type" => type} = args}) do
+    Entry
+    |> where([e], e.id == ^id)
+    |> preload(^entry_preloads())
+    |> Repo.one()
+    |> entry_or_deleted(args)
+    |> deliver(type)
+  end
 
+  # A checkin or post deleted outright is gone by the time its Delete runs, so
+  # the job carries what the Delete needs. Without that, nothing can be sent.
+  defp entry_or_deleted(%Entry{} = entry, _args), do: {:ok, entry}
+
+  defp entry_or_deleted(nil, %{
+         "activity_type" => "Delete",
+         "entry_id" => id,
+         "uri" => uri,
+         "author_uri" => author_uri
+       }),
+       do:
+         {:ok,
+          %Entry{
+            id: id,
+            uri: uri,
+            author_uri: author_uri,
+            tombstoned_at: DateTime.utc_now(:second)
+          }}
+
+  defp entry_or_deleted(nil, _args), do: {:cancel, :not_found}
+
+  defp deliver({:ok, entry}, type) do
     with {:ok, actor} <- People.get_local_person_by_uri(entry.author_uri) do
       remote_parent = remote_parent(entry)
       activity = build_activity(type, entry, remote_parent)
@@ -31,6 +55,8 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
     :ok
   end
+
+  defp deliver(cancel, _type), do: cancel
 
   # A reply to an entry from another server also goes to that entry's author.
   defp remote_parent(%Entry{type: :note} = note), do: Revix.Entries.Notes.remote_parent(note)

@@ -1211,6 +1211,29 @@ defmodule Revix.ActivityPubTest do
       assert List.last(result["cc"]) == @parent_author_uri
     end
 
+    test "names the mention by URI when the author's URI has no host" do
+      parent = %{
+        remote_parent(%Revix.People.Person{uri: "tag:remote,2026:bob", username: "bob"})
+        | author_uri: "tag:remote,2026:bob"
+      }
+
+      assert [%{"name" => "tag:remote,2026:bob", "href" => "tag:remote,2026:bob"}] =
+               to_note_activity(@base_note, parent)["tag"]
+    end
+
+    test "names the mention by URI when the author's URI has an empty host" do
+      uri = "https:///users/bob"
+      parent = %{remote_parent(%Revix.People.Person{uri: uri, username: "bob"}) | author_uri: uri}
+
+      assert [%{"name" => ^uri}] = to_note_activity(@base_note, parent)["tag"]
+    end
+
+    test "names the mention by URI when the author's username is blank" do
+      parent = remote_parent(%Revix.People.Person{uri: @parent_author_uri, username: ""})
+
+      assert [%{"name" => @parent_author_uri}] = to_note_activity(@base_note, parent)["tag"]
+    end
+
     test "names the mention by URI when the author has no username" do
       parent = remote_parent(%Revix.People.Person{uri: @parent_author_uri, username: nil})
 
