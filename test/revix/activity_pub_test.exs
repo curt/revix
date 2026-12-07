@@ -1162,6 +1162,60 @@ defmodule Revix.ActivityPubTest do
       result = to_note_activity(note)
       refute Map.has_key?(result, "updated")
     end
+
+    test "has no tag and only the followers cc without a remote parent" do
+      result = to_note_activity(@base_note, nil)
+
+      refute Map.has_key?(result, "tag")
+      assert [followers] = result["cc"]
+      assert followers =~ "/people/authorid/followers"
+    end
+  end
+
+  describe "to_note_activity/2 with a remote parent" do
+    @parent_author_uri "https://remote.example.com/users/bob"
+
+    defp remote_parent(author) do
+      %Revix.Entries.Entry{
+        uri: "https://remote.example.com/notes/1",
+        origin: :remote,
+        author_uri: @parent_author_uri,
+        author: author
+      }
+    end
+
+    test "cc's and mentions the parent's author by handle" do
+      parent = remote_parent(%Revix.People.Person{uri: @parent_author_uri, username: "bob"})
+      note = %{@base_note | in_reply_to_uri: parent.uri}
+
+      result = to_note_activity(note, parent)
+
+      assert [followers, @parent_author_uri] = result["cc"]
+      assert followers =~ "/people/authorid/followers"
+
+      assert result["tag"] == [
+               %{
+                 "type" => "Mention",
+                 "href" => @parent_author_uri,
+                 "name" => "@bob@remote.example.com"
+               }
+             ]
+    end
+
+    test "names the mention by URI when the author's username isn't known" do
+      result = to_note_activity(@base_note, remote_parent(nil))
+
+      assert [%{"type" => "Mention", "href" => @parent_author_uri, "name" => @parent_author_uri}] =
+               result["tag"]
+
+      assert List.last(result["cc"]) == @parent_author_uri
+    end
+
+    test "names the mention by URI when the author has no username" do
+      parent = remote_parent(%Revix.People.Person{uri: @parent_author_uri, username: nil})
+
+      assert [%{"name" => @parent_author_uri}] = to_note_activity(@base_note, parent)["tag"]
+    end
   end
 
   describe "to_tombstone_activity/1" do

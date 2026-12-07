@@ -149,6 +149,32 @@ defmodule Revix.Workers.DeliverUndoLikeWorkerTest do
     end
   end
 
+  describe "perform/1 with a remote object stored here" do
+    test "delivers the Undo{Like} to the remote author's inbox, not to their local followers" do
+      inboxes = capture_inbox_posts()
+
+      liker = person_fixture()
+      set_private_key(liker)
+      insert_accepted_follow(@carol_uri, @bob_uri)
+
+      checkin_fixture(%{
+        origin: :remote,
+        type: :note,
+        uri: @remote_object_uri,
+        author_uri: @bob_uri
+      })
+
+      like = insert_unliked(liker.uri, @remote_object_uri)
+
+      assert :ok = perform_job(DeliverUndoLikeWorker, %{"like_id" => like.id})
+
+      assert %{"/users/bob/inbox" => activity} = posts = Agent.get(inboxes, & &1)
+      assert Map.keys(posts) == ["/users/bob/inbox"]
+      assert activity["type"] == "Undo"
+      assert activity["object"]["object"] == @remote_object_uri
+    end
+  end
+
   describe "perform/1 with local object" do
     test "delivers the Undo{Like} to each follower of the entry's author" do
       inboxes = capture_inbox_posts()

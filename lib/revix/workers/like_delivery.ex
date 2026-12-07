@@ -3,10 +3,12 @@ defmodule Revix.Workers.LikeDelivery do
   Routes a local person's Like or Undo{Like} activity.
 
   A like of a local entry goes to every follower of the entry's author; a like
-  of a remote entry goes to the remote author's inbox.
+  of a remote entry goes to the remote author's inbox, whether or not a copy
+  of the entry is stored here.
   """
 
   alias Revix.{Entries, Federation, Follows, People}
+  alias Revix.Entries.Entry
 
   def deliver(like, activity) do
     with {:ok, actor} <- People.get_local_person_by_uri(like.author_uri) do
@@ -16,10 +18,16 @@ defmodule Revix.Workers.LikeDelivery do
     end
   end
 
-  defp deliver_for_object({:ok, entry}, _like, activity, actor) do
+  defp deliver_for_object({:ok, %Entry{origin: :local} = entry}, _like, activity, actor) do
     entry.author_uri
     |> Follows.get_deliverable_followers()
     |> Enum.each(&deliver_to_follower(&1, activity, actor))
+  end
+
+  defp deliver_for_object({:ok, %Entry{origin: :remote} = entry}, _like, activity, actor) do
+    entry.author_uri
+    |> Federation.resolve_inbox()
+    |> deliver_to_inbox(activity, actor)
   end
 
   defp deliver_for_object({:error, :not_found}, like, activity, actor) do

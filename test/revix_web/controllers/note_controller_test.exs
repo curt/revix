@@ -363,6 +363,19 @@ defmodule RevixWeb.NoteControllerTest do
              ]
     end
 
+    test "cc's and mentions the author of a remote entry it replies to", %{conn: conn} do
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri})
+      parent = remote_note("theirs", checkin.uri)
+      reply = comment_fixture(person_scope_fixture(), parent)
+
+      body = conn |> get("/notes/#{reply.id}?_format=activity") |> Map.get(:resp_body)
+      body = Jason.decode!(body)
+
+      assert parent.author_uri in body["cc"]
+      assert [%{"type" => "Mention", "href" => href}] = body["tag"]
+      assert href == parent.author_uri
+    end
+
     test "includes inReplyTo pointing to parent note for a reply", %{conn: conn} do
       place = place_fixture()
       checkin = checkin_fixture(%{place_uri: place.uri})

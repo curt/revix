@@ -98,11 +98,33 @@ defmodule Revix.ActivityPub do
     |> maybe_add_place(checkin)
   end
 
-  def to_note_activity(%Revix.Entries.Entry{} = note) do
+  @doc """
+  The Note for a local reply. `remote_parent`, from
+  `Revix.Entries.Notes.remote_parent/1`, is the entry it replies to when that
+  came from another server: its author is then cc'd and mentioned, so their
+  server takes the reply in and tells them about it.
+  """
+  def to_note_activity(%Revix.Entries.Entry{} = note, remote_parent \\ nil) do
     note_base(note)
     |> maybe_add_note_content(note)
     |> maybe_add_in_reply_to(note)
+    |> maybe_address_parent_author(remote_parent)
   end
+
+  defp maybe_address_parent_author(map, nil), do: map
+
+  defp maybe_address_parent_author(map, %Revix.Entries.Entry{author_uri: uri} = parent) do
+    map
+    |> Map.update!("cc", &(&1 ++ [uri]))
+    |> put_tag([
+      %{"type" => "Mention", "href" => uri, "name" => mention_name(parent.author, uri)}
+    ])
+  end
+
+  defp mention_name(%Person{username: username}, uri) when is_binary(username),
+    do: "@#{username}@#{URI.parse(uri).host}"
+
+  defp mention_name(_author, uri), do: uri
 
   def to_tombstone_activity(%Revix.Entries.Entry{} = entry) do
     %{
