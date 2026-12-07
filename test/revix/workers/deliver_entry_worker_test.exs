@@ -503,4 +503,197 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
       assert activity["id"] == checkin.uri <> "#create"
     end
   end
+
+  describe "perform/1 for an entry deleted outright" do
+    test "delivers the Delete after the row is gone" do
+      delivered = Agent.start_link(fn -> nil end) |> elem(1)
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.method do
+          "POST" ->
+            {:ok, body, conn} = Plug.Conn.read_body(conn)
+            Agent.update(delivered, fn _ -> {conn.request_path, Jason.decode!(body)} end)
+            Plug.Conn.send_resp(conn, 202, "")
+
+          "GET" ->
+            Req.Test.json(conn, remote_actor_map())
+        end
+      end)
+
+      person = person_fixture()
+
+      Repo.update!(
+        Ecto.Changeset.change(Repo.get!(Revix.People.Person, person.id),
+          private_key: private_key_pem()
+        )
+      )
+
+      checkin = checkin_fixture(%{author_uri: person.uri})
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+
+      {:ok, _} = Entries.delete_entry(checkin)
+      [job] = all_enqueued(worker: DeliverEntryWorker)
+
+      assert :ok = perform_job(DeliverEntryWorker, job.args)
+
+      assert {"/users/alice/inbox", activity} = Agent.get(delivered, & &1)
+      assert activity["type"] == "Delete"
+      assert activity["id"] == checkin.uri <> "#delete"
+      assert activity["actor"] == person.uri
+      assert activity["object"]["type"] == "Tombstone"
+      assert activity["object"]["id"] == checkin.uri
+      assert is_binary(activity["object"]["deleted"])
+    end
+
+    test "cancels a job whose entry is gone and whose args don't say what it was" do
+      assert {:cancel, :not_found} = perform(Revix.Ecto.Base58Id.autogenerate(), "Delete")
+    end
+
+    test "cancels a Create whose entry is gone" do
+      assert {:cancel, :not_found} = perform(Revix.Ecto.Base58Id.autogenerate(), "Create")
+    end
+  end
+
+  describe "perform/1 for a reply to a remote entry stored here" do
+    @bob_uri "https://remote.example.com/users/bob"
+
+    # Records each inbox POST as {path, decoded_activity}, oldest first, and
+    # serves an actor for any other GET.
+    defp capture_posts do
+      {:ok, agent} = Agent.start_link(fn -> [] end)
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.method do
+          "POST" ->
+            {:ok, body, conn} = Plug.Conn.read_body(conn)
+            Agent.update(agent, &(&1 ++ [{conn.request_path, Jason.decode!(body)}]))
+
+            conn
+            |> Plug.Conn.put_resp_header("content-type", "text/plain")
+            |> Plug.Conn.send_resp(202, "")
+
+          "GET" ->
+            name = conn.request_path |> String.split("/") |> List.last()
+            Req.Test.json(conn, remote_actor_map("https://remote.example.com/users/#{name}"))
+        end
+      end)
+
+      agent
+    end
+
+    defp posted_paths(agent), do: agent |> Agent.get(& &1) |> Enum.map(&elem(&1, 0))
+
+    defp replier do
+      person = person_fixture()
+
+      Repo.update!(
+        Ecto.Changeset.change(Repo.get!(Revix.People.Person, person.id),
+          private_key: private_key_pem()
+        )
+      )
+
+      person
+    end
+
+    defp reply_to_remote_note(person) do
+      parent = checkin_fixture(%{origin: :remote, type: :note, author_uri: @bob_uri})
+      scope = Revix.People.Scope.for_person(person)
+      create_comment(scope, parent, %{"content" => "Nice one", "published_tz" => "UTC"})
+    end
+
+    test "delivers the Create to the parent's author, who doesn't follow the replier" do
+      person = replier()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      reply = reply_to_remote_note(person)
+      posts = capture_posts()
+
+      assert :ok = perform(reply.id, "Create")
+
+      assert Enum.sort(posted_paths(posts)) == ["/users/alice/inbox", "/users/bob/inbox"]
+
+      for {_path, activity} <- Agent.get(posts, & &1) do
+        assert activity["type"] == "Create"
+        assert @bob_uri in activity["cc"]
+        assert @bob_uri in activity["object"]["cc"]
+        assert [%{"type" => "Mention", "href" => @bob_uri}] = activity["object"]["tag"]
+      end
+    end
+
+    test "delivers once to a parent's author who also follows the replier" do
+      person = replier()
+      insert_accepted_follow(@bob_uri, person.uri)
+      reply = reply_to_remote_note(person)
+      posts = capture_posts()
+
+      assert :ok = perform(reply.id, "Create")
+
+      assert posted_paths(posts) == ["/users/bob/inbox"]
+    end
+
+    test "delivers the Update, cc'ing the parent's author" do
+      person = replier()
+      reply = reply_to_remote_note(person)
+      posts = capture_posts()
+
+      assert :ok = perform(reply.id, "Update")
+
+      assert [{"/users/bob/inbox", activity}] = Agent.get(posts, & &1)
+      assert activity["type"] == "Update"
+      assert @bob_uri in activity["cc"]
+    end
+
+    test "delivers the Delete to the parent's author" do
+      person = replier()
+      reply = reply_to_remote_note(person)
+      posts = capture_posts()
+
+      assert :ok = perform(reply.id, "Delete")
+
+      assert [{"/users/bob/inbox", %{"type" => "Delete"}}] = Agent.get(posts, & &1)
+    end
+
+    test "skips the parent's author when their inbox can't be resolved" do
+      person = replier()
+      reply = reply_to_remote_note(person)
+
+      Req.Test.stub(:federation, fn conn ->
+        flunk_unless_get(conn)
+        Plug.Conn.send_resp(conn, 404, "not found")
+      end)
+
+      assert :ok = perform(reply.id, "Create")
+    end
+
+    test "neither delivers to nor mentions a blocked parent's author" do
+      person = replier()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      reply = reply_to_remote_note(person)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => @bob_uri})
+      posts = capture_posts()
+
+      assert :ok = perform(reply.id, "Create")
+
+      assert [{"/users/alice/inbox", activity}] = Agent.get(posts, & &1)
+      refute @bob_uri in activity["cc"]
+      refute Map.has_key?(activity["object"], "tag")
+    end
+
+    test "delivers a reply to a local entry only to followers" do
+      person = replier()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      scope = Revix.People.Scope.for_person(person)
+      checkin = checkin_fixture(%{author_uri: @bob_uri})
+      reply = create_comment(scope, checkin, %{"content" => "Hi", "published_tz" => "UTC"})
+      posts = capture_posts()
+
+      assert :ok = perform(reply.id, "Create")
+
+      assert [{"/users/alice/inbox", activity}] = Agent.get(posts, & &1)
+      refute @bob_uri in activity["cc"]
+      refute Map.has_key?(activity["object"], "tag")
+    end
+
+    defp flunk_unless_get(%{method: "GET"}), do: :ok
+    defp flunk_unless_get(conn), do: flunk("Unexpected #{conn.method} #{conn.request_path}")
+  end
 end

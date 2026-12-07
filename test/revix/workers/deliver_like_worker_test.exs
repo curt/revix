@@ -186,6 +186,136 @@ defmodule Revix.Workers.DeliverLikeWorkerTest do
     end
   end
 
+  describe "perform/1 with a remote object stored here" do
+    test "delivers the Like to the remote author's inbox, not to their local followers" do
+      inboxes = capture_inbox_posts()
+
+      liker = person_fixture()
+      set_private_key(liker)
+      follower_of_bob = person_fixture()
+      insert_accepted_follow(follower_of_bob.uri, @bob_uri)
+      insert_accepted_follow(@carol_uri, @bob_uri)
+
+      checkin_fixture(%{
+        origin: :remote,
+        type: :note,
+        uri: @remote_object_uri,
+        author_uri: @bob_uri
+      })
+
+      like = insert_like(liker.uri, @remote_object_uri)
+
+      assert :ok = perform_job(DeliverLikeWorker, %{"like_id" => like.id})
+
+      assert %{"/users/bob/inbox" => activity} = posts = Agent.get(inboxes, & &1)
+      assert Map.keys(posts) == ["/users/bob/inbox"]
+      assert activity["type"] == "Like"
+      assert activity["object"] == @remote_object_uri
+    end
+
+    test "fails the job when the remote author's inbox can't be resolved" do
+      inboxes = capture_inbox_posts()
+
+      liker = person_fixture()
+      set_private_key(liker)
+
+      checkin_fixture(%{
+        origin: :remote,
+        type: :note,
+        uri: @remote_object_uri,
+        author_uri: @missing_uri
+      })
+
+      like = insert_like(liker.uri, @remote_object_uri)
+
+      assert {:error, _reason} = perform_job(DeliverLikeWorker, %{"like_id" => like.id})
+      assert Agent.get(inboxes, & &1) == %{}
+    end
+
+    test "sends nothing when the remote author is blocked" do
+      inboxes = capture_inbox_posts()
+      liker = person_fixture()
+      set_private_key(liker)
+
+      checkin_fixture(%{
+        origin: :remote,
+        type: :note,
+        uri: @remote_object_uri,
+        author_uri: @bob_uri
+      })
+
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => @bob_uri})
+      like = insert_like(liker.uri, @remote_object_uri)
+
+      assert :ok = perform_job(DeliverLikeWorker, %{"like_id" => like.id})
+      assert Agent.get(inboxes, & &1) == %{}
+    end
+
+    test "sends nothing when the remote author's domain is blocked" do
+      inboxes = capture_inbox_posts()
+      liker = person_fixture()
+      set_private_key(liker)
+
+      checkin_fixture(%{
+        origin: :remote,
+        type: :note,
+        uri: @remote_object_uri,
+        author_uri: @bob_uri
+      })
+
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "remote.example.com"})
+      like = insert_like(liker.uri, @remote_object_uri)
+
+      assert :ok = perform_job(DeliverLikeWorker, %{"like_id" => like.id})
+      assert Agent.get(inboxes, & &1) == %{}
+    end
+  end
+
+  describe "perform/1 with a remote object not stored here, blocked" do
+    test "makes no request when the object's domain is blocked" do
+      Req.Test.stub(:federation, fn conn ->
+        flunk("Unexpected HTTP call: #{conn.method} #{conn.request_path}")
+      end)
+
+      liker = person_fixture()
+      set_private_key(liker)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "remote.example.com"})
+      like = insert_like(liker.uri, @remote_object_uri)
+
+      assert :ok = perform_job(DeliverLikeWorker, %{"like_id" => like.id})
+    end
+
+    test "sends nothing when the object's author is blocked" do
+      {:ok, posts} = Agent.start_link(fn -> [] end)
+
+      Req.Test.stub(:federation, fn conn ->
+        case {conn.method, conn.request_path} do
+          {"GET", "/entries/abc"} ->
+            Req.Test.json(conn, %{
+              "id" => @remote_object_uri,
+              "type" => "Note",
+              "attributedTo" => remote_actor_uri()
+            })
+
+          {"GET", "/users/alice"} ->
+            Req.Test.json(conn, remote_actor_map())
+
+          {"POST", path} ->
+            Agent.update(posts, &[path | &1])
+            Plug.Conn.send_resp(conn, 202, "")
+        end
+      end)
+
+      liker = person_fixture()
+      set_private_key(liker)
+      {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => remote_actor_uri()})
+      like = insert_like(liker.uri, @remote_object_uri)
+
+      assert :ok = perform_job(DeliverLikeWorker, %{"like_id" => like.id})
+      assert Agent.get(posts, & &1) == []
+    end
+  end
+
   describe "perform/1 with local object" do
     test "delivers the Like to each follower of the entry's author" do
       inboxes = capture_inbox_posts()
