@@ -240,13 +240,6 @@ defmodule Revix.Places do
         secondary: new_secondary
       }
 
-      place_fields = %{
-        slug: new_slug,
-        country: new_country,
-        city: new_city,
-        secondary: new_secondary
-      }
-
       new_uri = place_uri_fn.(place_pseudo)
       new_url = place_url_fn.(place_pseudo)
 
@@ -255,31 +248,37 @@ defmodule Revix.Places do
         |> Ecto.Changeset.put_change(:uri, new_uri)
         |> Ecto.Changeset.put_change(:url, new_url)
 
-      place_uri_changed = new_uri != place.uri
-      place_url_changed = new_url != place.url
-
-      Repo.transaction(fn ->
-        case Repo.update(changeset) do
-          {:ok, updated_place} ->
-            rebuild_entry_urls(
-              place,
-              place_fields,
-              updated_place,
-              place_uri_changed,
-              place_url_changed,
-              checkin_uri_fn,
-              checkin_url_fn
-            )
-
-            updated_place
-
-          {:error, changeset} ->
-            Repo.rollback(changeset)
-        end
-      end)
+      save_local_place(changeset, checkin_uri_fn, checkin_url_fn)
     else
       Repo.update(changeset)
     end
+  end
+
+  @doc "Saves a place edit and updates its check-ins in the same transaction."
+  def save_local_place(
+        %Ecto.Changeset{data: %Place{} = previous} = changeset,
+        checkin_uri_fn,
+        checkin_url_fn
+      ) do
+    Repo.transaction(fn ->
+      case Repo.update(changeset) do
+        {:ok, updated} ->
+          rebuild_entry_urls(
+            previous,
+            Map.take(updated, [:slug, :country, :city, :secondary]),
+            updated,
+            updated.uri != previous.uri,
+            updated.url != previous.url,
+            checkin_uri_fn,
+            checkin_url_fn
+          )
+
+          updated
+
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
+    end)
   end
 
   defp rebuild_entry_urls(
@@ -365,7 +364,11 @@ defmodule Revix.Places do
     |> Repo.insert()
   end
 
-  defp put_canonical_url(changeset, url_fn) do
+  @doc """
+  Puts the place's canonical URL on `changeset`: `url_fn` gets its id, slug,
+  country, secondary, and city.
+  """
+  def put_canonical_url(changeset, url_fn) do
     fields =
       Map.new(~w(id slug country secondary city)a, &{&1, Ecto.Changeset.get_field(changeset, &1)})
 

@@ -10,6 +10,11 @@ defmodule Revix.Uploaders.Image do
   # Revix.Media; ImageVersion is the single list of dimension-tracked versions.
   @dimension_versions Revix.Ecto.ImageVersion.values()
 
+  # These options go before the input so they apply during decoding.
+  @decode_limits ~w(-limit width 12000 -limit height 12000 -limit list-length 64
+                    -limit memory 64MiB -limit map 128MiB -limit disk 128MiB
+                    -limit thread 1 -limit time 8)
+
   @thumb_size 300
 
   @doc "Edge length of the square `:thumb` version, for `<img>` width/height."
@@ -26,18 +31,23 @@ defmodule Revix.Uploaders.Image do
   def transform(:original, _), do: :noaction
 
   def transform(:large, _) do
-    {:convert, "-auto-orient -strip -resize 1200x1200> -quality 85 -format jpg", :jpg}
+    bounded_transform(~w(-auto-orient -strip -resize 1200x1200> -quality 85 -format jpg))
   end
 
   def transform(:medium, _) do
-    {:convert, "-auto-orient -strip -resize 800x800> -quality 85 -format jpg", :jpg}
+    bounded_transform(~w(-auto-orient -strip -resize 800x800> -quality 85 -format jpg))
   end
 
   def transform(:thumb, _) do
     size = "#{@thumb_size}x#{@thumb_size}"
 
-    {:convert,
-     "-auto-orient -strip -thumbnail #{size}^ -gravity center -extent #{size} -format jpg", :jpg}
+    bounded_transform(
+      ~w(-auto-orient -strip -thumbnail #{size}^ -gravity center -extent #{size} -format jpg)
+    )
+  end
+
+  defp bounded_transform(options) do
+    {:convert, fn input, output -> @decode_limits ++ [input | options] ++ [output] end, :jpg}
   end
 
   @doc """
@@ -51,9 +61,12 @@ defmodule Revix.Uploaders.Image do
     version
   end
 
-  def storage_dir(_version, {_file, image}) do
-    "uploads/images/#{image.id}"
-  end
+  def storage_dir(_version, {_file, image}), do: storage_path(image)
+
+  def storage_path(%{id: id, storage_key: key}) when is_binary(key) and key != "",
+    do: "uploads/images/#{id}/#{key}"
+
+  def storage_path(%{id: id}), do: "uploads/images/#{id}"
 
   def s3_object_headers(version, {file, _scope}) do
     [content_type: MIME.from_path(file.file_name)]

@@ -9,10 +9,16 @@ defmodule Revix.Media do
   alias Revix.Media.DimensionMetadata
   alias Revix.Ecto.ImageVersion
 
-  def create_image(attrs) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+  def create_image(attrs, opts \\ []) do
+    image =
+      case Keyword.fetch(opts, :id) do
+        # A caller-supplied ID can be recreated while old files are being
+        # removed. Give every incarnation its own storage directory.
+        {:ok, id} -> %Image{id: id, storage_key: Revix.Ecto.Base58Id.autogenerate()}
+        :error -> %Image{id: Revix.Ecto.Base58Id.autogenerate()}
+      end
 
-    case %Image{id: id} |> Image.changeset(attrs) |> Repo.insert() do
+    case image |> Image.changeset(attrs) |> Repo.insert() do
       {:ok, image} ->
         capture_dimensions(image)
         {:ok, image}
@@ -20,6 +26,63 @@ defmodule Revix.Media do
       error ->
         error
     end
+  end
+
+  @doc """
+  Replaces an image's file and details in place, keeping its id, author, and
+  the entries that show it. The previous files remain available until the
+  replacement has been stored and the database points to it.
+  """
+  def replace_image(%Image{} = image, %{file: %Plug.Upload{} = upload} = attrs) do
+    {%{file_name: upload.filename, path: upload.path}, image}
+    |> Revix.Uploaders.Image.validate()
+    |> replace_valid_image(image, attrs)
+  end
+
+  # Without a new upload there is nothing to replace the file with.
+  def replace_image(%Image{} = image, attrs) do
+    changeset = Image.changeset(image, Map.put(attrs, :file, nil))
+    {:error, %{changeset | action: :update}}
+  end
+
+  # Validate the metadata before casting the upload, which writes to storage.
+  defp replace_valid_image(:ok, image, attrs) do
+    image
+    |> Image.changeset(Map.delete(attrs, :file))
+    |> replace_checked_image(image, attrs)
+  end
+
+  defp replace_valid_image({:error, reason}, image, attrs) do
+    image
+    |> Image.changeset(Map.delete(attrs, :file))
+    |> Ecto.Changeset.add_error(:file, reason)
+    |> Map.put(:action, :update)
+    |> then(&{:error, &1})
+  end
+
+  defp replace_checked_image(%Ecto.Changeset{valid?: true} = changeset, image, attrs) do
+    key = Revix.Ecto.Base58Id.autogenerate()
+
+    changeset
+    |> Ecto.Changeset.optimistic_lock(:storage_key, fn _old_key -> key end)
+    |> Ecto.Changeset.put_change(:storage_key, key)
+    |> Image.changeset(attrs)
+    |> Repo.update(stale_error_field: :file)
+    |> finish_replacement(image, key, attrs.file.filename)
+  end
+
+  defp replace_checked_image(changeset, _image, _attrs),
+    do: {:error, %{changeset | action: :update}}
+
+  defp finish_replacement({:ok, image}, previous, _key, _filename) do
+    Revix.Uploaders.Image.delete({previous.file, previous})
+    capture_dimensions(image)
+    {:ok, image}
+  end
+
+  defp finish_replacement({:error, _changeset} = error, previous, key, filename) do
+    Revix.Uploaders.Image.delete({filename, %{previous | storage_key: key}})
+    error
   end
 
   def get_image(id) do
@@ -95,17 +158,24 @@ defmodule Revix.Media do
   def delete_orphaned_images(image_ids), do: Enum.each(image_ids, &maybe_delete_orphaned_image/1)
 
   defp maybe_delete_orphaned_image(image_id) do
-    remaining =
-      Repo.aggregate(from(ei in EntryImage, where: ei.image_id == ^image_id), :count)
+    {:ok, deleted} =
+      Repo.transaction(fn ->
+        # A foreign-key insert takes a key-share lock on the image. Wait for
+        # pending inserts before deciding whether the image has any references.
+        image = Repo.one(from i in Image, where: i.id == ^image_id, lock: "FOR UPDATE")
+        delete_if_unattached(image)
+      end)
 
-    if remaining == 0 do
-      case get_image(image_id) do
-        {:ok, image} -> delete_image(image)
-        _ -> :ok
-      end
-    end
-
+    if deleted, do: Revix.Uploaders.Image.delete({deleted.file, deleted})
     :ok
+  end
+
+  defp delete_if_unattached(nil), do: nil
+
+  defp delete_if_unattached(image) do
+    unless Repo.exists?(from ei in EntryImage, where: ei.image_id == ^image.id) do
+      Repo.delete!(image)
+    end
   end
 
   def create_and_attach_images(entry_id, author_uri, uploads) when is_list(uploads) do
@@ -173,13 +243,15 @@ defmodule Revix.Media do
     result
   end
 
-  defp fetch_original_binary(%Image{id: id}, ext), do: read_stored_file(id, "original#{ext}")
+  defp fetch_original_binary(image, ext), do: read_stored_file(image, "original#{ext}")
 
-  defp read_stored_file(image_id, filename) do
+  defp read_stored_file(image, filename) do
+    directory = Revix.Uploaders.Image.storage_path(image)
+
     case Application.get_env(:waffle, :storage) do
       Waffle.Storage.S3 ->
         bucket = Application.get_env(:waffle, :bucket)
-        key = "uploads/images/#{image_id}/#{filename}"
+        key = "#{directory}/#{filename}"
 
         case ExAws.S3.get_object(bucket, key) |> ExAws.request() do
           {:ok, %{body: binary}} -> {:ok, binary}
@@ -188,7 +260,7 @@ defmodule Revix.Media do
 
       _ ->
         prefix = Application.get_env(:waffle, :storage_dir_prefix, "priv/waffle/public")
-        path = Path.join([prefix, "uploads/images/#{image_id}", filename])
+        path = Path.join([prefix, directory, filename])
         File.read(path)
     end
   end
@@ -201,7 +273,8 @@ defmodule Revix.Media do
         updated_at: NaiveDateTime.truncate(NaiveDateTime.utc_now(), :second)
       }
     )
-    |> Repo.update()
+    |> Ecto.Changeset.optimistic_lock(:storage_key, &Function.identity/1)
+    |> Repo.update(stale_error_field: :file)
   end
 
   defp capture_dimensions(%Image{} = image) do
@@ -209,7 +282,7 @@ defmodule Revix.Media do
   end
 
   defp capture_version_dimensions(%Image{id: id} = image, version) do
-    case read_version_dimensions(id, "#{version}.jpg") do
+    case read_version_dimensions(image, "#{version}.jpg") do
       {:ok, width, height} ->
         upsert_dimensions(image.id, version, width, height)
 
@@ -218,16 +291,16 @@ defmodule Revix.Media do
     end
   end
 
-  defp read_version_dimensions(image_id, filename) do
+  defp read_version_dimensions(image, filename) do
     case Application.get_env(:waffle, :storage) do
-      Waffle.Storage.S3 -> read_dimensions_from_s3_metadata(image_id, filename)
-      _ -> read_dimensions_from_local_file(image_id, filename)
+      Waffle.Storage.S3 -> read_dimensions_from_s3_metadata(image, filename)
+      _ -> read_dimensions_from_local_file(image, filename)
     end
   end
 
-  defp read_dimensions_from_s3_metadata(image_id, filename) do
+  defp read_dimensions_from_s3_metadata(image, filename) do
     bucket = Application.get_env(:waffle, :bucket)
-    key = "uploads/images/#{image_id}/#{filename}"
+    key = Path.join(Revix.Uploaders.Image.storage_path(image), filename)
 
     case ExAws.S3.head_object(bucket, key) |> ExAws.request() do
       {:ok, %{headers: headers}} -> DimensionMetadata.parse(headers)
@@ -235,8 +308,8 @@ defmodule Revix.Media do
     end
   end
 
-  defp read_dimensions_from_local_file(image_id, filename) do
-    case read_stored_file(image_id, filename) do
+  defp read_dimensions_from_local_file(image, filename) do
+    case read_stored_file(image, filename) do
       {:ok, binary} ->
         case ExImageInfo.info(binary) do
           {_mime, width, height, _variant} -> {:ok, width, height}

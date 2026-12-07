@@ -1,0 +1,124 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+  <div class="mx-auto max-w-3xl">
+    <.header>
+      API tokens
+      <:subtitle>
+        Tokens let tools such as revix-import add content to this site as you. Treat one like a password.
+      </:subtitle>
+    </.header>
+
+    <div
+      :if={@new_token}
+      id="new-token"
+      role="status"
+      class="mt-6 rounded-xl border border-success/40 bg-success/10 p-4"
+    >
+      <p class="font-medium">Token “{@new_token.name}” created.</p>
+      <p class="mt-1 text-sm text-base-content/70">
+        Copy it now. It won't be shown again.
+      </p>
+      <code
+        id="new-token-value"
+        class="mt-3 block select-all break-all rounded-lg bg-base-100 p-3 font-mono text-sm"
+      >{@new_token.value}</code>
+    </div>
+
+    <.form
+      for={@form}
+      id="token-form"
+      phx-change="validate"
+      phx-submit="save"
+      class="mt-6 mb-8 rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm"
+    >
+      <div class="grid gap-3 sm:grid-cols-[1fr_10rem]">
+        <.input
+          field={@form[:name]}
+          type="text"
+          label="Name"
+          placeholder="What will use it, e.g. Klaxon import"
+          autocomplete="off"
+          phx-debounce="blur"
+        />
+        <.input
+          field={@form[:expires_in_days]}
+          type="number"
+          label="Expires after (days)"
+          min="1"
+          max="365"
+        />
+      </div>
+      <div class="flex justify-end">
+        <.button type="submit" class="btn btn-primary btn-soft" phx-disable-with="Creating…">
+          Create token
+        </.button>
+      </div>
+    </.form>
+
+    <ul
+      id="tokens"
+      tabindex="-1"
+      aria-label="API tokens"
+      class="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-100"
+    >
+      <li
+        :for={token <- @tokens}
+        id={"token-#{token.id}"}
+        class="flex items-center gap-3 p-4 transition hover:bg-base-200/40"
+      >
+        <div class="min-w-0 grow">
+          <p class="truncate font-medium" title={token.name}>{token.name}</p>
+          <p class="text-xs text-base-content/60">
+            Created {date(token.inserted_at)} · expires {date(token.expires_at)} · {if token.last_used_at,
+              do: "last used #{date(token.last_used_at)}",
+              else: "Never used"}
+          </p>
+        </div>
+        <span :if={token.revoked_at} data-revoked class="badge badge-sm badge-error badge-soft">
+          Revoked
+        </span>
+        <span
+          :if={!token.revoked_at && expired?(token, @now)}
+          data-expired
+          class="badge badge-sm badge-warning badge-soft"
+        >
+          Expired
+        </span>
+        <button
+          :if={!token.revoked_at}
+          type="button"
+          id={"revoke-token-#{token.id}"}
+          class="btn btn-ghost btn-sm"
+          phx-click="request_revoke"
+          phx-value-id={token.id}
+          aria-label={"Revoke token #{token.name}"}
+        >
+          <.icon name="hero-no-symbol" class="size-4" /> Revoke
+        </button>
+      </li>
+    </ul>
+
+    <div
+      :if={@tokens == []}
+      id="tokens-empty"
+      class="rounded-xl border border-dashed border-base-300 bg-base-200/40 p-8 text-center text-base-content/70"
+    >
+      No tokens yet.
+    </div>
+
+    <.confirm_dialog
+      id="revoke-token-modal"
+      show={@pending_revoke != nil}
+      title="Revoke this token?"
+      on_cancel="cancel_revoke"
+      on_confirm="confirm_revoke"
+      confirm_label="Revoke"
+      confirm_class="btn-error"
+      return_focus="#tokens"
+    >
+      <p :if={@pending_revoke} class="py-4">
+        Anything using <span class="font-medium">{@pending_revoke.name}</span>
+        will stop working at once. This can't be undone.
+      </p>
+    </.confirm_dialog>
+  </div>
+</Layouts.app>

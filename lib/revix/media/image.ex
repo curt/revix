@@ -5,6 +5,7 @@ defmodule Revix.Media.Image do
 
   schema "images" do
     field :file, Revix.Uploaders.Image.Type
+    field :storage_key, :string, default: ""
     field :alt, :string
     field :caption, :string
     field :caption_html, :string
@@ -35,11 +36,14 @@ defmodule Revix.Media.Image do
   end
 
   defp maybe_convert_caption_to_html(changeset) do
-    case get_change(changeset, :caption) do
-      nil ->
+    case fetch_change(changeset, :caption) do
+      :error ->
         changeset
 
-      caption ->
+      {:ok, nil} ->
+        put_change(changeset, :caption_html, nil)
+
+      {:ok, caption} ->
         case Revix.Markdown.to_safe_html(caption) do
           {:ok, html} -> put_change(changeset, :caption_html, html)
           {:error, _} -> add_error(changeset, :caption, "could not be converted to HTML")

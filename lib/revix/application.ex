@@ -21,6 +21,7 @@ defmodule Revix.Application do
       {Phoenix.PubSub, name: Revix.PubSub},
       Revix.Vault,
       Revix.RateLimiter,
+      {Revix.ImportCapacity, []},
       {Oban, Application.fetch_env!(:revix, Oban)},
       RevixWeb.Endpoint
     ]

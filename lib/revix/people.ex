@@ -476,9 +476,16 @@ defmodule Revix.People do
 
   """
   def set_person_role(%Person{} = person, role) when is_atom(role) do
-    person
-    |> Person.role_changeset(%{role: role})
-    |> Repo.update()
+    Repo.transact(fn ->
+      current = Repo.one!(from p in Person, where: p.id == ^person.id, lock: "FOR UPDATE")
+
+      with {:ok, updated} <- current |> Person.role_changeset(%{role: role}) |> Repo.update() do
+        if current.role == :owner and updated.role != :owner,
+          do: Revix.ApiTokens.revoke_person_tokens(current.id)
+
+        {:ok, updated}
+      end
+    end)
   end
 
   ## Token helper

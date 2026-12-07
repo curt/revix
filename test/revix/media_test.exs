@@ -87,6 +87,137 @@ defmodule Revix.MediaTest do
     end
   end
 
+  describe "create_image/2" do
+    test "uses the id it's given" do
+      attrs = %{
+        file: %Plug.Upload{
+          path: "test/support/fixtures/test.jpg",
+          filename: "photo.jpg",
+          content_type: "image/jpeg"
+        },
+        author_uri: "https://example.com/people/abc"
+      }
+
+      assert {:ok, %{id: "PHoTo111111"}} = Media.create_image(attrs, id: "PHoTo111111")
+      assert {:ok, _} = Media.get_image("PHoTo111111")
+    end
+  end
+
+  describe "replace_image/2" do
+    defp upload(path, name, type),
+      do: %Plug.Upload{path: path, filename: name, content_type: type}
+
+    defp versions_on_disk(image) do
+      prefix = Application.get_env(:waffle, :storage_dir_prefix, "priv/waffle/public")
+
+      Path.wildcard(Path.join([prefix, Revix.Uploaders.Image.storage_path(image), "*"]))
+      |> Enum.map(&Path.basename/1)
+    end
+
+    test "swaps the file and its details, and refreshes the dimensions" do
+      {:ok, image} =
+        Media.create_image(%{
+          file: upload("test/support/fixtures/test_large.jpg", "big.jpg", "image/jpeg"),
+          author_uri: "https://example.com/people/abc",
+          content_type: "image/jpeg",
+          original_filename: "big.jpg",
+          alt: "Old alt"
+        })
+
+      assert "original.jpg" in versions_on_disk(image)
+
+      assert {:ok, replaced} =
+               Media.replace_image(image, %{
+                 file: upload("test/support/fixtures/test.png", "small.png", "image/png"),
+                 content_type: "image/png",
+                 original_filename: "small.png",
+                 alt: "New alt",
+                 caption: "A *caption*"
+               })
+
+      assert replaced.id == image.id
+      assert replaced.content_type == "image/png"
+      assert replaced.original_filename == "small.png"
+      assert replaced.alt == "New alt"
+      assert replaced.caption_html =~ "<em>caption</em>"
+      assert replaced.author_uri == "https://example.com/people/abc"
+
+      files = versions_on_disk(replaced)
+      assert "original.png" in files
+      refute "original.jpg" in files
+      refute "original.jpg" in versions_on_disk(image)
+      assert {:ok, ^replaced} = Media.get_image(image.id)
+
+      dimensions =
+        Revix.Repo.all(Ecto.Query.from(d in ImageDimension, where: d.image_id == ^image.id))
+
+      assert Enum.sort(Enum.map(dimensions, & &1.version)) == [:large, :medium]
+      assert Enum.all?(dimensions, &(&1.width == 64 and &1.height == 64))
+    end
+
+    test "keeps the old file when the new one is invalid" do
+      {:ok, image} =
+        Media.create_image(%{
+          file: upload("test/support/fixtures/test.jpg", "a.jpg", "image/jpeg"),
+          author_uri: "https://example.com/people/abc"
+        })
+
+      assert {:error, %Ecto.Changeset{}} =
+               Media.replace_image(image, %{
+                 file: upload("mix.exs", "notes.jpg", "image/jpeg")
+               })
+
+      assert "original.jpg" in versions_on_disk(image)
+      assert {:ok, %{original_filename: nil}} = Media.get_image(image.id)
+    end
+
+    test "keeps the current versions when an upload passes validation but cannot be decoded" do
+      {:ok, image} =
+        Media.create_image(%{
+          file: upload("test/support/fixtures/test.jpg", "a.jpg", "image/jpeg"),
+          author_uri: "https://example.com/people/abc"
+        })
+
+      %{path: path} =
+        corrupt_upload =
+        upload(
+          Path.join(System.tmp_dir!(), "revix-truncated-#{image.id}.jpg"),
+          "new.jpg",
+          "image/jpeg"
+        )
+
+      File.write!(path, binary_part(File.read!("test/support/fixtures/test.jpg"), 0, 16))
+      on_exit(fn -> File.rm(path) end)
+
+      assert :ok = Revix.Uploaders.Image.validate({%{path: path, file_name: "new.jpg"}, image})
+      assert {:error, %Ecto.Changeset{}} = Media.replace_image(image, %{file: corrupt_upload})
+      assert Enum.sort(versions_on_disk(image)) == ~w(large.jpg medium.jpg original.jpg thumb.jpg)
+      assert {:ok, ^image} = Media.get_image(image.id)
+    end
+
+    test "keeps the old file when the other details are invalid" do
+      {:ok, image} =
+        Media.create_image(%{
+          file: upload("test/support/fixtures/test.jpg", "a.jpg", "image/jpeg"),
+          author_uri: "https://example.com/people/abc"
+        })
+
+      assert {:error, %Ecto.Changeset{action: :update} = changeset} =
+               Media.replace_image(image, %{
+                 file: upload("test/support/fixtures/test.png", "b.png", "image/png"),
+                 author_uri: nil
+               })
+
+      assert %{author_uri: ["can't be blank"]} = errors_on(changeset)
+
+      assert versions_on_disk(image) |> Enum.sort() ==
+               ~w(large.jpg medium.jpg original.jpg thumb.jpg)
+
+      assert {:ok, %{author_uri: "https://example.com/people/abc"}} =
+               Media.get_image(image.id)
+    end
+  end
+
   describe "get_image/1" do
     test "returns image when it exists" do
       image = image_fixture()
@@ -147,6 +278,14 @@ defmodule Revix.MediaTest do
       assert {:ok, updated} = Media.update_image(image, %{caption: "**bold**"})
       assert updated.caption == "**bold**"
       assert updated.caption_html =~ "<strong>bold</strong>"
+    end
+
+    test "clearing a caption clears its rendered HTML" do
+      {:ok, image} = Media.update_image(image_fixture(), %{caption: "**old caption**"})
+
+      assert {:ok, updated} = Media.update_image(image, %{caption: nil})
+      assert updated.caption == nil
+      assert updated.caption_html == nil
     end
 
     test "updates alt text" do
