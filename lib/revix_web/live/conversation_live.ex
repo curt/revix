@@ -24,6 +24,7 @@ defmodule RevixWeb.ConversationLive do
   alias Revix.Entries
   alias Revix.Entries.Conversation
   alias Revix.Entries.Entry
+  alias Revix.Entries.Fetched
   alias Revix.Likes
   alias Revix.People.Scope
   alias RevixWeb.CanonicalRoutes
@@ -69,6 +70,7 @@ defmodule RevixWeb.ConversationLive do
         |> assign(:rows, rows(root, focus, notes))
         |> assign(:reply_counts, Conversation.reply_counts(notes))
         |> assign_like_state([focus | ancestors] ++ notes)
+        |> assign_fetched_notice()
         |> assign_blocked_uris()
 
       :none ->
@@ -255,7 +257,9 @@ defmodule RevixWeb.ConversationLive do
   def handle_info({event, _object_uri, _liker_uri}, socket)
       when event in [:entry_liked, :entry_unliked] do
     %{focus: focus, ancestors: ancestors, notes: notes} = socket.assigns
-    {:noreply, assign_like_state(socket, [focus | ancestors] ++ notes)}
+
+    {:noreply,
+     socket |> assign_like_state([focus | ancestors] ++ notes) |> assign_fetched_notice()}
   end
 
   # Sent by BlockDialogComponent, which runs in this process.
@@ -562,6 +566,11 @@ defmodule RevixWeb.ConversationLive do
   defp blocked_uris(_assigns, false), do: MapSet.new()
 
   # Likes
+
+  defp assign_fetched_notice(socket) do
+    %{focus: focus, current_scope: scope} = socket.assigns
+    assign(socket, :show_fetched_notice, not is_nil(scope) and Fetched.temporary?(focus))
+  end
 
   defp assign_like_state(socket, notes) do
     like_state = load_like_state(socket.assigns.current_scope, notes)
