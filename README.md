@@ -21,6 +21,7 @@ A personal location journal with ActivityPub federation. Check in to places, wri
 - **Pings** — peer-to-peer ActivityPub ping/pong between instances (owner-only)
 - **Email notifications** — hourly, daily (default), weekly, or monthly digests of new posts, replies, likes, and companion tags on threads you follow
 - **Magic-link auth** — passwordless sign-in via email
+- **Importing** — the owner creates expiring, revocable API tokens under Settings; with one, `PUT /api/import/{places,images,entries}/:id` brings in content from another system under ids it chooses, keeping original dates. Imported entries can appear in the public feeds. Imports send no federation deliveries or notifications. Re-sending an object skips it unless `?overwrite=true`. The [revix-import](https://github.com/curt/revix-import) tool uses this to move Klaxon posts, check-ins, places, and photos
 
 ## Federation
 

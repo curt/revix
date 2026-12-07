@@ -113,17 +113,17 @@ defmodule Revix.Uploaders.ImageTest do
 
     test ":large includes -auto-orient before -strip" do
       {:convert, args, :jpg} = Image.transform(:large, nil)
-      assert args =~ "-auto-orient -strip"
+      assert command(args) =~ "-auto-orient -strip"
     end
 
     test ":medium includes -auto-orient before -strip" do
       {:convert, args, :jpg} = Image.transform(:medium, nil)
-      assert args =~ "-auto-orient -strip"
+      assert command(args) =~ "-auto-orient -strip"
     end
 
     test ":thumb includes -auto-orient before -strip" do
       {:convert, args, :jpg} = Image.transform(:thumb, nil)
-      assert args =~ "-auto-orient -strip"
+      assert command(args) =~ "-auto-orient -strip"
     end
 
     test ":thumb crops to a square of thumb_size/0" do
@@ -131,10 +131,24 @@ defmodule Revix.Uploaders.ImageTest do
       {:convert, args, :jpg} = Image.transform(:thumb, nil)
 
       assert size == 300
-      assert args =~ "-thumbnail #{size}x#{size}^"
-      assert args =~ "-extent #{size}x#{size}"
+      assert command(args) =~ "-thumbnail #{size}x#{size}^"
+      assert command(args) =~ "-extent #{size}x#{size}"
     end
   end
+
+  test "all converted versions apply resource limits before opening the input" do
+    for version <- [:large, :medium, :thumb] do
+      {:convert, args, :jpg} = Image.transform(version, nil)
+      {limits, ["input" | _]} = Enum.split_while(args.("input", "output"), &(&1 != "input"))
+      assert "time" in limits
+      assert "memory" in limits
+      assert "list-length" in limits
+      assert "width" in limits
+      assert "height" in limits
+    end
+  end
+
+  defp command(args), do: Enum.join(args.("input", "output"), " ")
 
   describe "public_url/2" do
     test "converts a root-relative URL to an absolute one" do

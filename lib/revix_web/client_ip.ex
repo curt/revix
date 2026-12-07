@@ -2,22 +2,24 @@ defmodule RevixWeb.ClientIp do
   @moduledoc """
   The client's IP address, for per-client limits.
 
-  Revix runs behind a reverse proxy (see DEPLOYMENT.md), so `conn.remote_ip`
-  is the proxy's address. When the peer is a loopback or private address, the
-  right-most `X-Forwarded-For` entry is used: that is the one the proxy
-  appended, while entries to its left come from the client and can be forged.
-  A request from a public peer is taken at face value.
+  Only explicitly configured proxy peers can supply a forwarded address.
+  The edge proxy must append the address of its immediate client or replace
+  the header entirely (see DEPLOYMENT.md).
   """
 
-  def get(%Plug.Conn{remote_ip: peer} = conn) do
-    peer
-    |> Revix.IpAddress.public?()
-    |> client_ip(conn)
+  import Bitwise
+
+  @loopback [{127, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 0, 1}]
+
+  def get(conn, trusted_proxies \\ Application.get_env(:revix, :trusted_proxy_ips, @loopback))
+
+  def get(%Plug.Conn{remote_ip: peer} = conn, trusted_proxies) do
+    if Enum.any?(trusted_proxies, &(normalize(&1) == normalize(peer))),
+      do: forwarded_ip(conn),
+      else: normalize(peer)
   end
 
-  defp client_ip(true, conn), do: conn.remote_ip
-
-  defp client_ip(false, conn) do
+  defp forwarded_ip(conn) do
     conn
     |> Plug.Conn.get_req_header("x-forwarded-for")
     |> List.last("")
@@ -27,7 +29,13 @@ defmodule RevixWeb.ClientIp do
     |> String.to_charlist()
     |> :inet.parse_address()
     |> parsed_or(conn.remote_ip)
+    |> normalize()
   end
+
+  defp normalize({0, 0, 0, 0, 0, 0xFFFF, hi, lo}),
+    do: {hi >>> 8, hi &&& 0xFF, lo >>> 8, lo &&& 0xFF}
+
+  defp normalize(ip), do: ip
 
   defp parsed_or({:ok, ip}, _peer), do: ip
   defp parsed_or({:error, _reason}, peer), do: peer

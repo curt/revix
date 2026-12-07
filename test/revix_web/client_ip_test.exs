@@ -19,7 +19,10 @@ defmodule RevixWeb.ClientIpTest do
   end
 
   test "trusts a proxy on a private network, such as a Docker bridge" do
-    assert ClientIp.get(conn_from({172, 18, 0, 1}, ["203.0.113.7"])) == {203, 0, 113, 7}
+    peer = {172, 18, 0, 1}
+    conn = conn_from(peer, ["203.0.113.7"])
+    assert ClientIp.get(conn) == peer
+    assert ClientIp.get(conn, [peer]) == {203, 0, 113, 7}
   end
 
   test "reads the last of several X-Forwarded-For headers" do

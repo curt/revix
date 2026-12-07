@@ -88,6 +88,51 @@ defmodule Revix.Entries.Entry do
     |> set_context()
   end
 
+  @doc """
+  A checkin brought in from another system by `Revix.Imports`: its times are
+  the original ones, given in UTC with the zone they happened in, and the
+  local times are derived from those. Unlike `checkin_changeset/3`, neither
+  the publish time nor the backdating window is applied.
+  """
+  def import_checkin_changeset(entry, attrs) do
+    entry
+    |> cast(attrs, [:content, :published_at_utc, :published_tz, :starts_at_utc, :starts_tz])
+    |> validate_required([:published_at_utc, :published_tz, :starts_at_utc, :starts_tz])
+    |> validate_timezone(:published_tz)
+    |> validate_timezone(:starts_tz)
+    |> maybe_convert_content_to_html()
+    |> put_local_from_utc(:published_at_utc, :published_tz, :published_at_local)
+    |> put_local_from_utc(:starts_at_utc, :starts_tz, :starts_at_local)
+    |> ensure_context()
+  end
+
+  @doc "A post brought in by `Revix.Imports`; see `import_checkin_changeset/2`."
+  def import_post_changeset(entry, attrs) do
+    entry
+    |> cast(attrs, [:name, :content, :published_at_utc, :published_tz])
+    |> validate_required([:published_at_utc, :published_tz])
+    |> validate_timezone(:published_tz)
+    |> maybe_convert_content_to_html()
+    |> put_local_from_utc(:published_at_utc, :published_tz, :published_at_local)
+    |> ensure_context()
+  end
+
+  defp put_local_from_utc(%{valid?: false} = changeset, _utc, _tz, _local), do: changeset
+
+  defp put_local_from_utc(changeset, utc_field, tz_field, local_field) do
+    local =
+      changeset
+      |> get_field(utc_field)
+      |> DateTime.shift_zone!(get_field(changeset, tz_field))
+      |> DateTime.to_naive()
+
+    put_change(changeset, local_field, local)
+  end
+
+  defp ensure_context(changeset), do: ensure_context(changeset, get_field(changeset, :context))
+  defp ensure_context(changeset, nil), do: set_context(changeset)
+  defp ensure_context(changeset, _context), do: changeset
+
   def publish_draft_post_changeset(entry, attrs, _role) do
     entry
     |> cast(attrs, [:content, :name, :published_tz])

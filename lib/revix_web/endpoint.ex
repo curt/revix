@@ -52,6 +52,8 @@ defmodule RevixWeb.Endpoint do
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
+  plug :authenticate_import
+
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
     pass: ["*/*"],
@@ -62,4 +64,7 @@ defmodule RevixWeb.Endpoint do
   plug Plug.Head
   plug Plug.Session, @session_options
   plug RevixWeb.Router
+
+  defp authenticate_import(conn, opts),
+    do: RevixWeb.Plugs.ApiTokenAuth.before_parsing(conn, opts)
 end

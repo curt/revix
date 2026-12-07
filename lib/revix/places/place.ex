@@ -39,6 +39,36 @@ defmodule Revix.Places.Place do
     |> build_slug()
   end
 
+  @doc """
+  A place brought in from another system by `Revix.Imports`: a name,
+  coordinates, an optional altitude, and optional Markdown content. OSM
+  fields are never set this way.
+  """
+  def import_changeset(place, attrs) do
+    place
+    |> cast(attrs, [:name, :latitude, :longitude, :altitude, :content])
+    |> validate_required([:name, :latitude, :longitude])
+    |> validate_length(:name, max: 200)
+    |> validate_number(:latitude, greater_than_or_equal_to: -90, less_than_or_equal_to: 90)
+    |> validate_number(:longitude, greater_than_or_equal_to: -180, less_than_or_equal_to: 180)
+    |> build_coordinates()
+    |> build_slug()
+    |> render_content()
+  end
+
+  defp render_content(changeset), do: render_content(changeset, fetch_change(changeset, :content))
+
+  defp render_content(changeset, :error), do: changeset
+  defp render_content(changeset, {:ok, nil}), do: put_change(changeset, :content_html, nil)
+
+  defp render_content(changeset, {:ok, content}),
+    do: put_content_html(changeset, Revix.Markdown.to_safe_html(content))
+
+  defp put_content_html(changeset, {:ok, html}), do: put_change(changeset, :content_html, html)
+
+  defp put_content_html(changeset, {:error, _reason}),
+    do: add_error(changeset, :content, "could not be converted to HTML")
+
   defp build_coordinates(changeset) do
     lat = get_field(changeset, :latitude)
     lon = get_field(changeset, :longitude)

@@ -68,6 +68,18 @@ if config_env() == :prod do
 
   host = System.get_env("REVIX_HOST") || "example.com"
 
+  if proxies = System.get_env("TRUSTED_PROXY_IPS") do
+    ips =
+      for proxy <- String.split(proxies, ",", trim: true) do
+        case proxy |> String.trim() |> String.to_charlist() |> :inet.parse_address() do
+          {:ok, ip} -> ip
+          {:error, _} -> raise "TRUSTED_PROXY_IPS must contain only comma-separated IP addresses"
+        end
+      end
+
+    config :revix, :trusted_proxy_ips, ips
+  end
+
   config :revix, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
   config :revix, RevixWeb.Endpoint,

@@ -32,12 +32,25 @@ defmodule RevixWeb.Router do
     plug :require_role, :owner
   end
 
+  pipeline :import_api do
+    plug RevixWeb.Plugs.ApiTokenAuth
+  end
+
   pipeline :robots_noindex do
     plug RevixWeb.Plugs.RobotsHeader
   end
 
   pipeline :robots_index do
     plug RevixWeb.Plugs.RobotsHeader, allow_index: true
+  end
+
+  # Writes content brought in from another system; see Revix.Imports.
+  scope "/api/import", RevixWeb do
+    pipe_through [:api, :import_api]
+
+    put "/places/:id", ImportController, :place
+    put "/images/:id", ImportController, :image
+    put "/entries/:id", ImportController, :entry
   end
 
   scope "/", RevixWeb do
@@ -130,6 +143,7 @@ defmodule RevixWeb.Router do
       live "/posts/new", PostNewLive, :new
       live "/settings/site", SiteSettingsLive, :edit
       live "/settings/blocks", BlocksLive, :index
+      live "/settings/tokens", ApiTokensLive, :index
       live "/fetch", RemoteFetchLive, :new
     end
   end
