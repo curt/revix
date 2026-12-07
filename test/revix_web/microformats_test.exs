@@ -125,7 +125,8 @@ defmodule RevixWeb.MicroformatsTest do
 
       assert attr(html, ".h-feed > .p-name", "value") == ["Coffee"]
       assert count(html, ".h-feed .h-entry") == 1
-      assert text(html, ".h-feed .h-entry a.p-category") == "Coffee"
+      assert attr(html, ".h-feed .h-entry data.p-category", "value") == ["Coffee"]
+      assert count(html, ".h-feed .h-entry a.p-category") == 0
     end
   end
 

@@ -23,6 +23,13 @@ defmodule Revix.Entries.Fetched do
   alias Revix.Traces.Waypoint
   import Revix.Entries.Events, only: [notifications: 0]
 
+  @doc "Whether a fetched entry is eligible for cleanup once its grace period ends."
+  def temporary?(%Entry{origin: :remote, fetched_at: %DateTime{}, id: id}) do
+    Repo.exists?(from e in unused_query(), where: e.id == ^id)
+  end
+
+  def temporary?(%Entry{}), do: false
+
   def purge_unused(grace_hours, now \\ DateTime.utc_now())
       when is_integer(grace_hours) and grace_hours > 0 do
     cutoff = DateTime.add(now, -grace_hours * 3_600, :second)
@@ -77,10 +84,12 @@ defmodule Revix.Entries.Fetched do
   defp deleted_images(links, deleted_ids),
     do: for({entry_id, image_id} <- links, entry_id in deleted_ids, do: image_id)
 
-  defp unused_query(cutoff) do
+  defp unused_query(cutoff), do: from(e in unused_query(), where: e.fetched_at < ^cutoff)
+
+  defp unused_query do
     from e in Entry,
       as: :entry,
-      where: e.origin == :remote and e.fetched_at < ^cutoff,
+      where: e.origin == :remote and not is_nil(e.fetched_at),
       where: not exists(local_likes()),
       where: not exists(local_thread_entries()),
       where: not exists(companions()),

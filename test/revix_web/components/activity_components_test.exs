@@ -202,6 +202,8 @@ defmodule RevixWeb.ActivityComponentsTest do
     end
 
     test "a like of a remote note links to its page here and calls it a note" do
+      author = person_fixture()
+
       html =
         render_component(&ActivityComponents.like_activity/1,
           like: %{
@@ -210,6 +212,7 @@ defmodule RevixWeb.ActivityComponentsTest do
               id: "abcdefghijk",
               type: :note,
               origin: :remote,
+              author: author,
               in_reply_to_uri: nil,
               url: "https://remote.example.com/notes/1"
             },
@@ -220,7 +223,9 @@ defmodule RevixWeb.ActivityComponentsTest do
         )
 
       assert html =~ ~s(href="/notes/abcdefghijk")
-      assert html =~ "a note"
+      assert html =~ "a remote note"
+      assert html =~ ~s(href="#{author.url}")
+      assert html =~ "hero-globe-alt"
     end
 
     test "a like of a remote checkin links to its page here" do
@@ -693,6 +698,30 @@ defmodule RevixWeb.ActivityComponentsTest do
   end
 
   describe "comment activity targets" do
+    test "shows the remote parent and links to the local reply" do
+      author = person_fixture()
+
+      html =
+        render_component(&ActivityComponents.comment_activity/1,
+          comment: %{
+            id: "local-reply",
+            in_reply_to: %{
+              id: "remote-parent",
+              origin: :remote,
+              type: :note,
+              in_reply_to_uri: "https://remote.example/notes/parent",
+              author: author
+            }
+          }
+        )
+
+      assert html =~ "a remote reply"
+      assert html =~ ~s(href="/notes/remote-parent")
+      assert html =~ ~s(href="/notes/local-reply")
+      assert html =~ ~s(href="#{author.url}")
+      assert html =~ "hero-globe-alt"
+    end
+
     test "renders checkin place link for comment on checkin" do
       html =
         render_component(&ActivityComponents.comment_activity/1,

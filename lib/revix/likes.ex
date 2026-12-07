@@ -328,7 +328,7 @@ defmodule Revix.Likes do
       Repo.all(
         from e in Entry,
           where: e.uri in ^object_uris,
-          preload: [:place, in_reply_to: [:place, in_reply_to: [:place]]]
+          preload: [:author, :place, in_reply_to: [:place, in_reply_to: [:place]]]
       )
       |> Map.new(fn e -> {e.uri, e} end)
 

@@ -1258,7 +1258,7 @@ defmodule RevixWeb.ConversationLiveTest do
   # ── Remote replies ─────────────────────────────────────────────────────────
 
   describe "a fetched entry" do
-    test "says in focus that it's removed unless someone here engages", %{
+    test "shows the notice until someone here engages", %{
       conn: conn,
       checkin: checkin
     } do
@@ -1273,6 +1273,16 @@ defmodule RevixWeb.ConversationLiveTest do
       {:ok, lv, _html} = mount_conversation(conn, fetched, token)
 
       assert has_element?(lv, "#note-#{fetched.id} #fetched-notice")
+
+      lv |> element("#like-#{fetched.id}") |> render_click()
+      refute has_element?(lv, "#fetched-notice")
+
+      lv |> element("#like-#{fetched.id}") |> render_click()
+      assert has_element?(lv, "#fetched-notice")
+
+      open_reply(lv, fetched)
+      submit_composer(lv, "Keep this conversation")
+      refute has_element?(lv, "#fetched-notice")
     end
 
     test "says nothing on a delivered entry", %{conn: conn, checkin: checkin} do
