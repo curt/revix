@@ -287,20 +287,22 @@ defmodule RevixWeb.ActivityComponents do
     <span aria-hidden="true">
       <.icon name="hero-heart-solid" class="w-4 h-4 inline text-error" />
     </span>
-    <%= if @like.object && @like.object.type == :note do %>
-      liked
-      <a href={like_target_href(@like.object)} class="font-semibold hover:underline u-like-of">
-        {if top_level_note?(@like.object), do: "a note", else: "a reply"}
-      </a>
-    <% else %>
-      liked
-      <%= if url = @like.object && like_target_href(@like.object) do %>
-        <a href={url} class="font-semibold hover:underline u-like-of">
-          {like_target_label(@like.object)}
+    liked
+    <%= case @like.object do %>
+      <% %{origin: :remote} = entry -> %>
+        <.remote_activity_target entry={entry} class="u-like-of" />
+      <% %{type: :note} = entry -> %>
+        <a href={like_target_href(entry)} class="font-semibold hover:underline u-like-of">
+          a reply
         </a>
-      <% else %>
-        <span class="font-semibold">a checkin</span>
-      <% end %>
+      <% entry -> %>
+        <%= if url = entry && like_target_href(entry) do %>
+          <a href={url} class="font-semibold hover:underline u-like-of">
+            {like_target_label(entry)}
+          </a>
+        <% else %>
+          <span class="font-semibold">a checkin</span>
+        <% end %>
     <% end %>
     """
   end
@@ -315,22 +317,32 @@ defmodule RevixWeb.ActivityComponents do
 
   def comment_activity(assigns) do
     ~H"""
-    <%= if root = comment_root_entry(@comment) do %>
-      <.comment_target
-        parent_author={parent_note_author(@comment.in_reply_to)}
-        comment_id={@comment.id}
-        root={root}
-      />
-    <% else %>
-      replied to
-      <.activity_avatar author={@comment.in_reply_to && @comment.in_reply_to.author} width={7} />
-      <a
-        :if={is_binary(@comment.id)}
-        href={~p"/notes/#{@comment.id}"}
-        class="font-semibold hover:underline"
-      >
-        a reply
-      </a>
+    <%= cond do %>
+      <% match?(%{origin: :remote}, @comment.in_reply_to) -> %>
+        replied to <.remote_activity_target entry={@comment.in_reply_to} />
+        <a
+          :if={is_binary(@comment.id)}
+          href={~p"/notes/#{@comment.id}"}
+          class="ml-1 text-sm text-base-content/70 underline hover:text-base-content"
+        >
+          View reply
+        </a>
+      <% root = comment_root_entry(@comment) -> %>
+        <.comment_target
+          parent_author={parent_note_author(@comment.in_reply_to)}
+          comment_id={@comment.id}
+          root={root}
+        />
+      <% true -> %>
+        replied to
+        <.activity_avatar author={@comment.in_reply_to && @comment.in_reply_to.author} width={7} />
+        <a
+          :if={is_binary(@comment.id)}
+          href={~p"/notes/#{@comment.id}"}
+          class="font-semibold hover:underline"
+        >
+          a reply
+        </a>
     <% end %>
     <data :if={url = Map.get(@comment, :url)} class="u-url" value={url}></data>
     <data
@@ -339,6 +351,22 @@ defmodule RevixWeb.ActivityComponents do
       value={url}
     ></data>
     <.entry_snippet entry={@comment} />
+    """
+  end
+
+  attr :entry, :map, required: true
+  attr :class, :string, default: nil
+
+  defp remote_activity_target(assigns) do
+    assigns = assign(assigns, :author, Map.get(assigns.entry, :author))
+
+    ~H"""
+    <a href={like_target_href(@entry)} class={["font-semibold hover:underline", @class]}>
+      {remote_target_label(@entry)}
+    </a>
+    <span :if={match?(%{url: _}, @author)} class="whitespace-nowrap">
+      from <.activity_avatar author={@author} width={6} remote_badge />
+    </span>
     """
   end
 
@@ -433,6 +461,8 @@ defmodule RevixWeb.ActivityComponents do
     default: nil,
     doc: ~s(a property, e.g. "p-author", to mark the avatar as that h-card property)
 
+  attr :remote_badge, :boolean, default: false
+
   def activity_avatar(assigns) do
     ~H"""
     <%= if @author do %>
@@ -445,10 +475,17 @@ defmodule RevixWeb.ActivityComponents do
           @mf2 && "#{@mf2} h-card"
         ]}
       >
-        <div class="avatar">
+        <div class="avatar relative align-middle">
           <div class={"w-#{@width} rounded-full"}>
             <.avatar_image person={@author} class={@mf2 && "u-photo"} />
           </div>
+          <span
+            :if={@remote_badge}
+            class="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-base-100 text-base-content ring-1 ring-base-300"
+            aria-hidden="true"
+          >
+            <.icon name="hero-globe-alt" class="size-2.5" />
+          </span>
         </div>
         <%= if @mf2 do %>
           <data class="p-name" value={person_name(@author)}></data>
@@ -631,8 +668,20 @@ defmodule RevixWeb.ActivityComponents do
   defp like_target_href(%{origin: :remote, id: id}) when is_binary(id), do: ~p"/notes/#{id}"
   defp like_target_href(object), do: Map.get(object, :url)
 
-  defp top_level_note?(%{origin: :remote, in_reply_to_uri: nil}), do: true
-  defp top_level_note?(_object), do: false
+  defp remote_target_label(%{type: :note, in_reply_to_uri: nil}), do: "a remote note"
+  defp remote_target_label(%{type: :note}), do: "a remote reply"
+
+  defp remote_target_label(%{type: :post, name: name}) when is_binary(name) and name != "",
+    do: "a remote post, #{name}"
+
+  defp remote_target_label(%{type: :post}), do: "a remote post"
+
+  defp remote_target_label(entry) do
+    case place_name(entry) do
+      nil -> "a remote checkin"
+      name -> "a remote checkin at #{name}"
+    end
+  end
 
   defp like_target_label(%{type: :post, name: name}) when is_binary(name) and name != "",
     do: name
