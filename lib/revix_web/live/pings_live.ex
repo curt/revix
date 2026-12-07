@@ -69,11 +69,7 @@ defmodule RevixWeb.PingsLive do
   defp person_link(assigns) do
     ~H"""
     <a href={@person.url} class="flex items-center gap-2 min-w-0" title={@uri}>
-      <div class="avatar shrink-0">
-        <div class="w-6 rounded-full">
-          <.avatar_image person={@person} alt={person_display_name(@person)} />
-        </div>
-      </div>
+      <.avatar_image person={@person} alt={person_display_name(@person)} class="w-6 h-6" />
       <span class="truncate text-sm">{person_display_name(@person)}</span>
     </a>
     """

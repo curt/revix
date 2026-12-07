@@ -136,11 +136,7 @@ defmodule RevixWeb.Layouts do
               {header_name(@current_scope.person)}
             </li>
             <li>
-              <div class="avatar">
-                <div class="w-8 rounded-full">
-                  <.avatar_image person={@current_scope.person} />
-                </div>
-              </div>
+              <.avatar_image person={@current_scope.person} class="w-8 h-8" />
             </li>
           <% end %>
           <li>

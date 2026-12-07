@@ -684,14 +684,15 @@ defmodule RevixWeb.ConversationLive do
   attr :author, :map, default: nil
   attr :author_uri, :string, default: nil
   attr :width, :integer, default: 8
+  attr :remote, :boolean, default: false
 
   defp note_avatar(%{author: nil} = assigns) do
     ~H"""
-    <div class="avatar avatar-placeholder shrink-0" title={remote_handle(@author_uri)}>
-      <div class={"w-#{@width} rounded-full bg-neutral text-neutral-content flex items-center justify-center"}>
-        <.icon name="hero-user" class="w-1/2 h-1/2" />
-      </div>
-    </div>
+    <.avatar_frame size={@width} remote={@remote} title={remote_handle(@author_uri)}>
+      <span class="flex size-full items-center justify-center rounded-full bg-neutral text-neutral-content">
+        <.icon name="hero-user" class="size-1/2" />
+      </span>
+    </.avatar_frame>
     """
   end
 
@@ -701,21 +702,23 @@ defmodule RevixWeb.ConversationLive do
     """
   end
 
-  # For use inside another link, where the profile link of `note_avatar/1`
-  # can't nest.
+  # Used inside a link to the conversation root.
   attr :author, :map, default: nil
+  attr :remote, :boolean, default: false
 
   defp unlinked_avatar(%{author: nil} = assigns) do
     ~H"""
-    <span class="w-6 h-6 shrink-0 rounded-full bg-neutral text-neutral-content flex items-center justify-center">
-      <.icon name="hero-user" class="w-3 h-3" />
-    </span>
+    <.avatar_frame class="size-6" remote={@remote}>
+      <span class="flex size-full items-center justify-center rounded-full bg-neutral text-neutral-content">
+        <.icon name="hero-user" class="size-3" />
+      </span>
+    </.avatar_frame>
     """
   end
 
   defp unlinked_avatar(assigns) do
     ~H"""
-    <.avatar_image person={@author} alt="" class="w-6 h-6 shrink-0 rounded-full" />
+    <.avatar_image person={@author} alt="" class="size-6" />
     """
   end
 
@@ -789,7 +792,12 @@ defmodule RevixWeb.ConversationLive do
       data-own={to_string(@own?)}
     >
       <div class="flex flex-col items-center">
-        <.note_avatar author={@note.author} author_uri={@note.author_uri} width={8} />
+        <.note_avatar
+          author={@note.author}
+          author_uri={@note.author_uri}
+          remote={@note.origin == :remote}
+          width={8}
+        />
         <div :if={@row.connects_next?} class="w-0.5 grow bg-base-300 mt-1 -mb-3" data-thread-line>
         </div>
       </div>
@@ -1121,7 +1129,12 @@ defmodule RevixWeb.ConversationLive do
     ~H"""
     <figure id="composer-parent" class="px-4 pt-3 m-0">
       <figcaption class="flex items-center gap-2 text-sm">
-        <.note_avatar author={@parent.author} author_uri={@parent.author_uri} width={6} />
+        <.note_avatar
+          author={@parent.author}
+          author_uri={@parent.author_uri}
+          remote={@parent.origin == :remote}
+          width={6}
+        />
         <span class="font-semibold">{author_name(@parent.author, @parent.author_uri)}</span>
       </figcaption>
       <blockquote class="font-serif text-sm text-base-content/70 mt-1 ml-8 pl-3 border-l-2 border-base-300 line-clamp-3">
@@ -1135,7 +1148,12 @@ defmodule RevixWeb.ConversationLive do
     ~H"""
     <figure id="composer-parent" class="px-4 pt-3 m-0">
       <figcaption class="flex items-center gap-2 text-sm">
-        <.note_avatar author={@parent.author} author_uri={@parent.author_uri} width={6} />
+        <.note_avatar
+          author={@parent.author}
+          author_uri={@parent.author_uri}
+          remote={@parent.origin == :remote}
+          width={6}
+        />
         <span>
           <span class="font-semibold">{author_name(@parent.author, @parent.author_uri)}</span>
           <.root_summary root={@parent} />

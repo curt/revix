@@ -12,6 +12,7 @@ defmodule RevixWeb.Live.EntryHelpers do
       uri: p.uri,
       display_name: p.display_name,
       username: p.username,
+      origin: p.origin,
       avatar_url: CanonicalRoutes.avatar_url(p)
     }
   end

@@ -51,14 +51,7 @@
           <%= if @post.companions != [] do %>
             <span id="companion-section">
               with
-              <span class="inline-flex -space-x-2 align-middle">
-                <%= for ep <- Enum.take(@post.companions, 5), ep.person do %>
-                  <.activity_avatar author={ep.person} width={6} mf2="p-category" />
-                <% end %>
-                <%= if length(@post.companions) > 5 do %>
-                  <span class="text-sm ml-1">+{length(@post.companions) - 5} more</span>
-                <% end %>
-              </span>
+              <.avatar_stack authors={Enum.map(@post.companions, & &1.person)} mf2="p-category" />
             </span>
           <% end %>
         </div>

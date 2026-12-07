@@ -178,14 +178,11 @@ defmodule RevixWeb.FollowingLive do
   defp person_link(assigns) do
     ~H"""
     <a href={@person.url} class="flex items-center gap-2 min-w-0" title={@uri}>
-      <div class="avatar shrink-0">
-        <div class="w-6 rounded-full">
-          <.avatar_image
-            person={@person}
-            alt={@person.display_name || @person.username || @person.id}
-          />
-        </div>
-      </div>
+      <.avatar_image
+        person={@person}
+        alt={@person.display_name || @person.username || @person.id}
+        class="w-6 h-6"
+      />
       <span class="truncate text-sm">{@person.display_name || @person.username || @person.id}</span>
     </a>
     """

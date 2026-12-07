@@ -112,11 +112,7 @@
     <input type="hidden" name="action" value="update_avatar" />
 
     <div id="current-avatar" class="mb-2 flex items-center gap-3">
-      <div class="avatar">
-        <div class="w-16 rounded-full">
-          <.avatar_image person={@current_scope.person} alt="Your current avatar" />
-        </div>
-      </div>
+      <.avatar_image person={@current_scope.person} alt="Your current avatar" class="w-16 h-16" />
       <span class="text-sm text-base-content/70">Current avatar</span>
     </div>
 

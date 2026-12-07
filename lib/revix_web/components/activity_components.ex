@@ -200,14 +200,11 @@ defmodule RevixWeb.ActivityComponents do
     <%= if @checkin.companions != [] do %>
       <div class="inline-block">
         <span class="text-sm italic">with</span>
-        <span class="inline-flex -space-x-2 align-middle">
-          <%= for ep <- Enum.take(@checkin.companions, 5), ep.person do %>
-            <.activity_avatar author={ep.person} width={5} mf2="p-category" />
-          <% end %>
-          <%= if length(@checkin.companions) > 5 do %>
-            <span class="text-sm ml-1">+{length(@checkin.companions) - 5}</span>
-          <% end %>
-        </span>
+        <.avatar_stack
+          authors={Enum.map(@checkin.companions, & &1.person)}
+          width={5}
+          mf2="p-category"
+        />
       </div>
     <% end %>
     <.entry_snippet entry={@checkin} />
@@ -365,7 +362,7 @@ defmodule RevixWeb.ActivityComponents do
       {remote_target_label(@entry)}
     </a>
     <span :if={match?(%{url: _}, @author)} class="whitespace-nowrap">
-      from <.activity_avatar author={@author} width={6} remote_badge />
+      from <.activity_avatar author={@author} width={6} />
     </span>
     """
   end
@@ -405,7 +402,7 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   @doc """
-  Renders a person's avatar `<img>`.
+  Renders a person’s avatar, with a globe for remote accounts.
 
   `Revix.Uploaders.Avatar`'s only version, `:thumb`, is always a 64x64 crop
   regardless of source image, so `width`/`height` are hardcoded here rather
@@ -414,16 +411,54 @@ defmodule RevixWeb.ActivityComponents do
   attr :person, :map, required: true
   attr :alt, :string, default: nil
   attr :class, :string, default: nil
+  attr :image_class, :string, default: nil
+  attr :size, :integer, default: nil
+  attr :show_remote_badge, :boolean, default: true
 
   def avatar_image(assigns) do
     ~H"""
-    <img
-      src={Revix.Uploaders.Avatar.url({@person.avatar, @person}, :thumb)}
-      alt={@alt || avatar_alt(@person)}
+    <.avatar_frame
       class={@class}
-      width="64"
-      height="64"
-    />
+      size={@size}
+      remote={@show_remote_badge and Map.get(@person, :origin) == :remote}
+    >
+      <img
+        src={Revix.Uploaders.Avatar.url({@person.avatar, @person}, :thumb)}
+        alt={@alt || avatar_alt(@person)}
+        class={["size-full rounded-full object-cover", @image_class]}
+        width="64"
+        height="64"
+      />
+    </.avatar_frame>
+    """
+  end
+
+  attr :class, :string, default: nil
+  attr :remote, :boolean, default: false
+  attr :size, :integer, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def avatar_frame(assigns) do
+    ~H"""
+    <span
+      class={[
+        "relative inline-flex shrink-0 align-middle",
+        @size && "size-[calc(var(--spacing)*var(--avatar-size))]",
+        @class
+      ]}
+      style={@size && "--avatar-size: #{@size}"}
+      {@rest}
+    >
+      {render_slot(@inner_block)}
+      <span
+        :if={@remote}
+        class="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-base-100 text-base-content ring-1 ring-base-300"
+        aria-hidden="true"
+      >
+        <.icon name="hero-globe-alt" class="size-2.5" />
+      </span>
+    </span>
     """
   end
 
@@ -461,7 +496,7 @@ defmodule RevixWeb.ActivityComponents do
     default: nil,
     doc: ~s(a property, e.g. "p-author", to mark the avatar as that h-card property)
 
-  attr :remote_badge, :boolean, default: false
+  attr :show_remote_badge, :boolean, default: true
 
   def activity_avatar(assigns) do
     ~H"""
@@ -475,18 +510,12 @@ defmodule RevixWeb.ActivityComponents do
           @mf2 && "#{@mf2} h-card"
         ]}
       >
-        <div class="avatar relative align-middle">
-          <div class={"w-#{@width} rounded-full"}>
-            <.avatar_image person={@author} class={@mf2 && "u-photo"} />
-          </div>
-          <span
-            :if={@remote_badge}
-            class="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-base-100 text-base-content ring-1 ring-base-300"
-            aria-hidden="true"
-          >
-            <.icon name="hero-globe-alt" class="size-2.5" />
-          </span>
-        </div>
+        <.avatar_image
+          person={@author}
+          size={@width}
+          image_class={@mf2 && "u-photo"}
+          show_remote_badge={@show_remote_badge}
+        />
         <%= if @mf2 do %>
           <data class="p-name" value={person_name(@author)}></data>
           <data class="u-url" value={@author.url}></data>
@@ -500,17 +529,23 @@ defmodule RevixWeb.ActivityComponents do
   Renders overlapping avatars for the first `max` authors, in the order given,
   then a `+N` chip for the rest. Missing authors are skipped. Unlinked, the
   avatars are decorative images, so the stack can sit inside a button.
+  The last visible avatar sits in front and can show its remote badge.
   """
-  attr :id, :string, required: true
+  attr :id, :string, default: nil
   attr :authors, :list, required: true
   attr :max, :integer, default: 5
   attr :linked, :boolean, default: true
+  attr :width, :integer, default: 6
+  attr :mf2, :string, default: nil
 
   def avatar_stack(assigns) do
     authors = Enum.reject(assigns.authors, &is_nil/1)
 
+    shown = Enum.take(authors, assigns.max)
+
     assigns
-    |> assign(:shown, Enum.take(authors, assigns.max))
+    |> assign(:shown, Enum.with_index(shown))
+    |> assign(:top_index, length(shown) - 1)
     |> assign(:overflow, length(authors) - assigns.max)
     |> render_avatar_stack()
   end
@@ -519,19 +554,32 @@ defmodule RevixWeb.ActivityComponents do
 
   defp render_avatar_stack(assigns) do
     ~H"""
-    <span id={@id} class="inline-flex items-center -space-x-2">
-      <span :for={author <- @shown} class="inline-flex rounded-full ring-2 ring-base-100">
+    <span id={@id} class="inline-flex isolate items-center align-middle">
+      <span
+        :for={{author, index} <- @shown}
+        class="relative -ms-2 inline-flex rounded-full ring-2 ring-base-100 first:ms-0"
+      >
         <%= if @linked do %>
-          <.activity_avatar author={author} width={6} />
+          <.activity_avatar
+            author={author}
+            width={@width}
+            mf2={@mf2}
+            show_remote_badge={index == @top_index}
+          />
         <% else %>
-          <.avatar_image person={author} alt="" class="w-6 h-6 rounded-full" />
+          <.avatar_image
+            person={author}
+            alt=""
+            size={@width}
+            show_remote_badge={index == @top_index}
+          />
         <% end %>
       </span>
       <span
         :if={@overflow > 0}
         data-overflow
         aria-label={"and #{@overflow} more"}
-        class="inline-flex items-center justify-center min-w-6 h-6 px-1 rounded-full ring-2 ring-base-100 bg-base-300 text-xs font-semibold"
+        class="ms-1 inline-flex items-center justify-center min-w-6 h-6 px-1 rounded-full ring-2 ring-base-100 bg-base-300 text-xs font-semibold"
       >
         +{@overflow}
       </span>

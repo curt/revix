@@ -202,7 +202,7 @@ defmodule RevixWeb.ActivityComponentsTest do
     end
 
     test "a like of a remote note links to its page here and calls it a note" do
-      author = person_fixture()
+      author = %{person_fixture() | origin: :remote}
 
       html =
         render_component(&ActivityComponents.like_activity/1,
@@ -581,6 +581,18 @@ defmodule RevixWeb.ActivityComponentsTest do
       assert html =~ ~s(height="64")
     end
 
+    test "marks remote avatars and leaves local avatars unbadged" do
+      person = person_fixture()
+
+      assert render_component(&ActivityComponents.avatar_image/1,
+               person: %{person | origin: :remote}
+             ) =~
+               "hero-globe-alt"
+
+      refute render_component(&ActivityComponents.avatar_image/1, person: person) =~
+               "hero-globe-alt"
+    end
+
     test "defaults alt to display name" do
       {:ok, person} =
         person_fixture() |> Revix.People.update_person_display_name(%{display_name: "Erin"})
@@ -692,6 +704,24 @@ defmodule RevixWeb.ActivityComponentsTest do
       assert LazyHTML.query(doc, "#stack img") |> LazyHTML.attribute("alt") == ["", ""]
     end
 
+    for linked <- [true, false] do
+      test "badges only the front visible remote avatar when linked is #{linked}" do
+        [first, second, third] = people(3)
+        first = %{first | origin: :remote}
+        second = %{second | origin: :remote}
+        third = %{third | origin: :remote}
+
+        doc = stack([first, second, third], max: 2, linked: unquote(linked))
+
+        assert Enum.count(LazyHTML.query(doc, "#stack .hero-globe-alt")) == 1
+        assert Enum.count(LazyHTML.query(doc, "#stack > span:nth-child(2) .hero-globe-alt")) == 1
+        assert Enum.count(LazyHTML.query(doc, "#stack [data-overflow]")) == 1
+
+        doc = stack([first, %{second | origin: :local}], linked: unquote(linked))
+        assert Enum.empty?(LazyHTML.query(doc, "#stack .hero-globe-alt"))
+      end
+    end
+
     test "renders nothing for no authors" do
       assert LazyHTML.query(stack([]), "#stack") |> Enum.count() == 0
     end
@@ -699,7 +729,7 @@ defmodule RevixWeb.ActivityComponentsTest do
 
   describe "comment activity targets" do
     test "shows the remote parent and links to the local reply" do
-      author = person_fixture()
+      author = %{person_fixture() | origin: :remote}
 
       html =
         render_component(&ActivityComponents.comment_activity/1,

@@ -5,7 +5,7 @@ defmodule RevixWeb.CompanionsComponent do
   Renders the companions search/add/remove section.
 
   Expects companions to be a list of maps with keys:
-    %{uri: string, display_name: string | nil, username: string | nil, avatar_url: string | nil}
+    %{uri: string, display_name: string | nil, username: string | nil, avatar_url: string | nil, origin: :local | :remote}
   """
   attr :companions, :list, required: true
   attr :companion_query, :string, required: true
@@ -56,17 +56,7 @@ defmodule RevixWeb.CompanionsComponent do
               data-companion-result
               class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-base-200 focus:bg-base-200 focus:outline-none"
             >
-              <img
-                :if={person.avatar_url}
-                src={person.avatar_url}
-                class="w-6 h-6 rounded-full object-cover"
-                alt=""
-              />
-              <.icon
-                :if={!person.avatar_url}
-                name="hero-user-circle"
-                class="w-6 h-6 text-base-content/40"
-              />
+              <.companion_avatar person={person} class="size-6" />
               <span>{companion_name(person)}</span>
             </button>
           </li>
@@ -80,17 +70,7 @@ defmodule RevixWeb.CompanionsComponent do
 
       <div :if={@companions != []} class="flex flex-wrap gap-2 mt-3">
         <div :for={companion <- @companions} class="badge badge-lg gap-1">
-          <img
-            :if={companion.avatar_url}
-            src={companion.avatar_url}
-            class="w-4 h-4 rounded-full object-cover"
-            alt=""
-          />
-          <.icon
-            :if={!companion.avatar_url}
-            name="hero-user-circle"
-            class="w-4 h-4 text-base-content/40"
-          />
+          <.companion_avatar person={companion} class="size-4" />
           <span>{companion_name(companion)}</span>
           <button
             type="button"
@@ -104,6 +84,21 @@ defmodule RevixWeb.CompanionsComponent do
         </div>
       </div>
     </div>
+    """
+  end
+
+  attr :person, :map, required: true
+  attr :class, :string, required: true
+
+  defp companion_avatar(assigns) do
+    ~H"""
+    <.avatar_frame class={@class} remote={Map.get(@person, :origin) == :remote}>
+      <%= if @person.avatar_url do %>
+        <img src={@person.avatar_url} class="size-full rounded-full object-cover" alt="" />
+      <% else %>
+        <.icon name="hero-user-circle" class="size-full text-base-content/40" />
+      <% end %>
+    </.avatar_frame>
     """
   end
 
