@@ -7,12 +7,17 @@ defmodule Revix.Traces.Processor do
   thresholds came from trial and error on real recordings. A golden test pins
   this module's output to the output of Klaxon's original processor.
 
+  0. `recording_gaps/2` finds stretches longer than `:gap` seconds between
+     consecutive fixes (in time order, across segments), before any thinning, and
+     marks each with a `:gap` waypoint. Revix's own addition: a gap says
+     only that no fixes were recorded, not why or where the person was.
   1. `preprocess_trace/2` thins each segment (`filter_trackpoints/3`): a
      trackpoint is kept when it is at least `:distance_gap` meters or
      `:time_gap` seconds from the last *kept* point.
   2. `process_trace/2` splits each segment into go and stop groups. A stop is
      a run of points within `:radius` meters of the point that opened it,
-     lasting at least `:duration` seconds. Each stop becomes a waypoint at its
+     lasting at least `:duration` seconds, not counting time inside a
+     recording gap. Each stop becomes a waypoint at its
      spherical center, and travel to and from that center is filled in at
      `:speed` m/s. The stop's own points are dropped, so a stop splits its
      segment in two.
@@ -36,6 +41,8 @@ defmodule Revix.Traces.Processor do
   @default_radius 50.0
   # seconds (5 minutes)
   @default_duration 300.0
+  # seconds between consecutive fixes, past which recording counts as stopped
+  @default_gap 300
   # meters/second
   @default_speed 1.4
   # seconds
@@ -47,13 +54,62 @@ defmodule Revix.Traces.Processor do
   # seconds outside the trace's time span, past which a file waypoint is dropped
   @default_time_margin 900
 
-  @doc "Runs the whole pipeline: preprocess, process, then add endpoints."
+  @doc """
+  Runs the whole pipeline: find recording gaps, preprocess, process (leaving
+  gap time out of stops), add the gaps, drop strays, then add endpoints.
+  """
   def normalize(%Gpx{} = trace, opts \\ []) do
+    gaps = recording_gaps(trace, opts)
+    opts = Keyword.put(opts, :gaps, Enum.map(gaps, &{&1.time, &1.end_time}))
+
     trace
     |> preprocess_trace(opts)
     |> process_trace(opts)
+    |> then(&%{&1 | waypoints: &1.waypoints ++ gaps})
     |> drop_stray_waypoints(opts)
     |> add_endpoints(opts)
+  end
+
+  @doc "The name this module gives a waypoint of `kind` that it makes."
+  def default_name(:start), do: "Start"
+  def default_name(:end), do: "End"
+  def default_name(:stop), do: "Stop"
+  def default_name(:gap), do: "Recording gap"
+
+  ## Recording gaps
+
+  @doc """
+  One `:gap` waypoint for each pair of consecutive fixes, in time order,
+  more than `:gap` seconds apart, however far apart they are. Fixes are
+  consecutive across segments and tracks too, so a pause the recording app
+  marked with a new segment is a gap as well. It sits at the first fix,
+  timed there, with `end_time` the second fix's time.
+  """
+  def recording_gaps(%Gpx{} = trace, opts \\ []) do
+    gap_ms = Keyword.get(opts, :gap, @default_gap) * 1000
+
+    # Sorting needs the fixes as one list; the pairs are streamed, so only
+    # the few gaps found are ever collected.
+    trace
+    |> all_trackpoints()
+    |> Enum.sort_by(& &1.time, DateTime)
+    |> Stream.chunk_every(2, 1, :discard)
+    |> Stream.filter(fn [from, to] ->
+      DateTime.diff(to.time, from.time, :millisecond) > gap_ms
+    end)
+    |> Enum.map(&gap_waypoint/1)
+  end
+
+  defp gap_waypoint([from, to]) do
+    %Waypoint{
+      name: default_name(:gap),
+      kind: :gap,
+      lat: from.lat,
+      lon: from.lon,
+      ele: from.ele,
+      time: from.time,
+      end_time: to.time
+    }
   end
 
   ## Preprocessing
@@ -150,11 +206,12 @@ defmodule Revix.Traces.Processor do
     radius = Keyword.get(opts, :radius, @default_radius)
     duration = Keyword.get(opts, :duration, @default_duration)
     speed = Keyword.get(opts, :speed, @default_speed)
+    gaps = Keyword.get(opts, :gaps, [])
 
     groups =
       trackpoints
       |> chunk_trackpoints_by_radius(radius)
-      |> remap_trackpoint_groups_by_duration(duration)
+      |> remap_trackpoint_groups_by_duration(duration, gaps)
       |> recombine_trackpoint_groups_by_type()
       |> apply_centerpoint_to_stop_groups()
       |> Enum.to_list()
@@ -228,23 +285,33 @@ defmodule Revix.Traces.Processor do
 
   @doc """
   Turns stops with a single point, or lasting less than `duration` seconds
-  from their first point to their last, back into go groups.
+  from their first point to their last, back into go groups. Time inside
+  any of the `gaps` (`{from, to}` pairs) does not count toward the dwell.
   """
-  def remap_trackpoint_groups_by_duration(groups, duration \\ @default_duration)
-  def remap_trackpoint_groups_by_duration([], _duration), do: []
+  def remap_trackpoint_groups_by_duration(groups, duration \\ @default_duration, gaps \\ [])
+  def remap_trackpoint_groups_by_duration([], _duration, _gaps), do: []
 
-  def remap_trackpoint_groups_by_duration(groups, duration) do
-    Stream.map(groups, &remap_step(&1, duration))
+  def remap_trackpoint_groups_by_duration(groups, duration, gaps) do
+    Stream.map(groups, &remap_step(&1, duration, gaps))
   end
 
-  defp remap_step({:stop, [_] = trackpoints}, _duration), do: {:go, trackpoints}
+  defp remap_step({:stop, [_] = trackpoints}, _duration, _gaps), do: {:go, trackpoints}
 
-  defp remap_step({:stop, [first | _] = trackpoints} = group, duration) do
-    dwell = abs(DateTime.diff(first.time, List.last(trackpoints).time, :second))
+  defp remap_step({:stop, [first | _] = trackpoints} = group, duration, gaps) do
+    span = Enum.min_max_by([first.time, List.last(trackpoints).time], & &1, DateTime)
+    dwell = span_seconds(span) - Enum.sum_by(gaps, &overlap_seconds(&1, span))
     remap_dwell(dwell < duration, group, trackpoints)
   end
 
-  defp remap_step(group, _duration), do: group
+  defp remap_step(group, _duration, _gaps), do: group
+
+  defp span_seconds({from, to}), do: DateTime.diff(to, from, :second)
+
+  defp overlap_seconds({gap_from, gap_to}, {from, to}) do
+    {Enum.max([gap_from, from], DateTime), Enum.min([gap_to, to], DateTime)}
+    |> span_seconds()
+    |> max(0)
+  end
 
   defp remap_dwell(true, _group, trackpoints), do: {:go, trackpoints}
   defp remap_dwell(false, group, _trackpoints), do: group
@@ -252,16 +319,24 @@ defmodule Revix.Traces.Processor do
   @doc "Joins neighbouring groups of the same type."
   def recombine_trackpoint_groups_by_type([]), do: []
 
+  # Each run of same-type groups collects its point lists, newest first, and
+  # joins them once when the run ends: appending as it went would copy the
+  # run so far on every group, which is quadratic on a long trace.
   def recombine_trackpoint_groups_by_type(groups) do
-    Stream.chunk_while(groups, [], &recombine_step/2, &recombine_after/1)
+    Stream.chunk_while(groups, nil, &recombine_step/2, &recombine_after/1)
   end
 
-  defp recombine_step(group, []), do: {:cont, group}
+  defp recombine_step({type, trackpoints}, nil), do: {:cont, {type, [trackpoints]}}
 
-  defp recombine_step({type, trackpoints}, {type, acc}), do: {:cont, {type, acc ++ trackpoints}}
-  defp recombine_step(group, acc), do: {:cont, acc, group}
+  defp recombine_step({type, trackpoints}, {type, lists}),
+    do: {:cont, {type, [trackpoints | lists]}}
 
-  defp recombine_after(acc), do: {:cont, acc, nil}
+  defp recombine_step({type, trackpoints}, run), do: {:cont, joined(run), {type, [trackpoints]}}
+
+  defp recombine_after(nil), do: {:cont, nil}
+  defp recombine_after(run), do: {:cont, joined(run), nil}
+
+  defp joined({type, lists}), do: {type, lists |> Enum.reverse() |> Enum.concat()}
 
   @doc "Adds each stop group's spherical center as `{:stop, points, {lon, lat}}`."
   def apply_centerpoint_to_stop_groups(groups) do
@@ -460,6 +535,8 @@ defmodule Revix.Traces.Processor do
 
   # An untimed waypoint at an end stands in for it; a timed one (every stop
   # is timed) only when it is nearer in time to this end than to the other.
+  # A recording gap is never an endpoint.
+  defp stands_in?(%Waypoint{kind: :gap}, _kind, _point, _other), do: false
   defp stands_in?(%Waypoint{time: nil}, _kind, _point, _other), do: true
 
   defp stands_in?(%Waypoint{time: time}, kind, point, other) do

@@ -3,7 +3,8 @@ defmodule Revix.Traces.GpxWriter do
   Renders a `Revix.Traces.Gpx` as a GPX 1.1 document, lazily: `stream/1`
   yields iodata one element at a time, so a long trace is never built into a
   single binary. All text is XML-escaped, and no HTML is embedded. A
-  waypoint's stored id goes in a `<revix:id>` extension.
+  waypoint's stored id goes in a `<revix:id>` extension, and a recording
+  gap's end time in `<revix:end>`.
 
   Empty segments (a processed trace that starts stopped has one) are left
   out, as are tracks left with no segments.
@@ -40,13 +41,20 @@ defmodule Revix.Traces.GpxWriter do
       optional("time", waypoint.time),
       optional("name", waypoint.name),
       tag("type", Atom.to_string(waypoint.kind)),
-      id_extension(waypoint.id),
+      extensions(waypoint.id, waypoint.end_time),
       "</wpt>\n"
     ]
   end
 
-  defp id_extension(nil), do: []
-  defp id_extension(id), do: ["<extensions>", tag("revix:id", id), "</extensions>"]
+  defp extensions(nil, nil), do: []
+
+  defp extensions(id, end_time),
+    do: [
+      "<extensions>",
+      optional("revix:id", id),
+      optional("revix:end", end_time),
+      "</extensions>"
+    ]
 
   defp track(%Track{} = track) do
     track.segments

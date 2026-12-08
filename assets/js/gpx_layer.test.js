@@ -73,10 +73,20 @@ describe("parseGpx", () => {
 
   it("reads waypoints with their name, kind, elevation, and time", () => {
     expect(parseGpx(GPX).waypoints).toEqual([
-      { id: "w1", lat: 40.0, lon: -105.0, ele: 1650.5, time: Date.UTC(2026, 4, 8, 14, 0, 0), name: "Start", kind: "start" },
-      { id: "w2", lat: 40.1, lon: -105.1, ele: null, time: null, name: null, kind: "stop" },
-      { id: "w3", lat: 40.2, lon: -105.2, ele: null, time: null, name: "Bench", kind: "marked" },
+      { id: "w1", lat: 40.0, lon: -105.0, ele: 1650.5, time: Date.UTC(2026, 4, 8, 14, 0, 0), name: "Start", kind: "start", endTime: null },
+      { id: "w2", lat: 40.1, lon: -105.1, ele: null, time: null, name: null, kind: "stop", endTime: null },
+      { id: "w3", lat: 40.2, lon: -105.2, ele: null, time: null, name: "Bench", kind: "marked", endTime: null },
     ])
+  })
+
+  it("reads a recording gap's end time from the Revix extension", () => {
+    const gpx = `<gpx xmlns:revix="urn:revix:gpx:1"><wpt lat="40" lon="-105"><time>2026-05-08T14:23:20Z</time><type>gap</type><extensions><revix:id>g1</revix:id><revix:end>2026-05-08T15:20:56Z</revix:end></extensions></wpt></gpx>`
+    expect(parseGpx(gpx).waypoints[0]).toMatchObject({
+      id: "g1",
+      kind: "gap",
+      time: Date.UTC(2026, 4, 8, 14, 23, 20),
+      endTime: Date.UTC(2026, 4, 8, 15, 20, 56),
+    })
   })
 
   it("reads no id from a waypoint without the Revix extension", () => {
@@ -176,6 +186,14 @@ describe("buildWaypointPopup", () => {
     expect(named("stop")).toBe("Stop")
     expect(named("start")).toBe("Start")
     expect(named("end")).toBe("End")
+    expect(named("gap")).toBe("Recording gap")
+  })
+
+  it("shows when a recording gap ended, after when it began", () => {
+    const gap = { ...stop, name: null, kind: "gap", endTime: Date.UTC(2022, 4, 5, 11, 55, 20) }
+    const shown = details(buildWaypointPopup(gap, { timezone: "Europe/Paris" }))
+    expect(Object.keys(shown)).toEqual(["Time", "Until", "Elevation", "Position"])
+    expect(shown.Until).toBe("2022-05-05 13:55:20 GMT+2")
   })
 
   it("shows the time in the trace's zone, the elevation, and the position", () => {

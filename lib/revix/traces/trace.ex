@@ -70,6 +70,23 @@ defmodule Revix.Traces.Trace do
   end
 
   @doc """
+  Takes a fresh `Revix.Traces.Summary` of the normalized GPX: its distance
+  and its UTC times, with local times in the zones the trace already has.
+  """
+  def reprocess_changeset(trace, %{distance_meters: distance, starts_at: starts, ends_at: ends}) do
+    starts = DateTime.truncate(starts, :second)
+    ends = DateTime.truncate(ends, :second)
+
+    change(trace,
+      distance_meters: distance,
+      starts_at_utc: starts,
+      starts_at_local: local(starts, trace.starts_tz),
+      ends_at_utc: ends,
+      ends_at_local: local(ends, trace.ends_tz)
+    )
+  end
+
+  @doc """
   Renames the trace or moves it to another time zone (`starts_tz`). A new
   zone keeps the UTC times and recomputes the local ones, for both ends.
   """

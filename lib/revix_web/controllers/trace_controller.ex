@@ -49,6 +49,24 @@ defmodule RevixWeb.TraceController do
     )
   end
 
+  def reprocess(conn, %{"id" => id}) do
+    with {:ok, trace} <- Traces.get_trace(id) do
+      conn.assigns.current_scope |> Traces.reprocess_trace(trace) |> reprocessed(conn, trace)
+    end
+  end
+
+  defp reprocessed({:ok, _trace}, conn, trace),
+    do: conn |> put_flash(:info, "Trace reprocessed.") |> redirect(to: ~p"/traces/#{trace.id}")
+
+  defp reprocessed({:error, reason}, _conn, _trace) when reason in [:unauthorized, :not_found],
+    do: {:error, reason}
+
+  defp reprocessed({:error, _reason}, conn, trace) do
+    conn
+    |> put_flash(:error, "Couldn't reprocess the GPX.")
+    |> redirect(to: ~p"/traces/#{trace.id}")
+  end
+
   # A pin for each waypoint, linking to its trace's page.
   defp waypoint_features(waypoints) do
     Enum.map(waypoints, fn waypoint ->

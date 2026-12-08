@@ -22,6 +22,15 @@
         <.icon_link :if={@can_edit} navigate={~p"/traces/#{@trace.id}/edit"} icon="hero-pencil">
           Edit
         </.icon_link>
+        <.link
+          :if={@can_edit}
+          href={~p"/traces/#{@trace.id}/reprocess"}
+          method="post"
+          data-confirm="Reprocess the original GPX? Stops and recording gaps are detected again; waypoint names and place links are kept."
+          class="btn btn-soft p-2 no-underline"
+        >
+          Reprocess GPX <.icon name="hero-arrow-path" class="w-4 h-4" />
+        </.link>
       </:actions>
     </.detail_header>
 
@@ -78,7 +87,11 @@
               DateTime.to_naive(waypoint.time_utc),
               @trace.starts_tz,
               waypoint.time_utc
-            )}
+            )}<span :if={waypoint.end_time_utc}> – {format_gap_end(
+              waypoint.time_utc,
+              waypoint.end_time_utc,
+              @trace.starts_tz
+            )}</span>
           </span>
           <a :if={waypoint.place} href={waypoint.place.url} class="ml-1">
             {waypoint.place.name}

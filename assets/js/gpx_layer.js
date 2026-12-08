@@ -6,7 +6,8 @@ import { SAFE_URL } from "./map_popup.js"
 import { buildPositionContent, formatTime } from "./trace_slider.js"
 import { kindLabel, waypointName } from "./waypoint_kind.js"
 
-// Revix writes each waypoint's stored id as <extensions><revix:id>.
+// Revix writes each waypoint's stored id as <extensions><revix:id>, and a
+// recording gap's end time as <revix:end>.
 const REVIX_NS = "urn:revix:gpx:1"
 
 const LINE_STYLE = { color: "#2563eb", weight: 4, opacity: 0.8 }
@@ -41,9 +42,8 @@ function trackpoint(trkpt) {
   return [{ lat, lon, ele: number(childText(trkpt, "ele")), time: timestamp(childText(trkpt, "time")) }]
 }
 
-function revixId(wpt) {
-  const id = wpt.getElementsByTagNameNS(REVIX_NS, "id")[0]?.textContent.trim()
-  return id || null
+function revixText(wpt, tag) {
+  return wpt.getElementsByTagNameNS(REVIX_NS, tag)[0]?.textContent.trim() || null
 }
 
 function childText(el, tag) {
@@ -55,9 +55,10 @@ function childText(el, tag) {
  * Reads a GPX document into `{segments, waypoints}`: each non-empty track
  * segment as a list of `{lat, lon, ele, time}` (time in epoch milliseconds;
  * ele and time null when missing), and each waypoint as
- * `{id, lat, lon, ele, time, name, kind}`, where kind comes from `<type>`
- * (Revix writes start, end, stop, or marked) and defaults to marked, and id
- * is the stored waypoint's id from Revix's extension, or null. Points without a
+ * `{id, lat, lon, ele, time, name, kind, endTime}`, where kind comes from
+ * `<type>` (Revix writes start, end, stop, gap, or marked) and defaults to
+ * marked, id is the stored waypoint's id from Revix's extension, or null, and
+ * endTime is when a recording gap ended (epoch milliseconds), or null. Points without a
  * usable position are skipped; a document that is not XML yields nothing.
  */
 export function parseGpx(text) {
@@ -74,13 +75,14 @@ export function parseGpx(text) {
     const [lat, lon] = point
     return [
       {
-        id: revixId(wpt),
+        id: revixText(wpt, "id"),
         lat,
         lon,
         ele: number(childText(wpt, "ele")),
         time: timestamp(childText(wpt, "time")),
         name: childText(wpt, "name") || null,
         kind: childText(wpt, "type") || "marked",
+        endTime: timestamp(revixText(wpt, "end")),
       },
     ]
   })
@@ -130,6 +132,7 @@ function placeFinder(waypoints) {
 function waypointDetails(waypoint, timezone) {
   const details = []
   if (waypoint.time != null) details.push(["Time", formatTime(waypoint.time, timezone)])
+  if (waypoint.endTime != null) details.push(["Until", formatTime(waypoint.endTime, timezone)])
   if (waypoint.ele != null) details.push(["Elevation", `${waypoint.ele.toFixed(0)} m`])
   details.push(["Position", `${waypoint.lat.toFixed(6)}, ${waypoint.lon.toFixed(6)}`])
   return details

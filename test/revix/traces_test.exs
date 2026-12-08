@@ -79,8 +79,8 @@ defmodule Revix.TracesTest do
       waypoints =
         Repo.all(from w in Waypoint, where: w.trace_id == ^trace.id, order_by: w.position)
 
-      assert Enum.map(waypoints, & &1.kind) == [:start, :marked, :stop, :stop, :stop]
-      assert Enum.map(waypoints, & &1.position) == [0, 1, 2, 3, 4]
+      assert Enum.map(waypoints, & &1.kind) == [:start, :marked, :stop, :stop, :stop, :gap, :gap]
+      assert Enum.map(waypoints, & &1.position) == [0, 1, 2, 3, 4, 5, 6]
       assert Enum.map(waypoints, & &1.name) == Enum.map(expected, & &1.name)
 
       assert Enum.map(waypoints, & &1.coordinates.coordinates) ==
@@ -751,6 +751,296 @@ defmodule Revix.TracesTest do
 
       assert [%EntryTrace{trace_id: trace_id}] = Repo.all(EntryTrace)
       assert trace_id == kept.id
+    end
+  end
+
+  describe "reprocess_trace/2" do
+    # Stands in for a trace uploaded before gaps were detected: its gap
+    # waypoint is deleted, and two of its stops carry the author's edits.
+    setup do
+      author = scope_fixture(:contributor)
+
+      trace =
+        create!(author, %{"timezone" => "America/Denver"}, gpx_upload("gap.gpx", gap_gpx_path()))
+
+      gap = Enum.find(trace.waypoints, &(&1.kind == :gap))
+      {:ok, _} = Traces.delete_waypoint(author, gap)
+
+      [renamed, linked | _] = Enum.filter(trace.waypoints, &(&1.kind == :stop))
+      {:ok, _} = Traces.rename_waypoint(author, renamed, "Lunch")
+      place = place_fixture()
+      {:ok, _} = Traces.link_waypoint_place(author, linked, place)
+
+      {:ok, trace} = Traces.get_trace(trace.id)
+
+      %{
+        author: author,
+        trace: trace,
+        gap: gap,
+        renamed: renamed,
+        linked: linked,
+        place: place
+      }
+    end
+
+    defp kinds(trace), do: trace.waypoints |> Enum.map(& &1.kind) |> Enum.frequencies()
+
+    defp rows(trace) do
+      {:ok, trace} = Traces.get_trace(trace.id)
+
+      Enum.map(
+        trace.waypoints,
+        &{&1.id, &1.kind, &1.name, &1.place_uri, &1.time_utc, &1.end_time_utc, &1.position}
+      )
+    end
+
+    test "a new upload records the gap with its bounds", %{gap: gap} do
+      assert gap.name == "Recording gap"
+      assert gap.time_utc == ~U[2026-05-08 14:23:20Z]
+      assert gap.end_time_utc == ~U[2026-05-08 15:20:56Z]
+    end
+
+    test "adds the recording gap and keeps the stops and their edits", %{
+      author: author,
+      trace: trace,
+      renamed: renamed,
+      linked: linked,
+      place: place
+    } do
+      assert kinds(trace) == %{start: 1, stop: 4, end: 1}
+      before = Map.new(trace.waypoints, &{&1.id, &1})
+
+      assert {:ok, %Trace{id: id} = reprocessed} = Traces.reprocess_trace(author, trace)
+      assert id == trace.id
+      assert kinds(reprocessed) == %{start: 1, stop: 4, end: 1, gap: 1}
+
+      for waypoint <- reprocessed.waypoints, waypoint.kind != :gap do
+        assert Map.has_key?(before, waypoint.id)
+      end
+
+      assert Repo.get!(Waypoint, renamed.id).name == "Lunch"
+      assert Repo.get!(Waypoint, linked.id).place_uri == place.uri
+
+      gap = Enum.find(reprocessed.waypoints, &(&1.kind == :gap))
+
+      assert {gap.time_utc, gap.end_time_utc} ==
+               {~U[2026-05-08 14:23:20Z], ~U[2026-05-08 15:20:56Z]}
+
+      assert Enum.map(reprocessed.waypoints, & &1.position) == Enum.to_list(0..6)
+
+      assert stored_ids(trace) == Enum.map(reprocessed.waypoints, & &1.id)
+
+      assert File.read!(stored_path(trace, "trace.gpx")) =~
+               "<revix:end>2026-05-08T15:20:56Z</revix:end>"
+    end
+
+    test "running it again changes nothing", %{author: author, trace: trace} do
+      {:ok, _} = Traces.reprocess_trace(author, trace)
+      once = rows(trace)
+
+      {:ok, again} = Traces.reprocess_trace(author, trace)
+
+      assert rows(trace) == once
+      assert length(again.waypoints) == 7
+    end
+
+    test "keeps unmatched waypoints the author edited and drops the rest", %{
+      author: author,
+      trace: trace,
+      place: place
+    } do
+      untouched = waypoint_fixture(trace, %{time_utc: ~U[2026-05-08 20:00:00Z], position: 10})
+      # At the gap's time, but a stop: it must not stand in for the gap.
+      other_kind = waypoint_fixture(trace, %{time_utc: ~U[2026-05-08 14:23:20Z], position: 15})
+      gap = waypoint_fixture(trace, %{kind: :gap, name: "Recording gap", position: 11})
+
+      unnamed =
+        waypoint_fixture(trace, %{name: nil, time_utc: ~U[2026-05-08 20:01:00Z], position: 12})
+
+      named =
+        waypoint_fixture(trace, %{
+          name: "Summit",
+          time_utc: ~U[2026-05-08 20:02:00Z],
+          position: 13
+        })
+
+      placed =
+        waypoint_fixture(trace, %{
+          place_uri: place.uri,
+          time_utc: ~U[2026-05-08 20:03:00Z],
+          position: 14
+        })
+
+      # Another kind's default name is still a rename.
+      other_name =
+        waypoint_fixture(trace, %{
+          name: "Recording gap",
+          time_utc: ~U[2026-05-08 20:04:00Z],
+          position: 16
+        })
+
+      {:ok, trace} = Traces.get_trace(trace.id)
+
+      {:ok, reprocessed} = Traces.reprocess_trace(author, trace)
+
+      ids = Enum.map(reprocessed.waypoints, & &1.id)
+      refute untouched.id in ids
+      refute other_kind.id in ids
+      refute gap.id in ids
+      # A cleared name is an edit too.
+      assert Enum.take(ids, -4) == [unnamed.id, named.id, placed.id, other_name.id]
+      assert Enum.map(reprocessed.waypoints, & &1.position) == Enum.to_list(0..10)
+      assert stored_ids(trace) == ids
+    end
+
+    test "matches an untimed waypoint by where it is" do
+      author = scope_fixture(:contributor)
+
+      contents =
+        gap_gpx_path()
+        |> File.read!()
+        |> String.replace(
+          "</metadata>",
+          ~s(</metadata>\n  <wpt lat="40.0010000" lon="-105.0000000"><name>Bench</name></wpt>)
+        )
+
+      trace = create!(author, %{}, write_upload(contents))
+      bench = Enum.find(trace.waypoints, &(&1.name == "Bench"))
+      {:ok, _} = Traces.rename_waypoint(author, bench, "Old bench")
+
+      {:ok, reprocessed} = Traces.reprocess_trace(author, trace)
+
+      assert [%Waypoint{id: id, kind: :marked, time_utc: nil}] =
+               Enum.filter(reprocessed.waypoints, &(&1.name == "Old bench"))
+
+      assert id == bench.id
+      refute Enum.any?(reprocessed.waypoints, &(&1.name == "Bench"))
+    end
+
+    test "drops an unmatched file waypoint unless the author renamed it" do
+      author = scope_fixture(:contributor)
+
+      contents =
+        gap_gpx_path()
+        |> File.read!()
+        |> String.replace(
+          "</metadata>",
+          ~s(</metadata>\n  <wpt lat="40.0010000" lon="-105.0000000"><name>Bench</name></wpt>)
+        )
+
+      trace = create!(author, %{}, write_upload(contents))
+
+      stale =
+        waypoint_fixture(trace, %{
+          kind: :marked,
+          name: "Bench",
+          lat_lon: {41.0, -105.0},
+          time_utc: nil,
+          position: 20
+        })
+
+      renamed =
+        waypoint_fixture(trace, %{
+          kind: :marked,
+          name: "Picnic",
+          lat_lon: {41.0, -105.0},
+          time_utc: nil,
+          position: 21
+        })
+
+      {:ok, reprocessed} = Traces.reprocess_trace(author, trace)
+
+      ids = Enum.map(reprocessed.waypoints, & &1.id)
+      refute stale.id in ids
+      assert List.last(ids) == renamed.id
+    end
+
+    test "refreshes the summary in the trace's own time zone", %{author: author, trace: trace} do
+      {:ok, trace} = Traces.update_trace(author, trace, %{starts_tz: "Europe/Paris"})
+
+      trace
+      |> Ecto.Changeset.change(
+        distance_meters: 0.0,
+        starts_at_utc: ~U[2000-01-01 00:00:00Z],
+        ends_at_utc: ~U[2000-01-01 00:00:00Z]
+      )
+      |> Repo.update!()
+
+      {:ok, reprocessed} = Traces.reprocess_trace(author, Repo.get!(Trace, trace.id))
+
+      {:ok, gpx} = GpxParser.parse_file(gap_gpx_path())
+      summary = gpx |> Processor.normalize() |> Summary.summarize()
+
+      assert reprocessed.distance_meters == summary.distance_meters
+      assert reprocessed.starts_at_utc == ~U[2026-05-08 14:00:00Z]
+      assert reprocessed.ends_at_utc == DateTime.truncate(summary.ends_at, :second)
+      assert reprocessed.starts_at_local == ~N[2026-05-08 16:00:00]
+
+      assert reprocessed.ends_at_local ==
+               summary.ends_at
+               |> DateTime.truncate(:second)
+               |> DateTime.shift_zone!("Europe/Paris")
+               |> DateTime.to_naive()
+
+      assert {reprocessed.starts_tz, reprocessed.ends_tz} == {"Europe/Paris", "Europe/Paris"}
+      assert reprocessed.name == trace.name
+    end
+
+    test "refuses anyone but the author", %{author: author, trace: trace} do
+      before = rows(trace)
+
+      for scope <- [
+            scope_fixture(:owner),
+            scope_fixture(:contributor),
+            %{author | role: :user},
+            nil
+          ] do
+        assert {:error, :unauthorized} = Traces.reprocess_trace(scope, trace)
+      end
+
+      assert rows(trace) == before
+    end
+
+    test "a deleted trace is not found", %{author: author, trace: trace} do
+      {:ok, _} = Traces.delete_trace(author, trace)
+
+      assert {:error, :not_found} = Traces.reprocess_trace(author, trace)
+    end
+
+    test "leaves the trace as it was when the original can't be read or parsed", %{
+      author: author,
+      trace: trace
+    } do
+      before = rows(trace)
+      stored = File.read!(stored_path(trace, "trace.gpx"))
+      raw = stored_path(trace, "raw.gpx")
+
+      File.write!(raw, "not a gpx file")
+      assert {:error, _} = Traces.reprocess_trace(author, trace)
+
+      File.rm!(raw)
+      assert {:error, :enoent} = Traces.reprocess_trace(author, trace)
+
+      assert rows(trace) == before
+      assert Repo.get!(Trace, trace.id).file == trace.file
+      assert File.read!(stored_path(trace, "trace.gpx")) == stored
+    end
+
+    test "leaves the trace as it was when the GPX can't be stored", %{
+      author: author,
+      trace: trace
+    } do
+      before = rows(trace)
+      path = stored_path(trace, "trace.gpx")
+      stored = File.read!(path)
+      File.chmod!(path, 0o444)
+      on_exit(fn -> File.chmod(path, 0o644) end)
+
+      assert {:error, :storage_failed} = Traces.reprocess_trace(author, trace)
+
+      assert rows(trace) == before
+      assert Repo.get!(Trace, trace.id).distance_meters == trace.distance_meters
+      assert File.read!(path) == stored
     end
   end
 end

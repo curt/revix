@@ -102,6 +102,8 @@ defmodule RevixWeb.Router do
 
     get "/people/settings", PersonSettingsController, :edit
     put "/people/settings", PersonSettingsController, :update
+    # Only a trace's author; Traces.reprocess_trace/2 checks.
+    post "/traces/:id/reprocess", TraceController, :reprocess
     get "/people/settings/confirm/:token", PersonSettingsController, :confirm_email
 
     live_session :authenticated,
