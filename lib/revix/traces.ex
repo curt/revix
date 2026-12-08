@@ -125,7 +125,7 @@ defmodule Revix.Traces do
   end
 
   defp with_waypoints({:ok, trace}, waypoints) do
-    Repo.insert_all(Waypoint, waypoint_rows(trace, waypoints))
+    Repo.insert_all(Waypoint, waypoint_rows(trace, Enum.map(waypoints, &new_waypoint/1)))
     Repo.preload(trace, waypoints: :place)
   end
 
@@ -149,15 +149,40 @@ defmodule Revix.Traces do
         trace_id: trace.id,
         kind: waypoint.kind,
         name: waypoint.name,
-        coordinates: %Geo.Point{coordinates: {waypoint.lon, waypoint.lat}, srid: 4326},
+        coordinates: waypoint.coordinates,
         ele: waypoint.ele,
-        time_utc: truncate(waypoint.time),
+        time_utc: waypoint.time_utc,
+        end_time_utc: waypoint.end_time_utc,
+        place_uri: waypoint.place_uri,
         position: position,
-        inserted_at: now,
+        inserted_at: waypoint.inserted_at || now,
         updated_at: now
       }
     end)
   end
+
+  # A stored waypoint for one the processor found, keeping the id it was given.
+  defp new_waypoint(found) do
+    refreshed(
+      %Waypoint{id: found.id || Revix.Ecto.Base58Id.autogenerate(), name: found.name},
+      found
+    )
+  end
+
+  # Takes the processor's position, elevation, and times, keeping the row's
+  # id, name, and place link.
+  defp refreshed(%Waypoint{} = waypoint, found) do
+    %{
+      waypoint
+      | kind: found.kind,
+        coordinates: point(found.lon, found.lat),
+        ele: found.ele,
+        time_utc: truncate(found.time),
+        end_time_utc: truncate(found.end_time)
+    }
+  end
+
+  defp point(lon, lat), do: %Geo.Point{coordinates: {lon, lat}, srid: 4326}
 
   defp truncate(nil), do: nil
   defp truncate(time), do: DateTime.truncate(time, :second)
@@ -371,6 +396,7 @@ defmodule Revix.Traces do
       lon: lon,
       ele: waypoint.ele,
       time: waypoint.time_utc,
+      end_time: waypoint.end_time_utc,
       kind: waypoint.kind
     }
   end
@@ -401,6 +427,93 @@ defmodule Revix.Traces do
 
   defp stored({:ok, _file_name}), do: :ok
   defp stored({:error, _reason}), do: {:error, :storage_failed}
+
+  ## Reprocessing
+
+  @doc """
+  Runs the current processing on the trace's stored original GPX and
+  refreshes the trace in place: its summary, its waypoints, and its
+  normalized GPX. Name and time zone are kept.
+
+  Each waypoint found is matched to a stored one of the same kind at the
+  same second (or, untimed, at the same coordinates), which keeps its id, name, and
+  place link. Stored waypoints left unmatched are dropped unless the author
+  renamed them (or cleared the name) or linked a place; those are kept after
+  the rest. The original GPX is read and processed before the trace row is
+  locked. A waypoint
+  the author deleted comes back if it is found again. Like waypoint edits,
+  the trace row is locked and the GPX stored last, so a failure leaves the
+  trace as it was.
+  """
+  def reprocess_trace(scope, %Trace{id: id}) do
+    # The original never changes, so it is read and processed before the
+    # trace is locked, keeping the transaction short.
+    with {:ok, trace} <- Trace |> Repo.get(id) |> found(),
+         :ok <- authorize(scope, trace),
+         {:ok, raw} <- read_stored(trace, "raw.gpx"),
+         {:ok, gpx} <- GpxParser.parse(raw) do
+      replace_processed(scope, id, gpx, Processor.normalize(gpx))
+    end
+  end
+
+  defp replace_processed(scope, id, gpx, normalized) do
+    file_names = Enum.map(gpx.waypoints, & &1.name)
+
+    Repo.transaction(fn ->
+      with {:ok, trace} <- locked_trace(id),
+           :ok <- authorize(scope, trace),
+           waypoints = reconcile_waypoints(normalized.waypoints, trace.waypoints, file_names),
+           {:ok, updated} <-
+             trace |> Trace.reprocess_changeset(Summary.summarize(normalized)) |> Repo.update(),
+           :ok <- replace_waypoints(updated, waypoints),
+           :ok <-
+             store_gpx(updated, %{normalized | waypoints: Enum.map(waypoints, &gpx_waypoint/1)}) do
+        Trace |> Repo.get!(id) |> Repo.preload([:author, waypoints: :place])
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp reconcile_waypoints(found, stored, file_names) do
+    {waypoints, unmatched} = Enum.map_reduce(found, stored, &match_waypoint/2)
+    waypoints ++ Enum.filter(unmatched, &edited?(&1, file_names))
+  end
+
+  defp match_waypoint(found, stored) do
+    stored |> Enum.find(&same_waypoint?(&1, found)) |> matched(found, stored)
+  end
+
+  defp matched(nil, found, stored), do: {new_waypoint(found), stored}
+
+  defp matched(waypoint, found, stored),
+    do: {refreshed(waypoint, found), List.delete(stored, waypoint)}
+
+  defp same_waypoint?(%Waypoint{kind: kind} = waypoint, %{kind: kind} = found),
+    do: stored_key(waypoint) == found_key(found)
+
+  defp same_waypoint?(_waypoint, _found), do: false
+
+  defp stored_key(%Waypoint{time_utc: nil} = waypoint), do: Waypoint.lat_lon(waypoint)
+
+  defp stored_key(%Waypoint{time_utc: time}), do: time
+
+  defp found_key(%{time: nil, lat: lat, lon: lon}), do: {lat, lon}
+  defp found_key(%{time: time}), do: truncate(time)
+
+  # Linked to a place, or named other than the file (for a marked waypoint)
+  # or the processor (for the rest) named it. A cleared name is an edit.
+  defp edited?(%Waypoint{place_uri: uri}, _file_names) when not is_nil(uri), do: true
+  defp edited?(%Waypoint{kind: :marked, name: name}, file_names), do: name not in file_names
+
+  defp edited?(%Waypoint{kind: kind, name: name}, _file_names),
+    do: name != Processor.default_name(kind)
+
+  defp replace_waypoints(trace, waypoints) do
+    Repo.delete_all(from w in Waypoint, where: w.trace_id == ^trace.id)
+    Repo.insert_all(Waypoint, waypoint_rows(trace, waypoints))
+    :ok
+  end
 
   defp authorize(scope, trace), do: authorize_edit(can_edit?(scope, trace))
 

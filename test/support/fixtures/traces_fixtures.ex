@@ -12,6 +12,11 @@ defmodule Revix.TracesFixtures do
 
   def walk_gpx_path, do: @walk
 
+  @gap Path.expand("traces/walk_with_gap.gpx", __DIR__)
+
+  @doc "A walk with four recorded pauses and one 57m36.5s recording gap."
+  def gap_gpx_path, do: @gap
+
   @doc "A scope for a new person with the given role."
   def scope_fixture(role) do
     person = Revix.PeopleFixtures.person_fixture()

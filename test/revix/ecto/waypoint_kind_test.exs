@@ -3,7 +3,7 @@ defmodule Revix.Ecto.WaypointKindTest do
 
   alias Revix.Ecto.WaypointKind
 
-  @kinds [start: "start", stop: "stop", end: "end", marked: "marked"]
+  @kinds [start: "start", stop: "stop", end: "end", marked: "marked", gap: "gap"]
 
   test "type/0 is a string" do
     assert WaypointKind.type() == :string
@@ -37,6 +37,6 @@ defmodule Revix.Ecto.WaypointKindTest do
   end
 
   test "values/0 lists the kinds" do
-    assert WaypointKind.values() == [:start, :stop, :end, :marked]
+    assert WaypointKind.values() == [:start, :stop, :end, :marked, :gap]
   end
 end

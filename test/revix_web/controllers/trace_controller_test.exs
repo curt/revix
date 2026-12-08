@@ -304,6 +304,60 @@ defmodule RevixWeb.TraceControllerTest do
       assert List.flatten(labels) == ["Start", "Stop", "Waypoint", "End"]
     end
 
+    test "shows a recording gap with when it began and ended", %{conn: conn} do
+      trace = trace_fixture(%{starts_tz: "America/Denver"})
+
+      waypoint_fixture(trace, %{
+        kind: :gap,
+        name: nil,
+        time_utc: ~U[2026-05-08 14:23:20Z],
+        end_time_utc: ~U[2026-05-08 15:20:56Z]
+      })
+
+      html = conn |> get(~p"/traces/#{trace.id}") |> html_response(200)
+      [list] = Regex.run(~r/<div[^>]*id="waypoints".*?<\/ul>/s, html)
+
+      assert list =~ ~s(<span class="font-medium">Recording gap</span>)
+
+      assert list |> String.replace(~r/<[^>]+>/, "") |> String.replace(~r/\s+/, " ") =~
+               "08:23 MDT – 09:20 MDT"
+    end
+
+    test "dates a recording gap's end when it falls on another day", %{conn: conn} do
+      trace = trace_fixture(%{starts_tz: "America/Denver"})
+
+      waypoint_fixture(trace, %{
+        kind: :gap,
+        name: nil,
+        time_utc: ~U[2026-05-08 05:50:00Z],
+        end_time_utc: ~U[2026-05-08 06:40:00Z]
+      })
+
+      html = conn |> get(~p"/traces/#{trace.id}") |> html_response(200)
+      [list] = Regex.run(~r/<div[^>]*id="waypoints".*?<\/ul>/s, html)
+
+      assert list |> String.replace(~r/<[^>]+>/, "") |> String.replace(~r/\s+/, " ") =~
+               "23:50 MDT – 2026-05-08 00:40 MDT"
+    end
+
+    test "offers Reprocess GPX only to the author while a contributor", %{conn: conn} do
+      author = Revix.PeopleFixtures.person_fixture()
+      trace = trace_fixture(%{author_uri: author.uri})
+      reprocess = ~s(action="/traces/#{trace.id}/reprocess")
+      button = ~r/href="\/traces\/#{trace.id}\/reprocess"[^>]*data-method="post"/
+
+      refute conn |> get(~p"/traces/#{trace.id}") |> html_response(200) =~ button
+
+      author_conn = log_in_person(conn, author)
+      refute author_conn |> get(~p"/traces/#{trace.id}") |> html_response(200) =~ button
+
+      People.set_person_role(author, :contributor)
+      html = author_conn |> get(~p"/traces/#{trace.id}") |> html_response(200)
+      assert html =~ button
+      assert html =~ "Reprocess GPX"
+      refute html =~ reprocess
+    end
+
     test "offers a slider along the trace, in its time zone", %{conn: conn} do
       trace = trace_fixture(%{starts_tz: "America/Denver"})
 
@@ -358,6 +412,76 @@ defmodule RevixWeb.TraceControllerTest do
                response["features"]
 
       assert url == place.url
+    end
+  end
+
+  describe "POST /traces/:id/reprocess" do
+    setup %{conn: conn} do
+      author = Revix.PeopleFixtures.person_fixture()
+      People.set_person_role(author, :contributor)
+      scope = Revix.People.Scope.for_person(Revix.Repo.get!(Revix.People.Person, author.id))
+
+      {:ok, trace} =
+        Revix.Traces.create_trace(scope, gpx_upload("gap.gpx", gap_gpx_path()), %{})
+
+      on_exit(fn -> remove_trace_files(trace) end)
+      %{conn: conn, author: author, trace: trace}
+    end
+
+    defp gap_count(trace) do
+      {:ok, trace} = Revix.Traces.get_trace(trace.id)
+      Enum.count(trace.waypoints, &(&1.kind == :gap))
+    end
+
+    test "reprocesses the author's trace and returns to it", %{
+      conn: conn,
+      author: author,
+      trace: trace
+    } do
+      conn = conn |> log_in_person(author) |> post(~p"/traces/#{trace.id}/reprocess")
+
+      assert redirected_to(conn) == ~p"/traces/#{trace.id}"
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) == "Trace reprocessed."
+      assert gap_count(trace) == 1
+    end
+
+    test "says so when the original GPX can't be read", %{
+      conn: conn,
+      author: author,
+      trace: trace
+    } do
+      File.rm!(Path.join(["priv/waffle/public/uploads/traces", trace.id, "raw.gpx"]))
+
+      conn = conn |> log_in_person(author) |> post(~p"/traces/#{trace.id}/reprocess")
+
+      assert redirected_to(conn) == ~p"/traces/#{trace.id}"
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) == "Couldn't reprocess the GPX."
+    end
+
+    test "is forbidden to anyone but the author", %{conn: conn, trace: trace} do
+      other = Revix.PeopleFixtures.person_fixture()
+      People.set_person_role(other, :owner)
+
+      assert conn
+             |> log_in_person(other)
+             |> post(~p"/traces/#{trace.id}/reprocess")
+             |> Map.get(:status) ==
+               403
+    end
+
+    test "sends a signed-out visitor to log in", %{conn: conn, trace: trace} do
+      assert conn |> post(~p"/traces/#{trace.id}/reprocess") |> redirected_to() ==
+               ~p"/people/signin"
+    end
+
+    test "is not found for an unknown trace", %{conn: conn, author: author} do
+      id = Revix.Ecto.Base58Id.autogenerate()
+
+      assert conn
+             |> log_in_person(author)
+             |> post(~p"/traces/#{id}/reprocess")
+             |> Map.get(:status) ==
+               404
     end
   end
 end

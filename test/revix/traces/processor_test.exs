@@ -479,6 +479,10 @@ defmodule Revix.Traces.ProcessorTest do
   describe "recombine_trackpoint_groups_by_type/1" do
     test "returns nothing for nothing" do
       assert [] = Processor.recombine_trackpoint_groups_by_type([]) |> Enum.to_list()
+
+      assert [] =
+               Processor.recombine_trackpoint_groups_by_type(Stream.map([], & &1))
+               |> Enum.to_list()
     end
 
     test "joins neighbouring groups of the same type in order" do
@@ -935,28 +939,40 @@ defmodule Revix.Traces.ProcessorTest do
           marked("End", 40.0, 5400)
         ])
 
-      assert Enum.map(Processor.normalize(trace).waypoints, & &1.name) == ["Start", "End"]
+      assert Enum.map(Processor.normalize(trace, gap: 3600).waypoints, & &1.name) == [
+               "Start",
+               "End"
+             ]
     end
 
     test "a stray waypoint at the start does not stand in for it" do
       walk = [pt(40.0, -105.0, 0), pt(40.01, -105.0, 600)]
       trace = trace_of([walk], [marked("Last week", 40.0, -7 * 86_400)])
 
-      assert Enum.map(Processor.normalize(trace).waypoints, & &1.kind) == [:start, :end]
+      assert Enum.map(Processor.normalize(trace, gap: 3600).waypoints, & &1.kind) == [
+               :start,
+               :end
+             ]
     end
 
-    test "preprocesses, processes, drops strays, and adds endpoints" do
+    test "finds gaps, preprocesses, processes, adds gaps, drops strays, and adds endpoints" do
       {:ok, gpx} = GpxParser.parse_file(Path.join(@fixtures, "walk_with_stops.gpx"))
+      gaps = Processor.recording_gaps(gpx)
+      opts = [gaps: Enum.map(gaps, &{&1.time, &1.end_time})]
 
       expected =
         gpx
-        |> Processor.preprocess_trace()
-        |> Processor.process_trace()
+        |> Processor.preprocess_trace(opts)
+        |> Processor.process_trace(opts)
+        |> then(&%{&1 | waypoints: &1.waypoints ++ gaps})
         |> Processor.drop_stray_waypoints()
         |> Processor.add_endpoints()
 
       assert Processor.normalize(gpx) == expected
-      assert Enum.map(expected.waypoints, & &1.kind) == [:start, :marked, :stop, :stop, :stop]
+
+      # The fixture's three segments are 15 minutes and 2 hours apart.
+      assert Enum.map(expected.waypoints, & &1.kind) ==
+               [:start, :marked, :stop, :stop, :stop, :gap, :gap]
     end
   end
 
@@ -1031,7 +1047,7 @@ defmodule Revix.Traces.ProcessorTest do
 
       trace = trace_of([[a, b, c, d, e]])
 
-      assert %Gpx{waypoints: waypoints} = Processor.normalize(trace, radius: 100.0)
+      assert %Gpx{waypoints: waypoints} = Processor.normalize(trace, radius: 100.0, gap: 3600)
       assert Enum.map(waypoints, & &1.kind) == [:stop, :end]
       assert_in_delta hd(waypoints).lat, 40.0 + 58.33 * @m, 1 * @m
     end
@@ -1043,6 +1059,172 @@ defmodule Revix.Traces.ProcessorTest do
                Processor.normalize(trace_of([points]), time_gap: 10_000, distance_gap: 10_000)
 
       assert {first.time, last.time} == {at(0), at(540)}
+    end
+  end
+
+  describe "recording gaps" do
+    # One meter of latitude, in degrees, near 40°N.
+    @m 1 / 111_320
+
+    defp pt_ms(lat, lon, ms),
+      do: %Trackpoint{lat: lat, lon: lon, time: DateTime.add(@now, ms, :millisecond)}
+
+    test "a gap of exactly five minutes is not a recording gap" do
+      trace = trace_of([[pt(40.0, -105.0, 0), pt(40.0, -105.0, 300)]])
+
+      assert Processor.recording_gaps(trace) == []
+    end
+
+    test "a longer gap is one, however far apart its fixes are" do
+      before = %{pt(40.0, -105.0, 0) | ele: 1600.0}
+      resumed = pt_ms(40.0 + 79.8 * @m, -105.0, 300_500)
+      trace = trace_of([[pt(40.0, -105.0001, -10), before, resumed, pt(40.001, -105.0, 310)]])
+
+      assert Processor.recording_gaps(trace) == [
+               %Waypoint{
+                 name: "Recording gap",
+                 kind: :gap,
+                 lat: 40.0,
+                 lon: -105.0,
+                 ele: 1600.0,
+                 time: at(0),
+                 end_time: resumed.time
+               }
+             ]
+    end
+
+    test "finds every gap, within a segment and between segments" do
+      trace =
+        trace_of([
+          [
+            pt(40.0, -105.0, 0),
+            pt(40.0, -105.0, 400),
+            pt(40.0, -105.0, 401),
+            pt(40.0, -105.0, 1000)
+          ],
+          [pt(40.0, -105.0, 1200), pt(40.0, -105.0, 5000)]
+        ])
+
+      assert Enum.map(Processor.recording_gaps(trace), &{&1.time, &1.end_time}) == [
+               {at(0), at(400)},
+               {at(401), at(1000)},
+               {at(1200), at(5000)}
+             ]
+    end
+
+    test "a pause between segments is a gap" do
+      trace = trace_of([[pt(40.0, -105.0, 0), pt(40.0, -105.0, 10)], [pt(40.1, -105.0, 2400)]])
+
+      assert [%Waypoint{lat: 40.0, time: from, end_time: to}] = Processor.recording_gaps(trace)
+      assert {from, to} == {at(10), at(2400)}
+    end
+
+    test "pairs fixes in time order, whatever the file's order" do
+      trace =
+        trace_of([
+          [pt(40.0, -105.0, 0), pt(40.0, -105.0, 3600), pt(40.0, -105.0, 5)],
+          [pt(40.1, -105.0, 3601)]
+        ])
+
+      assert Enum.map(Processor.recording_gaps(trace), &{&1.time, &1.end_time}) == [
+               {at(5), at(3600)}
+             ]
+    end
+
+    test "names the waypoints it makes by kind" do
+      assert Enum.map([:start, :end, :stop, :gap], &Processor.default_name/1) ==
+               ["Start", "End", "Stop", "Recording gap"]
+    end
+
+    test "the gap length can be set" do
+      trace = trace_of([[pt(40.0, -105.0, 0), pt(40.0, -105.0, 61)]])
+
+      assert [%Waypoint{kind: :gap}] = Processor.recording_gaps(trace, gap: 60)
+    end
+
+    test "a gap's time does not count toward a stop's dwell" do
+      points = [pt(40.1, -105.1, 0), pt(40.1, -105.1, 100), pt(40.1, -105.1, 900)]
+      gaps = [{at(100), at(900)}]
+
+      assert [{:go, ^points}] =
+               Processor.remap_trackpoint_groups_by_duration([{:stop, points}], 300, gaps)
+               |> Enum.to_list()
+    end
+
+    test "only the part of a gap inside the stop is left out" do
+      points = [pt(40.1, -105.1, 0), pt(40.1, -105.1, 400)]
+      gaps = [{at(-1000), at(100)}, {at(390), at(2000)}]
+
+      # 400 s, less 100 s and 10 s of overlap, leaves 290 s.
+      assert [{:go, _}] =
+               Processor.remap_trackpoint_groups_by_duration([{:stop, points}], 290.5, gaps)
+               |> Enum.to_list()
+
+      assert [{:stop, _}] =
+               Processor.remap_trackpoint_groups_by_duration([{:stop, points}], 290, gaps)
+               |> Enum.to_list()
+    end
+
+    test "a gap outside the stop takes nothing from it" do
+      points = [pt(40.1, -105.1, 0), pt(40.1, -105.1, 290)]
+      gaps = [{at(1000), at(5000)}]
+
+      assert [{:go, ^points}] =
+               Processor.remap_trackpoint_groups_by_duration([{:stop, points}], 300, gaps)
+               |> Enum.to_list()
+    end
+
+    test "a stop recorded long enough stays one despite a gap within it" do
+      points = [pt(40.1, -105.1, 0), pt(40.1, -105.1, 300), pt(40.1, -105.1, 2000)]
+      gaps = [{at(300), at(2000)}]
+
+      assert [{:stop, ^points}] =
+               Processor.remap_trackpoint_groups_by_duration([{:stop, points}], 300, gaps)
+               |> Enum.to_list()
+    end
+
+    test "normalize marks a gap between nearby fixes but not a stop" do
+      walk_in = for i <- 0..10, do: pt(40.0 + i * 20 * @m, -105.0, i * 15)
+      [last_in | _] = Enum.reverse(walk_in)
+      walk_out = for i <- 1..10, do: pt(last_in.lat + (10 + i * 20) * @m, -105.0, 3600 + i * 15)
+
+      waypoints = Processor.normalize(trace_of([walk_in ++ walk_out])).waypoints
+
+      assert Enum.map(waypoints, & &1.kind) == [:start, :gap, :end]
+
+      assert [%Waypoint{time: time, end_time: end_time}] =
+               Enum.filter(waypoints, &(&1.kind == :gap))
+
+      assert {time, end_time} == {at(150), at(3615)}
+    end
+
+    test "normalize still finds a continuously recorded stop" do
+      walk_in = for i <- 0..10, do: pt(40.0 + i * 20 * @m, -105.0, i * 15)
+      dwell = for i <- 1..40, do: pt(40.0 + 200 * @m, -105.0, 150 + i * 10)
+      walk_out = for i <- 1..10, do: pt(40.0 + (200 + i * 20) * @m, -105.0, 550 + i * 15)
+
+      kinds =
+        Enum.map(
+          Processor.normalize(trace_of([walk_in ++ dwell ++ walk_out])).waypoints,
+          & &1.kind
+        )
+
+      assert kinds == [:start, :stop, :end]
+    end
+
+    test "a gap at an end does not stand in for it" do
+      gap = %Waypoint{
+        name: "Recording gap",
+        kind: :gap,
+        lat: 40.0,
+        lon: -105.0,
+        time: at(0),
+        end_time: at(400)
+      }
+
+      trace = trace_of([[pt(40.0, -105.0, 0), pt(40.01, -105.0, 400)]], [gap])
+
+      assert Enum.map(Processor.add_endpoints(trace).waypoints, & &1.kind) == [:start, :gap, :end]
     end
   end
 end

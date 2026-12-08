@@ -1,7 +1,9 @@
 defmodule Revix.Traces.Waypoint do
   @moduledoc """
-  A named point on a trace: its start, end, a detected stop, or a waypoint
-  marked in the uploaded file. A waypoint may be linked to a place by URI.
+  A named point on a trace: its start, end, a detected stop, a recording gap,
+  or a waypoint marked in the uploaded file. A gap is timed at its last fix
+  before it, and `end_time_utc` holds when recording resumed. A waypoint may
+  be linked to a place by URI.
   """
   use Revix.Schema
   import Ecto.Changeset
@@ -12,6 +14,7 @@ defmodule Revix.Traces.Waypoint do
     field :coordinates, Geo.PostGIS.Geometry
     field :ele, :float
     field :time_utc, :utc_datetime
+    field :end_time_utc, :utc_datetime
     field :position, :integer, default: 0
     field :place_uri, :string
 

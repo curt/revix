@@ -66,6 +66,36 @@ defmodule Revix.Traces.GpxWriterTest do
                ~s(<wpt lat="40.0" lon="-105.0"><type>stop</type><extensions><revix:id>abcDEF12345</revix:id></extensions></wpt>)
     end
 
+    test "writes a gap's end time in a Revix extension, after its id" do
+      gpx = %Gpx{
+        waypoints: [
+          %Waypoint{
+            id: "abcDEF12345",
+            lat: 40.0,
+            lon: -105.0,
+            kind: :gap,
+            end_time: ~U[2026-05-08 14:57:36Z]
+          }
+        ],
+        tracks: []
+      }
+
+      assert render(gpx) =~
+               ~s(<type>gap</type><extensions><revix:id>abcDEF12345</revix:id><revix:end>2026-05-08T14:57:36Z</revix:end></extensions></wpt>)
+    end
+
+    test "writes an end time without an id" do
+      gpx = %Gpx{
+        waypoints: [
+          %Waypoint{lat: 40.0, lon: -105.0, kind: :gap, end_time: ~U[2026-05-08 14:57:36Z]}
+        ],
+        tracks: []
+      }
+
+      assert render(gpx) =~
+               ~s(<type>gap</type><extensions><revix:end>2026-05-08T14:57:36Z</revix:end></extensions></wpt>)
+    end
+
     test "omits a missing name, elevation, and time" do
       gpx = %Gpx{
         waypoints: [%Waypoint{kind: :marked, lat: 40.0, lon: -105.0}],

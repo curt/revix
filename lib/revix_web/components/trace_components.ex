@@ -30,11 +30,28 @@ defmodule RevixWeb.TraceComponents do
   defp time_key(nil), do: {1, 0}
   defp time_key(time), do: {0, DateTime.to_unix(time, :microsecond)}
 
+  @doc """
+  When a recording gap ended, in `tz`: the time alone when it ended on the
+  local day it began, and with its date when it ended on another.
+  """
+  def format_gap_end(%DateTime{} = from, %DateTime{} = to, tz) do
+    to_local = DateTime.shift_zone!(to, tz)
+
+    gap_end(
+      DateTime.to_date(DateTime.shift_zone!(from, tz)) == DateTime.to_date(to_local),
+      to_local
+    )
+  end
+
+  defp gap_end(true, local), do: Calendar.strftime(local, "%H:%M %Z")
+  defp gap_end(false, local), do: Calendar.strftime(local, "%Y-%m-%d %H:%M %Z")
+
   @doc "A waypoint's kind as a label."
   def kind_label(:start), do: "Start"
   def kind_label(:end), do: "End"
   def kind_label(:stop), do: "Stop"
   def kind_label(:marked), do: "Waypoint"
+  def kind_label(:gap), do: "Recording gap"
 
   @doc """
   The traces as `<.map traces={...}>` draws them: each normalized GPX file's
