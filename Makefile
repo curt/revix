@@ -127,6 +127,9 @@ tests:
 coverage:
 	mix test.coverage
 
+credo:
+	mix credo
+
 serve: write-version
 	iex -S mix phx.server
 
