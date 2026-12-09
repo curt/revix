@@ -13,6 +13,19 @@ defmodule Revix.Federation.RemoteLikesTest do
   @carol "https://other.example/users/carol"
   @now ~U[2026-12-09 12:00:00Z]
 
+  setup do
+    {:ok, _entry} =
+      Revix.Entries.Inbound.create_inbound_note(%{
+        uri: @entry_uri,
+        url: @entry_uri,
+        author_uri: "https://remote.example.com/users/alice",
+        content_html: "<p>Liked</p>",
+        published_at_utc: ~U[2026-12-01 10:00:00Z]
+      })
+
+    :ok
+  end
+
   # Serves `docs` by full URL: a map is served as JSON, an integer as that
   # status, and anything else is a 404. The actors are always there.
   defp serve(docs) do

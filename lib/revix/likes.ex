@@ -275,7 +275,11 @@ defmodule Revix.Likes do
   or undone, or when its `like_uri` is. It doesn't notify anyone either.
 
   Expects `:author_uri`, `:object_uri`, `:like_uri` and `:published_at_utc`.
-  Returns `{:ok, like}` for a new like, `{:ok, :exists}`, or
+  The liked entry must be stored here: the like is inserted only while it
+  is, so one being purged can't be left with likes.
+
+  Returns `{:ok, like}` for a new like, `{:ok, :exists}`,
+  `{:error, :not_found}` when the entry isn't stored, or
   `{:error, changeset}` when the insert fails (as when another import stored
   the same like in the meantime).
   """
@@ -295,10 +299,30 @@ defmodule Revix.Likes do
       published_tz: "UTC"
     }
 
-    author_uri
-    |> like_stored?(object_uri, like_uri)
+    Repo.transaction(fn ->
+      object_uri
+      |> lock_entry()
+      |> import_onto_entry(attrs)
+      |> value_or_rollback()
+    end)
+  end
+
+  # Holding a share lock on the entry until the like is in means a concurrent
+  # purge either finishes first, so the entry is gone and nothing is inserted,
+  # or waits and then deletes this like along with the entry.
+  defp lock_entry(object_uri),
+    do: Repo.exists?(from e in Entry, where: e.uri == ^object_uri, lock: "FOR SHARE")
+
+  defp import_onto_entry(false = _entry_stored, _attrs), do: {:error, :not_found}
+
+  defp import_onto_entry(true, attrs) do
+    attrs.author_uri
+    |> like_stored?(attrs.object_uri, attrs.like_uri)
     |> insert_unless_stored(attrs)
   end
+
+  defp value_or_rollback({:ok, value}), do: value
+  defp value_or_rollback({:error, reason}), do: Repo.rollback(reason)
 
   defp like_stored?(author_uri, object_uri, like_uri) do
     Repo.exists?(

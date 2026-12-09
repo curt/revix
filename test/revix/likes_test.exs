@@ -603,6 +603,11 @@ defmodule Revix.LikesTest do
       assert object_uri == checkin.uri
     end
 
+    test "stores nothing when the liked entry isn't stored here" do
+      assert {:error, :not_found} = import_like("https://remote.example.com/notes/gone")
+      assert Repo.aggregate(Like, :count) == 0
+    end
+
     test "leaves an active like as it is", %{checkin: checkin} do
       {:ok, original} = import_like(checkin.uri)
 
