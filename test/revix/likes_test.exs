@@ -307,6 +307,62 @@ defmodule Revix.LikesTest do
     end
   end
 
+  describe "remote likes in activity lists" do
+    @liker "https://remote.example.com/users/bob"
+
+    defp remote_like_on(object_uri, n) do
+      {:ok, like} =
+        Likes.import_remote_like(%{
+          author_uri: @liker,
+          object_uri: object_uri,
+          like_uri: "https://remote.example.com/likes/#{n}",
+          published_at_utc: DateTime.utc_now(:second)
+        })
+
+      like
+    end
+
+    defp remote_entry do
+      {:ok, entry} =
+        Revix.Entries.Inbound.create_inbound_note(%{
+          uri: "https://remote.example.com/notes/1",
+          url: "https://remote.example.com/notes/1",
+          author_uri: "https://remote.example.com/users/alice",
+          content_html: "<p>Hi</p>",
+          published_at_utc: ~U[2026-12-01 10:00:00Z]
+        })
+
+      entry
+    end
+
+    test "get_recent_likes leaves out remote likes on remote entries", %{
+      scope: scope,
+      checkin: checkin
+    } do
+      entry = remote_entry()
+      on_local = remote_like_on(checkin.uri, 1)
+      remote_like_on(entry.uri, 2)
+      {:ok, local_on_remote} = Likes.like_entry(scope, entry.uri, "UTC")
+
+      ids = 10 |> Likes.get_recent_likes(include_remote: true) |> Enum.map(& &1.id)
+
+      assert Enum.sort(ids) == Enum.sort([on_local.id, local_on_remote.id])
+    end
+
+    test "get_recent_likes_for_person leaves out remote likes on remote entries", %{
+      checkin: checkin
+    } do
+      entry = remote_entry()
+      on_local = remote_like_on(checkin.uri, 1)
+      remote_like_on(entry.uri, 2)
+
+      assert [%Like{id: id}] =
+               Likes.get_recent_likes_for_person(%Revix.People.Person{uri: @liker})
+
+      assert id == on_local.id
+    end
+  end
+
   describe "get_recent_likes_for_person/2" do
     test "returns only likes by the given person", %{scope: scope, checkin: checkin} do
       {:ok, _} = Likes.like_entry(scope, checkin.uri, "UTC")

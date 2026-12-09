@@ -180,10 +180,11 @@ defmodule Revix.Likes do
   Authors are preloaded. The liked object entry (if local) is also preloaded via :object.
 
   Options:
-    - `:include_remote` — when `true`, includes likes with `origin: :remote` (default: `false`)
+    - `:include_remote` — when `true`, includes likes with `origin: :remote`
+      on local entries (default: `false`)
   """
   def get_recent_likes(limit \\ 50, opts \\ []) do
-    Like
+    from(l in Like, as: :like)
     |> active_likes()
     |> maybe_include_remote(Keyword.get(opts, :include_remote, false))
     |> maybe_before_recency(Keyword.get(opts, :before))
@@ -195,13 +196,15 @@ defmodule Revix.Likes do
   end
 
   @doc """
-  Returns recent active likes by the given person, ordered by published_at_utc descending.
-  Authors are preloaded. The liked object entry (if local) is also preloaded via :object.
+  Returns recent active likes by the given person, ordered by published_at_utc descending,
+  leaving out remote likes on remote entries. Authors are preloaded. The liked object
+  entry (if local) is also preloaded via :object.
   """
   def get_recent_likes_for_person(%Person{} = person, limit \\ 50, opts \\ []) do
-    Like
+    from(l in Like, as: :like)
     |> active_likes()
     |> where([l], l.author_uri == ^person.uri)
+    |> listable()
     |> maybe_before_recency(Keyword.get(opts, :before))
     |> order_likes_by_recency()
     |> maybe_limit(limit)
@@ -353,8 +356,22 @@ defmodule Revix.Likes do
 
   defp local_likes(query), do: where(query, [l], l.origin == :local)
 
-  defp maybe_include_remote(query, true), do: query
+  defp maybe_include_remote(query, true), do: listable(query)
   defp maybe_include_remote(query, false), do: local_likes(query)
+
+  # Remote likes on remote entries (imported from a fetched entry's `likes`
+  # collection) stay off activity lists: those entries are hidden from most
+  # viewers, and their likers are strangers here.
+  defp listable(query) do
+    where(
+      query,
+      [l],
+      l.origin == :local or
+        exists(
+          from e in Entry, where: e.uri == parent_as(:like).object_uri and e.origin == :local
+        )
+    )
+  end
 
   defp order_likes_by_recency(query), do: order_by(query, [l], desc: l.published_at_utc)
 
