@@ -25,9 +25,10 @@ defmodule Revix.Federation.RemoteEntries do
 
   @doc """
   Returns `{:ok, entry}` for an entry it just stored, `{:updated, entry}` for
-  a stored remote entry it fetched again, `{:existing, entry}` for an entry
-  from this site, which is never fetched, or `{:error, reason}`. A failed
-  refetch leaves the stored copy as it was.
+  a stored remote entry it fetched again, `{:stale, entry, reason}` for a
+  stored remote entry it couldn't fetch again (the stored copy is left as it
+  was), `{:existing, entry}` for an entry from this site, which is never
+  fetched, or `{:error, reason}`.
 
   Options: `:now`, the fetch time (defaults to the current time).
   """
@@ -57,7 +58,7 @@ defmodule Revix.Federation.RemoteEntries do
   defp stored_or_fetch({:ok, %Entry{origin: :local} = entry}, _url, _opts),
     do: {:existing, entry}
 
-  defp stored_or_fetch(_remote_or_not_found, url, opts) do
+  defp stored_or_fetch(lookup, url, opts) do
     with :ok <- Federation.fetchable(url),
          {:ok, object} <- Federation.fetch_object(url),
          :ok <- Federation.fetchable(object["id"]) do
@@ -65,6 +66,7 @@ defmodule Revix.Federation.RemoteEntries do
       |> Entries.get_entry_by_uri()
       |> stored_or_import(object, opts)
     end
+    |> kept_on_error(lookup)
   end
 
   defp stored_or_import(lookup, object, opts) do
@@ -76,7 +78,12 @@ defmodule Revix.Federation.RemoteEntries do
       |> store(object, author_uri, opts)
       |> tap(&import_likes(&1, object["likes"]))
     end
+    |> kept_on_error(lookup)
   end
+
+  # A stored entry whose refetch failed is left as it was and still returned.
+  defp kept_on_error({:error, reason}, {:ok, %Entry{} = stored}), do: {:stale, stored, reason}
+  defp kept_on_error(result, _lookup), do: result
 
   # The likes are read in the background, since each liker may need fetching.
   defp import_likes({result, entry}, likes) when result in [:ok, :updated] and not is_nil(likes),

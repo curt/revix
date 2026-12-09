@@ -39,6 +39,13 @@ defmodule RevixWeb.RemoteFetchLive do
   def handle_async(:fetch, {:ok, {:existing, entry}}, socket),
     do: {:noreply, opened(socket, entry, "That's from this site, so there's nothing to fetch.")}
 
+  def handle_async(:fetch, {:ok, {:stale, entry, reason}}, socket) do
+    {:noreply,
+     socket
+     |> put_flash(:error, "Couldn't update the copy saved here: " <> error_message(reason))
+     |> redirect(to: entry_path(entry))}
+  end
+
   def handle_async(:fetch, {:ok, {:error, reason}}, socket),
     do: {:noreply, failed(socket, error_message(reason))}
 

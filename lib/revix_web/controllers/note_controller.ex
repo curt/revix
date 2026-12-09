@@ -41,7 +41,7 @@ defmodule RevixWeb.NoteController do
   # The original now answers under another id, which is stored as a new entry.
   defp refetched({:ok, entry}, conn, _note), do: back_to_note(conn, entry, :info, @moved)
 
-  defp refetched({:error, reason}, conn, note),
+  defp refetched({:stale, _entry, reason}, conn, note),
     do: back_to_note(conn, note, :error, RemoteFetchLive.error_message(reason))
 
   defp back_to_note(conn, note, kind, message),

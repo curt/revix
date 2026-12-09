@@ -107,7 +107,7 @@ defmodule Revix.Federation.RemoteEntriesTest do
       {:ok, _entry} = fetch(@note_uri)
       stub_remote(note(%{"likes" => "#{@note_uri}/likes", "to" => [], "cc" => []}))
 
-      assert {:error, :not_public} = fetch(@note_uri)
+      assert {:stale, _entry, :not_public} = fetch(@note_uri)
       refute_enqueued(worker: Revix.Workers.ImportRemoteLikesWorker)
     end
 
@@ -187,6 +187,15 @@ defmodule Revix.Federation.RemoteEntriesTest do
                fetch(@note_uri)
     end
 
+    test "keeps the stored copy when a permalink's refetch fails" do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = fetch(@note_uri)
+      stub_remote(note(%{"to" => [], "cc" => []}))
+
+      assert {:stale, %Entry{id: ^id}, :not_public} =
+               fetch("https://remote.example.com/@alice/1")
+    end
+
     test "maps a refetched reply's local parent URL to the parent's URI" do
       id = Revix.Ecto.Base58Id.autogenerate()
       uri = "http://localhost/checkins/#{id}"
@@ -204,7 +213,7 @@ defmodule Revix.Federation.RemoteEntriesTest do
       {:ok, %Entry{id: id}} = fetch(@note_uri)
       Req.Test.stub(:federation, fn conn -> Plug.Conn.send_resp(conn, 410, "") end)
 
-      assert fetch(@note_uri) == {:error, {:http_error, 410}}
+      assert {:stale, %Entry{id: ^id}, {:http_error, 410}} = fetch(@note_uri)
       assert Repo.get!(Entry, id).content_html == "<p>Hello</p>"
     end
 
@@ -213,7 +222,7 @@ defmodule Revix.Federation.RemoteEntriesTest do
       {:ok, %Entry{id: id}} = fetch(@note_uri)
       stub_remote(note(%{"to" => [], "cc" => [], "content" => "<p>Private</p>"}))
 
-      assert fetch(@note_uri) == {:error, :not_public}
+      assert {:stale, %Entry{id: ^id}, :not_public} = fetch(@note_uri)
       assert Repo.get!(Entry, id).content_html == "<p>Hello</p>"
     end
 
@@ -230,7 +239,7 @@ defmodule Revix.Federation.RemoteEntriesTest do
         end
       end)
 
-      assert fetch(@note_uri) == {:error, :not_owner}
+      assert {:stale, %Entry{id: ^id}, :not_owner} = fetch(@note_uri)
       assert %Entry{author_uri: @actor_uri, content_html: "<p>Hello</p>"} = Repo.get!(Entry, id)
     end
 
@@ -240,7 +249,7 @@ defmodule Revix.Federation.RemoteEntriesTest do
       {:ok, _} = Revix.Blocks.create_block(%{kind: :user, value: @actor_uri})
       stub_remote(note(%{"content" => "<p>Edited</p>"}))
 
-      assert fetch(@note_uri) == {:error, :blocked}
+      assert {:stale, %Entry{id: ^id}, :blocked} = fetch(@note_uri)
       assert Repo.get!(Entry, id).content_html == "<p>Hello</p>"
     end
 
