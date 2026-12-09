@@ -11,6 +11,9 @@ defmodule Revix.Likes do
   alias Revix.People.Person
   alias Revix.People.Scope
   alias Revix.Entries.Entry
+  alias Revix.Ecto.Base58Id
+  alias Revix.Workers.DeliverLikeWorker
+  alias Revix.Workers.DeliverUndoLikeWorker
 
   @doc """
   Likes an entry on behalf of the authenticated person.
@@ -32,7 +35,7 @@ defmodule Revix.Likes do
   end
 
   defp do_like_entry(author_uri, object_uri, timezone) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
     now_utc = DateTime.utc_now(:second)
     now_local = DateTime.shift_zone!(now_utc, timezone) |> DateTime.to_naive()
 
@@ -269,7 +272,7 @@ defmodule Revix.Likes do
       published_tz: "UTC"
     }
 
-    perform_like_upsert(Revix.Ecto.Base58Id.autogenerate(), like_uri, attrs)
+    perform_like_upsert(Base58Id.autogenerate(), like_uri, attrs)
     |> tap_ok(fn like -> notifications().notify_like(like) end)
   end
 
@@ -469,7 +472,7 @@ defmodule Revix.Likes do
 
   defp enqueue_deliver_like(like) do
     %{"like_id" => like.id}
-    |> Revix.Workers.DeliverLikeWorker.new()
+    |> DeliverLikeWorker.new()
     |> Oban.insert()
   end
 
@@ -477,7 +480,7 @@ defmodule Revix.Likes do
 
   defp enqueue_deliver_undo_like(like) do
     %{"like_id" => like.id}
-    |> Revix.Workers.DeliverUndoLikeWorker.new()
+    |> DeliverUndoLikeWorker.new()
     |> Oban.insert()
   end
 

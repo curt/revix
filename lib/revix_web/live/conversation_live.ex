@@ -29,6 +29,7 @@ defmodule RevixWeb.ConversationLive do
   alias Revix.People.Scope
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.Live.BrowserTimezone
+  alias RevixWeb.Live.PersonAuth
 
   @max_images 4
   @unusable_photos "Your photo couldn't be used, and a reply needs words or a photo."
@@ -42,7 +43,7 @@ defmodule RevixWeb.ConversationLive do
 
   @impl true
   def mount(_params, session, socket) do
-    scope = RevixWeb.Live.PersonAuth.scope_from_session(session)
+    scope = PersonAuth.scope_from_session(session)
 
     socket =
       socket

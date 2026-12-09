@@ -31,6 +31,7 @@ defmodule Revix.Notifications do
   alias Revix.Places.Place
   alias Revix.Repo
   alias Revix.Snippet
+  alias Revix.Ecto.NotificationSchedule
 
   @behaviour Revix.Notifications.Behaviour
 
@@ -64,7 +65,7 @@ defmodule Revix.Notifications do
       none: "Off"
     }
 
-    Enum.map(Revix.Ecto.NotificationSchedule.values(), &{Map.fetch!(labels, &1), &1})
+    Enum.map(NotificationSchedule.values(), &{Map.fetch!(labels, &1), &1})
   end
 
   ## Emit

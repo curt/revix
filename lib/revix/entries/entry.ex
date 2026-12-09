@@ -6,6 +6,7 @@ defmodule Revix.Entries.Entry do
 
   use Revix.Schema
   import Ecto.Changeset
+  alias Revix.ActivityPub.TagUri
   alias Revix.Ecto.EntryType
   alias Revix.Ecto.Origin
   alias Revix.EntryPeople.EntryPerson
@@ -381,7 +382,7 @@ defmodule Revix.Entries.Entry do
   defp set_published_at(changeset), do: set_published_at_fields(changeset, :starts_tz)
 
   defp set_context(changeset) do
-    {_id, convo_uri} = Revix.ActivityPub.TagUri.generate("convo")
+    {_id, convo_uri} = TagUri.generate("convo")
     put_change(changeset, :context, convo_uri)
   end
 

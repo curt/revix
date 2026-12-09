@@ -1,6 +1,7 @@
 defmodule RevixWeb.TagController do
   use RevixWeb, :controller
 
+  alias Phoenix.LiveView.Controller
   alias Revix.ActivityFeed
   alias Revix.Tags
   alias RevixWeb.CanonicalRoutes
@@ -49,8 +50,5 @@ defmodule RevixWeb.TagController do
   end
 
   defp render_page(conn, tag, _scope),
-    do:
-      Phoenix.LiveView.Controller.live_render(conn, RevixWeb.TagFeedLive,
-        session: %{"tag_id" => tag.id}
-      )
+    do: Controller.live_render(conn, RevixWeb.TagFeedLive, session: %{"tag_id" => tag.id})
 end

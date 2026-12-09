@@ -10,6 +10,9 @@ defmodule RevixWeb.FeedActivity do
   `:post`, and `:like` tuples, so there are no `:comment`/`:draft` clauses here.
   """
 
+  alias Revix.Entries.Display
+  alias Revix.Uploaders.Image
+
   def feed_entry_title({:checkin, checkin}) do
     author = get_in(checkin, [Access.key(:author), Access.key(:display_name)]) || "Someone"
 
@@ -45,7 +48,7 @@ defmodule RevixWeb.FeedActivity do
   def feed_entry_author_uri({_, item}), do: item.author && item.author.url
 
   def feed_entry_content({:checkin, checkin}),
-    do: Revix.Entries.Display.checkin_display_content(checkin)
+    do: Display.checkin_display_content(checkin)
 
   def feed_entry_content({:post, post}), do: post.content_html || post.content
   def feed_entry_content({:like, _}), do: nil
@@ -56,7 +59,7 @@ defmodule RevixWeb.FeedActivity do
 
   defp entry_image_enclosures(entry_images) do
     Enum.map(entry_images, fn ei ->
-      %{url: Revix.Uploaders.Image.public_url(ei.image, :large), type: "image/jpeg"}
+      %{url: Image.public_url(ei.image, :large), type: "image/jpeg"}
     end)
   end
 

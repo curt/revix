@@ -1,6 +1,7 @@
 defmodule RevixWeb.PersonController do
   use RevixWeb, :controller
 
+  alias Phoenix.LiveView.Controller
   alias Revix.ActivityFeed
   alias Revix.People
   alias Revix.Places
@@ -39,9 +40,7 @@ defmodule RevixWeb.PersonController do
     conn = assign(conn, :head_links, person_head_links(person))
 
     if conn.assigns.current_scope do
-      Phoenix.LiveView.Controller.live_render(conn, RevixWeb.PersonFeedLive,
-        session: %{"person_id" => person.id}
-      )
+      Controller.live_render(conn, RevixWeb.PersonFeedLive, session: %{"person_id" => person.id})
     else
       limit = Application.get_env(:revix, :home)[:activity_limit] || 50
       activities = ActivityFeed.build_person_activities(person, nil, limit)

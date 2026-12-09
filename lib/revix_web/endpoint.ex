@@ -1,6 +1,8 @@
 defmodule RevixWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :revix
 
+  alias RevixWeb.Plugs.ApiTokenAuth
+
   # The session will be stored in the cookie and signed,
   # this means its contents can be read but not tampered with.
   # Set :encryption_salt if you would also like to encrypt it.
@@ -66,5 +68,5 @@ defmodule RevixWeb.Endpoint do
   plug RevixWeb.Router
 
   defp authenticate_import(conn, opts),
-    do: RevixWeb.Plugs.ApiTokenAuth.before_parsing(conn, opts)
+    do: ApiTokenAuth.before_parsing(conn, opts)
 end

@@ -9,6 +9,8 @@ defmodule RevixWeb.ImageHelpers do
   plain `src`-only `<img>`.
   """
 
+  alias Revix.Uploaders.Image
+
   @srcset_versions [:medium, :large]
 
   def dimension_attrs(image, version),
@@ -71,7 +73,7 @@ defmodule RevixWeb.ImageHelpers do
           acc
 
         dim ->
-          url = Revix.Uploaders.Image.url({image.file, image}, version)
+          url = Image.url({image.file, image}, version)
           [~s(#{url} #{dim.width}w) | acc]
       end
     end)

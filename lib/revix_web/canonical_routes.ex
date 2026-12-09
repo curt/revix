@@ -7,6 +7,8 @@ defmodule RevixWeb.CanonicalRoutes do
   @behaviour Revix.URLs
   use RevixWeb, :verified_routes
 
+  alias Revix.Uploaders.Avatar
+
   # Site pages
   @impl Revix.URLs
   def home_url, do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/")
@@ -160,7 +162,7 @@ defmodule RevixWeb.CanonicalRoutes do
   # Avatars
   @impl Revix.URLs
   def avatar_url(person) do
-    case Revix.Uploaders.Avatar.url({person.avatar, person}, :thumb) do
+    case Avatar.url({person.avatar, person}, :thumb) do
       "//" <> _ = url -> url
       "/" <> _ = path -> Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, path)
       url -> url

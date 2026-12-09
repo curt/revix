@@ -8,6 +8,7 @@ defmodule Revix.Workers.ProcessInboundLikeWorker do
   alias Revix.{Entries, Likes}
   alias Revix.Workers.LocalUriResolver
   alias Revix.Workers.BlockedActorGuard
+  alias Revix.ActivityPub.TagUri
 
   @impl Oban.Worker
   def perform(job), do: BlockedActorGuard.unless_blocked(job, &process/1)
@@ -24,7 +25,7 @@ defmodule Revix.Workers.ProcessInboundLikeWorker do
       like_uri =
         case activity["id"] do
           id when is_binary(id) -> id
-          _ -> elem(Revix.ActivityPub.TagUri.generate("like"), 1)
+          _ -> elem(TagUri.generate("like"), 1)
         end
 
       case Likes.upsert_inbound_like(%{

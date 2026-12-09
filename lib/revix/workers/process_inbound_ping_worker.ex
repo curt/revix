@@ -7,6 +7,8 @@ defmodule Revix.Workers.ProcessInboundPingWorker do
 
   alias Revix.{People, Pings}
   alias Revix.Workers.BlockedActorGuard
+  alias Revix.Ecto.Base58Id
+  alias Revix.Workers.DeliverPongWorker
 
   @impl Oban.Worker
   def perform(job), do: BlockedActorGuard.unless_blocked(job, &process/1)
@@ -47,14 +49,14 @@ defmodule Revix.Workers.ProcessInboundPingWorker do
   end
 
   defp enqueue_pong(ping, person) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
     pong_uri = "#{person.uri}/pong/#{id}"
 
     {:ok, pong} =
       Pings.create_outbound_pong(person.uri, ping.actor_uri, pong_uri, ping.uri)
 
     %{pong_id: pong.id}
-    |> Revix.Workers.DeliverPongWorker.new()
+    |> DeliverPongWorker.new()
     |> Oban.insert()
   end
 end

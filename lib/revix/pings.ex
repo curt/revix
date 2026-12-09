@@ -8,6 +8,9 @@ defmodule Revix.Pings do
 
   alias Revix.Repo
   alias Revix.Pings.Ping
+  alias Revix.Ecto.Base58Id
+  alias Revix.People.Scope
+  alias Revix.Workers.DeliverPingWorker
 
   def create_outbound_ping(actor_uri, target_uri, ping_uri) do
     %Ping{}
@@ -83,13 +86,13 @@ defmodule Revix.Pings do
   end
 
   def send_ping(scope, target_actor_uri, uri_fn) do
-    if Revix.People.Scope.owner?(scope) do
-      id = Revix.Ecto.Base58Id.autogenerate()
+    if Scope.owner?(scope) do
+      id = Base58Id.autogenerate()
       ping_uri = uri_fn.(id)
 
       with {:ok, ping} <- create_outbound_ping(scope.person.uri, target_actor_uri, ping_uri) do
         %{ping_id: ping.id}
-        |> Revix.Workers.DeliverPingWorker.new()
+        |> DeliverPingWorker.new()
         |> Oban.insert()
 
         {:ok, ping}

@@ -1,6 +1,7 @@
 defmodule RevixWeb.PageController do
   use RevixWeb, :controller
 
+  alias Phoenix.LiveView.Controller
   alias Revix.ActivityFeed
   alias Revix.Places
   alias Revix.Sites
@@ -20,7 +21,7 @@ defmodule RevixWeb.PageController do
 
   defp render_home(conn) do
     if conn.assigns.current_scope do
-      Phoenix.LiveView.Controller.live_render(conn, RevixWeb.HomeFeedLive, [])
+      Controller.live_render(conn, RevixWeb.HomeFeedLive, [])
     else
       limit = Application.get_env(:revix, :home)[:activity_limit] || 50
       activities = ActivityFeed.build_feed_activities(nil, limit)

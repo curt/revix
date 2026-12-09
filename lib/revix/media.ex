@@ -13,14 +13,15 @@ defmodule Revix.Media do
   alias Revix.Media.ImageDimension
   alias Revix.Media.DimensionMetadata
   alias Revix.Ecto.ImageVersion
+  alias Revix.Ecto.Base58Id
 
   def create_image(attrs, opts \\ []) do
     image =
       case Keyword.fetch(opts, :id) do
         # A caller-supplied ID can be recreated while old files are being
         # removed. Give every incarnation its own storage directory.
-        {:ok, id} -> %Image{id: id, storage_key: Revix.Ecto.Base58Id.autogenerate()}
-        :error -> %Image{id: Revix.Ecto.Base58Id.autogenerate()}
+        {:ok, id} -> %Image{id: id, storage_key: Base58Id.autogenerate()}
+        :error -> %Image{id: Base58Id.autogenerate()}
       end
 
     case image |> Image.changeset(attrs) |> Repo.insert() do
@@ -66,7 +67,7 @@ defmodule Revix.Media do
   end
 
   defp replace_checked_image(%Ecto.Changeset{valid?: true} = changeset, image, attrs) do
-    key = Revix.Ecto.Base58Id.autogenerate()
+    key = Base58Id.autogenerate()
 
     changeset
     |> Ecto.Changeset.optimistic_lock(:storage_key, fn _old_key -> key end)
@@ -103,7 +104,7 @@ defmodule Revix.Media do
   end
 
   def attach_image_to_entry(entry_id, image_id, position) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
 
     %EntryImage{id: id}
     |> EntryImage.changeset(%{entry_id: entry_id, image_id: image_id, position: position})
@@ -327,7 +328,7 @@ defmodule Revix.Media do
   end
 
   defp upsert_dimensions(image_id, version, width, height) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
 
     %ImageDimension{id: id}
     |> ImageDimension.changeset(%{

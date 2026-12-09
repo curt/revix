@@ -6,6 +6,7 @@ defmodule RevixWeb.StructuredData do
 
   alias Revix.Places.Place
   alias Revix.Snippet
+  alias Revix.Uploaders.Image
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.ImageHelpers
   alias RevixWeb.TraceComponents
@@ -240,7 +241,7 @@ defmodule RevixWeb.StructuredData do
   defp image_urls([]), do: nil
   defp image_urls(entry_images), do: Enum.map(entry_images, &large_image_url/1)
 
-  defp large_image_url(ei), do: Revix.Uploaders.Image.public_url(ei.image, :large)
+  defp large_image_url(ei), do: Image.public_url(ei.image, :large)
 
   # Markdown content as plain paragraph text, for a schema.org `text`.
   defp plain_text(content), do: Snippet.snippify(content, @text_max)

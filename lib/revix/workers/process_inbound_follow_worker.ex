@@ -5,6 +5,7 @@ defmodule Revix.Workers.ProcessInboundFollowWorker do
 
   use Oban.Worker, queue: :federation, max_attempts: 1
 
+  alias Revix.ActivityPub.TagUri
   alias Revix.Follows
   alias Revix.Workers.BlockedActorGuard
 
@@ -14,7 +15,7 @@ defmodule Revix.Workers.ProcessInboundFollowWorker do
   defp process(%Oban.Job{args: %{"activity" => %{"object" => following_uri} = activity}})
        when is_binary(following_uri) do
     follower_uri = activity["actor"]
-    {_id, fallback_uri} = Revix.ActivityPub.TagUri.generate("follow")
+    {_id, fallback_uri} = TagUri.generate("follow")
     follow_uri = if is_binary(activity["id"]), do: activity["id"], else: fallback_uri
 
     case Follows.upsert_inbound_follow(%{

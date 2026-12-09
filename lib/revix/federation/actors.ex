@@ -8,6 +8,8 @@ defmodule Revix.Federation.Actors do
   alias Revix.Federation.SafeHttp
   alias Revix.Repo
   alias Revix.People.Person
+  alias Revix.Ecto.Base58Id
+  alias Revix.Federation.Origin
 
   def get_or_fetch_person_by_uri(uri, opts \\ []) when is_binary(uri) do
     uri
@@ -65,7 +67,7 @@ defmodule Revix.Federation.Actors do
 
   defp same_origin_id(actor_uri, id) when is_binary(id) do
     actor_uri
-    |> Revix.Federation.Origin.same?(id)
+    |> Origin.same?(id)
     |> canonical_id(id)
   end
 
@@ -88,7 +90,7 @@ defmodule Revix.Federation.Actors do
   defp extract_icon_url(_), do: nil
 
   def upsert_remote_person(attrs) when is_map(attrs) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
 
     result =
       %Person{}

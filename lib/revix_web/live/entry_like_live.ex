@@ -3,7 +3,9 @@ defmodule RevixWeb.EntryLikeLive do
 
   alias Revix.Entries
   alias Revix.Likes
+  alias Revix.People.Scope
   alias RevixWeb.Live.BrowserTimezone
+  alias RevixWeb.Live.PersonAuth
 
   @impl true
   def mount(_params, session, socket) do
@@ -21,7 +23,7 @@ defmodule RevixWeb.EntryLikeLive do
   defp mount_for_entry({:ok, entry}, session, socket) do
     entry_uri = entry.uri
     entry_author_uri = session["entry_author_uri"]
-    scope = RevixWeb.Live.PersonAuth.scope_from_session(session)
+    scope = PersonAuth.scope_from_session(session)
 
     if connected?(socket) do
       Entries.subscribe_to_context(entry.context)
@@ -36,7 +38,7 @@ defmodule RevixWeb.EntryLikeLive do
       |> assign(:entry_context_uri, entry.context)
       |> assign(:entry_author_uri, entry_author_uri)
       |> assign(:current_scope, scope)
-      |> assign(:owner?, Revix.People.Scope.owner?(scope))
+      |> assign(:owner?, Scope.owner?(scope))
       |> assign(:show_all_likers, false)
       |> assign(:likers_closed, false)
       |> assign(:timezone, BrowserTimezone.from_connect_params(socket))

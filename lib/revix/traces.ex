@@ -9,6 +9,7 @@ defmodule Revix.Traces do
   """
   import Ecto.Query
 
+  alias Revix.Ecto.Base58Id
   alias Revix.Entries.Entry
   alias Revix.People.Scope
   alias Revix.Places.Place
@@ -34,7 +35,7 @@ defmodule Revix.Traces do
          {:ok, gpx} <- GpxParser.parse_file(path) do
       normalized = gpx |> Processor.normalize() |> with_waypoint_ids()
 
-      %Trace{id: Revix.Ecto.Base58Id.autogenerate()}
+      %Trace{id: Base58Id.autogenerate()}
       |> Trace.create_changeset(trace_attrs(scope, gpx, normalized, filename, attrs))
       |> insert_trace(path, normalized)
     end
@@ -42,7 +43,7 @@ defmodule Revix.Traces do
 
   # Ids are chosen before the GPX is written, so the file can carry them.
   defp with_waypoint_ids(gpx) do
-    %{gpx | waypoints: Enum.map(gpx.waypoints, &%{&1 | id: Revix.Ecto.Base58Id.autogenerate()})}
+    %{gpx | waypoints: Enum.map(gpx.waypoints, &%{&1 | id: Base58Id.autogenerate()})}
   end
 
   defp authorize_upload(true), do: :ok
@@ -164,7 +165,7 @@ defmodule Revix.Traces do
   # A stored waypoint for one the processor found, keeping the id it was given.
   defp new_waypoint(found) do
     refreshed(
-      %Waypoint{id: found.id || Revix.Ecto.Base58Id.autogenerate(), name: found.name},
+      %Waypoint{id: found.id || Base58Id.autogenerate(), name: found.name},
       found
     )
   end

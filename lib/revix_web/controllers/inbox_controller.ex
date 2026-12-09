@@ -8,6 +8,18 @@ defmodule RevixWeb.InboxController do
   alias Revix.Federation.SignatureVerifier
   alias Revix.Federation.SignedRequest
   alias Revix.People
+  alias Revix.Workers.ProcessInboundAcceptFollowWorker
+  alias Revix.Workers.ProcessInboundCreateNoteWorker
+  alias Revix.Workers.ProcessInboundDeleteWorker
+  alias Revix.Workers.ProcessInboundFollowWorker
+  alias Revix.Workers.ProcessInboundLikeWorker
+  alias Revix.Workers.ProcessInboundPingWorker
+  alias Revix.Workers.ProcessInboundPongWorker
+  alias Revix.Workers.ProcessInboundRejectFollowWorker
+  alias Revix.Workers.ProcessInboundUndoFollowWorker
+  alias Revix.Workers.ProcessInboundUndoLikeWorker
+  alias Revix.Workers.ProcessInboundUpdateActorWorker
+  alias Revix.Workers.ProcessInboundUpdateNoteWorker
 
   action_fallback RevixWeb.FallbackController
 
@@ -89,31 +101,31 @@ defmodule RevixWeb.InboxController do
 
   defp enqueue_activity(%{"type" => "Ping"} = activity, person) do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundPingWorker.new()
+    |> ProcessInboundPingWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_activity(%{"type" => "Pong"} = activity, person) do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundPongWorker.new()
+    |> ProcessInboundPongWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_activity(%{"type" => "Follow"} = activity, person) do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundFollowWorker.new()
+    |> ProcessInboundFollowWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_activity(%{"type" => "Like"} = activity, person) do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundLikeWorker.new()
+    |> ProcessInboundLikeWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_activity(%{"type" => "Undo", "object" => %{"type" => "Follow"}} = activity, person) do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundUndoFollowWorker.new()
+    |> ProcessInboundUndoFollowWorker.new()
     |> Oban.insert()
   end
 
@@ -122,7 +134,7 @@ defmodule RevixWeb.InboxController do
          person
        ) do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundAcceptFollowWorker.new()
+    |> ProcessInboundAcceptFollowWorker.new()
     |> Oban.insert()
   end
 
@@ -131,40 +143,40 @@ defmodule RevixWeb.InboxController do
          person
        ) do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundRejectFollowWorker.new()
+    |> ProcessInboundRejectFollowWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_activity(%{"type" => "Undo"} = activity, person) do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundUndoLikeWorker.new()
+    |> ProcessInboundUndoLikeWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_activity(%{"type" => "Update", "object" => %{"type" => type}} = activity, person)
        when type in ["Note", "Article", "Event"] do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundUpdateNoteWorker.new()
+    |> ProcessInboundUpdateNoteWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_activity(%{"type" => "Update", "object" => %{"type" => type}} = activity, person)
        when type in ["Person"] do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundUpdateActorWorker.new()
+    |> ProcessInboundUpdateActorWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_activity(%{"type" => "Delete"} = activity, person) do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundDeleteWorker.new()
+    |> ProcessInboundDeleteWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_activity(%{"type" => "Create", "object" => %{"type" => type}} = activity, person)
        when type in ["Note", "Article", "Event"] do
     job_args(activity, person)
-    |> Revix.Workers.ProcessInboundCreateNoteWorker.new()
+    |> ProcessInboundCreateNoteWorker.new()
     |> Oban.insert()
   end
 

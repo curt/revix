@@ -3,6 +3,7 @@ defmodule Revix.Entries.Events do
   # Side effects shared by Revix.Entries and its submodules: PubSub broadcasts,
   # outbound delivery, and subscriber notifications.
   alias Revix.Entries.Entry
+  alias Revix.Workers.DeliverEntryWorker
 
   def broadcast_context(context_uri, event) do
     Phoenix.PubSub.broadcast(Revix.PubSub, "context:#{context_uri}", event)
@@ -19,7 +20,7 @@ defmodule Revix.Entries.Events do
   def enqueue_deliver_entry(entry, type) do
     entry
     |> delivery_args(type)
-    |> Revix.Workers.DeliverEntryWorker.new()
+    |> DeliverEntryWorker.new()
     |> Oban.insert()
 
     maybe_notify_subscribers(entry, type)

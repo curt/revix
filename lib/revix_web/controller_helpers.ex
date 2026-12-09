@@ -17,7 +17,7 @@ defmodule RevixWeb.Controller.Helpers do
     conn
     |> Plug.Conn.put_resp_content_type("application/geo+json")
     |> Phoenix.Controller.json(
-      Geo.JSON.Encoder.encode!(%Geo.GeometryCollection{geometries: data}, feature: true)
+      Geo.JSON.encode!(%Geo.GeometryCollection{geometries: data}, feature: true)
     )
   end
 

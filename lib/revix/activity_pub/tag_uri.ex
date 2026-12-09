@@ -4,8 +4,10 @@ defmodule Revix.ActivityPub.TagUri do
   follow or like whose sender gave no `id`.
   """
 
+  alias Revix.Ecto.Base58Id
+
   def generate(type) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
     authority = System.get_env("REVIX_HOST", "revix")
     {id, "tag:#{authority},#{Date.utc_today()}:#{type}:#{id}"}
   end

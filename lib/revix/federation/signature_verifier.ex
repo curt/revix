@@ -8,11 +8,13 @@ defmodule Revix.Federation.SignatureVerifier do
 
   require Logger
 
+  alias Revix.Federation.Actors
+
   @impl true
   def fetch_public_key(conn) do
     with key_id when is_binary(key_id) <- extract_key_id(conn),
          actor_uri <- strip_key_fragment(key_id),
-         {:ok, person} <- Revix.Federation.Actors.get_or_fetch_person_by_uri(actor_uri) do
+         {:ok, person} <- Actors.get_or_fetch_person_by_uri(actor_uri) do
       decode_public_key(person.public_key)
     else
       err ->
@@ -26,7 +28,7 @@ defmodule Revix.Federation.SignatureVerifier do
     with key_id when is_binary(key_id) <- extract_key_id(conn),
          actor_uri <- strip_key_fragment(key_id),
          {:ok, person} <-
-           Revix.Federation.Actors.get_or_fetch_person_by_uri(actor_uri, force_refresh: true) do
+           Actors.get_or_fetch_person_by_uri(actor_uri, force_refresh: true) do
       decode_public_key(person.public_key)
     else
       err ->

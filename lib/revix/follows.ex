@@ -7,11 +7,16 @@ defmodule Revix.Follows do
   import Ecto.Query, warn: false
   alias Revix.Repo
   alias Revix.Follows.Follow
+  alias Revix.Ecto.Base58Id
+  alias Revix.Federation.Actors
+  alias Revix.Workers.DeliverAcceptFollowWorker
+  alias Revix.Workers.DeliverFollowWorker
+  alias Revix.Workers.DeliverUndoFollowWorker
 
   ## Outbound (local person follows someone)
 
   def follow(%Revix.People.Scope{} = scope, target_uri) when is_binary(target_uri) do
-    with {:ok, person} <- Revix.Federation.Actors.get_or_fetch_person_by_uri(target_uri) do
+    with {:ok, person} <- Actors.get_or_fetch_person_by_uri(target_uri) do
       do_follow_by_origin(scope.person.uri, person)
     end
   end
@@ -35,7 +40,7 @@ defmodule Revix.Follows do
   end
 
   defp insert_or_refollow(nil, actor_uri, target_uri, opts) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
 
     %Follow{id: id}
     |> Follow.create_changeset(%{
@@ -65,7 +70,7 @@ defmodule Revix.Follows do
   defp insert_or_refollow(%Follow{} = follow, _actor_uri, _target_uri, accepted: false) do
     follow
     |> Follow.refollow_changeset()
-    |> Ecto.Changeset.put_change(:uri, Revix.URLs.follow_uri(Revix.Ecto.Base58Id.autogenerate()))
+    |> Ecto.Changeset.put_change(:uri, Revix.URLs.follow_uri(Base58Id.autogenerate()))
     |> Repo.update()
   end
 
@@ -82,7 +87,7 @@ defmodule Revix.Follows do
   # block is still stored, so it can be unfollowed.
   defp unfollow_target(uri) do
     uri
-    |> Revix.Federation.Actors.get_or_fetch_person_by_uri()
+    |> Actors.get_or_fetch_person_by_uri()
     |> stored_if_blocked(uri)
   end
 
@@ -147,7 +152,7 @@ defmodule Revix.Follows do
   end
 
   defp upsert_follow(nil, uri, follower_uri, following_uri, auto_accept) do
-    %Follow{id: Revix.Ecto.Base58Id.autogenerate()}
+    %Follow{id: Base58Id.autogenerate()}
     |> Follow.create_changeset(%{
       uri: uri,
       follower_uri: follower_uri,
@@ -355,19 +360,19 @@ defmodule Revix.Follows do
 
   defp enqueue_deliver_follow(follow) do
     %{"follow_id" => follow.id}
-    |> Revix.Workers.DeliverFollowWorker.new()
+    |> DeliverFollowWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_deliver_undo_follow(follow) do
     %{"follow_id" => follow.id}
-    |> Revix.Workers.DeliverUndoFollowWorker.new()
+    |> DeliverUndoFollowWorker.new()
     |> Oban.insert()
   end
 
   defp enqueue_deliver_accept_follow(follow) do
     %{"follow_id" => follow.id}
-    |> Revix.Workers.DeliverAcceptFollowWorker.new()
+    |> DeliverAcceptFollowWorker.new()
     |> Oban.insert()
   end
 

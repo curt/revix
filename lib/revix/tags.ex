@@ -20,6 +20,7 @@ defmodule Revix.Tags do
   alias Revix.Tags.{EntryTag, Tag, TraceTag}
   alias Revix.Places.Place
   alias Revix.Traces.{Trace, Waypoint}
+  alias Revix.Ecto.Base58Id
 
   @search_limit 10
 
@@ -214,7 +215,7 @@ defmodule Revix.Tags do
 
   def create_tag(scope, attrs, uri_fn) do
     with :ok <- authorize(can_create?(scope)) do
-      id = Revix.Ecto.Base58Id.autogenerate()
+      id = Base58Id.autogenerate()
 
       %Tag{id: id, uri: uri_fn.(id), origin: :local}
       |> Tag.create_changeset(Map.put(attrs, "author_uri", scope.person.uri))
@@ -386,7 +387,7 @@ defmodule Revix.Tags do
   end
 
   defp upsert_remote_tag(author_uri, %{name: name, href: href}) do
-    %Tag{id: Revix.Ecto.Base58Id.autogenerate()}
+    %Tag{id: Base58Id.autogenerate()}
     |> Tag.remote_changeset(%{
       author_uri: author_uri,
       name: name,
@@ -405,7 +406,7 @@ defmodule Revix.Tags do
     now = DateTime.utc_now(:second)
 
     %{
-      id: Revix.Ecto.Base58Id.autogenerate(),
+      id: Base58Id.autogenerate(),
       entry_id: entry_id,
       tag_id: tag_id,
       inserted_at: now,

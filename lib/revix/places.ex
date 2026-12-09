@@ -15,6 +15,7 @@ defmodule Revix.Places do
   alias Revix.Likes.Like
   alias Revix.EntryPeople.EntryPerson
   alias Revix.Traces.Waypoint
+  alias Revix.Ecto.Base58Id
 
   @doc """
   Returns listed local places, ordered by name.
@@ -361,7 +362,7 @@ defmodule Revix.Places do
   country, secondary, and city, so the stored URL is the canonical one.
   """
   def create_local_place(attrs, uri_fn, url_fn) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
 
     %Place{id: id, origin: :local, uri: uri_fn.(id)}
     |> change_new_place(attrs)
@@ -519,7 +520,7 @@ defmodule Revix.Places do
   defp fetch_valid_sources(%Place{id: target_id}, source_ids) do
     all_valid_format =
       Enum.all?(source_ids, fn id ->
-        match?({:ok, _}, Revix.Ecto.Base58Id.cast(id))
+        match?({:ok, _}, Base58Id.cast(id))
       end)
 
     if Enum.empty?(source_ids) or Enum.any?(source_ids, &(&1 == target_id)) or
@@ -563,7 +564,7 @@ defmodule Revix.Places do
         now = DateTime.utc_now(:second)
 
         %{
-          id: Revix.Ecto.Base58Id.autogenerate(),
+          id: Base58Id.autogenerate(),
           entry_uri: entry_uri,
           place_uri: target_uri,
           inserted_at: now,

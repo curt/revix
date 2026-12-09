@@ -1,6 +1,7 @@
 defmodule RevixWeb.FollowingLive do
   use RevixWeb, :live_view
 
+  alias Revix.Workers.DeliverAcceptFollowWorker
   alias Revix.{Follows, People}
 
   @impl true
@@ -67,7 +68,7 @@ defmodule RevixWeb.FollowingLive do
     case Follows.accept_follow(follow_id) do
       {:ok, follow} ->
         %{"follow_id" => follow.id}
-        |> Revix.Workers.DeliverAcceptFollowWorker.new()
+        |> DeliverAcceptFollowWorker.new()
         |> Oban.insert()
 
         {:noreply, socket |> load_follows() |> put_flash(:info, "Follower accepted.")}

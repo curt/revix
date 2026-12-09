@@ -11,6 +11,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
   alias Revix.{Federation, Follows, People, Repo}
   alias Revix.Entries.Entry
   alias Revix.Media.EntryImage
+  alias Revix.Entries.Notes
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"entry_id" => id, "activity_type" => type} = args}) do
@@ -64,7 +65,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
   defp deliver(cancel, _type), do: cancel
 
   # A reply to an entry from another server also goes to that entry's author.
-  defp remote_parent(%Entry{type: :note} = note), do: Revix.Entries.Notes.remote_parent(note)
+  defp remote_parent(%Entry{type: :note} = note), do: Notes.remote_parent(note)
   defp remote_parent(_entry), do: nil
 
   defp parent_author_uris(nil), do: []

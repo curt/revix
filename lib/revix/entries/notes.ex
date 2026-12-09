@@ -7,6 +7,7 @@ defmodule Revix.Entries.Notes do
   alias Revix.Repo
   alias Revix.Entries.Entry
   alias Revix.People.Person
+  alias Revix.Ecto.Base58Id
   import Revix.Entries.Query
   import Revix.Entries.Events
 
@@ -36,7 +37,7 @@ defmodule Revix.Entries.Notes do
   end
 
   defp create_local_note(scope, in_reply_to_uri, context_uri, attrs, {uri_fn, url_fn}, opts) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
 
     %Entry{
       id: id,

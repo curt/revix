@@ -4,8 +4,12 @@ defmodule Revix.ActivityPub do
   by the workers that handle them.
   """
 
+  alias Revix.Ecto.Base58Id
+  alias Revix.Entries.Display
   alias Revix.People.Person
   alias Revix.Snippet
+  alias Revix.Tags.Tag
+  alias Revix.Uploaders.Image
 
   @as_context "https://www.w3.org/ns/activitystreams"
   @schema_context %{"schema" => "https://schema.org/", "sameAs" => "schema:sameAs"}
@@ -19,7 +23,7 @@ defmodule Revix.ActivityPub do
   # A fresh random suffix per call: a timestamp id collides when two updates
   # land in the same second, and receiving servers drop duplicates by id.
   def update_activity_id(object_uri) when is_binary(object_uri) do
-    object_uri <> "#update-" <> Revix.Ecto.Base58Id.autogenerate()
+    object_uri <> "#update-" <> Base58Id.autogenerate()
   end
 
   def to_follow_activity(%Revix.Follows.Follow{} = follow) do
@@ -179,7 +183,7 @@ defmodule Revix.ActivityPub do
     do:
       for(
         tag <- tags,
-        name = Revix.Tags.Tag.hashtag_name(tag.name),
+        name = Tag.hashtag_name(tag.name),
         name != "",
         do: hashtag(name, tag.uri)
       )
@@ -211,7 +215,7 @@ defmodule Revix.ActivityPub do
 
   # Checkins and posts fall back to a place-and-time line when they have no text.
   defp add_display_content(map, entry) do
-    put_html_content(map, Revix.Entries.Display.checkin_display_content(entry))
+    put_html_content(map, Display.checkin_display_content(entry))
   end
 
   # A note has nothing to fall back on, so an image-only note carries no content.
@@ -278,8 +282,8 @@ defmodule Revix.ActivityPub do
   defp maybe_add_attachments(map, %{entry_images: entry_images}) when is_list(entry_images) do
     attachments =
       Enum.map(entry_images, fn ei ->
-        url = Revix.Uploaders.Image.public_url(ei.image, :large)
-        media_type = Revix.Uploaders.Image.served_content_type(ei.image, :large)
+        url = Image.public_url(ei.image, :large)
+        media_type = Image.served_content_type(ei.image, :large)
 
         %{"type" => "Document", "mediaType" => media_type, "url" => url}
         |> maybe_add_attachment_caption(ei.image)

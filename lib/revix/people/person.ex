@@ -3,6 +3,10 @@ defmodule Revix.People.Person do
   use Waffle.Ecto.Schema
   import Ecto.Changeset
 
+  alias Revix.Ecto.Base58Id
+  alias Revix.Ecto.NotificationSchedule
+  alias Revix.Ecto.Role
+
   schema "people" do
     field :email, :string
     field :password, :string, virtual: true, redact: true
@@ -20,8 +24,8 @@ defmodule Revix.People.Person do
     field :summary_html, :string
     field :public_key, :string
     field :private_key, Revix.Ecto.EncryptedBinary, redact: true
-    field :role, Revix.Ecto.Role, default: :user
-    field :notification_schedule, Revix.Ecto.NotificationSchedule, default: :daily
+    field :role, Role, default: :user
+    field :notification_schedule, NotificationSchedule, default: :daily
     field :avatar, Revix.Uploaders.Avatar.Type
 
     timestamps(type: :utc_datetime)
@@ -79,7 +83,7 @@ defmodule Revix.People.Person do
   defp maybe_generate_required_fields(changeset, %{id: id}, _) when is_binary(id), do: changeset
 
   defp maybe_generate_required_fields(changeset, _, opts) do
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
     {public_key, private_key} = create_rsa_pair()
     uri_fn = Keyword.fetch!(opts, :uri_fn)
     url_fn = Keyword.fetch!(opts, :url_fn)
@@ -187,14 +191,14 @@ defmodule Revix.People.Person do
     person
     |> cast(attrs, [:role])
     |> validate_required([:role])
-    |> validate_inclusion(:role, Revix.Ecto.Role.values())
+    |> validate_inclusion(:role, Role.values())
   end
 
   def notification_changeset(person, attrs) do
     person
     |> cast(attrs, [:notification_schedule])
     |> validate_required([:notification_schedule])
-    |> validate_inclusion(:notification_schedule, Revix.Ecto.NotificationSchedule.values())
+    |> validate_inclusion(:notification_schedule, NotificationSchedule.values())
   end
 
   # Read at runtime so the changesets and the settings form share one limit.

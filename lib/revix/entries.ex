@@ -11,6 +11,9 @@ defmodule Revix.Entries do
   alias Revix.Entries.Notes
   alias Revix.People.Person
   alias Revix.Places.Place
+  alias Revix.Ecto.Base58Id
+  alias Revix.EntryPeople.EntryPerson
+  alias Revix.EntryPlaces.EntryPlace
   import Revix.Entries.Query
   import Revix.Entries.Events
 
@@ -106,7 +109,7 @@ defmodule Revix.Entries do
     Entry
     |> local_posts()
     |> published_posts()
-    |> join(:inner, [e], ep in Revix.EntryPlaces.EntryPlace, on: ep.entry_uri == e.uri)
+    |> join(:inner, [e], ep in EntryPlace, on: ep.entry_uri == e.uri)
     |> where([e, ep], ep.place_uri == ^place.uri)
     |> order_by_published()
     |> with_post_preloads()
@@ -155,7 +158,7 @@ defmodule Revix.Entries do
 
   def create_local_checkin(scope, %Place{} = place, attrs, uri_fn, url_fn, opts \\ []) do
     mode = Keyword.get(opts, :mode, :publish)
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
 
     entry = %Entry{
       id: id,
@@ -307,7 +310,7 @@ defmodule Revix.Entries do
 
   def create_local_post(scope, attrs, uri_fn, url_fn, opts \\ []) do
     mode = Keyword.get(opts, :mode, :publish)
-    id = Revix.Ecto.Base58Id.autogenerate()
+    id = Base58Id.autogenerate()
 
     changeset =
       %Entry{
@@ -376,8 +379,8 @@ defmodule Revix.Entries do
           companions = insert_companions!(post, companion_uris)
 
           Enum.each(place_uris, fn place_uri ->
-            %Revix.EntryPlaces.EntryPlace{}
-            |> Revix.EntryPlaces.EntryPlace.create_changeset(%{
+            %EntryPlace{}
+            |> EntryPlace.create_changeset(%{
               entry_uri: post.uri,
               place_uri: place_uri
             })
@@ -397,8 +400,8 @@ defmodule Revix.Entries do
     entry.author_uri
     |> Revix.EntryPeople.companion_uris(companion_uris)
     |> Enum.map(fn person_uri ->
-      %Revix.EntryPeople.EntryPerson{}
-      |> Revix.EntryPeople.EntryPerson.create_changeset(%{
+      %EntryPerson{}
+      |> EntryPerson.create_changeset(%{
         entry_uri: entry.uri,
         person_uri: person_uri,
         type: :companion,
@@ -475,7 +478,7 @@ defmodule Revix.Entries do
   def delete_entry(%Entry{} = entry) do
     detach_all_images(entry)
 
-    Repo.delete_all(from(ep in Revix.EntryPeople.EntryPerson, where: ep.entry_uri == ^entry.uri))
+    Repo.delete_all(from(ep in EntryPerson, where: ep.entry_uri == ^entry.uri))
 
     result = Repo.delete(entry)
 
