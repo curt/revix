@@ -7,6 +7,7 @@ defmodule Revix.Federation.RemoteEntriesTest do
   alias Revix.People.Person
   alias Revix.Repo
 
+  import Ecto.Query
   import Revix.EntriesFixtures
 
   @actor_uri "https://remote.example.com/users/alice"
@@ -206,6 +207,33 @@ defmodule Revix.Federation.RemoteEntriesTest do
 
       assert {:updated, %Entry{id: ^note_id, in_reply_to_uri: in_reply_to}} = fetch(@note_uri)
       assert in_reply_to == checkin.uri
+    end
+
+    test "re-imports as a fetched entry one purged during its refetch" do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = fetch(@note_uri)
+      Repo.delete_all(from p in Person, where: p.uri == @actor_uri)
+      Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.request_path do
+          "/users/alice" ->
+            Repo.delete_all(from e in Entry, where: e.id == ^id)
+            Req.Test.json(conn, FederationFixtures.remote_actor_map())
+
+          "/users/alice/avatar.png" ->
+            Plug.Conn.send_resp(conn, 404, "")
+
+          _ ->
+            Req.Test.json(conn, note())
+        end
+      end)
+
+      assert {:updated, %Entry{fetched_at: fetched_at}} =
+               RemoteEntries.fetch_entry(@note_uri, now: ~U[2026-12-08 12:00:00Z])
+
+      assert fetched_at == ~U[2026-12-08 12:00:00Z]
+      refute_received {:note_created, _}
     end
 
     test "keeps the stored copy when the original is gone" do

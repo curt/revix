@@ -91,21 +91,21 @@ defmodule Revix.Federation.RemoteEntries do
 
   defp import_likes(_stored, _likes), do: :ok
 
-  defp store({:error, :not_found}, object, author_uri, opts) do
-    Inbound.import_note(object, author_uri,
-      fetched_at: fetched_at(object, opts),
-      broadcast_feed: false
-    )
-  end
+  defp store({:error, :not_found}, object, author_uri, opts),
+    do: Inbound.import_note(object, author_uri, import_opts(object, opts))
 
   # An update leaves `fetched_at` as it was, so a delivered entry stays and a
-  # fetched one keeps its grace period.
-  defp store({:ok, _stored}, object, author_uri, _opts) do
+  # fetched one keeps its grace period. The options apply only if the entry
+  # was purged since it was looked up, so it's imported as on a first fetch.
+  defp store({:ok, _stored}, object, author_uri, opts) do
     object
     |> LocalUriResolver.normalize_note()
-    |> Inbound.update_note(author_uri)
+    |> Inbound.update_note(author_uri, import_opts(object, opts))
     |> updated()
   end
+
+  defp import_opts(object, opts),
+    do: [fetched_at: fetched_at(object, opts), broadcast_feed: false]
 
   defp updated({:ok, entry}), do: {:updated, entry}
   defp updated(error), do: error
