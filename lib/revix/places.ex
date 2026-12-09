@@ -1,4 +1,9 @@
 defmodule Revix.Places do
+  @moduledoc """
+  Owns places: local ones (search, creation, editing, merging) and remote ones
+  stored from federation. A place edit also rebuilds its check-ins' URLs.
+  """
+
   import Ecto.Query
   import Geo.PostGIS
   alias Revix.Repo

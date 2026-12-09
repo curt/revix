@@ -1,4 +1,8 @@
 defmodule Revix.Schema do
+  @moduledoc """
+  `use Revix.Schema` sets Base58 ids and UTC timestamps on a schema.
+  """
+
   defmacro __using__(_) do
     quote do
       use Ecto.Schema

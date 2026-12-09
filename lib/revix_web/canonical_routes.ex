@@ -1,4 +1,9 @@
 defmodule RevixWeb.CanonicalRoutes do
+  @moduledoc """
+  Owns every canonical URI and URL the app stores or federates, implementing
+  `Revix.URLs` for the domain layer.
+  """
+
   @behaviour Revix.URLs
   use RevixWeb, :verified_routes
 

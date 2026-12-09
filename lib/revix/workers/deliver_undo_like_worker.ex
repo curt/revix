@@ -1,4 +1,8 @@
 defmodule Revix.Workers.DeliverUndoLikeWorker do
+  @moduledoc """
+  Sends an Undo for a withdrawn local Like.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Likes, Repo}

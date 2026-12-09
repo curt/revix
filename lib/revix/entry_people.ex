@@ -1,4 +1,9 @@
 defmodule Revix.EntryPeople do
+  @moduledoc """
+  Owns companions: the people an author tags on an entry, and the
+  notifications that tagging sends.
+  """
+
   import Ecto.Query
   alias Revix.Repo
   alias Revix.EntryPeople.EntryPerson

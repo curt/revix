@@ -1,4 +1,8 @@
 defmodule Revix.Workers.DeliverAcceptFollowWorker do
+  @moduledoc """
+  Sends an Accept for an inbound follow to the follower.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Federation, Follows, People, Repo}

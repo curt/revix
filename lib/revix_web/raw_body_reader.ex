@@ -1,6 +1,8 @@
 defmodule RevixWeb.RawBodyReader do
-  # Caches the raw request body in conn.assigns[:raw_body] so that
-  # HTTP signature verification can access it after Plug.Parsers has consumed the body.
+  @moduledoc """
+  Keeps the raw request body in `conn.assigns[:raw_body]` for HTTP signature
+  verification, since `Plug.Parsers` consumes it.
+  """
 
   def read_body(conn, opts) do
     {:ok, body, conn} = Plug.Conn.read_body(conn, opts)

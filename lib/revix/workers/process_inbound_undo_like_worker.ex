@@ -1,4 +1,8 @@
 defmodule Revix.Workers.ProcessInboundUndoLikeWorker do
+  @moduledoc """
+  Handles an inbound Undo of a like and announces the unlike.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Entries, Likes}

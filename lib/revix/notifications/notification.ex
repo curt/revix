@@ -1,4 +1,8 @@
 defmodule Revix.Notifications.Notification do
+  @moduledoc """
+  One pending or sent notification for a local person.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
 

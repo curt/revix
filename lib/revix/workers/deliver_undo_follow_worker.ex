@@ -1,4 +1,8 @@
 defmodule Revix.Workers.DeliverUndoFollowWorker do
+  @moduledoc """
+  Sends an Undo when a local person unfollows a remote actor.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Federation, Follows, People, Repo}

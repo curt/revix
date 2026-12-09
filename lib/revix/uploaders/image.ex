@@ -1,4 +1,9 @@
 defmodule Revix.Uploaders.Image do
+  @moduledoc """
+  Waffle definition for entry images: the original kept as uploaded, plus
+  large, medium, and thumb JPEGs.
+  """
+
   use Waffle.Definition
   use Waffle.Ecto.Definition
 

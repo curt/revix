@@ -1,4 +1,9 @@
 defmodule RevixWeb.ActivityComponents do
+  @moduledoc """
+  Function components for activity feed items and the people, places, and
+  actions shown with them.
+  """
+
   use Phoenix.Component
 
   use Phoenix.VerifiedRoutes, endpoint: RevixWeb.Endpoint, router: RevixWeb.Router

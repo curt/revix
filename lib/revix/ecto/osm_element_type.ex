@@ -1,4 +1,8 @@
 defmodule Revix.Ecto.OsmElementType do
+  @moduledoc """
+  OpenStreetMap element type: `:node`, `:way`, or `:relation`.
+  """
+
   use Ecto.Type
 
   def type, do: :string

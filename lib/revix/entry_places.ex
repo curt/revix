@@ -1,4 +1,8 @@
 defmodule Revix.EntryPlaces do
+  @moduledoc """
+  Owns the places a post is about. A check-in's own place is its `place_uri`.
+  """
+
   import Ecto.Query
   alias Revix.Repo
   alias Revix.EntryPlaces.EntryPlace

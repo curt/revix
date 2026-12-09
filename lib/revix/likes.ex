@@ -1,4 +1,10 @@
 defmodule Revix.Likes do
+  @moduledoc """
+  Owns the like lifecycle, local and inbound: recording likes and unlikes and
+  announcing them over PubSub, notifications, and outbound delivery. Remote
+  `likes` collections are read by `Federation.RemoteLikes`.
+  """
+
   import Ecto.Query
   alias Revix.Repo
   alias Revix.Likes.Like

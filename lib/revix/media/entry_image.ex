@@ -1,4 +1,8 @@
 defmodule Revix.Media.EntryImage do
+  @moduledoc """
+  One image's place on an entry, with its position.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
 

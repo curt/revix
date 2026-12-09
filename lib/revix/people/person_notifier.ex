@@ -1,4 +1,8 @@
 defmodule Revix.People.PersonNotifier do
+  @moduledoc """
+  Sends account emails: magic-link login and email-change confirmation.
+  """
+
   import Swoosh.Email
 
   alias Revix.Mailer

@@ -1,4 +1,8 @@
 defmodule Revix.Workers.DeliverPongWorker do
+  @moduledoc """
+  Answers an inbound Ping with a Pong and records whether it was delivered.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Federation, People, Pings}

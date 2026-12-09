@@ -1,4 +1,9 @@
 defmodule Revix.Workers.PurgeUnverifiedLocalPeopleWorker do
+  @moduledoc """
+  Deletes local accounts never confirmed within the grace period (default 7
+  days).
+  """
+
   use Oban.Worker, queue: :federation
 
   alias Revix.People

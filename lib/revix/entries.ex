@@ -1,4 +1,10 @@
 defmodule Revix.Entries do
+  @moduledoc """
+  Owns local check-ins and posts: reading, creating, editing, publishing, and
+  deleting them, with their broadcasts and delivery. Replies live in
+  `Entries.Notes`; entries received over ActivityPub in `Entries.Inbound`.
+  """
+
   import Ecto.Query
   alias Revix.Repo
   alias Revix.Entries.Entry

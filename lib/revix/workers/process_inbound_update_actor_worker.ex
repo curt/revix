@@ -1,4 +1,8 @@
 defmodule Revix.Workers.ProcessInboundUpdateActorWorker do
+  @moduledoc """
+  Refreshes a remote actor when they send an Update of their own profile.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   @impl Oban.Worker

@@ -1,4 +1,8 @@
 defmodule Revix.Ecto.Role do
+  @moduledoc """
+  A person's role: `:user`, `:contributor`, or `:owner`.
+  """
+
   use Ecto.Type
 
   def type, do: :string

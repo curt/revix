@@ -1,4 +1,8 @@
 defmodule Revix.Workers.ProcessInboundUndoFollowWorker do
+  @moduledoc """
+  Handles an inbound Undo of a follow.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   defp follows, do: Application.get_env(:revix, :follows_impl, Revix.Follows)

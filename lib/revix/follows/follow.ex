@@ -1,4 +1,8 @@
 defmodule Revix.Follows.Follow do
+  @moduledoc """
+  One follow and its lifecycle timestamps: accepted, rejected, unfollowed.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
   alias Revix.Ecto.Origin

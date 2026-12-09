@@ -1,4 +1,8 @@
 defmodule Revix.Uploaders.Avatar do
+  @moduledoc """
+  Waffle definition for avatars: a 64-pixel square PNG thumbnail.
+  """
+
   use Waffle.Definition
   use Waffle.Ecto.Definition
 

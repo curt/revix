@@ -1,4 +1,8 @@
 defmodule Revix.Ecto.PingStatus do
+  @moduledoc """
+  Delivery state of a ping or pong: `:pending`, `:delivered`, or `:failed`.
+  """
+
   use Ecto.Type
 
   def type, do: :string

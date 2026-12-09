@@ -1,4 +1,9 @@
 defmodule Revix.ActivityFeed do
+  @moduledoc """
+  Builds the activity lists shown on the home, person, and tag pages: which
+  entries and likes a viewer may see, in what order, one page at a time.
+  """
+
   alias Revix.Entries
   alias Revix.Likes
 

@@ -1,4 +1,8 @@
 defmodule Revix.Workers.PurgeActivityLogsWorker do
+  @moduledoc """
+  Deletes activity logs past their retention (default 72 hours).
+  """
+
   use Oban.Worker, queue: :federation
 
   alias Revix.ActivityLogs

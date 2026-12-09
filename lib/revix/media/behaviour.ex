@@ -1,4 +1,8 @@
 defmodule Revix.Media.Behaviour do
+  @moduledoc """
+  The `Revix.Media` functions LiveViews call, so tests can mock them.
+  """
+
   alias Revix.Media.Image
 
   @callback create_image(attrs :: map()) ::

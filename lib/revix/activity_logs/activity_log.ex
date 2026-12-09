@@ -1,4 +1,9 @@
 defmodule Revix.ActivityLogs.ActivityLog do
+  @moduledoc """
+  One logged ActivityPub activity: its type, actor, raw body, and whether it
+  was enqueued.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
 

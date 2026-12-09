@@ -1,4 +1,8 @@
 defmodule Revix.Places.Place do
+  @moduledoc """
+  The place row, its changesets, and slug and location rules.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
 

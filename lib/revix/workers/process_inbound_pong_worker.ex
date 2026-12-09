@@ -1,4 +1,8 @@
 defmodule Revix.Workers.ProcessInboundPongWorker do
+  @moduledoc """
+  Records a Pong answering the owner's Ping.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{People, Pings}

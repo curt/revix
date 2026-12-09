@@ -1,4 +1,8 @@
 defmodule Revix.PlacesFixtures do
+  @moduledoc """
+  Test helpers for creating local places.
+  """
+
   alias Revix.Repo
   alias Revix.Places.Place
 

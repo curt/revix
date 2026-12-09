@@ -1,4 +1,8 @@
 defmodule Revix.Workers.ProcessInboundUpdateNoteWorker do
+  @moduledoc """
+  Applies an inbound Update to a stored note, under the same rules as Create.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.Entries

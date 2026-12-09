@@ -1,4 +1,8 @@
 defmodule Revix.Workers.ProcessInboundDeleteWorker do
+  @moduledoc """
+  Handles an inbound Delete of a remote actor or one of their notes.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Entries, People}

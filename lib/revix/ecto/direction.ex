@@ -1,4 +1,8 @@
 defmodule Revix.Ecto.Direction do
+  @moduledoc """
+  Whether a logged activity or ping came `:inbound` or went `:outbound`.
+  """
+
   use Ecto.Type
 
   def type, do: :string

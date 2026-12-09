@@ -1,4 +1,9 @@
 defmodule Revix.ActivityLogs do
+  @moduledoc """
+  Owns the log of inbound ActivityPub activities, kept briefly for debugging
+  federation.
+  """
+
   import Ecto.Query
   alias Revix.Repo
   alias Revix.ActivityLogs.ActivityLog

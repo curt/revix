@@ -1,4 +1,9 @@
 defmodule Revix.Workers.DeliverEntryWorker do
+  @moduledoc """
+  Sends a local entry's Create, Update, or Delete to its author's followers and
+  to the author of a remote parent.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   import Ecto.Query

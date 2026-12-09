@@ -1,4 +1,8 @@
 defmodule Revix.ApiTokens.ApiToken do
+  @moduledoc """
+  An owner's import API token. Only its SHA-256 hash is stored.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
 

@@ -1,4 +1,8 @@
 defmodule RevixWeb.TagsComponent do
+  @moduledoc """
+  The tags section of entry and trace forms: search, add, create, and remove.
+  """
+
   use RevixWeb, :html
 
   alias Revix.Tags.Tag

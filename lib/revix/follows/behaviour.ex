@@ -1,4 +1,8 @@
 defmodule Revix.Follows.Behaviour do
+  @moduledoc """
+  The `Revix.Follows` functions inbound workers call, so tests can mock them.
+  """
+
   alias Revix.Follows.Follow
 
   @callback undo_inbound_follow(follow_uri :: String.t()) ::

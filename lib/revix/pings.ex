@@ -1,4 +1,9 @@
 defmodule Revix.Pings do
+  @moduledoc """
+  Owns ActivityPub pings and pongs, the owner's way to test federation with
+  another server.
+  """
+
   import Ecto.Query, warn: false
 
   alias Revix.Repo

@@ -1,4 +1,9 @@
 defmodule Revix.Workers.LocalUriResolver do
+  @moduledoc """
+  Resolves any local URL for an entry to its canonical URI, so inbound
+  references match stored rows.
+  """
+
   alias Revix.Entries
 
   # Update this list when a new entry type is added

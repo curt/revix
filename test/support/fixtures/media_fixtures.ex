@@ -1,4 +1,8 @@
 defmodule Revix.MediaFixtures do
+  @moduledoc """
+  Test helpers for creating images and attaching them to entries.
+  """
+
   alias Revix.Repo
   alias Revix.Media.Image
   alias Revix.Media.EntryImage

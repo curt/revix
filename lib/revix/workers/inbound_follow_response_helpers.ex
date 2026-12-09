@@ -1,4 +1,8 @@
 defmodule Revix.Workers.InboundFollowResponseHelpers do
+  @moduledoc """
+  Shared handling for inbound Accept and Reject of a local follow.
+  """
+
   def perform(activity, resolve_fun) do
     actor_uri = activity["actor"]
     follow_uri = extract_follow_uri(activity["object"])

@@ -1,4 +1,8 @@
 defmodule Revix.Ecto.ImageVersion do
+  @moduledoc """
+  Resized image versions whose dimensions are stored: `:large` and `:medium`.
+  """
+
   use Ecto.Type
 
   def type, do: :string

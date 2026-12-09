@@ -1,4 +1,9 @@
 defmodule RevixWeb.PhotosComponent do
+  @moduledoc """
+  The photos section of entry forms: picking, ordering, captioning, and
+  removing images.
+  """
+
   use RevixWeb, :html
 
   @doc """

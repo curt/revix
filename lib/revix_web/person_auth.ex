@@ -1,4 +1,9 @@
 defmodule RevixWeb.PersonAuth do
+  @moduledoc """
+  Owns session auth for controllers: logging in and out, loading the scope,
+  and plugs that require sign-in, sudo mode, or a role.
+  """
+
   use RevixWeb, :verified_routes
 
   import Plug.Conn

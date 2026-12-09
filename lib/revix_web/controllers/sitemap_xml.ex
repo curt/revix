@@ -1,4 +1,8 @@
 defmodule RevixWeb.SitemapXML do
+  @moduledoc """
+  Sitemap XML templates.
+  """
+
   use RevixWeb, :html
 
   embed_templates "sitemap_xml/*"

@@ -1,4 +1,8 @@
 defmodule Revix.Ecto.EntryPeopleType do
+  @moduledoc """
+  How a person is linked to an entry. Only `:companion` so far.
+  """
+
   use Ecto.Type
 
   def type, do: :string

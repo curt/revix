@@ -1,4 +1,8 @@
 defmodule RevixWeb.View.Helpers do
+  @moduledoc """
+  Formats local dates and times with their time zone abbreviation.
+  """
+
   @doc """
   Formats a NaiveDateTime with its IANA timezone into a string with the
   timezone abbreviation. The abbreviation reflects DST when applicable

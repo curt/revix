@@ -1,4 +1,9 @@
 defmodule Revix.Overpass do
+  @moduledoc """
+  Owns calls to the OpenStreetMap Overpass API and turning its elements into
+  place attributes.
+  """
+
   require Logger
 
   @default_api_url "https://overpass-api.de/api"

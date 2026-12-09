@@ -1,4 +1,8 @@
 defmodule Revix.Workers.ProcessInboundRejectFollowWorker do
+  @moduledoc """
+  Handles an inbound Reject of a local person's follow.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.Follows

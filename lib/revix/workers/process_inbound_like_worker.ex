@@ -1,4 +1,8 @@
 defmodule Revix.Workers.ProcessInboundLikeWorker do
+  @moduledoc """
+  Records an inbound Like and announces it.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Entries, Likes}

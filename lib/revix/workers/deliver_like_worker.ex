@@ -1,4 +1,8 @@
 defmodule Revix.Workers.DeliverLikeWorker do
+  @moduledoc """
+  Sends a local Like.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Likes, Repo}

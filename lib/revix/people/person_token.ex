@@ -1,4 +1,9 @@
 defmodule Revix.People.PersonToken do
+  @moduledoc """
+  Session, magic-link, and email-change tokens, and the queries that verify
+  them.
+  """
+
   use Revix.Schema
   import Ecto.Query
   alias Revix.People.PersonToken

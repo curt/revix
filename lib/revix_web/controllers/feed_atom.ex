@@ -1,4 +1,8 @@
 defmodule RevixWeb.FeedATOM do
+  @moduledoc """
+  Atom 1.0 feed templates and their date and id formats.
+  """
+
   use RevixWeb, :html
 
   import RevixWeb.FeedActivity

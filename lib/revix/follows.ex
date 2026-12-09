@@ -1,4 +1,9 @@
 defmodule Revix.Follows do
+  @moduledoc """
+  Owns follows in both directions: requests, accepts, rejects, and undos, and
+  who follows whom.
+  """
+
   import Ecto.Query, warn: false
   alias Revix.Repo
   alias Revix.Follows.Follow

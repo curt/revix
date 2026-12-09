@@ -1,4 +1,9 @@
 defmodule Revix.Workers.InboundNoteHelpers do
+  @moduledoc """
+  Reads inbound notes into entry, tag, place, and attachment attributes, and
+  decides whether one is kept or may be purged later.
+  """
+
   alias Revix.Entries
   alias Revix.Entries.Entry
 

@@ -1,4 +1,10 @@
 defmodule Revix.Federation do
+  @moduledoc """
+  Owns ActivityPub HTTP: fetching actors and objects safely, resolving inboxes,
+  and delivering signed activities. Storing remote actors is
+  `Federation.Actors`.
+  """
+
   require Logger
 
   alias Revix.Federation.SafeHttp

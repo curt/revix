@@ -1,4 +1,8 @@
 defmodule Revix.EntryPeople.EntryPerson do
+  @moduledoc """
+  One person linked to an entry, by URI.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
   alias Revix.Ecto.EntryPeopleType

@@ -1,4 +1,8 @@
 defmodule Revix.Pings.Ping do
+  @moduledoc """
+  One ping or pong, sent or received, with its delivery status.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
 

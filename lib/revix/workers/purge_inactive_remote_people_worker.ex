@@ -1,4 +1,9 @@
 defmodule Revix.Workers.PurgeInactiveRemotePeopleWorker do
+  @moduledoc """
+  Deletes remote people with no activity here (see
+  `People.purge_inactive_remote_people/1`).
+  """
+
   use Oban.Worker, queue: :federation
 
   alias Revix.People

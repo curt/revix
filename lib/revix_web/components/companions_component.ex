@@ -1,4 +1,8 @@
 defmodule RevixWeb.CompanionsComponent do
+  @moduledoc """
+  The companions section of entry forms: search, add, and remove.
+  """
+
   use RevixWeb, :html
 
   @doc """

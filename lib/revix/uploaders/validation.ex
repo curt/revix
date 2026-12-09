@@ -1,4 +1,9 @@
 defmodule Revix.Uploaders.Validation do
+  @moduledoc """
+  Upload checks by content, not just extension: image magic bytes and a GPX
+  header.
+  """
+
   @doc """
   Validates that a file's extension is in `allowed_extensions` and that its
   content (magic bytes) matches one of `allowed_types`.

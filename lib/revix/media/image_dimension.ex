@@ -1,4 +1,8 @@
 defmodule Revix.Media.ImageDimension do
+  @moduledoc """
+  The width and height of one resized version of an image.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
 

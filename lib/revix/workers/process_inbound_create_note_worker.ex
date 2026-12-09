@@ -1,4 +1,9 @@
 defmodule Revix.Workers.ProcessInboundCreateNoteWorker do
+  @moduledoc """
+  Stores an inbound note when it replies to a known entry or its author is
+  followed here.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.Entries

@@ -1,4 +1,8 @@
 defmodule Revix.Workers.DeliverFollowWorker do
+  @moduledoc """
+  Sends a local person's Follow to the followed actor.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Federation, Follows, People, Repo}

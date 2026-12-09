@@ -1,4 +1,9 @@
 defmodule Revix.Media do
+  @moduledoc """
+  Owns entry images: storing uploads, attaching them to entries in order,
+  captions, re-transforms, and deleting images no entry uses.
+  """
+
   require Logger
 
   import Ecto.Query

@@ -1,4 +1,8 @@
 defmodule Revix.Sites do
+  @moduledoc """
+  Owns site settings, one row per endpoint: title and description.
+  """
+
   alias Revix.Repo
   alias Revix.Sites.Site
   alias Revix.Snippet

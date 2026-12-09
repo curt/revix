@@ -1,4 +1,9 @@
 defmodule Revix.Ecto.NotificationSchedule do
+  @moduledoc """
+  How often a person gets notification digests: `:hourly`, `:daily`,
+  `:weekly`, `:monthly`, or `:none`.
+  """
+
   use Ecto.Type
 
   def type, do: :string

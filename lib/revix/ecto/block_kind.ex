@@ -1,4 +1,9 @@
 defmodule Revix.Ecto.BlockKind do
+  @moduledoc """
+  What a block matches: `:user`, one actor URI, or `:domain`, a host and its
+  subdomains.
+  """
+
   use Ecto.Type
 
   def type, do: :string

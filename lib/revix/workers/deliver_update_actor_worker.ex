@@ -1,4 +1,8 @@
 defmodule Revix.Workers.DeliverUpdateActorWorker do
+  @moduledoc """
+  Sends a local person's profile Update to their followers.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Federation, Follows, People}

@@ -1,4 +1,9 @@
 defmodule Revix.Blocks.Block do
+  @moduledoc """
+  One block on a remote actor or domain, and the URI and host normalization
+  that matching depends on.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
 

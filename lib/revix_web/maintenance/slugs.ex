@@ -1,4 +1,8 @@
 defmodule RevixWeb.Maintenance.Slugs do
+  @moduledoc """
+  One-off fill of missing local place slugs.
+  """
+
   import Ecto.Query
 
   alias Revix.Repo

@@ -1,4 +1,9 @@
 defmodule Revix.ActivityPub do
+  @moduledoc """
+  Converts local records into ActivityStreams JSON. Inbound activities are read
+  by the workers that handle them.
+  """
+
   alias Revix.People.Person
   alias Revix.Snippet
 

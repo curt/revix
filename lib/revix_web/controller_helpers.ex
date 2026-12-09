@@ -1,4 +1,9 @@
 defmodule RevixWeb.Controller.Helpers do
+  @moduledoc """
+  Responses shared by controllers: ActivityPub and GeoJSON bodies, tombstones,
+  social meta, and image re-transform redirects.
+  """
+
   use RevixWeb, :verified_routes
 
   def activity(conn, data, opts \\ []) do

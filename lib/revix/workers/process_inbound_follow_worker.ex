@@ -1,4 +1,8 @@
 defmodule Revix.Workers.ProcessInboundFollowWorker do
+  @moduledoc """
+  Records an inbound Follow of a local person.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.Follows

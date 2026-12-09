@@ -1,4 +1,9 @@
 defmodule Revix.Notifications.Behaviour do
+  @moduledoc """
+  The `Revix.Notifications` functions other contexts call, so tests can mock
+  them.
+  """
+
   alias Revix.Entries.Entry
   alias Revix.EntryPeople.EntryPerson
   alias Revix.Likes.Like

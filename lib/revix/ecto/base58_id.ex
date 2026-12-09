@@ -1,4 +1,9 @@
 defmodule Revix.Ecto.Base58Id do
+  @moduledoc """
+  11-character Base58 ids, random and URL-safe, used for every primary and
+  foreign key.
+  """
+
   use Ecto.Type
 
   @impl true

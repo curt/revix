@@ -1,4 +1,8 @@
 defmodule Revix.EntryPlaces.EntryPlace do
+  @moduledoc """
+  One place linked to a post, by URI.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
   alias Revix.Entries.Entry

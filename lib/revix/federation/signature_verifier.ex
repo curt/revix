@@ -1,4 +1,9 @@
 defmodule Revix.Federation.SignatureVerifier do
+  @moduledoc """
+  Finds the public key that signed an inbound request, refetching the actor
+  once when the key has rotated.
+  """
+
   @behaviour HTTPSignatures.Adapter
 
   require Logger

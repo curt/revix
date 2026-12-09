@@ -1,4 +1,8 @@
 defmodule Revix.Workers.DeliverPingWorker do
+  @moduledoc """
+  Sends the owner's Ping and records whether it was delivered.
+  """
+
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Federation, People, Pings}

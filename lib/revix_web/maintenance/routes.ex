@@ -1,4 +1,9 @@
 defmodule RevixWeb.Maintenance.Routes do
+  @moduledoc """
+  One-off rebuild of stored local URIs and URLs after canonical routes change,
+  including the references that point at them.
+  """
+
   import Ecto.Query
 
   alias Revix.Repo

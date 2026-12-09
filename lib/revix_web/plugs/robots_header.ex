@@ -1,4 +1,9 @@
 defmodule RevixWeb.Plugs.RobotsHeader do
+  @moduledoc """
+  Owns per-response crawler policy via `X-Robots-Tag`; pipelines opt HTML into
+  indexing with `allow_index: true`. `robots.txt` is static.
+  """
+
   @behaviour Plug
 
   import Plug.Conn

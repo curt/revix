@@ -1,4 +1,9 @@
 defmodule Revix.Ecto.Origin do
+  @moduledoc """
+  Where a row came from: `:local`, created here, or `:remote`, received over
+  federation.
+  """
+
   use Ecto.Type
 
   def type, do: :string

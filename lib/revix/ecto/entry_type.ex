@@ -1,4 +1,8 @@
 defmodule Revix.Ecto.EntryType do
+  @moduledoc """
+  Kind of entry: `:checkin`, `:post`, `:note`, or `:event`.
+  """
+
   use Ecto.Type
 
   def type, do: :string

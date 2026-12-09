@@ -1,4 +1,9 @@
 defmodule RevixWeb.StructuredData do
+  @moduledoc """
+  Owns page metadata for search and sharing: Open Graph, Twitter cards, and
+  JSON-LD.
+  """
+
   alias Revix.Places.Place
   alias Revix.Snippet
   alias RevixWeb.CanonicalRoutes

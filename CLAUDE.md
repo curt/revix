@@ -95,6 +95,8 @@ Web layer under `lib/revix_web/`:
 
 **URI-based references:** `author_uri`, `place_uri`, `entry_uri`, `in_reply_to_uri` store canonical URLs instead of FK columns — supports federation without foreign key constraints.
 
+**Moduledocs state ownership:** Every module gets a `@moduledoc` stating what it owns, in a sentence or two. Name an exception, and the module that owns it, only where a reader would expect it here. If the sentence needs "and" to join unrelated jobs, split the module instead. Update the moduledoc when the responsibility changes.
+
 **Elixir style — pattern-matched private functions over branching:** Prefer breaking `case`/`if`/`unless` branches out into private multi-clause functions rather than nesting them inline. For example, a three-way `case` on a DB lookup result becomes three `defp do_thing/n` clauses matching `nil`, `%Struct{field: nil}`, and `%Struct{}`. This keeps public functions as a thin pipeline and makes each branch independently readable. The `with` anti-pattern of `else {:error, reason} -> {:error, reason}` (a no-op passthrough) should be removed — `with` already propagates non-matching values automatically.
 
 **Large collections — Stream vs. Enum:** Trackpoints (and anything else sized by an upload or a full table) can run to hundreds of thousands of items, so work over them must stay linear.

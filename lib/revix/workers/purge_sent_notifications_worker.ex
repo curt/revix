@@ -1,4 +1,8 @@
 defmodule Revix.Workers.PurgeSentNotificationsWorker do
+  @moduledoc """
+  Deletes sent notifications past their retention (default 168 hours).
+  """
+
   use Oban.Worker, queue: :federation
 
   alias Revix.Notifications

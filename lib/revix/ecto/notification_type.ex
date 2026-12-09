@@ -1,4 +1,8 @@
 defmodule Revix.Ecto.NotificationType do
+  @moduledoc """
+  What a notification is about, such as a reply, a like, or a new registration.
+  """
+
   use Ecto.Type
 
   def type, do: :string

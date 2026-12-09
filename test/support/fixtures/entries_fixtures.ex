@@ -1,4 +1,8 @@
 defmodule Revix.EntriesFixtures do
+  @moduledoc """
+  Test helpers for creating check-ins, posts, drafts, comments, and replies.
+  """
+
   alias Revix.Repo
   alias Revix.Entries
   alias Revix.Entries.Entry

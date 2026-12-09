@@ -1,4 +1,9 @@
 defmodule RevixWeb.Plugs.LoadSite do
+  @moduledoc """
+  Assigns `@site` for controller-rendered pages. LiveViews get it from
+  `RevixWeb.Live.PersonAuth`.
+  """
+
   @behaviour Plug
 
   import Plug.Conn

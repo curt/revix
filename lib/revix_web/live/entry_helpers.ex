@@ -1,4 +1,9 @@
 defmodule RevixWeb.Live.EntryHelpers do
+  @moduledoc """
+  Shared by entry form LiveViews: saving uploaded images, companion search,
+  and pending edits.
+  """
+
   import Phoenix.Component, only: [assign: 3]
   import Phoenix.LiveView, only: [cancel_upload: 3]
 

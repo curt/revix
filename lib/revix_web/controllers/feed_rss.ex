@@ -1,4 +1,8 @@
 defmodule RevixWeb.FeedRSS do
+  @moduledoc """
+  RSS 2.0 feed templates and their date and guid formats.
+  """
+
   use RevixWeb, :html
 
   import RevixWeb.FeedActivity

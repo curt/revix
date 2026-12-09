@@ -1,4 +1,8 @@
 defmodule Revix.Webfinger do
+  @moduledoc """
+  Resolves `acct:` WebFinger resources to local people.
+  """
+
   alias Revix.People
 
   def get_webfinger(resource, host) do

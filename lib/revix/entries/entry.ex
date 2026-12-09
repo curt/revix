@@ -1,4 +1,9 @@
 defmodule Revix.Entries.Entry do
+  @moduledoc """
+  The entry row behind every check-in, post, note, and event, local or remote,
+  and its changesets.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
   alias Revix.Ecto.EntryType

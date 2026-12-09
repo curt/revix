@@ -1,4 +1,8 @@
 defmodule RevixWeb.Live.ActivityFeedHelpers do
+  @moduledoc """
+  Pagination cursors for LiveViews that page through activity feeds.
+  """
+
   alias Revix.ActivityFeed
 
   @doc """

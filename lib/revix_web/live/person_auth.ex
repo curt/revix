@@ -1,4 +1,9 @@
 defmodule RevixWeb.Live.PersonAuth do
+  @moduledoc """
+  LiveView `on_mount` hooks that load the scope and site and require sign-in
+  or the owner role.
+  """
+
   import Phoenix.LiveView
   import Phoenix.Component, only: [assign: 3]
   use RevixWeb, :verified_routes

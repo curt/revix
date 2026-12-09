@@ -1,4 +1,8 @@
 defmodule Revix.Vault do
+  @moduledoc """
+  Cloak vault for encryption at rest, keyed by `CLOAK_KEY`.
+  """
+
   use Cloak.Vault, otp_app: :revix
 
   @impl GenServer

@@ -1,4 +1,8 @@
 defmodule Revix.Likes.Like do
+  @moduledoc """
+  One like on an entry. Unliking sets `unliked_at`; `nil` means active.
+  """
+
   use Revix.Schema
   import Ecto.Changeset
   alias Revix.Ecto.Origin
