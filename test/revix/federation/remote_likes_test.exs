@@ -27,13 +27,15 @@ defmodule Revix.Federation.RemoteLikesTest do
   end
 
   # Serves `docs` by full URL: a map is served as JSON, an integer as that
-  # status, and anything else is a 404. The actors are always there.
+  # status, and anything else is a 404. The actors are always there, and so
+  # are Bob's Likes 1 to 5 at their ids.
   defp serve(docs) do
+    bob_likes = Map.new(1..5, &{"https://remote.example.com/likes/#{&1}", bob_like(&1)})
+
     docs =
-      Map.merge(
-        %{@bob => FederationFixtures.remote_actor_map(@bob)},
-        Map.put(docs, @carol, FederationFixtures.remote_actor_map(@carol))
-      )
+      %{@bob => FederationFixtures.remote_actor_map(@bob)}
+      |> Map.merge(bob_likes)
+      |> Map.merge(Map.put(docs, @carol, FederationFixtures.remote_actor_map(@carol)))
 
     test_pid = self()
 
@@ -154,6 +156,27 @@ defmodule Revix.Federation.RemoteLikesTest do
 
       assert {:ok, [_]} = import_likes(collection([carol_like()]))
       assert_received {:requested, "https://other.example/likes/1"}
+    end
+
+    test "fetches the Likes embedded in a linked collection rather than trusting them" do
+      forged = bob_like(1, %{"id" => "https://remote.example.com/likes/forged"})
+      serve(%{@likes_url => collection([forged, bob_like(2)])})
+
+      assert {:ok, [%Like{like_uri: "https://remote.example.com/likes/2"}]} =
+               import_likes(@likes_url)
+
+      assert_received {:requested, "https://remote.example.com/likes/forged"}
+    end
+
+    test "fetches the Likes on an inline page of a linked collection" do
+      forged = bob_like(1, %{"id" => "https://remote.example.com/likes/forged"})
+
+      serve(%{
+        @likes_url =>
+          collection([], %{"first" => %{"type" => "CollectionPage", "items" => [forged]}})
+      })
+
+      assert {:ok, []} = import_likes(@likes_url)
     end
 
     test "skips an embedded Like from another host that can't be fetched" do

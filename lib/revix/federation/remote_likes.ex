@@ -4,9 +4,11 @@ defmodule Revix.Federation.RemoteLikes do
 
   The collection may be inline or linked, and its items may sit on the
   collection itself or on pages reached through `first` and `next`, inline or
-  linked. Only the entry's own server is trusted to list them: the collection
-  and its pages must be on the entry's host, and a Like is taken as served
-  only when its id is on that host too. Any other Like is fetched from its id,
+  linked. The collection and its pages must be on the entry's host. A Like
+  is taken as served only when it's inline in the entry's own object (which
+  came from the entry's server) and its id is on that host. Any other Like,
+  including one embedded in a fetched collection or page, which a redirect or
+  a foreign `id` could have brought from elsewhere, is fetched from its id
   so its own server vouches for it. A Like counts only if it likes the entry,
   its actor is on the same host as its id, and that actor can be fetched and
   isn't blocked. Everything else is skipped.
@@ -44,7 +46,7 @@ defmodule Revix.Federation.RemoteLikes do
     likes =
       likes_ref
       |> pages(host, Keyword.get(opts, :max_pages, @max_pages))
-      |> Stream.flat_map(& &1)
+      |> Stream.flat_map(fn {items, inline} -> Enum.map(items, &{&1, inline}) end)
       |> Stream.take(Keyword.get(opts, :max_items, @max_items))
       |> Stream.flat_map(&verified(&1, entry_uri, host))
       |> Stream.map(&Map.put(&1, :published_at_utc, &1.published_at_utc || now))
@@ -59,31 +61,33 @@ defmodule Revix.Federation.RemoteLikes do
 
   # Collections and pages
 
-  # A document to read: `{doc, read_urls}`, or nil when there's none.
-  defp open(url, host, read) when is_binary(url) do
+  # A document to read: `{doc, read_urls, inline}`, where `inline` says
+  # it's still part of the entry's own object, or nil when there's none.
+  defp open(url, host, read, _inline) when is_binary(url) do
     with false <- MapSet.member?(read, url),
          true <- host(url) == host,
          :ok <- Federation.fetchable(url),
          {:ok, doc} <- Federation.fetch_object(url) do
-      {doc, MapSet.put(read, url)}
+      {doc, MapSet.put(read, url), false}
     else
       _unreadable -> nil
     end
   end
 
-  defp open(%{} = doc, _host, read), do: {doc, read}
-  defp open(_ref, _host, _read), do: nil
+  defp open(%{} = doc, _host, read, inline), do: {doc, read, inline}
+  defp open(_ref, _host, _read, _inline), do: nil
 
   # The item lists of the collection and each page after it, lazily, so a
   # page is fetched only when the items before it weren't enough.
+  # Each element is `{items, inline}`.
   defp pages(ref, host, max_pages),
-    do: Stream.unfold({ref, MapSet.new(), max_pages}, &next_page(&1, host))
+    do: Stream.unfold({ref, MapSet.new(), max_pages, true}, &next_page(&1, host))
 
-  defp next_page({_ref, _read, 0 = _pages_left}, _host), do: nil
+  defp next_page({_ref, _read, 0 = _pages_left, _inline}, _host), do: nil
 
-  defp next_page({ref, read, left}, host) do
-    with {doc, read} <- open(ref, host, read) do
-      {items(doc), {next_ref(doc), read, left - 1}}
+  defp next_page({ref, read, left, inline}, host) do
+    with {doc, read, inline} <- open(ref, host, read, inline) do
+      {{items(doc), inline}, {next_ref(doc), read, left - 1, inline}}
     end
   end
 
@@ -94,8 +98,8 @@ defmodule Revix.Federation.RemoteLikes do
 
   # Likes
 
-  defp verified(item, entry_uri, host) do
-    with {:ok, like} <- like_doc(item, host),
+  defp verified({item, inline}, entry_uri, host) do
+    with {:ok, like} <- like_doc(item, inline and host),
          {:ok, attrs} <- like_attrs(like, entry_uri),
          {:ok, _actor} <- Actors.get_or_fetch_person_by_uri(attrs.author_uri) do
       [attrs]
@@ -104,13 +108,14 @@ defmodule Revix.Federation.RemoteLikes do
     end
   end
 
-  # A Like embedded by the entry's server is taken as served; any other is
-  # fetched from its id.
-  defp like_doc(%{"id" => id} = like, host) when is_binary(id),
-    do: like_doc(host(id) == host, like, id)
+  # A Like inline in the entry's object with an id on its host is taken as
+  # served; any other is fetched from its id. `trusted_host` is false for
+  # items of fetched documents.
+  defp like_doc(%{"id" => id} = like, trusted_host) when is_binary(id),
+    do: like_doc(host(id) == trusted_host, like, id)
 
-  defp like_doc(id, _host) when is_binary(id), do: fetch_like(id)
-  defp like_doc(_item, _host), do: :skip
+  defp like_doc(id, _trusted_host) when is_binary(id), do: fetch_like(id)
+  defp like_doc(_item, _trusted_host), do: :skip
 
   defp like_doc(true = _served_by_host, like, _id), do: {:ok, like}
   defp like_doc(false, _like, id), do: fetch_like(id)

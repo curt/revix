@@ -345,14 +345,15 @@ defmodule RevixWeb.NoteControllerTest do
             Req.Test.json(conn, %{
               "id" => "#{note.uri}/likes",
               "type" => "OrderedCollection",
-              "orderedItems" => [
-                %{
-                  "id" => "https://remote.example.com/likes/1",
-                  "type" => "Like",
-                  "actor" => bob,
-                  "object" => note.uri
-                }
-              ]
+              "orderedItems" => ["https://remote.example.com/likes/1"]
+            })
+
+          "/likes/1" ->
+            Req.Test.json(conn, %{
+              "id" => "https://remote.example.com/likes/1",
+              "type" => "Like",
+              "actor" => bob,
+              "object" => note.uri
             })
 
           _avatar ->

@@ -30,6 +30,7 @@ defmodule Revix.Workers.ImportRemoteLikesWorkerTest do
       case conn.request_path do
         "/users/bob" -> Req.Test.json(conn, FederationFixtures.remote_actor_map(@bob))
         "/notes/1/likes" -> respond(conn, collection)
+        "/likes/1" -> Req.Test.json(conn, bob_like())
         _ -> Plug.Conn.send_resp(conn, 404, "")
       end
     end)
