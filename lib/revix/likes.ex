@@ -6,12 +6,12 @@ defmodule Revix.Likes do
   """
 
   import Ecto.Query
-  alias Revix.Repo
+  alias Revix.Ecto.Base58Id
+  alias Revix.Entries.Entry
   alias Revix.Likes.Like
   alias Revix.People.Person
   alias Revix.People.Scope
-  alias Revix.Entries.Entry
-  alias Revix.Ecto.Base58Id
+  alias Revix.Repo
   alias Revix.Workers.DeliverLikeWorker
   alias Revix.Workers.DeliverUndoLikeWorker
 

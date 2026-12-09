@@ -5,10 +5,10 @@ defmodule Revix.Follows do
   """
 
   import Ecto.Query, warn: false
-  alias Revix.Repo
-  alias Revix.Follows.Follow
   alias Revix.Ecto.Base58Id
   alias Revix.Federation.Actors
+  alias Revix.Follows.Follow
+  alias Revix.Repo
   alias Revix.Workers.DeliverAcceptFollowWorker
   alias Revix.Workers.DeliverFollowWorker
   alias Revix.Workers.DeliverUndoFollowWorker

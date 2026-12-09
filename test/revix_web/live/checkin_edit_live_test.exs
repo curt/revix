@@ -7,8 +7,8 @@ defmodule RevixWeb.CheckinEditLiveTest do
   import Revix.PeopleFixtures
   import Revix.MediaFixtures
 
-  alias Revix.EntryPeople
   alias Revix.Entries
+  alias Revix.EntryPeople
 
   # ── Authentication & Authorization ──────────────────────────────────────────
 

@@ -1,8 +1,8 @@
 defmodule RevixWeb.FollowingLive do
   use RevixWeb, :live_view
 
-  alias Revix.Workers.DeliverAcceptFollowWorker
   alias Revix.{Follows, People}
+  alias Revix.Workers.DeliverAcceptFollowWorker
 
   @impl true
   def mount(_params, _session, socket) do

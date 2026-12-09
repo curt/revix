@@ -11,10 +11,10 @@ defmodule Revix.ImportsTest do
   alias Revix.EntryPlaces
   alias Revix.Imports
   alias Revix.Media
-  alias Revix.People
-  alias Revix.People.Scope
   alias Revix.Media.Image
   alias Revix.Media.ImageDimension
+  alias Revix.People
+  alias Revix.People.Scope
   alias Revix.Places.Place
   alias Revix.Repo
 

@@ -6,11 +6,11 @@ defmodule RevixWeb.Maintenance.Routes do
 
   import Ecto.Query
 
-  alias Revix.Repo
-  alias Revix.Places.Place
   alias Revix.Entries.Entry
-  alias Revix.Likes.Like
   alias Revix.EntryPeople.EntryPerson
+  alias Revix.Likes.Like
+  alias Revix.Places.Place
+  alias Revix.Repo
 
   import RevixWeb.CanonicalRoutes
 

@@ -1,9 +1,9 @@
 defmodule Revix.Workers.PurgePingsWorkerTest do
   use Revix.DataCase, async: true
 
-  alias Revix.Workers.PurgePingsWorker
   alias Revix.Pings
   alias Revix.Pings.Ping
+  alias Revix.Workers.PurgePingsWorker
 
   @actor_uri "http://localhost:4000/people/abc123"
   @target_uri "https://remote.example.com/users/alice"

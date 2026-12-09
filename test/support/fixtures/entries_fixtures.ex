@@ -3,9 +3,9 @@ defmodule Revix.EntriesFixtures do
   Test helpers for creating check-ins, posts, drafts, comments, and replies.
   """
 
-  alias Revix.Repo
   alias Revix.Entries
   alias Revix.Entries.Entry
+  alias Revix.Repo
 
   def checkin_fixture(attrs \\ %{}) do
     id = Revix.Ecto.Base58Id.autogenerate()

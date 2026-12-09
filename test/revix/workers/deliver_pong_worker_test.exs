@@ -1,8 +1,8 @@
 defmodule Revix.Workers.DeliverPongWorkerTest do
   use Revix.DataCase, async: false
 
+  alias Revix.{People, Pings}
   alias Revix.Workers.DeliverPongWorker
-  alias Revix.{Pings, People}
 
   import Revix.PeopleFixtures
   import Revix.FederationFixtures

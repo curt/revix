@@ -5,10 +5,10 @@ defmodule Revix.Workers.ProcessInboundLikeWorker do
 
   use Oban.Worker, queue: :federation, max_attempts: 1
 
-  alias Revix.{Entries, Likes}
-  alias Revix.Workers.LocalUriResolver
-  alias Revix.Workers.BlockedActorGuard
   alias Revix.ActivityPub.TagUri
+  alias Revix.{Entries, Likes}
+  alias Revix.Workers.BlockedActorGuard
+  alias Revix.Workers.LocalUriResolver
 
   @impl Oban.Worker
   def perform(job), do: BlockedActorGuard.unless_blocked(job, &process/1)

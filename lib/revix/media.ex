@@ -7,13 +7,13 @@ defmodule Revix.Media do
   require Logger
 
   import Ecto.Query
-  alias Revix.Repo
-  alias Revix.Media.Image
-  alias Revix.Media.EntryImage
-  alias Revix.Media.ImageDimension
-  alias Revix.Media.DimensionMetadata
-  alias Revix.Ecto.ImageVersion
   alias Revix.Ecto.Base58Id
+  alias Revix.Ecto.ImageVersion
+  alias Revix.Media.DimensionMetadata
+  alias Revix.Media.EntryImage
+  alias Revix.Media.Image
+  alias Revix.Media.ImageDimension
+  alias Revix.Repo
 
   def create_image(attrs, opts \\ []) do
     image =

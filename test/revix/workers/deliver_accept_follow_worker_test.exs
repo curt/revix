@@ -1,8 +1,8 @@
 defmodule Revix.Workers.DeliverAcceptFollowWorkerTest do
   use Revix.DataCase, async: false
 
-  alias Revix.Workers.DeliverAcceptFollowWorker
   alias Revix.Follows.Follow
+  alias Revix.Workers.DeliverAcceptFollowWorker
 
   import Revix.PeopleFixtures
   import Revix.FederationFixtures

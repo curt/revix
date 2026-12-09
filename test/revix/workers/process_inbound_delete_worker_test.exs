@@ -1,7 +1,6 @@
 defmodule Revix.Workers.ProcessInboundDeleteWorkerTest do
   use Revix.DataCase, async: false
 
-  alias Revix.Workers.ProcessInboundDeleteWorker
   alias Revix.Entries
   alias Revix.Entries.Entry
   alias Revix.EntryPeople.EntryPerson
@@ -10,6 +9,7 @@ defmodule Revix.Workers.ProcessInboundDeleteWorkerTest do
   alias Revix.Likes.Like
   alias Revix.People.Person
   alias Revix.Repo
+  alias Revix.Workers.ProcessInboundDeleteWorker
 
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures

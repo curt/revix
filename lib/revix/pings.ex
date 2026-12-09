@@ -6,10 +6,10 @@ defmodule Revix.Pings do
 
   import Ecto.Query, warn: false
 
-  alias Revix.Repo
-  alias Revix.Pings.Ping
   alias Revix.Ecto.Base58Id
   alias Revix.People.Scope
+  alias Revix.Pings.Ping
+  alias Revix.Repo
   alias Revix.Workers.DeliverPingWorker
 
   def create_outbound_ping(actor_uri, target_uri, ping_uri) do

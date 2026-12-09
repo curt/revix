@@ -5,9 +5,9 @@ defmodule Revix.PlacesMergeTest do
   import Revix.EntriesFixtures
   import Revix.TracesFixtures
 
+  alias Revix.EntryPlaces
   alias Revix.Places
   alias Revix.Places.Place
-  alias Revix.EntryPlaces
   alias Revix.Repo
   alias Revix.Traces.Waypoint
 

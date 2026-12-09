@@ -1,9 +1,9 @@
 defmodule Revix.Workers.ProcessInboundUndoLikeWorkerTest do
   use Revix.DataCase, async: false
 
-  alias Revix.Workers.ProcessInboundUndoLikeWorker
   alias Revix.{Entries, Likes}
   alias Revix.Likes.Like
+  alias Revix.Workers.ProcessInboundUndoLikeWorker
 
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures

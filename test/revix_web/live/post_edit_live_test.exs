@@ -7,9 +7,9 @@ defmodule RevixWeb.PostEditLiveTest do
   import Revix.PlacesFixtures
   import Revix.MediaFixtures
 
+  alias Revix.Entries
   alias Revix.EntryPeople
   alias Revix.EntryPlaces
-  alias Revix.Entries
   alias Revix.People
 
   # ── Authentication & Authorization ──────────────────────────────────────────

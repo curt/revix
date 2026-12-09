@@ -3,13 +3,13 @@ defmodule Revix.Entries.Inbound do
   Notes and checkins received from other servers over ActivityPub: creating,
   updating, and deleting them on behalf of their remote author.
   """
-  alias Revix.Repo
   alias Revix.Entries.Entry
   alias Revix.Entries.Notes
   alias Revix.EntryPlaces
   alias Revix.Federation.SafeHttp
   alias Revix.Media
   alias Revix.Places
+  alias Revix.Repo
   alias Revix.Workers.InboundNoteHelpers
   alias Revix.Workers.LocalUriResolver
   import Revix.Entries.Events

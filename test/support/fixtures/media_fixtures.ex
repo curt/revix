@@ -3,9 +3,9 @@ defmodule Revix.MediaFixtures do
   Test helpers for creating images and attaching them to entries.
   """
 
-  alias Revix.Repo
-  alias Revix.Media.Image
   alias Revix.Media.EntryImage
+  alias Revix.Media.Image
+  alias Revix.Repo
 
   def image_fixture(attrs \\ %{}) do
     id = Revix.Ecto.Base58Id.autogenerate()

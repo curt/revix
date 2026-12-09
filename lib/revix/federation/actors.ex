@@ -5,11 +5,11 @@ defmodule Revix.Federation.Actors do
   avatar.
   """
   import Ecto.Query, warn: false
-  alias Revix.Federation.SafeHttp
-  alias Revix.Repo
-  alias Revix.People.Person
   alias Revix.Ecto.Base58Id
   alias Revix.Federation.Origin
+  alias Revix.Federation.SafeHttp
+  alias Revix.People.Person
+  alias Revix.Repo
 
   def get_or_fetch_person_by_uri(uri, opts \\ []) when is_binary(uri) do
     uri

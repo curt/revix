@@ -4,10 +4,10 @@ defmodule Revix.Entries.Notes do
   them, and the queries for conversations and feeds.
   """
   import Ecto.Query
-  alias Revix.Repo
+  alias Revix.Ecto.Base58Id
   alias Revix.Entries.Entry
   alias Revix.People.Person
-  alias Revix.Ecto.Base58Id
+  alias Revix.Repo
   import Revix.Entries.Query
   import Revix.Entries.Events
 

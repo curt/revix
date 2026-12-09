@@ -7,9 +7,9 @@ defmodule Revix.Workers.ProcessInboundUpdateNoteWorker do
 
   alias Revix.Entries
   alias Revix.Follows
+  alias Revix.Workers.BlockedActorGuard
   alias Revix.Workers.InboundNoteHelpers
   alias Revix.Workers.LocalUriResolver
-  alias Revix.Workers.BlockedActorGuard
 
   @impl Oban.Worker
   def perform(job), do: BlockedActorGuard.unless_blocked(job, &process/1)

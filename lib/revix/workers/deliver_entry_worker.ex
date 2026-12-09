@@ -8,10 +8,10 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
   import Ecto.Query
 
-  alias Revix.{Federation, Follows, People, Repo}
   alias Revix.Entries.Entry
-  alias Revix.Media.EntryImage
   alias Revix.Entries.Notes
+  alias Revix.{Federation, Follows, People, Repo}
+  alias Revix.Media.EntryImage
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"entry_id" => id, "activity_type" => type} = args}) do

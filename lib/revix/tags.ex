@@ -13,14 +13,14 @@ defmodule Revix.Tags do
   """
   import Ecto.Query
 
+  alias Revix.Ecto.Base58Id
   alias Revix.Entries.Entry
   alias Revix.EntryPlaces.EntryPlace
   alias Revix.People.Scope
+  alias Revix.Places.Place
   alias Revix.Repo
   alias Revix.Tags.{EntryTag, Tag, TraceTag}
-  alias Revix.Places.Place
   alias Revix.Traces.{Trace, Waypoint}
-  alias Revix.Ecto.Base58Id
 
   @search_limit 10
 

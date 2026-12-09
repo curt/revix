@@ -8,11 +8,11 @@ defmodule Revix.People do
   alias Revix.Repo
   alias Revix.Workers.DeliverUpdateActorWorker
 
-  alias Revix.People.{Person, PersonToken, PersonNotifier}
   alias Revix.Entries.Entry
-  alias Revix.Likes.Like
   alias Revix.EntryPeople.EntryPerson
   alias Revix.Follows.Follow
+  alias Revix.Likes.Like
+  alias Revix.People.{Person, PersonNotifier, PersonToken}
   alias Revix.Pings.Ping
 
   ## Database getters

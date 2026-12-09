@@ -5,9 +5,9 @@ defmodule Revix.Workers.ProcessInboundPingWorker do
 
   use Oban.Worker, queue: :federation, max_attempts: 1
 
+  alias Revix.Ecto.Base58Id
   alias Revix.{People, Pings}
   alias Revix.Workers.BlockedActorGuard
-  alias Revix.Ecto.Base58Id
   alias Revix.Workers.DeliverPongWorker
 
   @impl Oban.Worker

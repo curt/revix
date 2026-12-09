@@ -3,8 +3,8 @@ defmodule Revix.Workers.ProcessInboundUndoFollowWorkerTest do
 
   import Mox
 
-  alias Revix.Workers.ProcessInboundUndoFollowWorker
   alias Revix.Follows.Follow
+  alias Revix.Workers.ProcessInboundUndoFollowWorker
 
   import Revix.PeopleFixtures
 

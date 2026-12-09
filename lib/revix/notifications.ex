@@ -19,9 +19,10 @@ defmodule Revix.Notifications do
 
   require Logger
 
+  alias Revix.Ecto.NotificationSchedule
+  alias Revix.Entries.Entry
   alias Revix.EntryPeople
   alias Revix.EntryPeople.EntryPerson
-  alias Revix.Entries.Entry
   alias Revix.Follows
   alias Revix.Likes
   alias Revix.Likes.Like
@@ -31,7 +32,6 @@ defmodule Revix.Notifications do
   alias Revix.Places.Place
   alias Revix.Repo
   alias Revix.Snippet
-  alias Revix.Ecto.NotificationSchedule
 
   @behaviour Revix.Notifications.Behaviour
 

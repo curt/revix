@@ -99,7 +99,7 @@ defmodule Revix.People.Person do
     })
   end
 
-  defp create_rsa_pair() do
+  defp create_rsa_pair do
     private_key = X509.PrivateKey.new_rsa(2048)
     public_key = X509.PublicKey.derive(private_key)
     {X509.PublicKey.to_pem(public_key), X509.PrivateKey.to_pem(private_key)}

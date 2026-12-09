@@ -1,8 +1,8 @@
 defmodule Revix.Workers.ProcessInboundUpdateActorWorkerTest do
   use Revix.DataCase, async: false
 
-  alias Revix.Workers.ProcessInboundUpdateActorWorker
   alias Revix.People.Person
+  alias Revix.Workers.ProcessInboundUpdateActorWorker
 
   import Revix.PeopleFixtures
   import Revix.FederationFixtures

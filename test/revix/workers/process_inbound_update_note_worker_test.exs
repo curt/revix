@@ -1,13 +1,13 @@
 defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
   use Revix.DataCase, async: false
 
-  alias Revix.Workers.ProcessInboundUpdateNoteWorker
   alias Revix.Entries
   alias Revix.Entries.Entry
   alias Revix.EntryPlaces
   alias Revix.Follows
   alias Revix.Media
   alias Revix.Places
+  alias Revix.Workers.ProcessInboundUpdateNoteWorker
 
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures

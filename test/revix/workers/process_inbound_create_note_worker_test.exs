@@ -1,7 +1,6 @@
 defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
   use Revix.DataCase, async: false
 
-  alias Revix.Workers.ProcessInboundCreateNoteWorker
   alias Revix.Entries
   alias Revix.Entries.Entry
   alias Revix.EntryPlaces
@@ -9,6 +8,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
   alias Revix.Media
   alias Revix.Places
   alias Revix.Repo
+  alias Revix.Workers.ProcessInboundCreateNoteWorker
 
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures

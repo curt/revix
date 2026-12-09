@@ -6,16 +6,16 @@ defmodule Revix.Places do
 
   import Ecto.Query
   import Geo.PostGIS
-  alias Revix.Repo
-  alias Revix.Places.Place
-  alias Revix.People.Person
-  alias Revix.People.Scope
+  alias Revix.Ecto.Base58Id
   alias Revix.Entries.Entry
+  alias Revix.EntryPeople.EntryPerson
   alias Revix.EntryPlaces.EntryPlace
   alias Revix.Likes.Like
-  alias Revix.EntryPeople.EntryPerson
+  alias Revix.People.Person
+  alias Revix.People.Scope
+  alias Revix.Places.Place
+  alias Revix.Repo
   alias Revix.Traces.Waypoint
-  alias Revix.Ecto.Base58Id
 
   @doc """
   Returns listed local places, ordered by name.
@@ -25,13 +25,13 @@ defmodule Revix.Places do
   Unlisted places stay reachable by URL and through place search, but are
   left out of lists.
   """
-  def get_local_places() do
+  def get_local_places do
     from(p in Place, as: :place, where: p.origin == :local, order_by: p.name)
     |> listed()
     |> Repo.all()
   end
 
-  def get_local_places_for_sitemap() do
+  def get_local_places_for_sitemap do
     from(p in Place, as: :place, where: p.origin == :local, order_by: [desc: p.inserted_at])
     |> listed()
     |> Repo.all()

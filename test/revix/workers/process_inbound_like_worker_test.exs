@@ -1,9 +1,9 @@
 defmodule Revix.Workers.ProcessInboundLikeWorkerTest do
   use Revix.DataCase, async: false
 
-  alias Revix.Workers.ProcessInboundLikeWorker
   alias Revix.Entries
   alias Revix.Likes.Like
+  alias Revix.Workers.ProcessInboundLikeWorker
 
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures

@@ -5,8 +5,8 @@ defmodule RevixWeb.Maintenance.Slugs do
 
   import Ecto.Query
 
-  alias Revix.Repo
   alias Revix.Places.Place
+  alias Revix.Repo
 
   def populate_slugs(:places) do
     Repo.all(

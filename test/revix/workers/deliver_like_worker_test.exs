@@ -1,10 +1,10 @@
 defmodule Revix.Workers.DeliverLikeWorkerTest do
   use Revix.DataCase, async: false
 
-  alias Revix.Workers.DeliverLikeWorker
   alias Revix.Follows.Follow
   alias Revix.Likes.Like
   alias Revix.People.Person
+  alias Revix.Workers.DeliverLikeWorker
 
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures

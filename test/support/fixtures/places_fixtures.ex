@@ -3,8 +3,8 @@ defmodule Revix.PlacesFixtures do
   Test helpers for creating local places.
   """
 
-  alias Revix.Repo
   alias Revix.Places.Place
+  alias Revix.Repo
 
   import RevixWeb.CanonicalRoutes
 

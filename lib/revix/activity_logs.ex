@@ -5,8 +5,8 @@ defmodule Revix.ActivityLogs do
   """
 
   import Ecto.Query
-  alias Revix.Repo
   alias Revix.ActivityLogs.ActivityLog
+  alias Revix.Repo
 
   def log_inbound(activity, enqueued?, request_id) do
     status = if enqueued?, do: "enqueued", else: "unhandled"

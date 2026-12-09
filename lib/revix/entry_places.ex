@@ -4,8 +4,8 @@ defmodule Revix.EntryPlaces do
   """
 
   import Ecto.Query
-  alias Revix.Repo
   alias Revix.EntryPlaces.EntryPlace
+  alias Revix.Repo
 
   def add_place(entry_uri, place_uri)
       when is_binary(entry_uri) and is_binary(place_uri) do

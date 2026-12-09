@@ -5,9 +5,9 @@ defmodule Revix.Entries.TimezoneBackfill do
   """
   import Ecto.Query
   import Geo.PostGIS
-  alias Revix.Repo
   alias Revix.Entries.Entry
   alias Revix.Places.Place
+  alias Revix.Repo
 
   @doc """
   Backfills the timezone and local datetimes for checkins within a given radius

@@ -1,11 +1,11 @@
 defmodule Revix.PlacesTest do
   use Revix.DataCase
 
+  alias Revix.EntryPlaces.EntryPlace
+  alias Revix.People.Scope
   alias Revix.Places
   alias Revix.Places.Place
   alias Revix.Repo
-  alias Revix.EntryPlaces.EntryPlace
-  alias Revix.People.Scope
 
   import Revix.PlacesFixtures
   import Revix.PeopleFixtures

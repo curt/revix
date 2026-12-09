@@ -6,18 +6,18 @@ defmodule Revix.Entries do
   """
 
   import Ecto.Query
-  alias Revix.Repo
+  alias Revix.Ecto.Base58Id
   alias Revix.Entries.Entry
   alias Revix.Entries.Notes
-  alias Revix.People.Person
-  alias Revix.Places.Place
-  alias Revix.Ecto.Base58Id
   alias Revix.EntryPeople.EntryPerson
   alias Revix.EntryPlaces.EntryPlace
+  alias Revix.People.Person
+  alias Revix.Places.Place
+  alias Revix.Repo
   import Revix.Entries.Query
   import Revix.Entries.Events
 
-  def get_local_checkins() do
+  def get_local_checkins do
     Entry
     |> local_checkins()
     |> published_checkins()

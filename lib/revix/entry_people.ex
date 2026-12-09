@@ -5,10 +5,10 @@ defmodule Revix.EntryPeople do
   """
 
   import Ecto.Query
-  alias Revix.Repo
-  alias Revix.EntryPeople.EntryPerson
   alias Revix.Entries.Entry
+  alias Revix.EntryPeople.EntryPerson
   alias Revix.People.Scope
+  alias Revix.Repo
 
   @doc """
   The companions to store for a new entry by `author_uri`: each person once, in

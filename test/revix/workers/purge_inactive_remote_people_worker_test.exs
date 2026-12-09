@@ -4,11 +4,11 @@ defmodule Revix.Workers.PurgeInactiveRemotePeopleWorkerTest do
   import Ecto.Query
   import Revix.PeopleFixtures
 
-  alias Revix.People.Person
   alias Revix.Entries.Entry
+  alias Revix.EntryPeople.EntryPerson
   alias Revix.Follows.Follow
   alias Revix.Likes.Like
-  alias Revix.EntryPeople.EntryPerson
+  alias Revix.People.Person
   alias Revix.Pings.Ping
   alias Revix.Workers.PurgeInactiveRemotePeopleWorker
 
