@@ -138,6 +138,7 @@ defmodule Revix.MixProject do
       precommit: [
         "format",
         "compile --warnings-as-errors",
+        "credo --strict",
         "deps.unlock --unused",
         "test.coverage"
       ]

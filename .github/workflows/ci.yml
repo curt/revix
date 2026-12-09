@@ -92,6 +92,9 @@ jobs:
       - name: Compile app (warnings as errors)
         run: mix compile --warnings-as-errors
 
+      - name: Credo (strict)
+        run: mix credo --strict
+
       # Test and dev init plugs at runtime; prod inits them at compile time,
       # as the Docker build does, so compile prod too to catch plugs that fail there.
       - name: Compile app (prod)

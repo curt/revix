@@ -9,10 +9,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Migrate database:** `make migrate-db`
 - **Rollback migration:** `make rollback-db`
 - **Create database:** `make create-db`
-- **Precommit checks:** `make precommit` (format, compile --warnings-as-errors, deps.unlock --unused, then the consolidated Elixir test+coverage run)
+- **Precommit checks:** `make precommit` (format, compile --warnings-as-errors, credo --strict, deps.unlock --unused, then the consolidated Elixir test+coverage run)
 - **Coverage report:** `make coverage` (same consolidated Elixir test+coverage run as `make tests`/`make precommit`; outputs to `cover/excoveralls.html`)
 - **JS tests:** `cd assets && npm test` (vitest with jsdom)
-- **Lint:** `make credo` (Credo static analysis with `.credo.exs`; run on demand for now, not part of `make precommit` or CI. `mix credo --strict` adds the low-priority checks, `mix credo explain path/to/file.ex:LINE` explains an issue)
+- **Lint:** `make credo` (`mix credo --strict` with `.credo.exs`; also runs in `make precommit` and CI, which fail on any issue. `mix credo explain path/to/file.ex:LINE` explains one)
 
 **Run one of these per work session, not several in sequence.** `make tests`, `make precommit`, and `make coverage` all funnel through the same single coverage-instrumented Elixir run (`mix test.coverage`) — running more than one of them back-to-back re-executes the identical suite for no benefit. Pick based on where you are in a task:
 - Mid-task, want tests + fresh coverage: `make tests`
