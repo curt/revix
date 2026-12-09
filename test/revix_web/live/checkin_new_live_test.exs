@@ -581,12 +581,18 @@ defmodule RevixWeb.CheckinNewLiveTest do
       )
       |> render_submit(%{action: "publish"})
 
-      {:error, {:redirect, %{to: _path}}} = render_click(view, "confirm_publish", %{})
+      {:error, {:redirect, %{to: path}}} = render_click(view, "confirm_publish", %{})
+      assert {^path, %{"info" => "Checkin published."}} = assert_redirect(view)
 
       # Verify checkin was created in DB
       checkins = Revix.Entries.get_local_checkins_for_place(place)
       assert length(checkins) == 1
       assert hd(checkins).place_uri == place.uri
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => hd(checkins).id, "activity_type" => "Create"}
+      )
     end
 
     test "creates checkin with new manual place for owner", %{conn: conn, person: person} do
@@ -1186,6 +1192,78 @@ defmodule RevixWeb.CheckinNewLiveTest do
       assigns = :sys.get_state(view.pid).socket.assigns
       assert assigns.place_mode == :none
       assert assigns.selected_place == nil
+    end
+
+    test "an OSM selection is cleared when later results hold another element type with its id",
+         %{conn: conn} do
+      {:ok, calls} = Agent.start_link(fn -> 0 end)
+
+      Req.Test.stub(:overpass, fn conn ->
+        type = if Agent.get_and_update(calls, &{&1, &1 + 1}) == 0, do: "node", else: "way"
+
+        element = %{
+          "type" => type,
+          "id" => 42,
+          "lat" => 0.0,
+          "lon" => 0.0,
+          "center" => %{"lat" => 0.0, "lon" => 0.0},
+          "tags" => %{"name" => "Corner Cafe", "amenity" => "cafe"}
+        }
+
+        Req.Test.json(conn, %{"elements" => [element]})
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+
+      render_hook(view, "locate", %{lat: 0.0, lon: 0.0, accuracy: 5.0})
+      wait_for_place_search(view)
+      render_click(view, "select_place", %{"index" => "0"})
+
+      assert %{source: :osm, osm_type: :node, osm_id: 42} =
+               :sys.get_state(view.pid).socket.assigns.selected_place
+
+      render_hook(view, "locate", %{lat: 0.0, lon: 0.0, accuracy: 5.0})
+      wait_for_place_search(view)
+
+      assigns = :sys.get_state(view.pid).socket.assigns
+      assert assigns.place_mode == :none
+      assert assigns.selected_place == nil
+    end
+
+    test "late results leave a manual place entry and its collapsed list alone", %{
+      conn: conn,
+      person: person
+    } do
+      People.set_person_role(person, :owner)
+      test_pid = self()
+      blocker = make_ref()
+
+      Req.Test.stub(:overpass, fn conn ->
+        send(test_pid, {blocker, self()})
+
+        receive do
+          {:proceed, ^blocker} -> :ok
+        after
+          5000 -> :ok
+        end
+
+        Req.Test.json(conn, %{"elements" => []})
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+      Req.Test.allow(:overpass, self(), view.pid)
+
+      render_hook(view, "locate", %{lat: 0.0, lon: 0.0, accuracy: 5.0})
+      assert_receive {^blocker, osm_pid}, 5000
+      render_click(view, "select_manual", %{})
+
+      send(osm_pid, {:proceed, blocker})
+      wait_for_place_search(view)
+
+      assigns = :sys.get_state(view.pid).socket.assigns
+      assert assigns.place_mode == :manual
+      assert assigns.place_list_open == false
     end
 
     test "DB selection stays first when a full page of closer OSM results arrives", %{

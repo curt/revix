@@ -49,14 +49,10 @@ defmodule Revix.Identicon do
 
   # Renders the grid as raw RGB pixel data with PNG scanline filter bytes.
   defp render_pixels(grid, color, cell_size, image_size) do
-    {bg_r, bg_g, bg_b} = @background
-    {fg_r, fg_g, fg_b} = color
-
     for row <- grid, into: <<>> do
       scanline =
         for filled <- row, into: <<>> do
-          pixel = if filled, do: <<fg_r, fg_g, fg_b>>, else: <<bg_r, bg_g, bg_b>>
-          :binary.copy(pixel, cell_size)
+          filled |> cell_color(color) |> rgb() |> :binary.copy(cell_size)
         end
 
       # Pad scanline to image_size pixels if cell_size * grid_size < image_size
@@ -67,6 +63,11 @@ defmodule Revix.Identicon do
       :binary.copy(row_with_filter, cell_size)
     end
   end
+
+  defp cell_color(true, color), do: color
+  defp cell_color(false, _color), do: @background
+
+  defp rgb({r, g, b}), do: <<r, g, b>>
 
   defp pad_scanline(scanline, target_bytes) when byte_size(scanline) >= target_bytes, do: scanline
 

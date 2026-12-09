@@ -377,16 +377,7 @@ defmodule Revix.Entries do
       case create_local_post(scope, attrs, uri_fn, url_fn, opts) do
         {:ok, post} ->
           companions = insert_companions!(post, companion_uris)
-
-          Enum.each(place_uris, fn place_uri ->
-            %EntryPlace{}
-            |> EntryPlace.create_changeset(%{
-              entry_uri: post.uri,
-              place_uri: place_uri
-            })
-            |> Repo.insert!()
-          end)
-
+          Enum.each(place_uris, &insert_entry_place!(post, &1))
           {post, companions}
 
         {:error, changeset} ->
@@ -394,6 +385,15 @@ defmodule Revix.Entries do
       end
     end)
     |> notify_companions()
+  end
+
+  defp insert_entry_place!(entry, place_uri) do
+    %EntryPlace{}
+    |> EntryPlace.create_changeset(%{
+      entry_uri: entry.uri,
+      place_uri: place_uri
+    })
+    |> Repo.insert!()
   end
 
   defp insert_companions!(entry, companion_uris) do

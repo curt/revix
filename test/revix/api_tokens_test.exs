@@ -136,6 +136,13 @@ defmodule Revix.ApiTokensTest do
       assert {:error, :revoked} = ApiTokens.verify_token(plain, "import")
     end
 
+    test "keeps the tokens of a person who stays the owner", %{scope: scope} do
+      {_token, plain} = api_token_fixture(scope)
+      {:ok, _} = People.set_person_role(scope.person, :owner)
+
+      assert {:ok, _, _} = ApiTokens.verify_token(plain, "import")
+    end
+
     test "a deleted person's tokens are deleted with them", %{scope: scope} do
       {token, plain} = api_token_fixture(scope)
       {other, _} = api_token_fixture(owner_scope_fixture())

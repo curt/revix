@@ -1039,6 +1039,41 @@ defmodule Revix.PlacesTest do
       refute updated_checkin.url =~ "the-place"
     end
 
+    test "moves local replies, likes and companions to a check-in's new uri" do
+      place = place_fixture(%{slug: "old-name"})
+      checkin = checkin_fixture(%{place_uri: place.uri})
+      reply = post_fixture(%{in_reply_to_uri: checkin.uri})
+      like = Revix.LikesFixtures.like_fixture(%{object_uri: checkin.uri})
+
+      companion =
+        %Revix.EntryPeople.EntryPerson{}
+        |> Revix.EntryPeople.EntryPerson.create_changeset(%{
+          entry_uri: checkin.uri,
+          person_uri: person_fixture().uri,
+          type: :companion,
+          origin: :local
+        })
+        |> Repo.insert!()
+
+      slug_checkin_uri = fn c -> "https://example.com/l/#{c.place.slug}/c/#{c.id}" end
+
+      assert {:ok, _} =
+               Places.update_local_place(
+                 place,
+                 %{"name" => "New Name", "latitude" => 40.0, "longitude" => -105.0},
+                 &place_uri_fn/1,
+                 &place_url_fn/1,
+                 slug_checkin_uri,
+                 &checkin_url_fn/1
+               )
+
+      new_uri = "https://example.com/l/new-name/c/#{checkin.id}"
+      assert Repo.reload(checkin).uri == new_uri
+      assert Repo.reload(reply).in_reply_to_uri == new_uri
+      assert Repo.reload(like).object_uri == new_uri
+      assert Repo.reload(companion).entry_uri == new_uri
+    end
+
     test "returns error changeset for invalid slug" do
       place = place_fixture(%{name: "The Place", slug: "the-place"})
 

@@ -13,16 +13,22 @@ defmodule Revix.Workers.DeliverUpdateActorWorker do
       activity = build_activity(actor)
       followers = Follows.get_deliverable_followers(actor.uri)
 
-      Enum.each(followers, fn follow ->
-        case Federation.resolve_inbox(follow.follower_uri) do
-          {:ok, inbox_url} -> Federation.deliver(activity, inbox_url, actor)
-          _ -> :ok
-        end
-      end)
+      Enum.each(followers, &deliver_to_follower(&1, activity, actor))
     end
 
     :ok
   end
+
+  defp deliver_to_follower(follow, activity, actor) do
+    follow.follower_uri
+    |> Federation.resolve_inbox()
+    |> deliver_to_inbox(activity, actor)
+  end
+
+  defp deliver_to_inbox({:ok, inbox_url}, activity, actor),
+    do: Federation.deliver(activity, inbox_url, actor)
+
+  defp deliver_to_inbox(_unresolved, _activity, _actor), do: :ok
 
   defp build_activity(actor) do
     now = DateTime.utc_now(:second)

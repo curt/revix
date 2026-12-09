@@ -188,27 +188,34 @@ defmodule Revix.Media do
     uploads
     |> Enum.with_index()
     |> Enum.reduce_while({:ok, []}, fn {upload, index}, {:ok, acc} ->
-      attrs = %{
-        file: upload,
-        author_uri: author_uri,
-        content_type: upload.content_type,
-        original_filename: upload.filename
-      }
-
-      case create_image(attrs) do
-        {:ok, image} ->
-          case attach_image_to_entry(entry_id, image.id, index) do
-            {:ok, _} -> {:cont, {:ok, acc ++ [image]}}
-            {:error, reason} -> {:halt, {:error, reason}}
-          end
-
-        {:error, reason} ->
-          {:halt, {:error, reason}}
-      end
+      entry_id
+      |> create_and_attach_image(author_uri, upload, index)
+      |> accumulate_image(acc)
     end)
+    |> reverse_images()
   end
 
   def create_and_attach_images(_entry_id, _author_uri, _), do: {:ok, []}
+
+  defp create_and_attach_image(entry_id, author_uri, upload, index) do
+    attrs = %{
+      file: upload,
+      author_uri: author_uri,
+      content_type: upload.content_type,
+      original_filename: upload.filename
+    }
+
+    with {:ok, image} <- create_image(attrs),
+         {:ok, _} <- attach_image_to_entry(entry_id, image.id, index) do
+      {:ok, image}
+    end
+  end
+
+  defp accumulate_image({:ok, image}, acc), do: {:cont, {:ok, [image | acc]}}
+  defp accumulate_image({:error, reason}, _acc), do: {:halt, {:error, reason}}
+
+  defp reverse_images({:ok, images}), do: {:ok, Enum.reverse(images)}
+  defp reverse_images(error), do: error
 
   def retransform_images_for_entry(entry_id) do
     entry_id

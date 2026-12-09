@@ -44,18 +44,20 @@ defmodule Revix.Workers.LocalUriResolver do
 
     case URI.parse(url) do
       %URI{host: ^local_host, path: "/" <> rest} ->
-        case String.split(rest, "/") do
-          [type, id | _] when type in @local_entry_route_prefixes ->
-            if valid_base58_id?(id), do: id, else: nil
-
-          _ ->
-            nil
-        end
+        rest |> String.split("/") |> entry_id_in_path()
 
       _ ->
         nil
     end
   end
+
+  defp entry_id_in_path([type, id | _]) when type in @local_entry_route_prefixes,
+    do: valid_id_or_nil(id, valid_base58_id?(id))
+
+  defp entry_id_in_path(_segments), do: nil
+
+  defp valid_id_or_nil(id, true), do: id
+  defp valid_id_or_nil(_id, false), do: nil
 
   defp valid_base58_id?(id) do
     String.length(id) == 11 and

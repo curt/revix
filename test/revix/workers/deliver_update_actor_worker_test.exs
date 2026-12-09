@@ -187,6 +187,29 @@ defmodule Revix.Workers.DeliverUpdateActorWorkerTest do
       assert :ok = perform(person.id)
     end
 
+    test "skips a follower whose inbox can't be resolved and delivers to the rest" do
+      {:ok, agent} = Agent.start_link(fn -> [] end)
+
+      Req.Test.stub(:federation, fn conn ->
+        Agent.update(agent, &[{conn.method, conn.request_path} | &1])
+
+        case {conn.method, conn.request_path} do
+          {"GET", "/users/bob"} -> Plug.Conn.send_resp(conn, 404, "")
+          {"GET", _} -> Req.Test.json(conn, remote_actor_map())
+          {"POST", _} -> Plug.Conn.send_resp(conn, 202, "")
+        end
+      end)
+
+      person = local_person_with_key()
+      insert_accepted_follow("https://remote.example.com/users/bob", person.uri)
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+
+      assert :ok = perform(person.id)
+
+      posts = for {"POST", path} <- Agent.get(agent, & &1), do: path
+      assert posts == ["/users/alice/inbox"]
+    end
+
     test "returns :ok when inbox delivery fails for a follower" do
       Req.Test.stub(:federation, fn conn ->
         case conn.method do
