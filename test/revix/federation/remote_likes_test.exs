@@ -87,7 +87,7 @@ defmodule Revix.Federation.RemoteLikesTest do
     test "stores the Likes embedded in an inline collection" do
       serve(%{})
 
-      assert {:ok, [%Like{} = like]} = import_likes(collection([bob_like()]))
+      assert [%Like{} = like] = import_likes(collection([bob_like()]))
 
       assert %Like{
                author_uri: @bob,
@@ -118,14 +118,14 @@ defmodule Revix.Federation.RemoteLikesTest do
         "https://other.example/likes/1" => carol_like()
       })
 
-      assert {:ok, [_, _]} = import_likes(@likes_url)
+      assert [_, _] = import_likes(@likes_url)
       assert stored() == [@carol, @bob] |> Enum.sort()
     end
 
     test "reads an inline first page" do
       serve(%{})
 
-      assert {:ok, [_]} =
+      assert [_] =
                import_likes(%{
                  "type" => "Collection",
                  "first" => %{"type" => "CollectionPage", "items" => [bob_like()]}
@@ -140,7 +140,7 @@ defmodule Revix.Federation.RemoteLikesTest do
         "https://other.example/likes/1" => carol_like()
       })
 
-      assert {:ok, [_, _]} =
+      assert [_, _] =
                import_likes(
                  collection([
                    "https://remote.example.com/likes/1",
@@ -154,7 +154,7 @@ defmodule Revix.Federation.RemoteLikesTest do
     test "fetches an embedded Like from another host rather than trusting it" do
       serve(%{"https://other.example/likes/1" => carol_like()})
 
-      assert {:ok, [_]} = import_likes(collection([carol_like()]))
+      assert [_] = import_likes(collection([carol_like()]))
       assert_received {:requested, "https://other.example/likes/1"}
     end
 
@@ -162,7 +162,7 @@ defmodule Revix.Federation.RemoteLikesTest do
       forged = bob_like(1, %{"id" => "https://remote.example.com/likes/forged"})
       serve(%{@likes_url => collection([forged, bob_like(2)])})
 
-      assert {:ok, [%Like{like_uri: "https://remote.example.com/likes/2"}]} =
+      assert [%Like{like_uri: "https://remote.example.com/likes/2"}] =
                import_likes(@likes_url)
 
       assert_received {:requested, "https://remote.example.com/likes/forged"}
@@ -176,34 +176,34 @@ defmodule Revix.Federation.RemoteLikesTest do
           collection([], %{"first" => %{"type" => "CollectionPage", "items" => [forged]}})
       })
 
-      assert {:ok, []} = import_likes(@likes_url)
+      assert [] = import_likes(@likes_url)
     end
 
     test "skips an embedded Like from another host that can't be fetched" do
       serve(%{})
 
-      assert {:ok, []} = import_likes(collection([carol_like()]))
+      assert [] = import_likes(collection([carol_like()]))
       assert stored() == []
     end
 
     test "uses the import time when a Like doesn't say when it was made" do
       serve(%{})
 
-      assert {:ok, [%Like{published_at_utc: @now}]} =
+      assert [%Like{published_at_utc: @now}] =
                import_likes(collection([bob_like(1, %{"published" => nil})]))
     end
 
     test "uses the import time when a Like's published time can't be read" do
       serve(%{})
 
-      assert {:ok, [%Like{published_at_utc: @now}]} =
+      assert [%Like{published_at_utc: @now}] =
                import_likes(collection([bob_like(1, %{"published" => "yesterday"})]))
     end
 
     test "skips an item whose id has no host" do
       serve(%{})
 
-      assert {:ok, []} = import_likes(collection([bob_like(1, %{"id" => "urn:uuid:1"})]))
+      assert [] = import_likes(collection([bob_like(1, %{"id" => "urn:uuid:1"})]))
     end
 
     test "skips items it can't verify" do
@@ -226,7 +226,7 @@ defmodule Revix.Federation.RemoteLikesTest do
         42
       ]
 
-      assert {:ok, []} = import_likes(collection(items))
+      assert [] = import_likes(collection(items))
       assert stored() == []
       refute_received {:requested, "https://blocked.example/likes/1"}
       refute_received {:requested, ^local_like}
@@ -236,14 +236,14 @@ defmodule Revix.Federation.RemoteLikesTest do
       {:ok, _} = Revix.Blocks.create_block(%{kind: :user, value: @bob})
       serve(%{})
 
-      assert {:ok, []} = import_likes(collection([bob_like()]))
+      assert [] = import_likes(collection([bob_like()]))
       refute_received {:requested, @bob}
     end
 
     test "accepts an embedded actor and object" do
       serve(%{})
 
-      assert {:ok, [_]} =
+      assert [_] =
                import_likes(
                  collection([
                    bob_like(1, %{"actor" => %{"id" => @bob}, "object" => %{"id" => @entry_uri}})
@@ -254,7 +254,7 @@ defmodule Revix.Federation.RemoteLikesTest do
     test "reads nothing from a collection on another host" do
       serve(%{"https://other.example/likes" => collection([bob_like()])})
 
-      assert {:ok, []} = import_likes("https://other.example/likes")
+      assert [] = import_likes("https://other.example/likes")
       refute_received {:requested, "https://other.example/likes"}
     end
 
@@ -262,7 +262,7 @@ defmodule Revix.Federation.RemoteLikesTest do
       {:ok, _} = Revix.Blocks.create_block(%{kind: :domain, value: "remote.example.com"})
       serve(%{@likes_url => collection([bob_like()])})
 
-      assert {:ok, []} = import_likes(@likes_url)
+      assert [] = import_likes(@likes_url)
       refute_received {:requested, @likes_url}
     end
 
@@ -271,7 +271,7 @@ defmodule Revix.Federation.RemoteLikesTest do
         "https://other.example/page" => %{"type" => "CollectionPage", "items" => [bob_like()]}
       })
 
-      assert {:ok, []} =
+      assert [] =
                import_likes(
                  collection([], %{"orderedItems" => [], "first" => "https://other.example/page"})
                )
@@ -297,7 +297,7 @@ defmodule Revix.Federation.RemoteLikesTest do
 
       ref = collection([], %{"first" => "#{@likes_url}?page=1"})
 
-      assert {:ok, [_]} = import_likes(ref, max_pages: 2)
+      assert [_] = import_likes(ref, max_pages: 2)
       refute_received {:requested, "#{@likes_url}?page=2"}
     end
 
@@ -313,7 +313,7 @@ defmodule Revix.Federation.RemoteLikesTest do
         "https://remote.example.com/likes/3"
       ]
 
-      assert {:ok, [_, _]} = import_likes(collection(items), max_items: 2)
+      assert [_, _] = import_likes(collection(items), max_items: 2)
       refute_received {:requested, "https://remote.example.com/likes/3"}
     end
 
@@ -329,7 +329,7 @@ defmodule Revix.Federation.RemoteLikesTest do
         }
       })
 
-      assert {:ok, [_]} = import_likes(collection([], %{"first" => page}))
+      assert [_] = import_likes(collection([], %{"first" => page}))
       assert_received {:requested, ^page}
       refute_received {:requested, ^page}
     end
@@ -345,29 +345,29 @@ defmodule Revix.Federation.RemoteLikesTest do
         "#{@likes_url}?page=2" => 500
       })
 
-      assert {:ok, [_]} = import_likes(collection([], %{"first" => "#{@likes_url}?page=1"}))
+      assert [_] = import_likes(collection([], %{"first" => "#{@likes_url}?page=1"}))
       assert stored() == [@bob]
     end
 
     test "imports nothing from a collection that only counts its likes" do
       serve(%{@likes_url => %{"id" => @likes_url, "type" => "Collection", "totalItems" => 12}})
 
-      assert {:ok, []} = import_likes(@likes_url)
+      assert [] = import_likes(@likes_url)
     end
 
     test "imports nothing when the collection can't be read or is missing" do
       serve(%{@likes_url => 403})
 
-      assert {:ok, []} = import_likes(@likes_url)
-      assert {:ok, []} = import_likes(nil)
-      assert {:ok, []} = import_likes(7)
+      assert [] = import_likes(@likes_url)
+      assert [] = import_likes(nil)
+      assert [] = import_likes(7)
     end
 
     test "stores a Like delivered twice once" do
       serve(%{})
 
-      assert {:ok, [_]} = import_likes(collection([bob_like(), bob_like()]))
-      assert {:ok, []} = import_likes(collection([bob_like()]))
+      assert [_] = import_likes(collection([bob_like(), bob_like()]))
+      assert [] = import_likes(collection([bob_like()]))
       assert Repo.aggregate(Like, :count) == 1
     end
   end

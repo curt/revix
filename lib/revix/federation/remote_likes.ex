@@ -33,8 +33,8 @@ defmodule Revix.Federation.RemoteLikes do
   Stores the verified Likes in `likes_ref`, an entry's `likes` value (a URL, an
   inline collection or anything else), with `Likes.import_remote_like/1`.
 
-  Returns `{:ok, likes}` with the likes it stored; Likes already stored here
-  are left as they are and aren't returned.
+  Returns the likes it stored; Likes already stored here are left as they
+  are and aren't returned.
 
   Options: `:max_pages`, `:max_items`, and `:now`, the time given to a Like
   that doesn't say when it was made.
@@ -43,17 +43,14 @@ defmodule Revix.Federation.RemoteLikes do
     host = host(entry_uri)
     now = Keyword.get(opts, :now, DateTime.utc_now()) |> DateTime.truncate(:second)
 
-    likes =
-      likes_ref
-      |> pages(host, Keyword.get(opts, :max_pages, @max_pages))
-      |> Stream.flat_map(fn {items, inline} -> Enum.map(items, &{&1, inline}) end)
-      |> Stream.take(Keyword.get(opts, :max_items, @max_items))
-      |> Stream.flat_map(&verified(&1, entry_uri, host))
-      |> Stream.map(&Map.put(&1, :published_at_utc, &1.published_at_utc || now))
-      |> Stream.map(&Likes.import_remote_like/1)
-      |> Enum.flat_map(&stored/1)
-
-    {:ok, likes}
+    likes_ref
+    |> pages(host, Keyword.get(opts, :max_pages, @max_pages))
+    |> Stream.flat_map(fn {items, inline} -> Enum.map(items, &{&1, inline}) end)
+    |> Stream.take(Keyword.get(opts, :max_items, @max_items))
+    |> Stream.flat_map(&verified(&1, entry_uri, host))
+    |> Stream.map(&Map.put(&1, :published_at_utc, &1.published_at_utc || now))
+    |> Stream.map(&Likes.import_remote_like/1)
+    |> Enum.flat_map(&stored/1)
   end
 
   defp stored({:ok, %Like{} = like}), do: [like]

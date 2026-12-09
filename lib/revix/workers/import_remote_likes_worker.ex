@@ -30,8 +30,9 @@ defmodule Revix.Workers.ImportRemoteLikesWorker do
   end
 
   defp import_likes({:ok, entry}, likes) do
-    {:ok, imported} = RemoteLikes.import_collection(entry.uri, likes)
-    Enum.each(imported, &announce(entry, &1))
+    entry.uri
+    |> RemoteLikes.import_collection(likes)
+    |> Enum.each(&announce(entry, &1))
   end
 
   defp import_likes({:error, :not_found}, _likes), do: :ok
