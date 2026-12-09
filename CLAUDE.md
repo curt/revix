@@ -9,9 +9,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Migrate database:** `make migrate-db`
 - **Rollback migration:** `make rollback-db`
 - **Create database:** `make create-db`
-- **Precommit checks:** `make precommit` (format, compile --warnings-as-errors, deps.unlock --unused, then the consolidated Elixir test+coverage run)
+- **Precommit checks:** `make precommit` (format, compile --warnings-as-errors, credo --strict, deps.unlock --unused, then the consolidated Elixir test+coverage run)
 - **Coverage report:** `make coverage` (same consolidated Elixir test+coverage run as `make tests`/`make precommit`; outputs to `cover/excoveralls.html`)
 - **JS tests:** `cd assets && npm test` (vitest with jsdom)
+- **Lint:** `make credo` (`mix credo --strict` with `.credo.exs`; also runs in `make precommit` and CI, which fail on any issue. `mix credo explain path/to/file.ex:LINE` explains one)
 
 **Run one of these per work session, not several in sequence.** `make tests`, `make precommit`, and `make coverage` all funnel through the same single coverage-instrumented Elixir run (`mix test.coverage`) — running more than one of them back-to-back re-executes the identical suite for no benefit. Pick based on where you are in a task:
 - Mid-task, want tests + fresh coverage: `make tests`
@@ -109,7 +110,7 @@ Web layer under `lib/revix_web/`:
 
 Daily cron workers live in `lib/revix/workers/` and are registered in the `crontab` list in `config/config.exs`.
 
-**Remote-person activity check (`PurgeInactiveRemotePeopleWorker`):** When a new activity type is introduced that a remote person can participate in (e.g. follows, reposts), add a `defp` check and a reference in `activity_checks/0` in `lib/revix/people.ex`. Each check is a one-liner that returns a boolean via `Repo.exists?`. The current checks are `authored_entry?`, `has_like?`, `is_entry_person?`, and `is_ping_actor?`. Add a corresponding test case in `test/revix/workers/purge_inactive_remote_people_worker_test.exs`.
+**Remote-person activity check (`PurgeInactiveRemotePeopleWorker`):** When a new activity type is introduced that a remote person can participate in (e.g. follows, reposts), add a `defp` check and a reference in `activity_checks/0` in `lib/revix/people.ex`. Each check is a one-liner that returns a boolean via `Repo.exists?`. The current checks are `authored_entry?`, `has_like?`, `entry_person?`, `ping_actor?`, `follow_actor?`, and `authored_tag?`. Name them as `?` predicates without an `is_` prefix (Credo flags `is_*?`). Add a corresponding test case in `test/revix/workers/purge_inactive_remote_people_worker_test.exs`.
 
 ## Authentication & Authorization
 

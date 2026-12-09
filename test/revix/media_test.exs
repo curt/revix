@@ -339,6 +339,49 @@ defmodule Revix.MediaTest do
       assert hd(images).content_type == "image/jpeg"
       assert length(Media.get_images_for_entry(entry.id)) == 1
     end
+
+    test "returns the images in upload order" do
+      entry = checkin_fixture()
+
+      uploads = [
+        upload("test/support/fixtures/test.jpg", "first.jpg", "image/jpeg"),
+        upload("test/support/fixtures/test.png", "second.png", "image/png")
+      ]
+
+      assert {:ok, images} =
+               Media.create_and_attach_images(entry.id, "https://example.com/people/x", uploads)
+
+      assert Enum.map(images, & &1.original_filename) == ["first.jpg", "second.png"]
+
+      assert Enum.map(Media.get_images_for_entry(entry.id), & &1.id) ==
+               Enum.map(images, & &1.id)
+    end
+
+    @tag :capture_log
+    test "stops at the first upload that fails and returns its error" do
+      entry = checkin_fixture()
+
+      uploads = [
+        upload("mix.exs", "notes.jpg", "image/jpeg"),
+        upload("test/support/fixtures/test.jpg", "photo.jpg", "image/jpeg")
+      ]
+
+      assert {:error, %Ecto.Changeset{}} =
+               Media.create_and_attach_images(entry.id, "https://example.com/people/x", uploads)
+
+      assert Media.get_images_for_entry(entry.id) == []
+    end
+
+    test "returns the error when the image can't be attached to the entry" do
+      upload = upload("test/support/fixtures/test.jpg", "photo.jpg", "image/jpeg")
+
+      assert {:error, %Ecto.Changeset{}} =
+               Media.create_and_attach_images(
+                 Revix.Ecto.Base58Id.autogenerate(),
+                 "https://example.com/people/x",
+                 [upload]
+               )
+    end
   end
 
   describe "retransform_images_for_entry/1" do

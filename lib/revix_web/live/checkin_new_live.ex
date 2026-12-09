@@ -205,41 +205,47 @@ defmodule RevixWeb.CheckinNewLive do
   def handle_event("confirm_publish", _params, socket), do: {:noreply, socket}
 
   defp do_create_checkin(socket, checkin_params, place_params, mode) do
+    case resolve_place(socket, place_params) do
+      {:ok, place} -> create_checkin_at_place(socket, place, checkin_params, mode)
+      {:error, reason} -> {:noreply, show_place_error(socket, reason)}
+    end
+  end
+
+  defp create_checkin_at_place(socket, place, checkin_params, mode) do
     scope = socket.assigns.current_scope
     companion_uris = Enum.map(socket.assigns.companions, & &1.uri)
 
-    case resolve_place(socket, place_params) do
-      {:ok, place} ->
-        case Entries.create_local_checkin_with_companions(
-               scope,
-               place,
-               checkin_params,
-               &CanonicalRoutes.checkin_uri/1,
-               &CanonicalRoutes.checkin_url/2,
-               companion_uris,
-               enqueue_delivery: false,
-               mode: entries_mode(mode)
-             ) do
-          {:ok, checkin} ->
-            consume_uploads(socket, checkin.id, scope.person.uri)
-            TagForm.save_tags(socket, checkin)
-            if mode == :publish, do: Entries.enqueue_delivery(checkin, "Create")
-
-            flash = if mode == :publish, do: "Checkin published.", else: "Draft saved."
-
-            {:noreply,
-             socket
-             |> put_flash(:info, flash)
-             |> redirect(to: save_destination(mode, checkin))}
-
-          {:error, changeset} ->
-            {:noreply, show_checkin_errors(socket, changeset)}
-        end
-
-      {:error, reason} ->
-        {:noreply, show_place_error(socket, reason)}
+    case Entries.create_local_checkin_with_companions(
+           scope,
+           place,
+           checkin_params,
+           &CanonicalRoutes.checkin_uri/1,
+           &CanonicalRoutes.checkin_url/2,
+           companion_uris,
+           enqueue_delivery: false,
+           mode: entries_mode(mode)
+         ) do
+      {:ok, checkin} -> checkin_created(socket, checkin, mode)
+      {:error, changeset} -> {:noreply, show_checkin_errors(socket, changeset)}
     end
   end
+
+  defp checkin_created(socket, checkin, mode) do
+    consume_uploads(socket, checkin.id, socket.assigns.current_scope.person.uri)
+    TagForm.save_tags(socket, checkin)
+    maybe_enqueue_create(mode, checkin)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, saved_flash(mode))
+     |> redirect(to: save_destination(mode, checkin))}
+  end
+
+  defp maybe_enqueue_create(:publish, checkin), do: Entries.enqueue_delivery(checkin, "Create")
+  defp maybe_enqueue_create(_mode, _checkin), do: :ok
+
+  defp saved_flash(:publish), do: "Checkin published."
+  defp saved_flash(_mode), do: "Draft saved."
 
   defp clear_publish(socket),
     do: assign(socket, show_publish_modal: false, pending_publish_params: nil)
@@ -322,6 +328,27 @@ defmodule RevixWeb.CheckinNewLive do
   defp entries_mode(:view), do: :draft
   defp entries_mode(mode), do: mode
 
+  # Fresh search results drop a selected place that's no longer among them.
+  defp revalidate_selected_place(%{assigns: %{place_mode: :selected}} = socket, db, osm) do
+    socket.assigns.selected_place
+    |> place_listed?(db, osm)
+    |> keep_or_clear_selection(socket)
+  end
+
+  defp revalidate_selected_place(socket, _db_results, _osm_results), do: socket
+
+  defp place_listed?(%{source: :db} = selected, db_results, _osm_results),
+    do: Enum.any?(db_results, &(&1.id == selected.id))
+
+  defp place_listed?(%{source: :osm} = selected, _db_results, osm_results),
+    do:
+      Enum.any?(osm_results, &(&1.osm_type == selected.osm_type && &1.osm_id == selected.osm_id))
+
+  defp keep_or_clear_selection(true, socket), do: socket
+
+  defp keep_or_clear_selection(false, socket),
+    do: assign(socket, place_mode: :none, selected_place: nil, place_list_open: true)
+
   @impl true
   def handle_info({ref, {:osm_results, osm_result, db_results}}, socket)
       when is_reference(ref) do
@@ -337,31 +364,7 @@ defmodule RevixWeb.CheckinNewLive do
         |> assign(:place_search_error, search_error)
         |> assign(:place_task_ref, nil)
 
-      socket =
-        if socket.assigns.place_mode == :selected do
-          selected = socket.assigns.selected_place
-
-          still_valid =
-            case selected.source do
-              :db ->
-                Enum.any?(db_results, &(&1.id == selected.id))
-
-              :osm ->
-                Enum.any?(osm_results, fn r ->
-                  r.osm_type == selected.osm_type && r.osm_id == selected.osm_id
-                end)
-            end
-
-          if still_valid do
-            socket
-          else
-            assign(socket, place_mode: :none, selected_place: nil, place_list_open: true)
-          end
-        else
-          socket
-        end
-
-      {:noreply, socket}
+      {:noreply, revalidate_selected_place(socket, db_results, osm_results)}
     else
       {:noreply, socket}
     end

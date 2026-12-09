@@ -92,31 +92,32 @@ defmodule RevixWeb.Live.EntryHelpers do
         content_type: entry.client_type
       }
 
-      case media().create_image(%{
-             file: plug_upload,
-             author_uri: author_uri,
-             content_type: entry.client_type,
-             original_filename: entry.client_name
-           }) do
-        {:ok, image} ->
-          media().attach_image_to_entry(entry_id, image.id, position)
-
-          meta =
-            %{}
-            |> then(fn m ->
-              if caption && caption != "", do: Map.put(m, :caption, caption), else: m
-            end)
-            |> then(fn m -> if alt && alt != "", do: Map.put(m, :alt, alt), else: m end)
-
-          if meta != %{}, do: media().update_image(image, meta)
-
-          {:ok, image}
-
-        _ ->
-          {:ok, :skipped}
-      end
+      %{
+        file: plug_upload,
+        author_uri: author_uri,
+        content_type: entry.client_type,
+        original_filename: entry.client_name
+      }
+      |> media().create_image()
+      |> attach_uploaded_image(entry_id, position, image_meta(caption, alt))
     end)
   end
+
+  defp attach_uploaded_image({:ok, image}, entry_id, position, meta) do
+    media().attach_image_to_entry(entry_id, image.id, position)
+    update_image_meta(image, meta)
+    {:ok, image}
+  end
+
+  defp attach_uploaded_image(_error, _entry_id, _position, _meta), do: {:ok, :skipped}
+
+  defp image_meta(caption, alt), do: %{} |> put_text(:caption, caption) |> put_text(:alt, alt)
+
+  defp update_image_meta(_image, meta) when meta == %{}, do: :ok
+  defp update_image_meta(image, meta), do: media().update_image(image, meta)
+
+  defp put_text(map, _key, value) when value in [nil, false, ""], do: map
+  defp put_text(map, key, value), do: Map.put(map, key, value)
 
   defp build_position_map(entries, [], start_position) do
     entries |> Enum.with_index(start_position) |> Map.new(fn {e, i} -> {e.ref, i} end)

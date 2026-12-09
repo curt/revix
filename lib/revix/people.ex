@@ -482,13 +482,18 @@ defmodule Revix.People do
       current = Repo.one!(from p in Person, where: p.id == ^person.id, lock: "FOR UPDATE")
 
       with {:ok, updated} <- current |> Person.role_changeset(%{role: role}) |> Repo.update() do
-        if current.role == :owner and updated.role != :owner,
-          do: Revix.ApiTokens.revoke_person_tokens(current.id)
-
+        maybe_revoke_owner_tokens(current, updated)
         {:ok, updated}
       end
     end)
   end
+
+  # Leaving the owner role revokes the person's owner-only API tokens.
+  defp maybe_revoke_owner_tokens(%Person{role: :owner} = current, %Person{role: role})
+       when role != :owner,
+       do: Revix.ApiTokens.revoke_person_tokens(current.id)
+
+  defp maybe_revoke_owner_tokens(_current, _updated), do: :ok
 
   ## Token helper
 
@@ -639,9 +644,9 @@ defmodule Revix.People do
     [
       &authored_entry?/1,
       &has_like?/1,
-      &is_entry_person?/1,
-      &is_ping_actor?/1,
-      &is_follow_actor?/1,
+      &entry_person?/1,
+      &ping_actor?/1,
+      &follow_actor?/1,
       &authored_tag?/1
     ]
   end
@@ -662,13 +667,13 @@ defmodule Revix.People do
           where: l.author_uri == ^uri and not exists(remote_entry_liked())
       )
 
-  defp is_entry_person?(uri),
+  defp entry_person?(uri),
     do: Repo.exists?(from ep in EntryPerson, where: ep.person_uri == ^uri)
 
-  defp is_ping_actor?(uri),
+  defp ping_actor?(uri),
     do: Repo.exists?(from pi in Ping, where: pi.actor_uri == ^uri)
 
-  defp is_follow_actor?(uri),
+  defp follow_actor?(uri),
     do: Repo.exists?(from f in Follow, where: f.follower_uri == ^uri or f.following_uri == ^uri)
 
   defp authored_tag?(uri),

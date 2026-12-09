@@ -27,31 +27,34 @@ defmodule Revix.Entries.TimezoneBackfill do
       {:ok, 3}
   """
   def backfill_timezone(source, timezone, opts \\ []) do
-    if timezone not in Tzdata.zone_list() do
-      {:error, :invalid_timezone}
-    else
-      radius = Keyword.get(opts, :radius, 20_000)
-      center = resolve_center(source)
+    do_backfill(timezone in Tzdata.zone_list(), source, timezone, opts)
+  end
 
-      entries =
-        Repo.all(
-          from e in Entry,
-            join: p in Place,
-            on: e.place_uri == p.uri,
-            where: e.type == :checkin,
-            where: e.origin == :local,
-            where: e.starts_tz == "Etc/UTC",
-            where: st_dwithin_in_meters(p.coordinates, ^center, ^radius)
-        )
+  defp do_backfill(false, _source, _timezone, _opts), do: {:error, :invalid_timezone}
 
-      Repo.transaction(fn ->
-        Enum.reduce(entries, 0, fn entry, count ->
-          fields = backfill_fields(entry, timezone)
-          entry |> Ecto.Changeset.change(fields) |> Repo.update!()
-          count + 1
-        end)
-      end)
-    end
+  defp do_backfill(true, source, timezone, opts) do
+    radius = Keyword.get(opts, :radius, 20_000)
+    center = resolve_center(source)
+
+    entries =
+      Repo.all(
+        from e in Entry,
+          join: p in Place,
+          on: e.place_uri == p.uri,
+          where: e.type == :checkin,
+          where: e.origin == :local,
+          where: e.starts_tz == "Etc/UTC",
+          where: st_dwithin_in_meters(p.coordinates, ^center, ^radius)
+      )
+
+    Repo.transaction(fn ->
+      Enum.each(entries, &backfill_entry!(&1, timezone))
+      length(entries)
+    end)
+  end
+
+  defp backfill_entry!(entry, timezone) do
+    entry |> Ecto.Changeset.change(backfill_fields(entry, timezone)) |> Repo.update!()
   end
 
   defp resolve_center(%Place{coordinates: coords}), do: coords

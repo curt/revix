@@ -155,14 +155,16 @@ defmodule Revix.Places.Place do
         changeset
 
       country ->
-        validate_length(changeset, :country, is: 2, message: "must be 2 characters")
-        |> then(fn cs ->
-          if country =~ ~r/^[a-z]{2}$/,
-            do: cs,
-            else: add_error(cs, :country, "must be two lowercase letters")
-        end)
+        changeset
+        |> validate_length(:country, is: 2, message: "must be 2 characters")
+        |> validate_country_lowercase(country =~ ~r/^[a-z]{2}$/)
     end
   end
+
+  defp validate_country_lowercase(changeset, true), do: changeset
+
+  defp validate_country_lowercase(changeset, false),
+    do: add_error(changeset, :country, "must be two lowercase letters")
 
   defp validate_city_requires_country(changeset) do
     city = get_field(changeset, :city)

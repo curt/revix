@@ -52,5 +52,11 @@ defmodule Revix.Workers.LocalUriResolverTest do
       unknown_url = "http://#{@local_host}/people/someId/slug"
       assert LocalUriResolver.resolve(unknown_url) == unknown_url
     end
+
+    test "URL fallback: leaves an unrecognized route alone even when its id matches an entry" do
+      checkin = local_checkin()
+      other_url = "http://#{@local_host}/people/#{checkin.id}"
+      assert LocalUriResolver.resolve(other_url) == other_url
+    end
   end
 end

@@ -314,27 +314,32 @@ defmodule Revix.Places do
     end
 
     if place_url_changed do
-      Enum.each(checkins, fn checkin ->
-        checkin_pseudo = %{id: checkin.id, place: place_fields}
-        new_checkin_uri = checkin_uri_fn.(checkin_pseudo)
-        new_checkin_url = checkin_url_fn.(checkin_pseudo)
-        checkin_uri_changed = new_checkin_uri != checkin.uri
-
-        Repo.update_all(
-          from(e in Entry, where: e.id == ^checkin.id),
-          set: [
-            uri: new_checkin_uri,
-            url: new_checkin_url,
-            updated_at: updated_place.updated_at
-          ]
-        )
-
-        if checkin_uri_changed do
-          cascade_checkin_uri(checkin.uri, new_checkin_uri)
-        end
-      end)
+      Enum.each(
+        checkins,
+        &rebuild_checkin_urls(&1, place_fields, updated_place, checkin_uri_fn, checkin_url_fn)
+      )
     end
   end
+
+  defp rebuild_checkin_urls(checkin, place_fields, updated_place, checkin_uri_fn, checkin_url_fn) do
+    checkin_pseudo = %{id: checkin.id, place: place_fields}
+    new_checkin_uri = checkin_uri_fn.(checkin_pseudo)
+    new_checkin_url = checkin_url_fn.(checkin_pseudo)
+
+    Repo.update_all(
+      from(e in Entry, where: e.id == ^checkin.id),
+      set: [
+        uri: new_checkin_uri,
+        url: new_checkin_url,
+        updated_at: updated_place.updated_at
+      ]
+    )
+
+    maybe_cascade_checkin_uri(checkin.uri, new_checkin_uri)
+  end
+
+  defp maybe_cascade_checkin_uri(uri, uri), do: :ok
+  defp maybe_cascade_checkin_uri(old_uri, new_uri), do: cascade_checkin_uri(old_uri, new_uri)
 
   defp cascade_checkin_uri(old_uri, new_uri) do
     Repo.update_all(

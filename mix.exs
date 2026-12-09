@@ -104,7 +104,8 @@ defmodule Revix.MixProject do
       {:oban, "~> 2.22"},
       {:http_signatures, "~> 0.1"},
       {:excoveralls, "~> 0.18", only: [:test, :dev]},
-      {:mox, "~> 1.2", only: :test}
+      {:mox, "~> 1.2", only: :test},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
     ]
   end
 
@@ -137,6 +138,7 @@ defmodule Revix.MixProject do
       precommit: [
         "format",
         "compile --warnings-as-errors",
+        "credo --strict",
         "deps.unlock --unused",
         "test.coverage"
       ]

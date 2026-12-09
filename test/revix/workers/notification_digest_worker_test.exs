@@ -73,6 +73,20 @@ defmodule Revix.Workers.NotificationDigestWorkerTest do
       assert {:cancel, _} = perform_job(NotificationDigestWorker, %{})
     end
 
+    test "tags the run's log lines with its schedule" do
+      _sub = subscriber_fixture(:none)
+      flush_emails()
+
+      log =
+        with_log_level(:debug, fn ->
+          capture_log(fn ->
+            assert :ok = perform_job(NotificationDigestWorker, %{"schedule" => "weekly"})
+          end)
+        end)
+
+      assert log =~ ~r/notification_digest=weekly .*nothing to send/
+    end
+
     test "clears its Logger metadata after the run" do
       _sub = subscriber_fixture(:none)
       flush_emails()
