@@ -95,7 +95,7 @@ defmodule Revix.Places do
 
   def get_local_places_near(%Place{} = place, opts \\ []) do
     limit = Keyword.get(opts, :limit, 20)
-    radius = Keyword.get(opts, :radius, 20000)
+    radius = Keyword.get(opts, :radius, 20_000)
     include_unlisted = Keyword.get(opts, :include_unlisted, false)
 
     places =
