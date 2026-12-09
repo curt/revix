@@ -50,7 +50,11 @@
               DateTime.to_naive(waypoint.time_utc),
               @trace.starts_tz,
               waypoint.time_utc
-            )}
+            )}<span :if={waypoint.end_time_utc}> – {format_gap_end(
+              waypoint.time_utc,
+              waypoint.end_time_utc,
+              @trace.starts_tz
+            )}</span>
           </span>
           <span class="grow"></span>
           <button

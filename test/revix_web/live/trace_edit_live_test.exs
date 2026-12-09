@@ -30,6 +30,15 @@ defmodule RevixWeb.TraceEditLiveTest do
     {view, html}
   end
 
+  # A waypoint row's text, without tags and with whitespace collapsed.
+  defp waypoint_text(view, waypoint) do
+    view
+    |> element("#waypoint-#{waypoint.id}")
+    |> render()
+    |> String.replace(~r/<[^>]+>/, "")
+    |> String.replace(~r/\s+/, " ")
+  end
+
   test "signed-out visitors are sent to sign in", %{conn: conn} do
     trace = trace_fixture()
 
@@ -109,6 +118,41 @@ defmodule RevixWeb.TraceEditLiveTest do
 
       # The setup's Start and Stop are both at 14:30; they keep their order.
       assert List.flatten(names) == ["Early Mark", "Start", "Stop", "Undated Spot"]
+    end
+
+    test "shows a recording gap with when it began and ended", %{
+      conn: conn,
+      trace: trace,
+      stop: stop
+    } do
+      gap =
+        waypoint_fixture(trace, %{
+          kind: :gap,
+          name: nil,
+          position: 2,
+          time_utc: ~U[2026-05-08 14:23:20Z],
+          end_time_utc: ~U[2026-05-08 15:20:56Z]
+        })
+
+      {view, _html} = mount_edit(conn, trace)
+
+      assert waypoint_text(view, gap) =~ "Recording gap 08:23 MDT – 09:20 MDT"
+      refute waypoint_text(view, stop) =~ "–"
+    end
+
+    test "dates a recording gap's end when it falls on another day", %{conn: conn, trace: trace} do
+      gap =
+        waypoint_fixture(trace, %{
+          kind: :gap,
+          name: nil,
+          position: 2,
+          time_utc: ~U[2026-05-08 05:50:00Z],
+          end_time_utc: ~U[2026-05-08 06:40:00Z]
+        })
+
+      {view, _html} = mount_edit(conn, trace)
+
+      assert waypoint_text(view, gap) =~ "23:50 MDT – 2026-05-08 00:40 MDT"
     end
 
     test "renames the trace", %{conn: conn, trace: trace} do
