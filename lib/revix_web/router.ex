@@ -132,6 +132,7 @@ defmodule RevixWeb.Router do
 
     post "/checkins/:id/retransform_images", CheckinController, :retransform_images
     post "/posts/:id/retransform_images", PostController, :retransform_images
+    post "/notes/:id/refetch", NoteController, :refetch
 
     live_session :owner,
       on_mount: [

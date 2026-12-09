@@ -288,6 +288,195 @@ defmodule RevixWeb.NoteControllerTest do
     |> Revix.Repo.insert!()
   end
 
+  describe "refetching a remote note" do
+    setup :register_and_log_in_person
+
+    defp make_owner(person), do: {:ok, _} = Revix.People.set_person_role(person, :owner)
+
+    defp refetch_buttons(conn, note) do
+      conn
+      |> html_response(200)
+      |> LazyHTML.from_document()
+      |> LazyHTML.query(~s(a[href="/notes/#{note.id}/refetch"][data-method="post"]))
+      |> Enum.to_list()
+    end
+
+    defp stub_original(content) do
+      Req.Test.stub(:federation, fn conn ->
+        case conn.request_path do
+          "/users/alice" ->
+            Req.Test.json(conn, Revix.FederationFixtures.remote_actor_map())
+
+          "/users/alice/avatar.png" ->
+            Plug.Conn.send_resp(conn, 404, "")
+
+          "/notes/" <> slug ->
+            Req.Test.json(conn, %{
+              "id" => "https://remote.example.com/notes/#{slug}",
+              "type" => "Note",
+              "attributedTo" => "https://remote.example.com/users/alice",
+              "content" => content,
+              "to" => ["https://www.w3.org/ns/activitystreams#Public"]
+            })
+        end
+      end)
+    end
+
+    test "the owner sees a Refetch button on a remote note", %{conn: conn, person: person} do
+      make_owner(person)
+      note = remote_note("refetchable", nil)
+
+      assert [button] = conn |> get(~p"/notes/#{note.id}") |> refetch_buttons(note)
+
+      assert LazyHTML.text(button) =~ "Refetch"
+      assert LazyHTML.attribute(button, "data-confirm") != [nil]
+    end
+
+    test "shows the likes imported from a remote note's collection", %{conn: conn} do
+      note = remote_note("liked", nil)
+      bob = "https://remote.example.com/users/bob"
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.request_path do
+          "/users/bob" ->
+            Req.Test.json(conn, Revix.FederationFixtures.remote_actor_map(bob))
+
+          "/notes/liked/likes" ->
+            Req.Test.json(conn, %{
+              "id" => "#{note.uri}/likes",
+              "type" => "OrderedCollection",
+              "orderedItems" => ["https://remote.example.com/likes/1"]
+            })
+
+          "/likes/1" ->
+            Req.Test.json(conn, %{
+              "id" => "https://remote.example.com/likes/1",
+              "type" => "Like",
+              "actor" => bob,
+              "object" => note.uri
+            })
+
+          _avatar ->
+            Plug.Conn.send_resp(conn, 404, "")
+        end
+      end)
+
+      perform_job(
+        Revix.Workers.ImportRemoteLikesWorker,
+        %{
+          "entry_uri" => note.uri,
+          "likes" => "#{note.uri}/likes"
+        }
+      )
+
+      html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
+
+      assert html
+             |> LazyHTML.from_document()
+             |> LazyHTML.query("#like-#{note.id} [data-like-count]")
+             |> LazyHTML.text() == "1"
+    end
+
+    test "someone who isn't the owner sees no Refetch button", %{conn: conn} do
+      note = remote_note("refetchable", nil)
+
+      assert conn |> get(~p"/notes/#{note.id}") |> refetch_buttons(note) == []
+    end
+
+    test "the owner sees no Refetch button on a local note", %{conn: conn, person: person} do
+      make_owner(person)
+      note = comment_fixture(person_scope_fixture(), checkin_fixture())
+
+      assert conn |> get(~p"/notes/#{note.id}") |> refetch_buttons(note) == []
+    end
+
+    test "the owner refetches a remote note from its original", %{conn: conn, person: person} do
+      make_owner(person)
+      note = remote_note("refetchable", nil)
+      stub_original("<p>Edited at the source</p>")
+
+      conn = post(conn, ~p"/notes/#{note.id}/refetch")
+
+      assert redirected_to(conn) == ~p"/notes/#{note.id}"
+      assert conn.assigns.flash["info"] == "Updated from the original."
+      assert Revix.Repo.reload!(note).content_html == "<p>Edited at the source</p>"
+    end
+
+    test "opens the new entry when the original now has another id", %{
+      conn: conn,
+      person: person
+    } do
+      make_owner(person)
+      note = remote_note("refetchable", nil)
+      moved = "https://remote.example.com/notes/moved"
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.request_path do
+          "/users/alice" ->
+            Req.Test.json(conn, Revix.FederationFixtures.remote_actor_map())
+
+          "/notes/" <> _slug ->
+            Req.Test.json(conn, %{
+              "id" => moved,
+              "type" => "Note",
+              "attributedTo" => "https://remote.example.com/users/alice",
+              "content" => "<p>Moved</p>",
+              "to" => ["https://www.w3.org/ns/activitystreams#Public"]
+            })
+
+          _avatar ->
+            Plug.Conn.send_resp(conn, 404, "")
+        end
+      end)
+
+      conn = post(conn, ~p"/notes/#{note.id}/refetch")
+
+      {:ok, new_entry} = Revix.Entries.get_entry_by_uri(moved)
+      assert redirected_to(conn) == ~p"/notes/#{new_entry.id}"
+
+      assert conn.assigns.flash["info"] ==
+               "The original has moved; it's saved here under its new address."
+    end
+
+    test "a failed refetch keeps the note and says why", %{conn: conn, person: person} do
+      make_owner(person)
+      note = remote_note("refetchable", nil)
+      Req.Test.stub(:federation, &Plug.Conn.send_resp(&1, 410, ""))
+
+      conn = post(conn, ~p"/notes/#{note.id}/refetch")
+
+      assert redirected_to(conn) == ~p"/notes/#{note.id}"
+
+      assert conn.assigns.flash["error"] ==
+               RevixWeb.RemoteFetchLive.error_message({:http_error, 410})
+
+      assert Revix.Repo.reload!(note).content_html == "refetchable"
+    end
+
+    test "only the owner may refetch", %{conn: conn} do
+      note = remote_note("refetchable", nil)
+      Req.Test.stub(:federation, fn _conn -> flunk("request should not be sent") end)
+
+      conn = post(conn, ~p"/notes/#{note.id}/refetch")
+
+      assert conn.halted
+      assert conn.assigns.flash["error"] =~ "permission"
+    end
+
+    test "a local note is not refetched", %{conn: conn, person: person} do
+      make_owner(person)
+      note = comment_fixture(person_scope_fixture(), checkin_fixture())
+      Req.Test.stub(:federation, fn _conn -> flunk("request should not be sent") end)
+
+      assert conn |> post(~p"/notes/#{note.id}/refetch") |> response(404)
+    end
+
+    test "an unknown note is not found", %{conn: conn, person: person} do
+      make_owner(person)
+      assert conn |> post(~p"/notes/nope0000000/refetch") |> response(404)
+    end
+  end
+
   describe "GET /notes/:id with a broken reply chain" do
     test "returns 404 for a note that replies to itself", %{conn: conn} do
       note = remote_note("loop", "https://remote.example.com/notes/loop")

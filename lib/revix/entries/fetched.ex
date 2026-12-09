@@ -3,8 +3,9 @@ defmodule Revix.Entries.Fetched do
   Remote entries the owner fetched by URL (`fetched_at` set). They stay only
   while someone here engages with them: a local like, reply or entry in the
   same conversation, a companion, a local tag, or a local follow of the
-  author. Untouched ones are purged after a grace period, after which the
-  remote-people purge can drop their author too.
+  author. Untouched ones are purged after a grace period along with their
+  remaining likes, after which the remote-people purge can drop their author
+  and likers too.
   """
 
   import Ecto.Query
@@ -51,6 +52,10 @@ defmodule Revix.Entries.Fetched do
     image_links = Repo.all(image_links_query(cutoff))
     {_count, entries} = Repo.delete_all(select(unused_query(cutoff), [e], e))
     uris = Enum.map(entries, & &1.uri)
+
+    # Only remote or withdrawn likes are left on a purged entry; without the
+    # entry they'd only keep their authors from being purged.
+    Repo.delete_all(from l in Like, where: l.object_uri in ^uris)
 
     {_count, linked_place_uris} =
       Repo.delete_all(from ep in EntryPlace, where: ep.entry_uri in ^uris, select: ep.place_uri)

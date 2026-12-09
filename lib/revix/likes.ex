@@ -180,10 +180,11 @@ defmodule Revix.Likes do
   Authors are preloaded. The liked object entry (if local) is also preloaded via :object.
 
   Options:
-    - `:include_remote` — when `true`, includes likes with `origin: :remote` (default: `false`)
+    - `:include_remote` — when `true`, includes likes with `origin: :remote`
+      on local entries (default: `false`)
   """
   def get_recent_likes(limit \\ 50, opts \\ []) do
-    Like
+    from(l in Like, as: :like)
     |> active_likes()
     |> maybe_include_remote(Keyword.get(opts, :include_remote, false))
     |> maybe_before_recency(Keyword.get(opts, :before))
@@ -195,13 +196,15 @@ defmodule Revix.Likes do
   end
 
   @doc """
-  Returns recent active likes by the given person, ordered by published_at_utc descending.
-  Authors are preloaded. The liked object entry (if local) is also preloaded via :object.
+  Returns recent active likes by the given person, ordered by published_at_utc descending,
+  leaving out remote likes on remote entries. Authors are preloaded. The liked object
+  entry (if local) is also preloaded via :object.
   """
   def get_recent_likes_for_person(%Person{} = person, limit \\ 50, opts \\ []) do
-    Like
+    from(l in Like, as: :like)
     |> active_likes()
     |> where([l], l.author_uri == ^person.uri)
+    |> listable()
     |> maybe_before_recency(Keyword.get(opts, :before))
     |> order_likes_by_recency()
     |> maybe_limit(limit)
@@ -265,6 +268,77 @@ defmodule Revix.Likes do
   end
 
   @doc """
+  Stores a remote Like read from an entry's `likes` collection.
+
+  Unlike `upsert_inbound_like/1`, this only ever inserts. Nothing is touched
+  when a like by the same author on the same object is already stored, active
+  or undone, or when its `like_uri` is. It doesn't notify anyone either.
+
+  Expects `:author_uri`, `:object_uri`, `:like_uri` and `:published_at_utc`.
+  The liked entry must be stored here: the like is inserted only while it
+  is, so one being purged can't be left with likes.
+
+  Returns `{:ok, like}` for a new like, `{:ok, :exists}`,
+  `{:error, :not_found}` when the entry isn't stored, or
+  `{:error, changeset}` when the insert fails (as when another import stored
+  the same like in the meantime).
+  """
+  def import_remote_like(%{
+        author_uri: author_uri,
+        object_uri: object_uri,
+        like_uri: like_uri,
+        published_at_utc: published_at_utc
+      }) do
+    attrs = %{
+      author_uri: author_uri,
+      object_uri: object_uri,
+      like_uri: like_uri,
+      origin: :remote,
+      published_at_utc: published_at_utc,
+      published_at_local: DateTime.to_naive(published_at_utc),
+      published_tz: "UTC"
+    }
+
+    Repo.transaction(fn ->
+      object_uri
+      |> lock_entry()
+      |> import_onto_entry(attrs)
+      |> value_or_rollback()
+    end)
+  end
+
+  # Holding a share lock on the entry until the like is in means a concurrent
+  # purge either finishes first, so the entry is gone and nothing is inserted,
+  # or waits and then deletes this like along with the entry.
+  defp lock_entry(object_uri),
+    do: Repo.exists?(from e in Entry, where: e.uri == ^object_uri, lock: "FOR SHARE")
+
+  defp import_onto_entry(false = _entry_stored, _attrs), do: {:error, :not_found}
+
+  defp import_onto_entry(true, attrs) do
+    attrs.author_uri
+    |> like_stored?(attrs.object_uri, attrs.like_uri)
+    |> insert_unless_stored(attrs)
+  end
+
+  defp value_or_rollback({:ok, value}), do: value
+  defp value_or_rollback({:error, reason}), do: Repo.rollback(reason)
+
+  defp like_stored?(author_uri, object_uri, like_uri) do
+    Repo.exists?(
+      from l in Like,
+        where:
+          (l.author_uri == ^author_uri and l.object_uri == ^object_uri) or
+            l.like_uri == ^like_uri
+    )
+  end
+
+  defp insert_unless_stored(true = _stored, _attrs), do: {:ok, :exists}
+
+  defp insert_unless_stored(false, attrs),
+    do: %Like{} |> Like.create_changeset(attrs) |> Repo.insert()
+
+  @doc """
   Soft-deletes an inbound Like looked up by its canonical URI.
 
   Returns `{:ok, like}` or `{:error, :not_found}`.
@@ -306,8 +380,22 @@ defmodule Revix.Likes do
 
   defp local_likes(query), do: where(query, [l], l.origin == :local)
 
-  defp maybe_include_remote(query, true), do: query
+  defp maybe_include_remote(query, true), do: listable(query)
   defp maybe_include_remote(query, false), do: local_likes(query)
+
+  # Remote likes on remote entries (imported from a fetched entry's `likes`
+  # collection) stay off activity lists: those entries are hidden from most
+  # viewers, and their likers are strangers here.
+  defp listable(query) do
+    where(
+      query,
+      [l],
+      l.origin == :local or
+        exists(
+          from e in Entry, where: e.uri == parent_as(:like).object_uri and e.origin == :local
+        )
+    )
+  end
 
   defp order_likes_by_recency(query), do: order_by(query, [l], desc: l.published_at_utc)
 

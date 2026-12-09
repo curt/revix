@@ -146,6 +146,19 @@ defmodule Revix.Entries.FetchedTest do
       assert {:ok, 1} = purge()
     end
 
+    test "deletes the purged entry's likes, leaving others alone" do
+      purged = entry()
+      kept = entry(%{fetched_at: nil})
+      bob = "https://remote.example.com/users/bob"
+      like(purged.uri, bob, %{origin: :remote})
+      like(purged.uri, person_fixture().uri, %{unliked_at: @now})
+      other = like(kept.uri, bob, %{origin: :remote})
+
+      assert {:ok, 1} = purge()
+      assert [%Like{id: id}] = Repo.all(Like)
+      assert id == other.id
+    end
+
     test "keeps an entry a local entry replies to" do
       e = entry()
       entry(%{origin: :local, fetched_at: nil, in_reply_to_uri: e.uri})

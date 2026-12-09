@@ -59,6 +59,13 @@ defmodule Revix.Workers.PurgeInactiveRemotePeopleWorkerTest do
     })
   end
 
+  defp insert_like_on(author_uri, object_uri) do
+    author_uri
+    |> insert_like()
+    |> Ecto.Changeset.change(object_uri: object_uri)
+    |> Repo.update!()
+  end
+
   defp insert_entry_person(person_uri) do
     id = Revix.Ecto.Base58Id.autogenerate()
 
@@ -133,6 +140,45 @@ defmodule Revix.Workers.PurgeInactiveRemotePeopleWorkerTest do
       assert :ok = perform_job(PurgeInactiveRemotePeopleWorker, %{})
 
       assert Repo.get(Person, person.id)
+    end
+
+    test "deletes an old remote person whose only likes are on remote entries, with those likes" do
+      person = create_remote_person()
+      entry = insert_entry(create_remote_person().uri)
+      like = insert_like_on(person.uri, entry.uri)
+      backdate_person(person, 25)
+
+      assert :ok = perform_job(PurgeInactiveRemotePeopleWorker, %{})
+
+      refute Repo.get(Person, person.id)
+      refute Repo.get(Like, like.id)
+    end
+
+    test "does not delete an old remote person who liked a local entry" do
+      person = create_remote_person()
+      insert_like_on(person.uri, Revix.EntriesFixtures.checkin_fixture().uri)
+      backdate_person(person, 25)
+
+      assert :ok = perform_job(PurgeInactiveRemotePeopleWorker, %{})
+
+      assert Repo.get(Person, person.id)
+    end
+
+    test "keeps the likes of remote people it doesn't purge" do
+      kept = create_remote_person()
+      entry = insert_entry(create_remote_person().uri)
+      on_remote = insert_like_on(kept.uri, entry.uri)
+      insert_like(kept.uri)
+      backdate_person(kept, 25)
+
+      recent = create_remote_person()
+      recent_like = insert_like_on(recent.uri, entry.uri)
+
+      assert :ok = perform_job(PurgeInactiveRemotePeopleWorker, %{})
+
+      assert Repo.get(Person, kept.id)
+      assert Repo.get(Like, on_remote.id)
+      assert Repo.get(Like, recent_like.id)
     end
 
     test "does not delete old remote person tagged as companion" do

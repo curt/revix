@@ -618,10 +618,14 @@ defmodule Revix.People do
 
     inactive_uris = Enum.reject(candidate_uris, &has_any_activity?/1)
 
-    {count, _} =
-      Person
-      |> where([p], p.uri in ^inactive_uris)
-      |> Repo.delete_all()
+    {:ok, count} =
+      Repo.transaction(fn ->
+        # Any likes left are on remote entries, which don't count as activity.
+        Repo.delete_all(from l in Like, where: l.author_uri in ^inactive_uris)
+
+        {count, _} = Repo.delete_all(from p in Person, where: p.uri in ^inactive_uris)
+        count
+      end)
 
     {:ok, count}
   end
@@ -640,11 +644,21 @@ defmodule Revix.People do
     ]
   end
 
+  defp remote_entry_liked,
+    do: from(e in Entry, where: e.uri == parent_as(:like).object_uri and e.origin == :remote)
+
   defp authored_entry?(uri),
     do: Repo.exists?(from e in Entry, where: e.author_uri == ^uri)
 
+  # A like on a remote entry, as imported from its `likes` collection, isn't
+  # activity here: it goes with its author.
   defp has_like?(uri),
-    do: Repo.exists?(from l in Like, where: l.author_uri == ^uri)
+    do:
+      Repo.exists?(
+        from l in Like,
+          as: :like,
+          where: l.author_uri == ^uri and not exists(remote_entry_liked())
+      )
 
   defp is_entry_person?(uri),
     do: Repo.exists?(from ep in EntryPerson, where: ep.person_uri == ^uri)

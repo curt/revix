@@ -10,6 +10,22 @@ defmodule Revix.Federation do
   def fetch_actor(uri), do: get_activity_json(uri)
 
   @doc """
+  Whether a URL may be fetched: `:ok`, `{:error, :not_found}` for one on this
+  site, which is never fetched over HTTP, or `{:error, :blocked}` for one on a
+  blocked actor or domain.
+  """
+  def fetchable(url) when is_binary(url), do: url |> local_url?() |> fetchable(url)
+
+  defp fetchable(true = _local, _url), do: {:error, :not_found}
+  defp fetchable(false, url), do: url |> Revix.Blocks.blocked?() |> unblocked()
+
+  defp unblocked(true), do: {:error, :blocked}
+  defp unblocked(false), do: :ok
+
+  defp local_url?(url),
+    do: String.downcase(URI.parse(url).host || "") == Revix.URLs.local_host()
+
+  @doc """
   Fetches any ActivityPub object by URL. A permalink may redirect or answer
   with an object whose `id` is a different URL; the object is then fetched
   again from its own `id`, which must return itself. That way a server can

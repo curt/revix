@@ -7,6 +7,7 @@ defmodule Revix.Federation.RemoteEntriesTest do
   alias Revix.People.Person
   alias Revix.Repo
 
+  import Ecto.Query
   import Revix.EntriesFixtures
 
   @actor_uri "https://remote.example.com/users/alice"
@@ -69,6 +70,48 @@ defmodule Revix.Federation.RemoteEntriesTest do
       refute_received {:note_created, _}
     end
 
+    test "queues an import of the note's likes" do
+      likes = "#{@note_uri}/likes"
+      stub_remote(note(%{"likes" => likes}))
+
+      assert {:ok, _entry} = fetch(@note_uri)
+
+      assert_enqueued(
+        worker: Revix.Workers.ImportRemoteLikesWorker,
+        args: %{"entry_uri" => @note_uri, "likes" => likes}
+      )
+    end
+
+    test "queues no likes import for a note without a likes collection" do
+      stub_remote(note())
+
+      assert {:ok, _entry} = fetch(@note_uri)
+      refute_enqueued(worker: Revix.Workers.ImportRemoteLikesWorker)
+    end
+
+    test "queues an import of the likes when refetching" do
+      stub_remote(note())
+      {:ok, _entry} = fetch(@note_uri)
+      likes = %{"type" => "Collection", "totalItems" => 2}
+      stub_remote(note(%{"likes" => likes}))
+
+      assert {:updated, _entry} = fetch(@note_uri)
+
+      assert_enqueued(
+        worker: Revix.Workers.ImportRemoteLikesWorker,
+        args: %{"entry_uri" => @note_uri, "likes" => likes}
+      )
+    end
+
+    test "queues no likes import when the refetch fails" do
+      stub_remote(note())
+      {:ok, _entry} = fetch(@note_uri)
+      stub_remote(note(%{"likes" => "#{@note_uri}/likes", "to" => [], "cc" => []}))
+
+      assert {:stale, _entry, :not_public} = fetch(@note_uri)
+      refute_enqueued(worker: Revix.Workers.ImportRemoteLikesWorker)
+    end
+
     test "trims surrounding whitespace" do
       stub_remote(note())
       assert {:ok, %Entry{uri: @note_uri}} = fetch("  #{@note_uri}\n")
@@ -104,7 +147,7 @@ defmodule Revix.Federation.RemoteEntriesTest do
       assert {:ok, %Entry{}} = fetch(@note_uri)
     end
 
-    test "returns an entry already stored under the URL without fetching" do
+    test "returns a local entry without fetching" do
       Req.Test.stub(:federation, fn _conn -> flunk("request should not be sent") end)
       checkin = checkin_fixture()
 
@@ -112,14 +155,130 @@ defmodule Revix.Federation.RemoteEntriesTest do
       assert id == checkin.id
     end
 
-    test "returns the stored entry when a permalink resolves to a known id" do
+    test "refetches a stored remote entry and updates it in place" do
       stub_remote(note())
       {:ok, %Entry{id: id}} = fetch(@note_uri)
+      stub_remote(note(%{"content" => "<p>Edited</p>"}))
 
-      assert {:existing, %Entry{id: ^id, fetched_at: @now}} =
+      assert {:updated, %Entry{id: ^id, content_html: "<p>Edited</p>", fetched_at: @now}} =
+               RemoteEntries.fetch_entry(@note_uri, now: ~U[2026-12-07 12:00:00Z])
+
+      assert Repo.get!(Entry, id).content_html == "<p>Edited</p>"
+    end
+
+    test "refetches a stored remote entry reached through a permalink" do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = fetch(@note_uri)
+      stub_remote(note(%{"content" => "<p>Edited</p>"}))
+
+      assert {:updated, %Entry{id: ^id, content_html: "<p>Edited</p>", fetched_at: @now}} =
                RemoteEntries.fetch_entry("https://remote.example.com/@alice/1",
                  now: ~U[2026-12-07 12:00:00Z]
                )
+    end
+
+    test "leaves a delivered entry unmarked when refetching it" do
+      checkin = checkin_fixture()
+      stub_remote(note(%{"inReplyTo" => checkin.uri}))
+      {:ok, %Entry{id: id, fetched_at: nil}} = fetch(@note_uri)
+      parent = fetched_parent(nil)
+      stub_remote(note(%{"inReplyTo" => parent.uri, "content" => "<p>Moved</p>"}))
+
+      assert {:updated, %Entry{id: ^id, fetched_at: nil, content_html: "<p>Moved</p>"}} =
+               fetch(@note_uri)
+    end
+
+    test "keeps the stored copy when a permalink's refetch fails" do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = fetch(@note_uri)
+      stub_remote(note(%{"to" => [], "cc" => []}))
+
+      assert {:stale, %Entry{id: ^id}, :not_public} =
+               fetch("https://remote.example.com/@alice/1")
+    end
+
+    test "maps a refetched reply's local parent URL to the parent's URI" do
+      id = Revix.Ecto.Base58Id.autogenerate()
+      uri = "http://localhost/checkins/#{id}"
+      checkin = checkin_fixture(%{id: id, uri: uri, url: uri})
+      stub_remote(note())
+      {:ok, %Entry{id: note_id}} = fetch(@note_uri)
+      stub_remote(note(%{"inReplyTo" => uri <> "/some-place"}))
+
+      assert {:updated, %Entry{id: ^note_id, in_reply_to_uri: in_reply_to}} = fetch(@note_uri)
+      assert in_reply_to == checkin.uri
+    end
+
+    test "re-imports as a fetched entry one purged during its refetch" do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = fetch(@note_uri)
+      Repo.delete_all(from p in Person, where: p.uri == @actor_uri)
+      Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.request_path do
+          "/users/alice" ->
+            Repo.delete_all(from e in Entry, where: e.id == ^id)
+            Req.Test.json(conn, FederationFixtures.remote_actor_map())
+
+          "/users/alice/avatar.png" ->
+            Plug.Conn.send_resp(conn, 404, "")
+
+          _ ->
+            Req.Test.json(conn, note())
+        end
+      end)
+
+      assert {:updated, %Entry{fetched_at: fetched_at}} =
+               RemoteEntries.fetch_entry(@note_uri, now: ~U[2026-12-08 12:00:00Z])
+
+      assert fetched_at == ~U[2026-12-08 12:00:00Z]
+      refute_received {:note_created, _}
+    end
+
+    test "keeps the stored copy when the original is gone" do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = fetch(@note_uri)
+      Req.Test.stub(:federation, fn conn -> Plug.Conn.send_resp(conn, 410, "") end)
+
+      assert {:stale, %Entry{id: ^id}, {:http_error, 410}} = fetch(@note_uri)
+      assert Repo.get!(Entry, id).content_html == "<p>Hello</p>"
+    end
+
+    test "keeps the stored copy when the original is no longer public" do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = fetch(@note_uri)
+      stub_remote(note(%{"to" => [], "cc" => [], "content" => "<p>Private</p>"}))
+
+      assert {:stale, %Entry{id: ^id}, :not_public} = fetch(@note_uri)
+      assert Repo.get!(Entry, id).content_html == "<p>Hello</p>"
+    end
+
+    test "keeps the stored copy when the original names another author" do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = fetch(@note_uri)
+      mallory = "https://remote.example.com/users/mallory"
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.request_path do
+          "/users/mallory" -> Req.Test.json(conn, FederationFixtures.remote_actor_map(mallory))
+          "/users/mallory/avatar.png" -> Plug.Conn.send_resp(conn, 404, "")
+          _ -> Req.Test.json(conn, note(%{"attributedTo" => mallory, "content" => "<p>X</p>"}))
+        end
+      end)
+
+      assert {:stale, %Entry{id: ^id}, :not_owner} = fetch(@note_uri)
+      assert %Entry{author_uri: @actor_uri, content_html: "<p>Hello</p>"} = Repo.get!(Entry, id)
+    end
+
+    test "keeps the stored copy when its author is now blocked" do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = fetch(@note_uri)
+      {:ok, _} = Revix.Blocks.create_block(%{kind: :user, value: @actor_uri})
+      stub_remote(note(%{"content" => "<p>Edited</p>"}))
+
+      assert {:stale, %Entry{id: ^id}, :blocked} = fetch(@note_uri)
+      assert Repo.get!(Entry, id).content_html == "<p>Hello</p>"
     end
 
     test "leaves a reply to a known entry unmarked, as if delivered" do

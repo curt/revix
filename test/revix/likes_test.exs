@@ -7,6 +7,7 @@ defmodule Revix.LikesTest do
 
   alias Revix.Likes
   alias Revix.Likes.Like
+  alias Revix.Repo
 
   setup do
     scope = person_scope_fixture()
@@ -306,6 +307,62 @@ defmodule Revix.LikesTest do
     end
   end
 
+  describe "remote likes in activity lists" do
+    @liker "https://remote.example.com/users/bob"
+
+    defp remote_like_on(object_uri, n) do
+      {:ok, like} =
+        Likes.import_remote_like(%{
+          author_uri: @liker,
+          object_uri: object_uri,
+          like_uri: "https://remote.example.com/likes/#{n}",
+          published_at_utc: DateTime.utc_now(:second)
+        })
+
+      like
+    end
+
+    defp remote_entry do
+      {:ok, entry} =
+        Revix.Entries.Inbound.create_inbound_note(%{
+          uri: "https://remote.example.com/notes/1",
+          url: "https://remote.example.com/notes/1",
+          author_uri: "https://remote.example.com/users/alice",
+          content_html: "<p>Hi</p>",
+          published_at_utc: ~U[2026-12-01 10:00:00Z]
+        })
+
+      entry
+    end
+
+    test "get_recent_likes leaves out remote likes on remote entries", %{
+      scope: scope,
+      checkin: checkin
+    } do
+      entry = remote_entry()
+      on_local = remote_like_on(checkin.uri, 1)
+      remote_like_on(entry.uri, 2)
+      {:ok, local_on_remote} = Likes.like_entry(scope, entry.uri, "UTC")
+
+      ids = 10 |> Likes.get_recent_likes(include_remote: true) |> Enum.map(& &1.id)
+
+      assert Enum.sort(ids) == Enum.sort([on_local.id, local_on_remote.id])
+    end
+
+    test "get_recent_likes_for_person leaves out remote likes on remote entries", %{
+      checkin: checkin
+    } do
+      entry = remote_entry()
+      on_local = remote_like_on(checkin.uri, 1)
+      remote_like_on(entry.uri, 2)
+
+      assert [%Like{id: id}] =
+               Likes.get_recent_likes_for_person(%Revix.People.Person{uri: @liker})
+
+      assert id == on_local.id
+    end
+  end
+
   describe "get_recent_likes_for_person/2" do
     test "returns only likes by the given person", %{scope: scope, checkin: checkin} do
       {:ok, _} = Likes.like_entry(scope, checkin.uri, "UTC")
@@ -510,6 +567,76 @@ defmodule Revix.LikesTest do
       assert re_liked.id == like.id
       assert is_nil(re_liked.unliked_at)
       assert DateTime.compare(re_liked.published_at_utc, t_original) == :gt
+    end
+  end
+
+  describe "import_remote_like/1" do
+    @remote_actor "https://remote.example.com/users/alice"
+    @remote_like_uri "https://remote.example.com/users/alice/likes/1"
+    @liked_at ~U[2026-11-30 08:15:00Z]
+
+    defp import_like(object_uri, overrides \\ %{}) do
+      %{
+        author_uri: @remote_actor,
+        object_uri: object_uri,
+        like_uri: @remote_like_uri,
+        published_at_utc: @liked_at
+      }
+      |> Map.merge(overrides)
+      |> Likes.import_remote_like()
+    end
+
+    test "stores an active remote like at its published time", %{checkin: checkin} do
+      assert {:ok, %Like{} = like} = import_like(checkin.uri)
+
+      assert %Like{
+               author_uri: @remote_actor,
+               object_uri: object_uri,
+               like_uri: @remote_like_uri,
+               origin: :remote,
+               published_at_utc: @liked_at,
+               published_at_local: ~N[2026-11-30 08:15:00],
+               published_tz: "UTC",
+               unliked_at: nil
+             } = Repo.get!(Like, like.id)
+
+      assert object_uri == checkin.uri
+    end
+
+    test "stores nothing when the liked entry isn't stored here" do
+      assert {:error, :not_found} = import_like("https://remote.example.com/notes/gone")
+      assert Repo.aggregate(Like, :count) == 0
+    end
+
+    test "leaves an active like as it is", %{checkin: checkin} do
+      {:ok, original} = import_like(checkin.uri)
+
+      assert {:ok, :exists} =
+               import_like(checkin.uri, %{
+                 like_uri: "https://remote.example.com/likes/other",
+                 published_at_utc: ~U[2026-12-01 00:00:00Z]
+               })
+
+      assert [%Like{id: id, like_uri: @remote_like_uri, published_at_utc: @liked_at}] =
+               Repo.all(Like)
+
+      assert id == original.id
+    end
+
+    test "keeps an undone like undone", %{checkin: checkin} do
+      {:ok, like} = import_like(checkin.uri)
+      {:ok, undone} = like |> Like.unlike_changeset() |> Repo.update()
+
+      assert {:ok, :exists} = import_like(checkin.uri)
+      assert Repo.get!(Like, like.id).unliked_at == undone.unliked_at
+      assert Likes.count_active_likes(checkin.uri) == 0
+    end
+
+    test "skips a like whose id is already stored for another pair", %{checkin: checkin} do
+      {:ok, _} = import_like(checkin.uri)
+
+      assert {:ok, :exists} = import_like(checkin.uri, %{author_uri: "https://x.example/u/b"})
+      assert Repo.aggregate(Like, :count) == 1
     end
   end
 

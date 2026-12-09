@@ -1,8 +1,8 @@
 defmodule RevixWeb.RemoteFetchLive do
   @moduledoc """
-  Owner-only page for pulling in a remote note or checkin by its URL. On
-  success it opens the entry's page here; otherwise it keeps the URL and says
-  why the fetch failed.
+  Owner-only page for pulling in a remote note or checkin by its URL, or
+  updating one already saved here. On success it opens the entry's page here;
+  otherwise it keeps the URL and says why the fetch failed.
   """
   use RevixWeb, :live_view
 
@@ -33,10 +33,16 @@ defmodule RevixWeb.RemoteFetchLive do
   def handle_async(:fetch, {:ok, {:ok, entry}}, socket),
     do: {:noreply, redirect(socket, to: entry_path(entry))}
 
-  def handle_async(:fetch, {:ok, {:existing, entry}}, socket) do
+  def handle_async(:fetch, {:ok, {:updated, entry}}, socket),
+    do: {:noreply, opened(socket, entry, "Updated from the original.")}
+
+  def handle_async(:fetch, {:ok, {:existing, entry}}, socket),
+    do: {:noreply, opened(socket, entry, "That's from this site, so there's nothing to fetch.")}
+
+  def handle_async(:fetch, {:ok, {:stale, entry, reason}}, socket) do
     {:noreply,
      socket
-     |> put_flash(:info, "That was already saved here, so it wasn't fetched again.")
+     |> put_flash(:error, "Couldn't update the copy saved here: " <> error_message(reason))
      |> redirect(to: entry_path(entry))}
   end
 
@@ -45,6 +51,9 @@ defmodule RevixWeb.RemoteFetchLive do
 
   def handle_async(:fetch, {:exit, _reason}, socket),
     do: {:noreply, failed(socket, "Something went wrong while fetching.")}
+
+  defp opened(socket, entry, message),
+    do: socket |> put_flash(:info, message) |> redirect(to: entry_path(entry))
 
   # The button was disabled while the fetch ran, which drops keyboard focus;
   # put it back in the field so the address can be fixed straight away.
@@ -82,6 +91,9 @@ defmodule RevixWeb.RemoteFetchLive do
     do: "That address isn't a note or checkin. Profiles can't be fetched here."
 
   def error_message(:no_author), do: "That post doesn't say who wrote it."
+
+  def error_message(:not_owner),
+    do: "That post now names a different author, so the copy here wasn't changed."
 
   def error_message(reason)
       when reason in [:id_mismatch, :actor_id_origin_mismatch] or

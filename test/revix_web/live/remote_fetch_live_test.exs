@@ -240,13 +240,42 @@ defmodule RevixWeb.RemoteFetchLiveTest do
       assert_redirect(lv, 1000)
     end
 
-    test "says when the address was already saved here", %{conn: conn} do
+    test "says an address on this site isn't fetched", %{conn: conn} do
       checkin = checkin_fixture()
       lv = mount(conn)
       submit(lv, checkin.uri)
 
-      {_path, flash} = assert_redirect(lv, 1000)
-      assert flash["info"] =~ "already saved"
+      {path, flash} = assert_redirect(lv, 1000)
+      assert path == ~p"/checkins/#{checkin.id}"
+      assert flash["info"] == "That's from this site, so there's nothing to fetch."
+    end
+
+    test "updates a remote entry saved here and says so", %{conn: conn} do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = Revix.Federation.RemoteEntries.fetch_entry(@note_uri)
+      stub_remote(note(%{"content" => "<p>Edited words</p>"}))
+      lv = mount(conn)
+      submit(lv, @note_uri)
+
+      {path, flash} = assert_redirect(lv, 1000)
+      assert path == ~p"/notes/#{id}"
+      assert flash["info"] == "Updated from the original."
+      assert Repo.get!(Entry, id).content_html == "<p>Edited words</p>"
+    end
+
+    test "opens the saved copy when its original can't be fetched again", %{conn: conn} do
+      stub_remote(note())
+      {:ok, %Entry{id: id}} = Revix.Federation.RemoteEntries.fetch_entry(@note_uri)
+      Req.Test.stub(:federation, &Plug.Conn.send_resp(&1, 410, ""))
+      lv = mount(conn)
+      submit(lv, @note_uri)
+
+      {path, flash} = assert_redirect(lv, 1000)
+      assert path == ~p"/notes/#{id}"
+
+      assert flash["error"] ==
+               "Couldn't update the copy saved here: " <>
+                 RevixWeb.RemoteFetchLive.error_message({:http_error, 410})
     end
 
     test "says nothing extra after a fresh fetch", %{conn: conn} do
@@ -263,6 +292,11 @@ defmodule RevixWeb.RemoteFetchLiveTest do
     test "names an oversized answer and a redirect loop" do
       assert RevixWeb.RemoteFetchLive.error_message(:too_large) =~ "too large"
       assert RevixWeb.RemoteFetchLive.error_message(:too_many_redirects) =~ "redirects too many"
+    end
+
+    test "says a refetched post now names someone else" do
+      assert RevixWeb.RemoteFetchLive.error_message(:not_owner) ==
+               "That post now names a different author, so the copy here wasn't changed."
     end
   end
 
