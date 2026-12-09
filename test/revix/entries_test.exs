@@ -3212,6 +3212,24 @@ defmodule Revix.EntriesTest do
       assert updated.content_html == "<p>Updated</p>"
     end
 
+    test "keeps the published time when the update has none" do
+      {:ok, _existing} = Entries.Inbound.create_inbound_note(note_attrs())
+
+      assert {:ok, updated} =
+               Entries.Inbound.update_inbound_note(@remote_note_uri, @remote_actor_uri, %{
+                 note_attrs()
+                 | content_html: "<p>Updated</p>",
+                   published_at_utc: nil
+               })
+
+      assert %{
+               content_html: "<p>Updated</p>",
+               published_at_utc: ~U[2026-05-14 10:00:00Z],
+               published_at_local: ~N[2026-05-14 10:00:00],
+               published_tz: "UTC"
+             } = updated
+    end
+
     test "creates the entry when not found (upsert path)" do
       assert {:ok, created} =
                Entries.Inbound.update_inbound_note(

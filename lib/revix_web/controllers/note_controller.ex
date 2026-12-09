@@ -3,8 +3,10 @@ defmodule RevixWeb.NoteController do
 
   alias Revix.Entries
   alias Revix.Entries.Entry
+  alias Revix.Federation.RemoteEntries
   alias Revix.People.Scope
   alias RevixWeb.ConversationLive
+  alias RevixWeb.RemoteFetchLive
 
   action_fallback RevixWeb.FallbackController
 
@@ -13,6 +15,32 @@ defmodule RevixWeb.NoteController do
       show_by_format(conn, note, get_format(conn))
     end
   end
+
+  @doc """
+  Owner-only: fetches a remote entry from its original again and updates the
+  copy here. A failed refetch leaves the copy as it was and says why.
+  """
+  def refetch(conn, %{"id" => id}) do
+    with {:ok, %Entry{origin: :remote} = note} <- remote_note(id) do
+      note.uri
+      |> RemoteEntries.fetch_entry()
+      |> refetched(conn, note)
+    end
+  end
+
+  defp remote_note(id), do: id |> Entries.Notes.get_note_page_entry() |> remote_only()
+
+  defp remote_only({:ok, %Entry{origin: :remote}} = found), do: found
+  defp remote_only(_lookup), do: {:error, :not_found}
+
+  defp refetched({:updated, _entry}, conn, note),
+    do: back_to_note(conn, note, :info, "Updated from the original.")
+
+  defp refetched({:error, reason}, conn, note),
+    do: back_to_note(conn, note, :error, RemoteFetchLive.error_message(reason))
+
+  defp back_to_note(conn, note, kind, message),
+    do: conn |> put_flash(kind, message) |> redirect(to: ~p"/notes/#{note.id}")
 
   defp show_by_format(conn, %{tombstoned_at: ts} = note, "activity") when not is_nil(ts) do
     activity(conn, to_tombstone_activity(note), status: 410)

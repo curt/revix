@@ -263,10 +263,11 @@ defmodule Revix.Entries.Entry do
 
   # The DB requires all three published fields to be null together or non-null together.
   # Remote notes supply only a UTC timestamp, so we derive local (naive UTC) and use "UTC" as tz.
+  # An object that doesn't say when it was published keeps the stored time.
   defp set_inbound_published_fields(changeset) do
     case get_field(changeset, :published_at_utc) do
       nil ->
-        changeset
+        delete_change(changeset, :published_at_utc)
 
       %DateTime{} = utc ->
         changeset

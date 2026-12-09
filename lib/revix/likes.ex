@@ -265,6 +265,53 @@ defmodule Revix.Likes do
   end
 
   @doc """
+  Stores a remote Like read from an entry's `likes` collection.
+
+  Unlike `upsert_inbound_like/1`, this only ever inserts. Nothing is touched
+  when a like by the same author on the same object is already stored, active
+  or undone, or when its `like_uri` is. It doesn't notify anyone either.
+
+  Expects `:author_uri`, `:object_uri`, `:like_uri` and `:published_at_utc`.
+  Returns `{:ok, like}` for a new like, `{:ok, :exists}`, or
+  `{:error, changeset}` when the insert fails (as when another import stored
+  the same like in the meantime).
+  """
+  def import_remote_like(%{
+        author_uri: author_uri,
+        object_uri: object_uri,
+        like_uri: like_uri,
+        published_at_utc: published_at_utc
+      }) do
+    attrs = %{
+      author_uri: author_uri,
+      object_uri: object_uri,
+      like_uri: like_uri,
+      origin: :remote,
+      published_at_utc: published_at_utc,
+      published_at_local: DateTime.to_naive(published_at_utc),
+      published_tz: "UTC"
+    }
+
+    author_uri
+    |> like_stored?(object_uri, like_uri)
+    |> insert_unless_stored(attrs)
+  end
+
+  defp like_stored?(author_uri, object_uri, like_uri) do
+    Repo.exists?(
+      from l in Like,
+        where:
+          (l.author_uri == ^author_uri and l.object_uri == ^object_uri) or
+            l.like_uri == ^like_uri
+    )
+  end
+
+  defp insert_unless_stored(true = _stored, _attrs), do: {:ok, :exists}
+
+  defp insert_unless_stored(false, attrs),
+    do: %Like{} |> Like.create_changeset(attrs) |> Repo.insert()
+
+  @doc """
   Soft-deletes an inbound Like looked up by its canonical URI.
 
   Returns `{:ok, like}` or `{:error, :not_found}`.

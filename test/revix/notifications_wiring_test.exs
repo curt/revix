@@ -724,6 +724,19 @@ defmodule Revix.NotificationsWiringTest do
       assert_receive {:inbound_liked, object_uri}
       assert object_uri == checkin.uri
     end
+
+    test "import_remote_like notifies no one" do
+      checkin = checkin_fixture()
+      expect(Revix.NotificationsMock, :notify_like, 0, fn _like -> :ok end)
+
+      assert {:ok, %Revix.Likes.Like{}} =
+               Likes.import_remote_like(%{
+                 author_uri: "https://remote.example.com/users/rae",
+                 object_uri: checkin.uri,
+                 like_uri: "https://remote.example.com/likes/1",
+                 published_at_utc: ~U[2026-12-01 00:00:00Z]
+               })
+    end
   end
 
   describe "People registration" do

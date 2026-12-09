@@ -1,5 +1,18 @@
 <Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
   <div class="mx-auto max-w-2xl">
+    <div
+      :if={Revix.People.Scope.owner?(@current_scope) and @note.origin == :remote}
+      class="flex justify-end mb-2"
+    >
+      <.link
+        href={~p"/notes/#{@note.id}/refetch"}
+        method="post"
+        data-confirm="Refetch this from its original server? The copy here is updated with its current text, attachments, tags and likes."
+        class="btn btn-soft p-2 no-underline"
+      >
+        Refetch <.icon name="hero-arrow-path" class="w-4 h-4" />
+      </.link>
+    </div>
     {live_render(@conn, ConversationLive,
       id: "conversation-section",
       session: %{
