@@ -401,6 +401,42 @@ defmodule RevixWeb.NoteControllerTest do
       assert Revix.Repo.reload!(note).content_html == "<p>Edited at the source</p>"
     end
 
+    test "opens the new entry when the original now has another id", %{
+      conn: conn,
+      person: person
+    } do
+      make_owner(person)
+      note = remote_note("refetchable", nil)
+      moved = "https://remote.example.com/notes/moved"
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.request_path do
+          "/users/alice" ->
+            Req.Test.json(conn, Revix.FederationFixtures.remote_actor_map())
+
+          "/notes/" <> _slug ->
+            Req.Test.json(conn, %{
+              "id" => moved,
+              "type" => "Note",
+              "attributedTo" => "https://remote.example.com/users/alice",
+              "content" => "<p>Moved</p>",
+              "to" => ["https://www.w3.org/ns/activitystreams#Public"]
+            })
+
+          _avatar ->
+            Plug.Conn.send_resp(conn, 404, "")
+        end
+      end)
+
+      conn = post(conn, ~p"/notes/#{note.id}/refetch")
+
+      {:ok, new_entry} = Revix.Entries.get_entry_by_uri(moved)
+      assert redirected_to(conn) == ~p"/notes/#{new_entry.id}"
+
+      assert conn.assigns.flash["info"] ==
+               "The original has moved; it's saved here under its new address."
+    end
+
     test "a failed refetch keeps the note and says why", %{conn: conn, person: person} do
       make_owner(person)
       note = remote_note("refetchable", nil)

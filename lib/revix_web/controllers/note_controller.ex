@@ -10,6 +10,8 @@ defmodule RevixWeb.NoteController do
 
   action_fallback RevixWeb.FallbackController
 
+  @moved "The original has moved; it's saved here under its new address."
+
   def show(conn, %{"id" => id}) do
     with {:ok, note} <- Entries.Notes.get_note_page_entry(id) do
       show_by_format(conn, note, get_format(conn))
@@ -35,6 +37,9 @@ defmodule RevixWeb.NoteController do
 
   defp refetched({:updated, _entry}, conn, note),
     do: back_to_note(conn, note, :info, "Updated from the original.")
+
+  # The original now answers under another id, which is stored as a new entry.
+  defp refetched({:ok, entry}, conn, _note), do: back_to_note(conn, entry, :info, @moved)
 
   defp refetched({:error, reason}, conn, note),
     do: back_to_note(conn, note, :error, RemoteFetchLive.error_message(reason))
