@@ -373,7 +373,9 @@ defmodule RevixWeb.ImportControllerTest do
                %{
                  "error" => "invalid",
                  "errors" => %{
-                   "tags" => [~s("???" must be at most 100 characters, with a letter or digit)]
+                   "tags" => [
+                     ~s("???" must be at most 100 characters, with a letter or digit and no control characters)
+                   ]
                  }
                }
     end

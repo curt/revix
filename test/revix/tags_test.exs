@@ -105,6 +105,12 @@ defmodule Revix.TagsTest do
       tag_fixture(%{name: "Hiking"})
       assert {:ok, %Tag{slug: "hiking"}} = Tags.create_tag(scope, %{"name" => "Hiking"}, uri_fn())
     end
+
+    # Imports take the same lock, so they can't race a tag created here.
+    test "holds the author's tag lock", %{scope: scope} do
+      {:ok, _} = Tags.create_tag(scope, %{"name" => "Hiking"}, uri_fn())
+      assert advisory_locks() == 1
+    end
   end
 
   describe "find_or_create_tag/3" do
@@ -143,6 +149,12 @@ defmodule Revix.TagsTest do
 
     test "returns the changeset for a name with no slug", %{scope: scope} do
       assert {:error, %Ecto.Changeset{}} = Tags.find_or_create_tag(scope, "!!!", uri_fn())
+    end
+
+    test "holds the author's tag lock while finding", %{scope: scope} do
+      tag_fixture(%{author_uri: scope.person.uri, name: "Hiking"})
+      {:ok, _} = Tags.find_or_create_tag(scope, "Hiking", uri_fn())
+      assert advisory_locks() == 1
     end
   end
 
@@ -211,6 +223,12 @@ defmodule Revix.TagsTest do
 
       refute_received {:changed, _}
     end
+
+    test "holds the author's tag lock", %{scope: scope} do
+      tag = tag_fixture(%{author_uri: scope.person.uri})
+      {:ok, _} = Tags.update_tag(scope, tag, %{"name" => "New"}, capture_changed())
+      assert advisory_locks() == 1
+    end
   end
 
   describe "update_tag_slug/4" do
@@ -241,6 +259,14 @@ defmodule Revix.TagsTest do
     test "is unauthorized for anyone but the author", %{scope: scope} do
       assert Tags.update_tag_slug(scope, tag_fixture(), %{"slug" => "x"}, capture_changed()) ==
                {:error, :unauthorized}
+
+      assert advisory_locks() == 0
+    end
+
+    test "holds the author's tag lock", %{scope: scope} do
+      tag = tag_fixture(%{author_uri: scope.person.uri})
+      {:ok, _} = Tags.update_tag_slug(scope, tag, %{"slug" => "renamed"}, capture_changed())
+      assert advisory_locks() == 1
     end
   end
 

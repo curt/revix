@@ -24,7 +24,9 @@ defmodule RevixWeb.ImportJSON do
     do: %{error: :invalid, errors: %{tags: ["must be an array of names"]}}
 
   def error({:invalid_tag, name}) do
-    rule = "must be at most #{Tag.name_max()} characters, with a letter or digit"
+    rule =
+      "must be at most #{Tag.name_max()} characters, with a letter or digit and no control characters"
+
     %{error: :invalid, errors: %{tags: ["#{inspect(name)} #{rule}"]}}
   end
 

@@ -32,7 +32,6 @@ defmodule Revix.Imports do
   alias Revix.Places.Place
   alias Revix.Repo
   alias Revix.Tags
-  alias Revix.Tags.EntryTag
   alias Revix.Tags.Tag
 
   @max_references 64
@@ -132,9 +131,9 @@ defmodule Revix.Imports do
 
   `"tags"`, a list of names, sets the entry's tags exactly: each becomes the
   owner's tag with the same hashtag or slug, created if need be. Names
-  sharing a slug count once toward the limit. Without `"tags"`, the entry's
-  tags are left as they are. Like any import, a tag change isn't delivered,
-  so copies already federated keep their old tags.
+  sharing a slug or hashtag count once toward the limit. Without `"tags"`,
+  the entry's tags are left as they are. Like any import, a tag change isn't
+  delivered, so copies already federated keep their old tags.
 
   Replacing an entry replaces its photos and places but never changes the
   places themselves. Photos it no longer shows are deleted unless another
@@ -163,37 +162,39 @@ defmodule Revix.Imports do
 
   defp tag_names(nil), do: {:ok, :keep}
 
-  defp tag_names(names) when is_list(names) do
-    case Enum.all?(names, &is_binary/1) do
-      true -> usable_tag_names(names)
-      false -> {:error, :invalid_tags}
-    end
-  end
+  defp tag_names(names) when is_list(names),
+    do: names |> Enum.all?(&is_binary/1) |> string_tag_names(names)
 
   defp tag_names(_names), do: {:error, :invalid_tags}
 
-  defp usable_tag_names(names) do
-    case Enum.find(names, &(not usable_tag_name?(String.trim(&1)))) do
-      nil -> names |> Enum.uniq_by(&Tag.slugify/1) |> within_tag_limit()
-      name -> unusable_tag_name(name)
-    end
+  defp string_tag_names(true, names),
+    do: names |> Enum.find(&(not usable_tag_name?(String.trim(&1)))) |> usable_tag_names(names)
+
+  defp string_tag_names(false, _names), do: {:error, :invalid_tags}
+
+  # Names matching one tag, by slug or by hashtag, count once.
+  defp usable_tag_names(nil, names) do
+    names
+    |> Enum.uniq_by(&Tag.slugify/1)
+    |> Enum.uniq_by(&(Tag.hashtag_key(&1) || {:slug, Tag.slugify(&1)}))
+    |> within_tag_limit()
   end
+
+  defp usable_tag_names(unusable, _names), do: unusable |> String.trim() |> unusable_tag_name()
 
   defp within_tag_limit(names) when length(names) > @max_references,
     do: {:error, {:too_many_tags, @max_references}}
 
   defp within_tag_limit(names), do: {:ok, names}
 
-  # A tag needs a slug, and a blank name has none.
+  # A tag needs a slug, and a blank name has none. Postgres refuses NUL.
   defp usable_tag_name?(name),
-    do: String.length(name) <= Tag.name_max() and Tag.slugify(name) != ""
+    do:
+      String.length(name) <= Tag.name_max() and Tag.slugify(name) != "" and
+        not String.match?(name, ~r/\p{Cc}/u)
 
-  defp unusable_tag_name(name) do
-    case String.trim(name) do
-      "" -> {:error, :invalid_tags}
-      trimmed -> {:error, {:invalid_tag, trimmed}}
-    end
-  end
+  defp unusable_tag_name(""), do: {:error, :invalid_tags}
+  defp unusable_tag_name(name), do: {:error, {:invalid_tag, name}}
 
   defp entry_owned?(
          %Entry{origin: :local, author_uri: uri, type: type},
@@ -336,25 +337,13 @@ defmodule Revix.Imports do
 
   defp retag({_status, entry, _dropped} = result, write) do
     uri_fn = Keyword.fetch!(write.opts, :tag_uri_fn)
-    Tags.lock_author_tags(write.scope.person.uri)
     tag_ids = Enum.map(write.tags, &own_tag(write.scope, &1, uri_fn).id)
-
-    Repo.delete_all(
-      from et in EntryTag, where: et.entry_id == ^entry.id and et.tag_id not in ^tag_ids
-    )
-
-    Enum.each(
-      tag_ids,
-      &Repo.insert!(%EntryTag{entry_id: entry.id, tag_id: &1},
-        on_conflict: :nothing,
-        conflict_target: [:entry_id, :tag_id]
-      )
-    )
-
+    Tags.set_entry_tags(entry, tag_ids)
     result
   end
 
-  # Names are checked and the tag lock held, so creating can't fail.
+  # Names are checked and every local tag write holds the author's tag
+  # lock, so creating can't fail.
   defp own_tag(scope, name, uri_fn) do
     {:ok, tag} = Tags.find_or_create_tag(scope, name, uri_fn)
     tag

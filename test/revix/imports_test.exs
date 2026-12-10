@@ -707,6 +707,35 @@ defmodule Revix.ImportsTest do
       assert length(Tags.list_tags_for_entry(entry)) == 64
     end
 
+    # "€" and "EU" share the slug "eu"; only "EU" has a hashtag.
+    test "counts names that share only a slug once toward the limit", %{scope: scope} do
+      tags = Enum.map(1..63, &"Tag #{&1}") ++ ["€", "EU"]
+
+      assert {:ok, :created, entry} = put_post(scope, tags)
+      assert length(Tags.list_tags_for_entry(entry)) == 64
+    end
+
+    test "counts names that share a hashtag once toward the limit", %{scope: scope} do
+      tags = Enum.map(1..63, &"Tag #{&1}") ++ ["Cave Creek", "CaveCreek"]
+
+      assert {:ok, :created, entry} = put_post(scope, tags)
+      assert length(Tags.list_tags_for_entry(entry)) == 64
+    end
+
+    # "€" has slug "eu" and no hashtag; "E-U" has slug "e-u" and hashtag "eu".
+    test "keeps a name without a hashtag apart from one whose hashtag is its slug", %{
+      scope: scope
+    } do
+      assert {:ok, :created, entry} = put_post(scope, ["€", "E-U"])
+      assert length(Tags.list_tags_for_entry(entry)) == 2
+    end
+
+    test "refuses a tag name with a control character", %{scope: scope} do
+      assert {:error, {:invalid_tag, "Hi\u0000king"}} = put_post(scope, ["Hi\u0000king"])
+      assert {:error, {:invalid_tag, "Hi\nking"}} = put_post(scope, ["Hi\nking"])
+      refute Repo.get(Entry, "PoST1111111")
+    end
+
     test "refuses a tag name too long or with nothing to slug, writing nothing", %{
       scope: scope
     } do
