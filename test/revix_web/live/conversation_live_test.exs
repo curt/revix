@@ -1929,6 +1929,50 @@ defmodule RevixWeb.ConversationLiveTest do
       img
     end
 
+    test "shows a photo the reply references inline, not with its other photos", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      inline = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri, alt: "In"})
+      other = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri, alt: "Out"})
+
+      comment =
+        comment_fixture(scope, checkin, %{"content" => "Hi\n\n![x](attachment:#{inline.id})"})
+
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: comment.id, image_id: inline.id})
+
+      Revix.MediaFixtures.entry_image_fixture(%{
+        entry_id: comment.id,
+        image_id: other.id,
+        position: 1
+      })
+
+      {:ok, lv, html} = mount_conversation(conn, checkin, token)
+
+      refute html =~ "attachment:"
+      assert has_element?(lv, ".note-content figure img[alt='In']")
+      refute has_element?(lv, ".note-content + div img[alt='In']")
+      assert has_element?(lv, ".note-content + div img[alt='Out']")
+    end
+
+    test "a quoted reply drops its inline photo markers", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      parent =
+        comment_fixture(person_scope_fixture(), checkin, %{
+          "content" => "Quote me\n\n![x](attachment:Ab3dEf5GhJk)"
+        })
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, parent)
+
+      refute lv |> element("#composer-parent blockquote") |> render() =~ "attachment:"
+    end
+
     test "uses the :medium version with no size attributes before dimensions are captured", %{
       conn: conn,
       checkin: checkin,

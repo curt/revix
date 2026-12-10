@@ -38,7 +38,74 @@ defmodule Revix.MarkdownTest do
     end
   end
 
+  describe "to_entry_html/1" do
+    @ref "attachment:Ab3dEf5GhJk"
+
+    test "renders markdown like to_safe_html/1" do
+      assert Markdown.to_entry_html("**bold** <script>x</script>") ==
+               Markdown.to_safe_html("**bold** <script>x</script>")
+    end
+
+    test "unwraps a reference alone in its paragraph into a bare marker" do
+      assert Markdown.to_entry_html("Before\n\n  ![Sunset](#{@ref})  \n\nAfter") ==
+               {:ok, ~s(<p>Before</p><img src="#{@ref}" /><p>After</p>)}
+    end
+
+    test "unwraps references inside nested blocks" do
+      assert Markdown.to_entry_html("> ![a](#{@ref})") ==
+               {:ok, ~s(<blockquote><img src="#{@ref}" /></blockquote>)}
+    end
+
+    test "turns a reference inside text into its bracket text" do
+      assert Markdown.to_entry_html("x ![a &amp; b](#{@ref}) y") ==
+               {:ok, "<p>x a &amp; b y</p>"}
+    end
+
+    test "unwraps a paragraph holding only references into markers" do
+      two = ~s(<img src="#{@ref}" /><img src="attachment:Bb3dEf5GhJk" />)
+
+      assert Markdown.to_entry_html("![a](#{@ref})\n![b](attachment:Bb3dEf5GhJk)") ==
+               {:ok, two}
+
+      assert Markdown.to_entry_html("![a](#{@ref})  \n![b](attachment:Bb3dEf5GhJk)") ==
+               {:ok, two}
+    end
+
+    test "turns a paragraph of references into bracket text if any id is invalid" do
+      assert Markdown.to_entry_html("![a](#{@ref})\n![b](attachment:bad)") ==
+               {:ok, "<p>a b</p>"}
+    end
+
+    test "unwraps a reference alone in a tight list item, keeping the item" do
+      assert Markdown.to_entry_html("- ![a](#{@ref})\n- x ![b](#{@ref})") ==
+               {:ok, ~s(<ul><li><img src="#{@ref}" /></li><li>x b</li></ul>)}
+    end
+
+    test "turns an image whose source was stripped into its alt text" do
+      assert Markdown.to_entry_html("![a](<#{@ref}>)") == {:ok, "<p>a</p>"}
+      assert Markdown.to_entry_html("x ![a](<#{@ref}>) y") == {:ok, "<p>x a y</p>"}
+    end
+
+    test "strips references whose id isn't a Base58 id" do
+      assert {:ok, html} = Markdown.to_entry_html("![a](attachment:not-an-id)")
+      refute html =~ "attachment:"
+    end
+
+    test "keeps http images" do
+      assert Markdown.to_entry_html("![a](https://example.com/a.png)") ==
+               {:ok, ~s(<p><img src="https://example.com/a.png" alt="a" /></p>)}
+    end
+
+    test "returns an error when markdown cannot be rendered" do
+      assert {:error, [_ | _]} = Markdown.to_entry_html("<div>\nunclosed")
+    end
+  end
+
   describe "sanitize/1" do
+    test "strips attachment markers from remote html" do
+      assert Markdown.sanitize(~s(<img src="attachment:Ab3dEf5GhJk" />)) == "<img />"
+    end
+
     test "returns nil for nil" do
       assert Markdown.sanitize(nil) == nil
     end

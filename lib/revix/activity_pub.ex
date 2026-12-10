@@ -6,6 +6,7 @@ defmodule Revix.ActivityPub do
 
   alias Revix.Ecto.Base58Id
   alias Revix.Entries.Display
+  alias Revix.Entries.InlineImages
   alias Revix.People.Person
   alias Revix.Snippet
   alias Revix.Tags.Tag
@@ -215,7 +216,7 @@ defmodule Revix.ActivityPub do
 
   # Checkins and posts fall back to a place-and-time line when they have no text.
   defp add_display_content(map, entry) do
-    put_html_content(map, Display.checkin_display_content(entry))
+    put_html_content(map, Display.checkin_display_content(entry), entry)
   end
 
   # A note has nothing to fall back on, so an image-only note carries no content.
@@ -227,13 +228,18 @@ defmodule Revix.ActivityPub do
   defp put_note_content(map, "", _note), do: map
 
   defp put_note_content(map, _text, note),
-    do: put_html_content(map, note.content_html || note.content)
+    do: put_html_content(map, note.content_html || note.content, note)
 
-  defp put_html_content(map, content) do
+  defp put_html_content(map, content, entry) do
     map
-    |> Map.put("content", content)
+    |> Map.put("content", with_inline_photos(content, entry))
     |> Map.put("mediaType", "text/html")
   end
+
+  defp with_inline_photos(content, %{entry_images: entry_images}) when is_list(entry_images),
+    do: InlineImages.resolve(content, entry_images, &InlineImages.figure_html/1)
+
+  defp with_inline_photos(content, _entry), do: InlineImages.resolve(content, [], & &1)
 
   defp maybe_add_place(map, %{place_uri: nil}), do: map
   defp maybe_add_place(map, %{place_uri: uri, place: nil}), do: Map.put(map, "location", uri)

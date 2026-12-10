@@ -26,6 +26,7 @@ import topbar from "../vendor/topbar"
 import { createImageSortHook } from "./image_sort.js"
 import { createPlaceSearchHook } from "./place_search.js"
 import { installFocusElement } from "./focus_element.js"
+import { installCopyText } from "./copy_text.js"
 import { installPasswordReveal } from "./password_reveal.js"
 import { installFlashClose } from "./flash_close.js"
 import { createPlaceNewHook } from "./place_new.js"
@@ -77,6 +78,7 @@ installLiveViewHold(document)
 installConfirmDialogTriggers(document)
 installSiteNavigation(document)
 installFocusElement(document)
+installCopyText(document)
 installPasswordReveal(document)
 installFlashClose(document)
 

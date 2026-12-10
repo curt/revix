@@ -624,6 +624,29 @@ defmodule Revix.Entries.EntryTest do
       refute html =~ "javascript:"
     end
 
+    test "comment_changeset keeps inline photo markers" do
+      changeset =
+        Entry.comment_changeset(%Entry{}, %{
+          "content" => "![a](attachment:Ab3dEf5GhJk)",
+          "published_tz" => "UTC"
+        })
+
+      assert Ecto.Changeset.get_change(changeset, :content_html) ==
+               ~s(<img src="attachment:Ab3dEf5GhJk" />)
+    end
+
+    test "inbound_note_changeset strips inline photo markers from remote html" do
+      changeset =
+        Entry.inbound_note_changeset(%Entry{}, %{
+          "uri" => "https://example.com/notes/1",
+          "url" => "https://example.com/notes/1",
+          "author_uri" => "https://example.com/people/1",
+          "content_html" => ~s(<img src="attachment:Ab3dEf5GhJk" />)
+        })
+
+      refute Ecto.Changeset.get_change(changeset, :content_html) =~ "attachment:"
+    end
+
     test "inbound_note_changeset strips scripts from remote html" do
       changeset =
         Entry.inbound_note_changeset(%Entry{}, %{

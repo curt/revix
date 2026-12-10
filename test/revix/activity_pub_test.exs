@@ -1241,6 +1241,82 @@ defmodule Revix.ActivityPubTest do
     end
   end
 
+  describe "inline photos" do
+    @inline_image %Revix.Media.Image{
+      id: "Ab3dEf5GhJk",
+      file: %{file_name: "test.jpg", updated_at: ~U[2026-01-01 00:00:00Z]},
+      content_type: "image/jpeg",
+      alt: "Sunset"
+    }
+
+    defp with_inline_photo(entry) do
+      %{
+        entry
+        | content: "Hi\n\n![x](attachment:Ab3dEf5GhJk)",
+          content_html: ~s(<p>Hi</p><img src="attachment:Ab3dEf5GhJk" />),
+          entry_images: [%Revix.Media.EntryImage{position: 0, image: @inline_image}]
+      }
+    end
+
+    test "a checkin's content shows the photo in place and still lists it as an attachment" do
+      checkin =
+        with_inline_photo(%Revix.Entries.Entry{
+          id: "checkinidabc",
+          uri: "https://example.com/checkins/abc",
+          url: "https://example.com/checkins/abc",
+          author_uri: "https://example.com/users/xyz",
+          author: %Revix.People.Person{id: "authorid"},
+          published_at_utc: ~U[2026-02-19 14:00:00Z],
+          starts_at_utc: ~U[2026-02-19 12:00:00Z],
+          place_uri: nil,
+          place: nil,
+          context: nil
+        })
+
+      result = to_checkin_activity(checkin)
+
+      assert result["content"] ==
+               "<p>Hi</p>" <> Revix.Entries.InlineImages.figure_html(@inline_image)
+
+      assert [%{"url" => url}] = result["attachment"]
+      assert url == Revix.Uploaders.Image.public_url(@inline_image, :large)
+    end
+
+    test "a note's content shows the photo in place" do
+      result =
+        to_note_activity(
+          with_inline_photo(%Revix.Entries.Entry{
+            id: "noteid12345",
+            uri: "https://example.com/notes/noteid12345",
+            url: "https://example.com/notes/noteid12345",
+            author_uri: "https://example.com/users/xyz",
+            author: %Revix.People.Person{id: "authorid"},
+            published_at_utc: ~U[2026-05-17 10:00:00Z],
+            in_reply_to_uri: nil,
+            context: nil
+          })
+        )
+
+      assert result["content"] ==
+               "<p>Hi</p>" <> Revix.Entries.InlineImages.figure_html(@inline_image)
+    end
+
+    test "drops markers when the entry's images aren't loaded" do
+      note = %Revix.Entries.Entry{
+        id: "noteid12345",
+        uri: "https://example.com/notes/noteid12345",
+        url: "https://example.com/notes/noteid12345",
+        author_uri: "https://example.com/users/xyz",
+        author: %Revix.People.Person{id: "authorid"},
+        published_at_utc: ~U[2026-05-17 10:00:00Z],
+        content: "Hi",
+        content_html: ~s(<p>Hi</p><img src="attachment:Ab3dEf5GhJk" />)
+      }
+
+      assert to_note_activity(note)["content"] == "<p>Hi</p>"
+    end
+  end
+
   describe "to_tombstone_activity/1" do
     @tombstoned_entry %Revix.Entries.Entry{
       id: "noteid12345",

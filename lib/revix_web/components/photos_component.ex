@@ -103,6 +103,7 @@ defmodule RevixWeb.PhotosComponent do
                 phx-debounce="300"
                 rows="2"
               >{get_in(@upload_captions, [entry.ref, :alt]) || ""}</textarea>
+              <p class="text-xs text-base-content/60">Save to get an inline link.</p>
             </div>
 
             <%!-- Cancel button --%>
@@ -173,6 +174,22 @@ defmodule RevixWeb.PhotosComponent do
                 phx-debounce="300"
                 rows="2"
               >{Map.get(@image_captions, image_id, %{}) |> Map.get(:alt, "")}</textarea>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-copy-text={inline_link(entry_image.image)}
+                  class="btn btn-ghost btn-xs gap-1"
+                >
+                  <.icon name="hero-clipboard-document" class="w-4 h-4" /> Copy inline link
+                </button>
+                <span
+                  id={"copy-status-#{image_id}"}
+                  phx-update="ignore"
+                  role="status"
+                  data-copy-status
+                  class="text-xs text-base-content/70"
+                ></span>
+              </div>
             </div>
 
             <%!-- Delete button --%>
@@ -208,6 +225,21 @@ defmodule RevixWeb.PhotosComponent do
     </div>
     """
   end
+
+  @doc """
+  The Markdown that shows `image` inline in an entry's content. The bracket
+  text only reminds the author which photo it is; rendering ignores it.
+  """
+  def inline_link(image), do: "![#{reminder(image)}](attachment:#{image.id})"
+
+  defp reminder(%{caption: caption}) when is_binary(caption) and caption != "",
+    do: caption |> Revix.Snippet.snippify(120) |> bracket_safe()
+
+  defp reminder(%{alt: alt}) when is_binary(alt), do: bracket_safe(alt)
+  defp reminder(_image), do: ""
+
+  defp bracket_safe(text),
+    do: text |> String.replace(~r/[\[\]\\]/, "") |> String.replace(~r/\s+/, " ") |> String.trim()
 
   # Items listed in `order` come first, in that order; the rest keep their
   # original order after them.

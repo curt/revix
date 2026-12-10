@@ -406,6 +406,35 @@ defmodule RevixWeb.PostControllerTest do
     end
   end
 
+  describe "GET /posts/:id inline photos" do
+    test "shows a referenced photo in the content and not in the gallery", %{conn: conn} do
+      inline = image_fixture(%{alt: "Inline alt"})
+      gallery = image_fixture()
+
+      post =
+        post_fixture(%{
+          name: "Photo Post",
+          published_at_local: ~N[2026-05-10 12:00:00],
+          published_tz: "UTC",
+          content_html: ~s(<p>Before</p><img src="attachment:#{inline.id}" />)
+        })
+
+      {:ok, _} = Media.attach_image_to_entry(post.id, inline.id, 0)
+      {:ok, _} = Media.attach_image_to_entry(post.id, gallery.id, 1)
+
+      doc =
+        conn
+        |> get("/posts/#{post.id}/2026/05/10/photo-post")
+        |> html_response(200)
+        |> LazyHTML.from_document()
+
+      assert doc |> LazyHTML.query(".e-content figure img[alt='Inline alt']") |> Enum.count() == 1
+
+      assert [src] = doc |> LazyHTML.query(".entry-gallery img") |> LazyHTML.attribute("src")
+      assert src =~ "uploads/images/#{gallery.id}/medium"
+    end
+  end
+
   describe "GET /posts/:id image attachments" do
     test "attachment link uses :large version not :original", %{conn: conn} do
       post =

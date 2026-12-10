@@ -76,6 +76,10 @@ defmodule Revix.SnippetTest do
   end
 
   describe "snippify/2" do
+    test "leaves inline photo references out" do
+      assert Snippet.snippify("Hi\n\n![Sunset](attachment:Ab3dEf5GhJk)\n\nBye", 100) == "Hi Bye"
+    end
+
     test "returns empty string for empty markdown" do
       assert Snippet.snippify("", 100) == ""
     end
