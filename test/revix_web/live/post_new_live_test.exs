@@ -156,17 +156,17 @@ defmodule RevixWeb.PostNewLiveTest do
       :ok
     end
 
-    test "saves draft and redirects to /posts/:id", %{conn: conn} do
+    test "saves draft and redirects to its edit page", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/posts/new")
 
-      {:error, {:redirect, %{to: path}}} =
-        render_submit(view, "submit", %{
-          "post" => %{"content" => "Draft content"},
-          "action" => "draft"
-        })
+      render_submit(view, "submit", %{
+        "post" => %{"content" => "Draft content"},
+        "action" => "draft"
+      })
 
-      assert path =~ ~r|^/posts/[^/]+$|
       [post] = Revix.Repo.all(Revix.Entries.Entry)
+      path = ~p"/posts/#{post.id}/edit"
+      assert {^path, %{"info" => "Draft saved."}} = assert_redirect(view)
       assert post.content == "Draft content"
       assert is_nil(post.published_at_utc)
       assert is_nil(post.published_at_local)

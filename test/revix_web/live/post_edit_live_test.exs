@@ -627,7 +627,8 @@ defmodule RevixWeb.PostEditLiveTest do
           "action" => "draft"
         })
 
-      assert path =~ ~r|^/posts/[^/]+$|
+      assert path == ~p"/posts/#{draft.id}/edit"
+      assert {^path, %{"info" => "Draft saved."}} = assert_redirect(view)
       {:ok, updated} = Entries.get_local_post(draft.id)
       assert updated.content == "Updated draft"
       assert is_nil(updated.published_at_utc)
@@ -647,7 +648,7 @@ defmodule RevixWeb.PostEditLiveTest do
           "action" => "draft"
         })
 
-      assert path =~ ~r|^/posts/[^/]+$|
+      assert path == ~p"/posts/#{draft.id}/edit"
       {:ok, updated} = Entries.get_local_post(draft.id)
       assert updated.content == "Updated"
       assert is_nil(updated.published_at_utc)

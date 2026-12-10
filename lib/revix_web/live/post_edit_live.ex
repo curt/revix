@@ -189,8 +189,12 @@ defmodule RevixWeb.PostEditLive do
      |> assign(:pending_publish_params, post_params)}
   end
 
+  def handle_event("submit", %{"post" => post_params, "action" => "view"}, socket) do
+    do_save_post(socket, post_params, :view)
+  end
+
   def handle_event("submit", %{"post" => post_params}, socket) do
-    do_save_post(socket, post_params)
+    do_save_post(socket, post_params, :draft)
   end
 
   def handle_event("view", _params, %{assigns: %{pending_edits: true}} = socket) do
@@ -324,7 +328,7 @@ defmodule RevixWeb.PostEditLive do
     length(post.entry_images)
   end
 
-  defp do_save_post(%{assigns: %{post_published: false}} = socket, post_params) do
+  defp do_save_post(%{assigns: %{post_published: false}} = socket, post_params, after_save) do
     scope = socket.assigns.current_scope
     post = socket.assigns.post
     next_position = run_image_side_effects(socket)
@@ -343,7 +347,7 @@ defmodule RevixWeb.PostEditLive do
         {:noreply,
          socket
          |> put_flash(:info, "Draft saved.")
-         |> redirect(to: CanonicalRoutes.post_path(updated))}
+         |> redirect(to: draft_destination(after_save, updated))}
 
       {:error, changeset} ->
         {:noreply,
@@ -351,7 +355,7 @@ defmodule RevixWeb.PostEditLive do
     end
   end
 
-  defp do_save_post(socket, post_params) do
+  defp do_save_post(socket, post_params, _after_save) do
     scope = socket.assigns.current_scope
     post = socket.assigns.post
     next_position = run_image_side_effects(socket)
@@ -381,6 +385,9 @@ defmodule RevixWeb.PostEditLive do
          assign(socket, :form, changeset |> Map.put(:action, :update) |> to_form(as: :post))}
     end
   end
+
+  defp draft_destination(:draft, post), do: ~p"/posts/#{post.id}/edit"
+  defp draft_destination(:view, post), do: CanonicalRoutes.post_path(post)
 
   defp track_pending_edits(socket) do
     assign_pending_edits(socket, socket.assigns.post, @editable_fields)
