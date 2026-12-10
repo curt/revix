@@ -12,6 +12,8 @@ defmodule RevixWeb.NoteController do
 
   @moved "The original has moved; it's saved here under its new address."
 
+  @max_thread_depth 50
+
   def show(conn, %{"id" => id}) do
     with {:ok, note} <- Entries.Notes.get_note_page_entry(id),
          :ok <- authorize_view(conn, note) do
@@ -62,6 +64,26 @@ defmodule RevixWeb.NoteController do
         :ok
     end
   end
+
+  # Federated notes can form cycles or very long chains, so the walk gives up
+  # after @max_thread_depth lookups.
+  defp walk_to_root(nil, _hops_left), do: {:error, :not_found}
+  defp walk_to_root(_uri, 0), do: {:error, :not_found}
+
+  defp walk_to_root(uri, hops_left) do
+    uri
+    |> Entries.get_entry_by_uri()
+    |> root_or_parent(hops_left - 1)
+  end
+
+  defp root_or_parent({:ok, %Entry{type: type} = root}, _hops_left)
+       when type in [:checkin, :post],
+       do: {:ok, root}
+
+  defp root_or_parent({:ok, %Entry{in_reply_to_uri: parent_uri}}, hops_left),
+    do: walk_to_root(parent_uri, hops_left)
+
+  defp root_or_parent(error, _hops_left), do: error
 
   defp show_by_format(conn, %{tombstoned_at: ts} = note, "activity") when not is_nil(ts) do
     activity(conn, to_tombstone_activity(note), status: 410)

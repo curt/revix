@@ -77,16 +77,6 @@ defmodule Revix.Workers.DeliverEntryWorker do
   defp build_activity("Create", entry, remote_parent), do: wrap_create(entry, remote_parent)
   defp build_activity("Update", entry, remote_parent), do: wrap_update(entry, remote_parent)
 
-  # A reply to an entry from another server also goes to that entry's author.
-  defp remote_parent(%Entry{type: :note} = note), do: Notes.remote_parent(note)
-  defp remote_parent(_entry), do: nil
-
-  defp parent_author_uris(nil), do: []
-  defp parent_author_uris(%Entry{author_uri: uri}), do: [uri]
-
-  defp resolved_inbox({:ok, inbox_url}), do: [inbox_url]
-  defp resolved_inbox(_unresolved), do: []
-
   defp build_activity("Delete", entry, _remote_parent) do
     %{
       "type" => "Delete",
@@ -96,6 +86,16 @@ defmodule Revix.Workers.DeliverEntryWorker do
     }
     |> Revix.ActivityPub.contextify()
   end
+
+  # A reply to an entry from another server also goes to that entry's author.
+  defp remote_parent(%Entry{type: :note} = note), do: Notes.remote_parent(note)
+  defp remote_parent(_entry), do: nil
+
+  defp parent_author_uris(nil), do: []
+  defp parent_author_uris(%Entry{author_uri: uri}), do: [uri]
+
+  defp resolved_inbox({:ok, inbox_url}), do: [inbox_url]
+  defp resolved_inbox(_unresolved), do: []
 
   defp wrap_create(entry, remote_parent) do
     {to, cc} = Revix.ActivityPub.activity_audience(entry)

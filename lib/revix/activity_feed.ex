@@ -19,6 +19,7 @@ defmodule Revix.ActivityFeed do
   def build_feed_activities(nil, limit) do
     checkins = Entries.get_recent_checkins(limit)
     posts = Entries.get_recent_posts(limit)
+
     likes =
       Likes.get_recent_likes(limit, include_remote: false)
       |> Enum.reject(&note_like?/1)
@@ -39,6 +40,7 @@ defmodule Revix.ActivityFeed do
       Entries.Notes.get_recent_notes_for_feed(limit)
       |> filter_visible_comments(scope)
 
+    {remote_replies, remote_notes} = followed_remote_notes(scope, limit, [])
     drafts = get_drafts_for_scope(scope)
 
     assemble(
@@ -66,6 +68,7 @@ defmodule Revix.ActivityFeed do
     probe = page_size + 1
     checkins = Entries.get_recent_checkins(probe, before: cursor, scope: scope)
     posts = Entries.get_recent_posts(probe, before: cursor, scope: scope)
+
     likes =
       Likes.get_recent_likes(probe, include_remote: true, before: cursor)
       |> filter_visible_likes(scope)
@@ -116,7 +119,6 @@ defmodule Revix.ActivityFeed do
     posts = Entries.get_recent_posts_for_person(person, limit)
 
     likes =
-    likes =
       Likes.get_recent_likes_for_person(person, limit)
       |> Enum.reject(&note_like?/1)
       |> filter_visible_likes(nil)
@@ -134,7 +136,6 @@ defmodule Revix.ActivityFeed do
     likes =
       Likes.get_recent_likes_for_person(person, limit) |> filter_visible_likes(scope)
 
-    comments =
     comments =
       Entries.Notes.get_recent_notes_for_person_feed(person, limit)
       |> filter_visible_comments(scope)
@@ -161,7 +162,6 @@ defmodule Revix.ActivityFeed do
       Likes.get_recent_likes_for_person(person, probe, before: cursor)
       |> filter_visible_likes(scope)
 
-    comments =
     comments =
       Entries.Notes.get_recent_notes_for_person_feed(person, probe, before: cursor)
       |> filter_visible_comments(scope)
