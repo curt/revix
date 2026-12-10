@@ -129,20 +129,12 @@ defmodule RevixWeb.PersonFeedLive do
   def handle_info({:like_created, like}, socket) do
     scope = socket.assigns.current_scope
 
-    if like.author_uri == socket.assigns.person.uri do
-      case Likes.get_like_with_object(like.id) do
-        nil ->
-          {:noreply, socket}
-
-        full_like ->
-          if ActivityFeed.like_visible?(full_like, scope) do
-            {:noreply, prepend_activity(socket, {:like, full_like})}
-          else
-            {:noreply, socket}
-          end
-      end
+    with true <- like.author_uri == socket.assigns.person.uri,
+         full_like when not is_nil(full_like) <- Likes.get_like_with_object(like.id),
+         true <- ActivityFeed.like_visible?(full_like, scope) do
+      {:noreply, prepend_activity(socket, {:like, full_like})}
     else
-      {:noreply, socket}
+      _ -> {:noreply, socket}
     end
   end
 
@@ -150,20 +142,12 @@ defmodule RevixWeb.PersonFeedLive do
   def handle_info({:note_created, comment}, socket) do
     scope = socket.assigns.current_scope
 
-    if comment.author_uri == socket.assigns.person.uri do
-      case Entries.Notes.get_note_for_feed(comment.id) do
-        {:ok, full_comment} ->
-          if ActivityFeed.comment_visible?(full_comment, scope) do
-            {:noreply, prepend_activity(socket, {:comment, full_comment})}
-          else
-            {:noreply, socket}
-          end
-
-        _ ->
-          {:noreply, socket}
-      end
+    with true <- comment.author_uri == socket.assigns.person.uri,
+         {:ok, full_comment} <- Entries.Notes.get_note_for_feed(comment.id),
+         true <- ActivityFeed.comment_visible?(full_comment, scope) do
+      {:noreply, prepend_activity(socket, {:comment, full_comment})}
     else
-      {:noreply, socket}
+      _ -> {:noreply, socket}
     end
   end
 
