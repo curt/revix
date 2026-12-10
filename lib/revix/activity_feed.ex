@@ -22,7 +22,7 @@ defmodule Revix.ActivityFeed do
 
     likes =
       Likes.get_recent_likes(limit, include_remote: false)
-      |> Enum.reject(&note_like?/1)
+      |> Enum.reject(&private_like?/1)
       |> filter_visible_likes(nil)
 
     assemble(
@@ -120,7 +120,7 @@ defmodule Revix.ActivityFeed do
 
     likes =
       Likes.get_recent_likes_for_person(person, limit)
-      |> Enum.reject(&note_like?/1)
+      |> Enum.reject(&private_like?/1)
       |> filter_visible_likes(nil)
 
     assemble(
@@ -286,8 +286,11 @@ defmodule Revix.ActivityFeed do
 
   # Signed-out lists show no likes of replies; likes on anything from another
   # server never reach them (`include_remote: false`).
-  defp note_like?(%{object: %{type: :note}}), do: true
-  defp note_like?(_), do: false
+  # Signed-out lists show no likes of replies or of anything from another
+  # server.
+  defp private_like?(%{object: %{type: :note}}), do: true
+  defp private_like?(%{object: %{origin: :remote}}), do: true
+  defp private_like?(_), do: false
 
   defp viewer_uri(%{person: %{uri: uri}}), do: uri
   defp viewer_uri(_scope), do: nil

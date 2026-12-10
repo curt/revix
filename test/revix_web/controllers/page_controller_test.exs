@@ -242,6 +242,7 @@ defmodule RevixWeb.PageControllerTest do
                ~s(content="Revix is a federated place to log check-ins and share posts.")
     end
   end
+
   describe "Content-Security-Policy" do
     test "the root layout's inline script carries the header's nonce", %{conn: conn} do
       conn = get(conn, ~p"/")
