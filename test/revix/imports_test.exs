@@ -9,6 +9,7 @@ defmodule Revix.ImportsTest do
   alias Revix.Entries
   alias Revix.Entries.Entry
   alias Revix.EntryPlaces
+  alias Revix.EntryRevisions
   alias Revix.Imports
   alias Revix.Media
   alias Revix.Media.Image
@@ -339,6 +340,7 @@ defmodule Revix.ImportsTest do
       assert entry.content_html =~ "Espresso"
       assert "tag:" <> _ = entry.context
       assert image_ids(entry) == ["PHoTo111111", "PHoTo222222"]
+      assert [%{number: 1, snapshot: %{"content" => "Espresso"}}] = EntryRevisions.list(entry)
     end
 
     test "broadcasts, delivers, and notifies nothing", %{scope: scope} do
@@ -418,6 +420,7 @@ defmodule Revix.ImportsTest do
       assert entry.uri == created.uri
       assert entry.context == created.context
       assert image_ids(entry) == ["PHoTo333333", "PHoTo111111"]
+      assert [%{number: 2, snapshot: %{"content" => "Cortado"}} | _] = EntryRevisions.list(entry)
       assert {:error, :not_found} = Media.get_image("PHoTo222222")
       assert Repo.get!(Place, "PLACE111111")
     end
@@ -572,6 +575,9 @@ defmodule Revix.ImportsTest do
 
       assert Enum.sort(place_uris(entry)) ==
                ["#{@base}/places/PLACE222222", "#{@base}/places/PLACE333333"]
+
+      assert [%{snapshot: %{"places" => [_, _]} = snapshot} | _] = EntryRevisions.list(entry)
+      assert snapshot == EntryRevisions.snapshot(entry)
 
       assert image_ids(entry) == []
     end

@@ -3,6 +3,7 @@ defmodule RevixWeb.CheckinController do
 
   alias Revix.Entries
   alias Revix.EntryPeople
+  alias Revix.EntryRevisions
   alias Revix.Likes
   alias Revix.People.Scope
   alias Revix.Places
@@ -113,6 +114,7 @@ defmodule RevixWeb.CheckinController do
         checkins: checkins,
         nearby: nearby,
         companions: companions,
+        edited_at: EntryRevisions.edited_at(checkin),
         person_token: get_session(conn, :person_token),
         page_title: "#{StructuredData.checkin_name(place)} · #{conn.assigns.site.title}"
       )

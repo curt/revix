@@ -38,6 +38,11 @@
               @checkin.starts_at_utc
             )}
           </time>
+          <RevixWeb.EntryHistoryComponents.edited_link
+            entry={@checkin}
+            edited_at={@edited_at}
+            tz={@checkin.starts_tz}
+          />
           <%= if @companions != [] do %>
             <span id="companion-section">
               with

@@ -11,6 +11,7 @@ defmodule Revix.Entries do
   alias Revix.Entries.Notes
   alias Revix.EntryPeople.EntryPerson
   alias Revix.EntryPlaces.EntryPlace
+  alias Revix.EntryRevisions
   alias Revix.People.Person
   alias Revix.Places.Place
   alias Revix.Repo
@@ -523,6 +524,15 @@ defmodule Revix.Entries do
     Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
   end
 
+  @doc """
+  Delivers `entry` as a `type` activity. A Create or Update first records the
+  entry's revision (`Revix.EntryRevisions.record/1`): its public state changed.
+  """
+  def enqueue_delivery(%Entry{} = entry, type) when type in ["Create", "Update"] do
+    EntryRevisions.record(entry)
+    enqueue_deliver_entry(entry, type)
+  end
+
   def enqueue_delivery(%Entry{} = entry, type), do: enqueue_deliver_entry(entry, type)
 
   defp maybe_enqueue_delivery({:ok, entry} = result, type, opts) do
@@ -533,6 +543,6 @@ defmodule Revix.Entries do
   defp maybe_enqueue_delivery(result, _type, _opts), do: result
 
   defp maybe_enqueue_create(entry, opts, type \\ "Create") do
-    if Keyword.get(opts, :enqueue_delivery, true), do: enqueue_deliver_entry(entry, type)
+    if Keyword.get(opts, :enqueue_delivery, true), do: enqueue_delivery(entry, type)
   end
 end

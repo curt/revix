@@ -1,0 +1,34 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+  <div class="mx-auto max-w-200">
+    <.detail_header>History</.detail_header>
+    <p class="mb-6">
+      <a href={@entry.url} class="link">← Back to the {entry_label(@entry.type)}</a>
+    </p>
+    <section
+      :for={revision <- @history}
+      id={"revision-#{revision.number}"}
+      class="border-t border-base-300 py-6"
+    >
+      <h2 class="text-lg font-semibold">Revision {revision.number}</h2>
+      <p class="text-sm text-base-content/70">
+        <RevixWeb.EntryHistoryComponents.local_time
+          utc={revision.inserted_at}
+          tz={revision.snapshot["starts_tz"] || revision.snapshot["published_tz"]}
+        /> · {changes_label(revision.changes)}
+      </p>
+      <h3 :if={revision.snapshot["name"]} class="mt-4 text-2xl font-bold">
+        {revision.snapshot["name"]}
+      </h3>
+      <p :if={revision.place || revision.places != []} class="mt-2">
+        at {Enum.map_join(List.wrap(revision.place) ++ revision.places, ", ", & &1.name)}
+      </p>
+      <p :if={revision.companions != []} class="mt-2">
+        with {Enum.map_join(revision.companions, ", ", &person_name/1)}
+      </p>
+      <RevixWeb.TagComponents.tag_chips tags={revision.tags} class="my-2" />
+      <div :if={revision.snapshot["content_html"]} class="content mt-4">
+        {Phoenix.HTML.raw(revision_content(@entry, revision.snapshot))}
+      </div>
+    </section>
+  </div>
+</Layouts.app>

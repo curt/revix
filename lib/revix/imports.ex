@@ -23,6 +23,7 @@ defmodule Revix.Imports do
   alias Revix.Ecto.Base58Id
   alias Revix.Entries.Entry
   alias Revix.EntryPlaces
+  alias Revix.EntryRevisions
   alias Revix.Media
   alias Revix.Media.EntryImage
   alias Revix.Media.Image
@@ -281,6 +282,7 @@ defmodule Revix.Imports do
   defp attach_refs({:ok, entry}, refs, status) do
     dropped = replace_images(entry, refs.images)
     replace_places(entry, refs.places)
+    EntryRevisions.record(entry)
     {status, entry, dropped}
   end
 

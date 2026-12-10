@@ -5,6 +5,7 @@ defmodule Revix.EntryPlaces do
 
   import Ecto.Query
   alias Revix.EntryPlaces.EntryPlace
+  alias Revix.EntryRevisions
   alias Revix.Repo
 
   def add_place(entry_uri, place_uri)
@@ -14,6 +15,7 @@ defmodule Revix.EntryPlaces do
         %EntryPlace{}
         |> EntryPlace.create_changeset(%{entry_uri: entry_uri, place_uri: place_uri})
         |> Repo.insert()
+        |> tap_ok(fn _ -> EntryRevisions.record_uri(entry_uri) end)
 
       %EntryPlace{} = ep ->
         {:ok, ep}
@@ -23,8 +25,11 @@ defmodule Revix.EntryPlaces do
   def remove_place(entry_uri, place_uri)
       when is_binary(entry_uri) and is_binary(place_uri) do
     case get_entry_place(entry_uri, place_uri) do
-      nil -> {:error, :not_found}
-      %EntryPlace{} = ep -> Repo.delete(ep)
+      nil ->
+        {:error, :not_found}
+
+      %EntryPlace{} = ep ->
+        ep |> Repo.delete() |> tap_ok(fn _ -> EntryRevisions.record_uri(entry_uri) end)
     end
   end
 
@@ -50,4 +55,11 @@ defmodule Revix.EntryPlaces do
         where: ep.entry_uri == ^entry_uri and ep.place_uri == ^place_uri
     )
   end
+
+  defp tap_ok({:ok, _} = result, fun) do
+    fun.(result)
+    result
+  end
+
+  defp tap_ok(result, _fun), do: result
 end

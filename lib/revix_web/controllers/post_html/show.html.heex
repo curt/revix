@@ -36,6 +36,11 @@
                 @post.published_at_utc
               )}
             </time>
+            <RevixWeb.EntryHistoryComponents.edited_link
+              entry={@post}
+              edited_at={@edited_at}
+              tz={@post.published_tz}
+            />
           <% end %>
           <%= if @post.entry_places != [] do %>
             <span>

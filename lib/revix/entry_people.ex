@@ -7,6 +7,7 @@ defmodule Revix.EntryPeople do
   import Ecto.Query
   alias Revix.Entries.Entry
   alias Revix.EntryPeople.EntryPerson
+  alias Revix.EntryRevisions
   alias Revix.People.Scope
   alias Revix.Repo
 
@@ -60,6 +61,7 @@ defmodule Revix.EntryPeople do
     })
     |> Repo.insert()
     |> tap_ok(fn ep -> notifications().notify_companion_tag(ep) end)
+    |> tap_ok(fn _ -> EntryRevisions.record_uri(entry_uri) end)
   end
 
   @doc """
@@ -90,6 +92,7 @@ defmodule Revix.EntryPeople do
     ep
     |> Repo.delete()
     |> tap_ok(fn _ -> notifications().retract_companion_tag(entry_uri, person_uri) end)
+    |> tap_ok(fn _ -> EntryRevisions.record_uri(entry_uri) end)
   end
 
   @doc """

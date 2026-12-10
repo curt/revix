@@ -208,6 +208,7 @@ defmodule RevixWeb.Router do
     get "/checkins/:id/:country/:city/:slug", CheckinController, :show
     get "/checkins/:id/:country/:secondary/:city/:slug", CheckinController, :show
     get "/posts/:id", PostController, :show
+    get "/entries/:id/history", EntryHistoryController, :show
     get "/posts/:id/:year/:month/:day/:slug", PostController, :show
     get "/traces/:id", TraceController, :show
     get "/tags/:id", TagController, :show

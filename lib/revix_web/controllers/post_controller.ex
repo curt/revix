@@ -2,6 +2,7 @@ defmodule RevixWeb.PostController do
   use RevixWeb, :controller
 
   alias Revix.Entries
+  alias Revix.EntryRevisions
   alias Revix.Likes
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.StructuredData
@@ -72,6 +73,7 @@ defmodule RevixWeb.PostController do
     render(conn,
       post: post,
       like_counts: %{},
+      edited_at: nil,
       person_token: get_session(conn, :person_token),
       page_title: post_page_title(post, conn.assigns.site.title)
     )
@@ -105,6 +107,7 @@ defmodule RevixWeb.PostController do
       |> render(
         post: post,
         like_counts: like_counts,
+        edited_at: EntryRevisions.edited_at(post),
         person_token: get_session(conn, :person_token),
         page_title: post_page_title(post, conn.assigns.site.title)
       )
