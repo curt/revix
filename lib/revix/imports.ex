@@ -9,6 +9,7 @@ defmodule Revix.Imports do
       which leaves it alone)
     * `:uri_fn` / `:url_fn` — build the object's URI and canonical URL, so
       this module needn't call the web layer
+    * `:tag_uri_fn` — builds a new tag's URI, for `put_entry/4` with tags
 
   They return `{:ok, :created | :skipped | :overwritten, object}`, or
   `{:error, reason}` where reason is `:forbidden`, `:invalid_id`, `:conflict`
@@ -30,6 +31,9 @@ defmodule Revix.Imports do
   alias Revix.Places
   alias Revix.Places.Place
   alias Revix.Repo
+  alias Revix.Tags
+  alias Revix.Tags.EntryTag
+  alias Revix.Tags.Tag
 
   @max_references 64
 
@@ -126,16 +130,23 @@ defmodule Revix.Imports do
   `url_fn` gets the entry's `:id`, `:type`, `:name`, and `:published_at_local`,
   plus `:place` (a checkin's place, otherwise `nil`).
 
+  `"tags"`, a list of names, sets the entry's tags exactly: each becomes the
+  owner's tag with the same hashtag or slug, created if need be. Names
+  sharing a slug count once toward the limit. Without `"tags"`, the entry's
+  tags are left as they are. Like any import, a tag change isn't delivered,
+  so copies already federated keep their old tags.
+
   Replacing an entry replaces its photos and places but never changes the
   places themselves. Photos it no longer shows are deleted unless another
   entry shows them.
   """
   def put_entry(%Scope{role: :owner} = scope, id, attrs, opts) do
     with :ok <- valid_id(id),
-         {:ok, type} <- entry_type(attrs["type"]) do
+         {:ok, type} <- entry_type(attrs["type"]),
+         {:ok, tags} <- tag_names(attrs["tags"]) do
       with_import_lock(:entry, id, fn ->
         entry = Repo.get(Entry, id)
-        write = %{id: id, type: type, scope: scope, attrs: attrs, opts: opts}
+        write = %{id: id, type: type, scope: scope, attrs: attrs, tags: tags, opts: opts}
 
         entry
         |> decide(entry_owned?(entry, scope, type), overwrite?(opts))
@@ -149,6 +160,40 @@ defmodule Revix.Imports do
   defp entry_type("checkin"), do: {:ok, :checkin}
   defp entry_type("post"), do: {:ok, :post}
   defp entry_type(_type), do: {:error, :invalid_type}
+
+  defp tag_names(nil), do: {:ok, :keep}
+
+  defp tag_names(names) when is_list(names) do
+    case Enum.all?(names, &is_binary/1) do
+      true -> usable_tag_names(names)
+      false -> {:error, :invalid_tags}
+    end
+  end
+
+  defp tag_names(_names), do: {:error, :invalid_tags}
+
+  defp usable_tag_names(names) do
+    case Enum.find(names, &(not usable_tag_name?(String.trim(&1)))) do
+      nil -> names |> Enum.uniq_by(&Tag.slugify/1) |> within_tag_limit()
+      name -> unusable_tag_name(name)
+    end
+  end
+
+  defp within_tag_limit(names) when length(names) > @max_references,
+    do: {:error, {:too_many_tags, @max_references}}
+
+  defp within_tag_limit(names), do: {:ok, names}
+
+  # A tag needs a slug, and a blank name has none.
+  defp usable_tag_name?(name),
+    do: String.length(name) <= Tag.name_max() and Tag.slugify(name) != ""
+
+  defp unusable_tag_name(name) do
+    case String.trim(name) do
+      "" -> {:error, :invalid_tags}
+      trimmed -> {:error, {:invalid_tag, trimmed}}
+    end
+  end
 
   defp entry_owned?(
          %Entry{origin: :local, author_uri: uri, type: type},
@@ -257,6 +302,7 @@ defmodule Revix.Imports do
     |> put_entry_url(write.refs.place, Keyword.fetch!(write.opts, :url_fn))
     |> persist.()
     |> attach_refs(write.refs, status)
+    |> retag(write)
   end
 
   defp entry_changeset(entry, :checkin, attrs), do: Entry.import_checkin_changeset(entry, attrs)
@@ -285,6 +331,34 @@ defmodule Revix.Imports do
   end
 
   defp attach_refs({:error, changeset}, _refs, _status), do: Repo.rollback(changeset)
+
+  defp retag(result, %{tags: :keep}), do: result
+
+  defp retag({_status, entry, _dropped} = result, write) do
+    uri_fn = Keyword.fetch!(write.opts, :tag_uri_fn)
+    Tags.lock_author_tags(write.scope.person.uri)
+    tag_ids = Enum.map(write.tags, &own_tag(write.scope, &1, uri_fn).id)
+
+    Repo.delete_all(
+      from et in EntryTag, where: et.entry_id == ^entry.id and et.tag_id not in ^tag_ids
+    )
+
+    Enum.each(
+      tag_ids,
+      &Repo.insert!(%EntryTag{entry_id: entry.id, tag_id: &1},
+        on_conflict: :nothing,
+        conflict_target: [:entry_id, :tag_id]
+      )
+    )
+
+    result
+  end
+
+  # Names are checked and the tag lock held, so creating can't fail.
+  defp own_tag(scope, name, uri_fn) do
+    {:ok, tag} = Tags.find_or_create_tag(scope, name, uri_fn)
+    tag
+  end
 
   defp replace_images(entry, images) do
     attached = from(ei in EntryImage, where: ei.entry_id == ^entry.id, select: ei.image_id)

@@ -435,14 +435,21 @@ defmodule Revix.Tags do
   defp with_author_lock(author_uri, fun) do
     {:ok, result} =
       Repo.transaction(fn ->
-        Repo.query!("SELECT pg_advisory_xact_lock(hashtext('revix.tags'), hashtext($1))", [
-          author_uri
-        ])
-
+        lock_author_tags(author_uri)
         fun.()
       end)
 
     result
+  end
+
+  @doc """
+  Holds the author's tag lock until the caller's transaction ends, so
+  concurrent writers can't both create the same new tag.
+  """
+  def lock_author_tags(author_uri) do
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtext('revix.tags'), hashtext($1))", [author_uri])
+
+    :ok
   end
 
   ## Helpers

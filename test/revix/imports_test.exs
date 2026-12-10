@@ -1,10 +1,12 @@
 defmodule Revix.ImportsTest do
   use Revix.DataCase, async: true
 
+  import Ecto.Query
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures
   import Revix.MediaFixtures
   import Revix.PlacesFixtures
+  import Revix.TagsFixtures
 
   alias Revix.Entries
   alias Revix.Entries.Entry
@@ -17,6 +19,8 @@ defmodule Revix.ImportsTest do
   alias Revix.People.Scope
   alias Revix.Places.Place
   alias Revix.Repo
+  alias Revix.Tags
+  alias Revix.Tags.Tag
 
   @base "https://revix.test"
 
@@ -257,7 +261,8 @@ defmodule Revix.ImportsTest do
 
           %{type: :post, id: id, published_at_local: local} ->
             "#{@base}/posts/#{id}/#{local.year}"
-        end
+        end,
+        tag_uri_fn: fn id -> "#{@base}/tags/#{id}" end
       ],
       extra
     )
@@ -590,6 +595,155 @@ defmodule Revix.ImportsTest do
       drain_mailbox()
 
       {:ok, :created, _} = Imports.put_entry(scope, "PoST1111111", post_attrs(), entry_opts())
+
+      refute_receive {_event, %Entry{id: "PoST1111111"}}, 50
+      refute_received {:email, _}
+      assert all_enqueued() == []
+    end
+  end
+
+  describe "put_entry/4 with tags" do
+    defp tag_names(entry), do: entry |> Tags.list_tags_for_entry() |> Enum.map(& &1.name)
+
+    # Transaction-level advisory locks last until the test's sandbox transaction ends.
+    defp advisory_locks do
+      Repo.one(
+        from l in fragment("pg_locks"),
+          where: l.locktype == "advisory" and l.pid == fragment("pg_backend_pid()"),
+          select: count()
+      )
+    end
+
+    defp put_post(scope, tags, extra_opts \\ []) do
+      attrs = post_attrs(%{"place_ids" => [], "image_ids" => [], "tags" => tags})
+      Imports.put_entry(scope, "PoST1111111", attrs, entry_opts(extra_opts))
+    end
+
+    test "creates the owner's tags and tags the entry", %{scope: scope} do
+      assert {:ok, :created, entry} = put_post(scope, ["Hiking", "Cave Creek"])
+
+      assert tag_names(entry) == ["Cave Creek", "Hiking"]
+
+      tag = Repo.get_by!(Tag, name: "Hiking")
+      assert tag.author_uri == scope.person.uri
+      assert tag.origin == :local
+      assert tag.uri == "#{@base}/tags/#{tag.id}"
+    end
+
+    test "reuses the owner's tag with the same hashtag or slug", %{scope: scope} do
+      existing = tag_fixture(%{name: "Hiking", author_uri: scope.person.uri})
+
+      assert {:ok, :created, entry} = put_post(scope, ["hiking", " HIKING "])
+
+      assert [%Tag{id: id}] = Tags.list_tags_for_entry(entry)
+      assert id == existing.id
+      assert Repo.aggregate(Tag, :count) == 1
+    end
+
+    test "replaces the tags when overwriting", %{scope: scope} do
+      {:ok, :created, _} = put_post(scope, ["Hiking", "Desert"])
+
+      assert {:ok, :overwritten, entry} = put_post(scope, ["Desert", "Rain"], overwrite: true)
+
+      assert tag_names(entry) == ["Desert", "Rain"]
+    end
+
+    test "leaves the tags alone when none are given", %{scope: scope} do
+      {:ok, :created, _} = put_post(scope, ["Hiking"])
+      attrs = post_attrs(%{"place_ids" => [], "image_ids" => []})
+
+      assert {:ok, :overwritten, entry} =
+               Imports.put_entry(scope, "PoST1111111", attrs, entry_opts(overwrite: true))
+
+      assert tag_names(entry) == ["Hiking"]
+    end
+
+    test "clears the tags when given an empty list", %{scope: scope} do
+      {:ok, :created, _} = put_post(scope, ["Hiking"])
+
+      assert {:ok, :overwritten, entry} = put_post(scope, [], overwrite: true)
+
+      assert tag_names(entry) == []
+    end
+
+    test "doesn't touch the tags of a skipped entry", %{scope: scope} do
+      {:ok, :created, _} = put_post(scope, ["Hiking"])
+
+      assert {:ok, :skipped, entry} = put_post(scope, ["Rain"])
+
+      assert tag_names(entry) == ["Hiking"]
+      refute Repo.get_by(Tag, name: "Rain")
+    end
+
+    test "tags a checkin too", %{scope: scope} do
+      local_place("PLACE111111")
+      attrs = checkin_attrs(%{"image_ids" => [], "tags" => ["Coffee"]})
+
+      assert {:ok, :created, entry} =
+               Imports.put_entry(scope, "CHECK111111", attrs, entry_opts())
+
+      assert tag_names(entry) == ["Coffee"]
+    end
+
+    test "refuses tags that aren't a list of names", %{scope: scope} do
+      for tags <- ["Hiking", [1], [""], ["  "], [nil]] do
+        assert {:error, :invalid_tags} = put_post(scope, tags)
+      end
+
+      refute Repo.get(Entry, "PoST1111111")
+    end
+
+    test "refuses more than 64 tags", %{scope: scope} do
+      tags = Enum.map(1..65, &"Tag #{&1}")
+
+      assert {:error, {:too_many_tags, 64}} = put_post(scope, tags)
+      assert {:ok, :created, _} = put_post(scope, Enum.take(tags, 64))
+    end
+
+    test "counts names that share a slug once toward the limit", %{scope: scope} do
+      tags = Enum.map(1..64, &"Tag #{&1}") ++ ["tag 1", " TAG 2 "]
+
+      assert {:ok, :created, entry} = put_post(scope, tags)
+      assert length(Tags.list_tags_for_entry(entry)) == 64
+    end
+
+    test "refuses a tag name too long or with nothing to slug, writing nothing", %{
+      scope: scope
+    } do
+      long = String.duplicate("a", Tag.name_max() + 1)
+
+      assert {:error, {:invalid_tag, ^long}} = put_post(scope, ["Hiking", long])
+      assert {:error, {:invalid_tag, "???"}} = put_post(scope, ["Hiking", " ??? "])
+
+      refute Repo.get(Entry, "PoST1111111")
+      refute Repo.get_by(Tag, name: "Hiking")
+    end
+
+    test "takes a name of exactly the longest length", %{scope: scope} do
+      longest = String.duplicate("a", Tag.name_max())
+
+      assert {:ok, :created, _entry} = put_post(scope, [" #{longest} "])
+      assert Repo.get_by(Tag, name: longest)
+    end
+
+    # Concurrent imports would otherwise both create a new tag, and one entry would fail.
+    test "holds the owner's tag lock while tagging", %{scope: scope} do
+      {:ok, :created, _entry} = put_post(scope, ["Hiking"])
+      assert advisory_locks() == 1
+    end
+
+    test "takes no tag lock when tags are left alone", %{scope: scope} do
+      attrs = post_attrs(%{"place_ids" => [], "image_ids" => []})
+      {:ok, :created, _entry} = Imports.put_entry(scope, "PoST1111111", attrs, entry_opts())
+      assert advisory_locks() == 0
+    end
+
+    test "broadcasts, delivers, and notifies nothing", %{scope: scope} do
+      Entries.subscribe_to_feed()
+      {:ok, :created, _} = put_post(scope, ["Hiking"])
+      drain_mailbox()
+
+      assert {:ok, :overwritten, _} = put_post(scope, ["Rain"], overwrite: true)
 
       refute_receive {_event, %Entry{id: "PoST1111111"}}, 50
       refute_received {:email, _}
