@@ -219,6 +219,18 @@ defmodule RevixWeb.PostEditLiveTest do
       {:ok, post: post}
     end
 
+    test "a saved photo offers its inline link to copy", %{conn: conn, post: post} do
+      image = image_fixture(%{alt: "A dog"})
+      Revix.Media.attach_image_to_entry(post.id, image.id, 0)
+
+      {:ok, view, _html} = live(conn, ~p"/posts/#{post.id}/edit")
+
+      assert has_element?(
+               view,
+               "[data-image-id='#{image.id}'] button[data-copy-text='![A dog](attachment:#{image.id})']"
+             )
+    end
+
     test "request_remove_image opens the confirmation modal", %{conn: conn, post: post} do
       image = image_fixture()
       Revix.Media.attach_image_to_entry(post.id, image.id, 0)

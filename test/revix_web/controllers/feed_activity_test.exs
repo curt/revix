@@ -5,6 +5,45 @@ defmodule RevixWeb.FeedActivityTest do
   alias RevixWeb.FeedATOM
   alias RevixWeb.FeedRSS
 
+  describe "inline photos" do
+    @upload %{file_name: "test.jpg", updated_at: ~U[2026-01-01 00:00:00Z]}
+
+    defp entry_with_photos do
+      inline = %Revix.Media.Image{id: "Ab3dEf5GhJk", file: @upload, alt: "In"}
+      other = %Revix.Media.Image{id: "Bc4eFg6HiKm", file: @upload}
+
+      %Revix.Entries.Entry{
+        content: "Hi",
+        content_html: ~s(<p>Hi</p><img src="attachment:Ab3dEf5GhJk" />),
+        entry_images: [
+          %Revix.Media.EntryImage{image: inline},
+          %Revix.Media.EntryImage{image: other}
+        ]
+      }
+    end
+
+    test "content shows the photo in place, for checkins and posts" do
+      entry = entry_with_photos()
+      [inline, _] = entry.entry_images
+      expected = "<p>Hi</p>" <> Revix.Entries.InlineImages.figure_html(inline.image)
+
+      assert FeedActivity.feed_entry_content({:checkin, entry}) == expected
+      assert FeedActivity.feed_entry_content({:post, entry}) == expected
+    end
+
+    test "enclosures leave out photos shown inline" do
+      entry = entry_with_photos()
+      [_, other] = entry.entry_images
+
+      expected = [
+        %{url: Revix.Uploaders.Image.public_url(other.image, :large), type: "image/jpeg"}
+      ]
+
+      assert FeedActivity.feed_entry_enclosures({:checkin, entry}) == expected
+      assert FeedActivity.feed_entry_enclosures({:post, entry}) == expected
+    end
+  end
+
   describe "effective_updated/1" do
     test "returns published_at_utc when there is no modification" do
       dt = ~U[2026-01-01 10:00:00Z]

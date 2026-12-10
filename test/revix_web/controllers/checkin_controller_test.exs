@@ -778,6 +778,41 @@ defmodule RevixWeb.CheckinControllerTest do
     end
   end
 
+  describe "GET /checkins/:id inline photos" do
+    test "shows a referenced photo in the content and not in the gallery", %{conn: conn} do
+      place = place_fixture(%{slug: "test-cafe"})
+      inline = image_fixture(%{alt: "Inline alt", caption_html: "<p>Inline cap</p>"})
+      gallery = image_fixture()
+
+      checkin =
+        checkin_fixture(%{
+          place_uri: place.uri,
+          content_html:
+            ~s(<p>Before</p><img src="attachment:#{inline.id}" /><img src="attachment:#{image_fixture().id}" /><p>After</p>)
+        })
+
+      {:ok, _} = Media.attach_image_to_entry(checkin.id, inline.id, 0)
+      {:ok, _} = Media.attach_image_to_entry(checkin.id, gallery.id, 1)
+
+      doc = conn |> get(~p"/checkins/#{checkin.id}/test-cafe") |> html_response(200)
+      doc = LazyHTML.from_document(doc)
+      content = LazyHTML.query(doc, ".e-content")
+
+      refute LazyHTML.to_html(content) =~ "attachment:"
+      assert content |> LazyHTML.query("figure img[alt='Inline alt']") |> Enum.count() == 1
+      assert content |> LazyHTML.query("figcaption") |> LazyHTML.text() =~ "Inline cap"
+      assert content |> LazyHTML.query("figure") |> Enum.count() == 1
+
+      gallery_srcs =
+        doc
+        |> LazyHTML.query(".entry-gallery figure img")
+        |> LazyHTML.attribute("src")
+
+      assert [src] = gallery_srcs
+      assert src =~ "uploads/images/#{gallery.id}/medium"
+    end
+  end
+
   describe "GET /checkins/:id image attachments" do
     test "attachment link uses :large version not :original", %{conn: conn} do
       place = place_fixture(%{slug: "test-cafe"})

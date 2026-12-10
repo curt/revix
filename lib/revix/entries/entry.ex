@@ -358,7 +358,7 @@ defmodule Revix.Entries.Entry do
   defp convert_content(changeset, {:ok, nil}), do: put_change(changeset, :content_html, nil)
 
   defp convert_content(changeset, {:ok, content}),
-    do: put_content_html(changeset, Revix.Markdown.to_safe_html(content))
+    do: put_content_html(changeset, Revix.Markdown.to_entry_html(content))
 
   defp put_content_html(changeset, {:ok, html}), do: put_change(changeset, :content_html, html)
 

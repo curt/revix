@@ -64,39 +64,8 @@
         </div>
       </div>
       <RevixWeb.TagComponents.tag_chips tags={@post.tags} class="my-2" />
-      <%= if @post.content_html do %>
-        <div class="content e-content">
-          {raw(@post.content_html)}
-        </div>
-      <% end %>
-      <%= if @post.entry_images != [] do %>
-        <%= for entry_image <- @post.entry_images do %>
-          <figure class="my-4 mx-auto w-fit">
-            <a href={
-              Revix.Uploaders.Image.url({entry_image.image.file, entry_image.image}, :large)
-            }>
-              <img
-                src={
-                  Revix.Uploaders.Image.url(
-                    {entry_image.image.file, entry_image.image},
-                    :medium
-                  )
-                }
-                alt={entry_image.image.alt || ""}
-                class="entry-photo rounded max-w-full h-auto max-h-[min(80vh,800px)] w-auto u-photo"
-                loading="lazy"
-                {dimension_attrs(entry_image.image, :medium)}
-                {srcset_attrs(entry_image.image, fit_sizes(entry_image.image, :medium))}
-              />
-            </a>
-            <%= if entry_image.image.caption_html do %>
-              <figcaption class="entry-photo-caption my-1 font-serif text-center text-base-content/80">
-                {raw(entry_image.image.caption_html)}
-              </figcaption>
-            <% end %>
-          </figure>
-        <% end %>
-      <% end %>
+      <RevixWeb.EntryPhotoComponents.entry_content entry={@post} />
+      <RevixWeb.EntryPhotoComponents.entry_gallery entry={@post} />
       <.entry_interactions
         conn={@conn}
         current_scope={@current_scope}

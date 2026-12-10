@@ -25,9 +25,11 @@ defmodule RevixWeb.ConversationLive do
   alias Revix.Entries.Conversation
   alias Revix.Entries.Entry
   alias Revix.Entries.Fetched
+  alias Revix.Entries.InlineImages
   alias Revix.Likes
   alias Revix.People.Scope
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.EntryPhotoComponents
   alias RevixWeb.Live.BrowserTimezone
   alias RevixWeb.Live.PersonAuth
 
@@ -872,15 +874,17 @@ defmodule RevixWeb.ConversationLive do
   attr :large, :boolean, default: false
 
   defp note_body(assigns) do
+    assigns = assign(assigns, :gallery, InlineImages.gallery_images(assigns.note))
+
     ~H"""
     <div class={[
       "note-content font-serif mt-1",
       if(@large, do: "text-lg leading-relaxed", else: "text-base leading-snug")
     ]}>
-      {raw(@note.content_html)}
+      {raw(EntryPhotoComponents.content_with_photos(@note))}
     </div>
-    <div :if={@note.entry_images != []} class="flex flex-wrap gap-2 mt-2">
-      <figure :for={entry_image <- @note.entry_images} class="m-0 w-48 max-w-full">
+    <div :if={@gallery != []} class="flex flex-wrap gap-2 mt-2">
+      <figure :for={entry_image <- @gallery} class="m-0 w-48 max-w-full">
         <a href={Revix.Uploaders.Image.url({entry_image.image.file, entry_image.image}, :large)}>
           <img
             src={Revix.Uploaders.Image.url({entry_image.image.file, entry_image.image}, :medium)}
@@ -1126,7 +1130,7 @@ defmodule RevixWeb.ConversationLive do
         <span class="font-semibold">{author_name(@parent.author, @parent.author_uri)}</span>
       </figcaption>
       <blockquote class="font-serif text-sm text-base-content/70 mt-1 ml-8 pl-3 border-l-2 border-base-300 line-clamp-3">
-        {raw(@parent.content_html)}
+        {raw(InlineImages.resolve(@parent.content_html, [], & &1))}
       </blockquote>
     </figure>
     """

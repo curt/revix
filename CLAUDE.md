@@ -35,7 +35,7 @@ Remote names and base branches vary by clone; check `git remote -v` and `git bra
 
 Phoenix 1.8, `phx.gen.auth`, built for ActivityPub federation. Each context's moduledoc owns its details; non-obvious rules:
 
-- **Entries**: checkins and posts. Remote entries reach lists only for signed-in followers of their author (`Entries.Query.visible_to/2`) and are never re-served as ActivityPub.
+- **Entries**: checkins and posts. Remote entries reach lists only for signed-in followers of their author (`Entries.Query.visible_to/2`) and are never re-served as ActivityPub. A local entry's `content_html` holds inline photo markers: show it through `Entries.InlineImages`, never `raw/1` alone.
 - **Remote fetch** (`Federation.RemoteEntries.fetch_entry/2`): imports via `Entries.Inbound`, shared with the inbox. Fetched rows get `fetched_at`; `Entries.Fetched.purge_unused/2` deletes unused ones after 7 days.
 - **Likes**: soft delete via `unliked_at` (nil = active). Likes, companions and comments are written only through LiveViews.
 - **EntryPeople**: companions; hard delete.

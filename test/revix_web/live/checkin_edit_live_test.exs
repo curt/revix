@@ -316,6 +316,33 @@ defmodule RevixWeb.CheckinEditLiveTest do
              )
     end
 
+    test "a saved photo offers its inline link to copy; a pending upload doesn't", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      image = image_fixture(%{caption: "Sunset"})
+      Revix.Media.attach_image_to_entry(checkin.id, image.id, 0)
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
+
+      assert has_element?(
+               view,
+               "[data-image-id='#{image.id}'] button[type=button][data-copy-text='![Sunset](attachment:#{image.id})']",
+               "Copy inline link"
+             )
+
+      upload =
+        file_input(view, "#edit-checkin-form", :images, [
+          %{name: "one.jpg", content: :binary.copy(<<0>>, 100), size: 100, type: "image/jpeg"}
+        ])
+
+      render_upload(upload, "one.jpg")
+      [ref] = Enum.map(upload.entries, & &1["ref"])
+
+      refute has_element?(view, "#upload-entry-#{ref} [data-copy-text]")
+      assert has_element?(view, "#upload-entry-#{ref}", "Save to get an inline link")
+    end
+
     test "each photo has keyboard Move earlier / Move later buttons", %{
       conn: conn,
       checkin: checkin

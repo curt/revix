@@ -11,6 +11,7 @@ defmodule RevixWeb.FeedActivity do
   """
 
   alias Revix.Entries.Display
+  alias Revix.Entries.InlineImages
   alias Revix.Uploaders.Image
 
   def feed_entry_title({:checkin, checkin}) do
@@ -48,17 +49,24 @@ defmodule RevixWeb.FeedActivity do
   def feed_entry_author_uri({_, item}), do: item.author && item.author.url
 
   def feed_entry_content({:checkin, checkin}),
-    do: Display.checkin_display_content(checkin)
+    do: checkin |> Display.checkin_display_content() |> with_inline_photos(checkin)
 
-  def feed_entry_content({:post, post}), do: post.content_html || post.content
+  def feed_entry_content({:post, post}),
+    do: (post.content_html || post.content) |> with_inline_photos(post)
+
   def feed_entry_content({:like, _}), do: nil
 
-  def feed_entry_enclosures({:checkin, entry}), do: entry_image_enclosures(entry.entry_images)
-  def feed_entry_enclosures({:post, entry}), do: entry_image_enclosures(entry.entry_images)
+  def feed_entry_enclosures({:checkin, entry}), do: entry_image_enclosures(entry)
+  def feed_entry_enclosures({:post, entry}), do: entry_image_enclosures(entry)
   def feed_entry_enclosures({:like, _}), do: []
 
-  defp entry_image_enclosures(entry_images) do
-    Enum.map(entry_images, fn ei ->
+  defp with_inline_photos(content, entry),
+    do: InlineImages.resolve(content, entry.entry_images, &InlineImages.figure_html/1)
+
+  defp entry_image_enclosures(entry) do
+    entry
+    |> InlineImages.gallery_images()
+    |> Enum.map(fn ei ->
       %{url: Image.public_url(ei.image, :large), type: "image/jpeg"}
     end)
   end

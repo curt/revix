@@ -33,6 +33,24 @@ defmodule Revix.Markdown.BackfillTest do
     assert Repo.get!(Image, image.id).caption_html == @safe
   end
 
+  test "re-renders local entries from their markdown, keeping inline photo markers" do
+    marker = ~s(<img src="attachment:Ab3dEf5GhJk" />)
+    kept = checkin_fixture(%{content: "![a](attachment:Ab3dEf5GhJk)", content_html: marker})
+    unsafe = checkin_fixture(%{content: "hi", content_html: @unsafe})
+
+    assert Backfill.run() == %{entries: 1, places: 0, images: 0}
+
+    assert Repo.get!(Entry, kept.id).content_html == marker
+    assert Repo.get!(Entry, unsafe.id).content_html == "<p>hi</p>"
+  end
+
+  test "sanitizes the stored html of a local entry whose markdown won't render" do
+    entry = checkin_fixture(%{content: "<div>\nunclosed", content_html: @unsafe})
+
+    assert Backfill.run() == %{entries: 1, places: 0, images: 0}
+    assert Repo.get!(Entry, entry.id).content_html == @safe
+  end
+
   test "leaves already-safe and nil html alone" do
     safe_entry = checkin_fixture()
     nil_entry = checkin_fixture()
