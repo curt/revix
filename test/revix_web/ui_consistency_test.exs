@@ -8,11 +8,11 @@ defmodule RevixWeb.UIConsistencyTest do
   alias RevixWeb.CanonicalRoutes
 
   @indexes [
-    {"/posts", "/posts/new", "New Post", "No posts yet.", [:owner]},
-    {"/checkins", "/checkins/new", "New Checkin", "No checkins yet.",
+    {"/posts", "/posts/new", "New post", "No posts yet.", [:owner]},
+    {"/checkins", "/checkins/new", "New check-in", "No checkins yet.",
      [:user, :contributor, :owner]},
-    {"/places", "/places/new", "New Place", "No places yet.", [:owner]},
-    {"/traces", "/traces/new", "Upload Trace", "No traces yet.", [:contributor, :owner]}
+    {"/places", "/places/new", "New place", "No places yet.", [:owner]},
+    {"/traces", "/traces/new", "Upload trace", "No traces yet.", [:contributor, :owner]}
   ]
 
   test "all four empty indexes explain the empty collection to signed-out visitors", %{conn: conn} do
@@ -26,7 +26,8 @@ defmodule RevixWeb.UIConsistencyTest do
     end
   end
 
-  test "index creation actions use the same style and label as their menu links", %{conn: conn} do
+  test "index creation actions use the same style and label as their menu links",
+       %{conn: conn} do
     for role <- [:user, :contributor, :owner] do
       {:ok, person} = People.set_person_role(person_fixture(), role)
       signed_in = log_in_person(conn, person)
@@ -38,7 +39,7 @@ defmodule RevixWeb.UIConsistencyTest do
 
         if role in roles do
           assert LazyHTML.text(action) == label, "#{role} missing #{href} action on #{path}"
-          assert LazyHTML.text(menu) == label
+          assert LazyHTML.attribute(menu, "aria-label") == [label]
         else
           assert Enum.empty?(action)
           assert Enum.empty?(menu)
