@@ -1,3 +1,5 @@
+import { t } from "./i18n.js"
+
 /**
  * InfiniteScroll LiveView hook — observes a sentinel element and pushes
  * "load_more" to the LiveView when it scrolls into view. A #load-more button
@@ -39,7 +41,7 @@ export function createInfiniteScrollHook() {
       if (this.loading) return
       this.loading = true
       this.buttonFocused = this.button != null && document.activeElement === this.button
-      this.setStatus("Loading more…")
+      this.setStatus(t("Loading more…"))
       this.pushEvent("load_more", {}, () => {
         this.loading = false
         this.setStatus("")

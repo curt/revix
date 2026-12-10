@@ -7,6 +7,9 @@ defmodule RevixWeb.Live.PersonAuth do
   import Phoenix.LiveView
   import Phoenix.Component, only: [assign: 3]
   use RevixWeb, :verified_routes
+  use Gettext, backend: RevixWeb.Gettext
+
+  alias RevixWeb.Locale
 
   alias Revix.People
   alias Revix.People.Scope
@@ -47,8 +50,8 @@ defmodule RevixWeb.Live.PersonAuth do
   defp continue_if_signed_in(socket) do
     socket =
       socket
-      |> put_flash(:error, "You must sign in to access this page.")
-      |> redirect(to: ~p"/people/signin")
+      |> put_flash(:error, gettext("You must sign in to access this page."))
+      |> redirect(to: Locale.localize_path(~p"/people/signin"))
 
     {:halt, socket}
   end
@@ -58,8 +61,8 @@ defmodule RevixWeb.Live.PersonAuth do
   defp continue_if_owner(false, socket) do
     socket =
       socket
-      |> put_flash(:error, "You do not have permission to access this page.")
-      |> redirect(to: ~p"/")
+      |> put_flash(:error, gettext("You do not have permission to access this page."))
+      |> redirect(to: Locale.localize_path(~p"/"))
 
     {:halt, socket}
   end

@@ -30,6 +30,20 @@ defmodule RevixWeb.NotificationSettingsLiveTest do
       assert People.get_person_by_email(person.email).notification_schedule == :daily
     end
 
+    test "labels every cadence in the page's language", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/fr/settings/notifications")
+
+      for {value, label} <- [
+            hourly: "Toutes les heures",
+            daily: "Tous les jours",
+            weekly: "Toutes les semaines",
+            monthly: "Tous les mois",
+            none: "Jamais"
+          ] do
+        assert view |> element(~s(option[value="#{value}"])) |> render() =~ label
+      end
+    end
+
     test "saves a new cadence", %{conn: conn, person: person} do
       {:ok, view, _html} = live(conn, ~p"/settings/notifications")
 

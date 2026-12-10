@@ -1,3 +1,5 @@
+import { t } from "./i18n.js"
+
 // Place names and URLs in the GeoJSON can come from federated servers, so the
 // popup is built from DOM nodes rather than an HTML string.
 export const SAFE_URL = /^(https?:\/\/|\/(?!\/))/i
@@ -21,7 +23,7 @@ export function buildPopupContent(feature) {
     const linkRow = document.createElement("div")
     const link = document.createElement("a")
     link.href = url
-    link.textContent = typeof link_text === "string" && link_text !== "" ? link_text : "Details"
+    link.textContent = typeof link_text === "string" && link_text !== "" ? link_text : t("Details")
     linkRow.appendChild(link)
     container.appendChild(linkRow)
   }

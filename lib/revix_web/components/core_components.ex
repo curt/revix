@@ -29,6 +29,7 @@ defmodule RevixWeb.CoreComponents do
   use Phoenix.Component
   use Gettext, backend: RevixWeb.Gettext
 
+  alias Phoenix.HTML
   alias Phoenix.HTML.Form
   alias Phoenix.LiveView.JS
 
@@ -96,7 +97,7 @@ defmodule RevixWeb.CoreComponents do
       aria-controls={@for}
     >
       <span class="hero-eye size-4" data-password-reveal-icon aria-hidden="true"></span>
-      <span data-password-reveal-label>Show password</span>
+      <span data-password-reveal-label>{gettext("Show password")}</span>
     </button>
     """
   end
@@ -152,10 +153,10 @@ defmodule RevixWeb.CoreComponents do
         value="draft"
         class="btn btn-secondary flex-1 whitespace-nowrap"
       >
-        Save as Draft
+        {gettext("Save as Draft")}
       </button>
       <button type="submit" name="action" value="view" class="btn btn-ghost flex-1 whitespace-nowrap">
-        View
+        {gettext("View")}
       </button>
       <button
         type="submit"
@@ -164,7 +165,7 @@ defmodule RevixWeb.CoreComponents do
         class="btn btn-primary flex-1 whitespace-nowrap"
         data-publish-trigger
       >
-        Publish…
+        {gettext("Publish…")}
       </button>
     </div>
     """
@@ -181,7 +182,7 @@ defmodule RevixWeb.CoreComponents do
       <.confirm_dialog
         id="delete-checkin-modal"
         show={@pending_delete}
-        title="Delete this checkin?"
+        title="Delete this check-in?"
         on_cancel="cancel_delete"
         on_confirm="confirm_delete"
         confirm_label="Delete"
@@ -229,7 +230,7 @@ defmodule RevixWeb.CoreComponents do
             phx-target={@target}
             data-confirm-dialog-cancel
           >
-            Cancel
+            {gettext("Cancel")}
           </button>
           <button
             type="button"
@@ -279,7 +280,7 @@ defmodule RevixWeb.CoreComponents do
             type="button"
             class="btn btn-ghost btn-sm btn-circle"
             phx-click={@on_close}
-            aria-label="Close"
+            aria-label={gettext("Close")}
             data-dialog-close
           >
             <.icon name="hero-x-mark" class="w-5 h-5" />
@@ -565,6 +566,55 @@ defmodule RevixWeb.CoreComponents do
     ~H"""
     <.link href={@href} class="btn btn-primary btn-sm whitespace-nowrap">{render_slot(@inner_block)}</.link>
     """
+  end
+
+  @doc """
+  Renders translated text whose `%{name}` placeholders hold markup, one
+  `:part` per name, so a sentence stays one message translators can reorder.
+  Whitespace around a part's markup is dropped.
+  Bind each placeholder to itself to keep Gettext from interpolating it:
+
+      <.sentence text={gettext("Already blocked (%{value}).", value: "%{value}")}>
+        <:part name="value"><span class="font-mono">{@value}</span></:part>
+      </.sentence>
+  """
+  attr :text, :string, required: true
+
+  slot :part, required: true do
+    attr :name, :string, required: true
+  end
+
+  def sentence(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :pieces,
+        ~r/%\{\w+\}/
+        |> Regex.split(assigns.text, include_captures: true, trim: true)
+        |> Enum.map(&sentence_piece(&1, assigns.part))
+      )
+
+    ~H"""
+    <.sentence_text :for={piece <- @pieces} piece={piece} />
+    """
+  end
+
+  defp sentence_piece("%{" <> _ = placeholder, parts),
+    do: Enum.find(parts, placeholder, &("%{" <> &1.name <> "}" == placeholder))
+
+  defp sentence_piece(text, _parts), do: text
+
+  defp sentence_text(%{piece: text} = assigns) when is_binary(text), do: ~H"{@piece}"
+  defp sentence_text(assigns), do: ~H"{trimmed(render_slot(@piece))}"
+
+  # The formatter wraps a part's markup in whitespace, which would show as a
+  # space before the punctuation that follows it.
+  defp trimmed(rendered) do
+    rendered
+    |> HTML.Safe.to_iodata()
+    |> IO.iodata_to_binary()
+    |> String.trim()
+    |> HTML.raw()
   end
 
   @doc "Indicates that a collection has no entries."

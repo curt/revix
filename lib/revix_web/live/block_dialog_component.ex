@@ -74,7 +74,7 @@ defmodule RevixWeb.BlockDialogComponent do
   end
 
   defp confirmed({:error, :not_offered}, socket),
-    do: assign(socket, :error, "Choose one of the options above.")
+    do: assign(socket, :error, gettext("Choose one of the options above."))
 
   defp confirmed({:error, changeset}, socket),
     do: rejected(already_blocked?(changeset), changeset, socket)
@@ -83,7 +83,10 @@ defmodule RevixWeb.BlockDialogComponent do
   defp rejected(true, changeset, socket) do
     socket
     |> close()
-    |> assign(:status, "Already blocked: #{Ecto.Changeset.get_field(changeset, :value)}.")
+    |> assign(
+      :status,
+      gettext("Already blocked: %{value}.", value: Ecto.Changeset.get_field(changeset, :value))
+    )
   end
 
   defp rejected(false, changeset, socket), do: assign(socket, :error, error_message(changeset))
@@ -126,15 +129,18 @@ defmodule RevixWeb.BlockDialogComponent do
   end
 
   defp status_message(block, true),
-    do: "Blocked #{block.value}. Content already stored from them will be deleted shortly."
+    do:
+      gettext("Blocked %{value}. Content already stored from them will be deleted shortly.",
+        value: block.value
+      )
 
-  defp status_message(block, false), do: "Blocked #{block.value}."
+  defp status_message(block, false), do: gettext("Blocked %{value}.", value: block.value)
 
   defp error_message(changeset) do
     changeset
     |> Ecto.Changeset.traverse_errors(&RevixWeb.CoreComponents.translate_error/1)
-    |> Map.get(:value, ["could not be blocked"])
-    |> Enum.map_join(" ", &"That #{&1}.")
+    |> Map.get(:value, [gettext("could not be blocked")])
+    |> Enum.map_join(" ", &gettext("That %{error}.", error: &1))
   end
 
   @impl true
@@ -148,10 +154,10 @@ defmodule RevixWeb.BlockDialogComponent do
       <.confirm_dialog
         id={"#{@id}-modal"}
         show={@target != nil}
-        title="Block remote content"
+        title={gettext("Block remote content")}
         on_cancel="cancel"
         on_confirm="confirm"
-        confirm_label={if @purge, do: "Block and delete content", else: "Block"}
+        confirm_label={if @purge, do: gettext("Block and delete content"), else: gettext("Block")}
         confirm_class="btn-error"
         target={@myself}
       >
@@ -163,14 +169,16 @@ defmodule RevixWeb.BlockDialogComponent do
           class="space-y-4 py-4"
         >
           <p class="text-sm text-base-content/70">
-            Activity from what you block is dropped from now on.
+            {gettext("Activity from what you block is dropped from now on.")}
           </p>
           <p :if={@existing} id={"#{@id}-existing"} class="text-sm">
-            <.icon name="hero-no-symbol" class="size-4" /> Already blocked
-            (<span class="break-all font-mono">{@existing.value}</span>).
+            <.icon name="hero-no-symbol" class="size-4" />
+            <.sentence text={gettext("Already blocked (%{value}).", value: "%{value}")}>
+              <:part name="value"><span class="break-all font-mono">{@existing.value}</span></:part>
+            </.sentence>
           </p>
           <fieldset class="space-y-2">
-            <legend class="mb-1 text-sm font-medium">Block</legend>
+            <legend class="mb-1 text-sm font-medium">{gettext("Block")}</legend>
             <label class="flex cursor-pointer items-start gap-3 rounded-lg p-2 transition hover:bg-base-200">
               <input
                 type="radio"
@@ -180,7 +188,7 @@ defmodule RevixWeb.BlockDialogComponent do
                 class="radio radio-sm mt-0.5"
               />
               <span class="min-w-0">
-                Only this person
+                {gettext("Only this person")}
                 <span class="block break-all font-mono text-xs text-base-content/70">
                   {@target}
                 </span>
@@ -198,8 +206,10 @@ defmodule RevixWeb.BlockDialogComponent do
                 class="radio radio-sm mt-0.5"
               />
               <span class="min-w-0">
-                Everyone on <span class="break-all font-mono">{host}</span>
-                <span class="block text-xs text-base-content/70">including its subdomains</span>
+                <.sentence text={gettext("Everyone on %{host}", host: "%{host}")}>
+                  <:part name="host"><span class="break-all font-mono">{host}</span></:part>
+                </.sentence>
+                <span class="block text-xs text-base-content/70">{gettext("including its subdomains")}</span>
               </span>
             </label>
           </fieldset>
@@ -208,10 +218,10 @@ defmodule RevixWeb.BlockDialogComponent do
             type="checkbox"
             name="purge"
             value={@purge}
-            label="Also delete content already stored from them"
+            label={gettext("Also delete content already stored from them")}
           />
           <p :if={@purge} id={"#{@id}-purge-warning"} class="-mt-2 text-sm text-error">
-            Deleted content can't be restored.
+            {gettext("Deleted content can't be restored.")}
           </p>
           <p :if={@error} role="alert" class="text-sm text-error">{@error}</p>
         </form>

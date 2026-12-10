@@ -14,7 +14,7 @@ defmodule RevixWeb.FollowingLive do
 
     {:ok,
      socket
-     |> assign(:page_title, "Following")
+     |> assign(:page_title, gettext("Following"))
      |> assign_target("")
      |> assign(:target_error, nil)
      |> assign(:follow_loading, false)
@@ -53,13 +53,13 @@ defmodule RevixWeb.FollowingLive do
 
     case Follows.unfollow(scope, following_uri) do
       {:ok, _follow} ->
-        {:noreply, socket |> load_follows() |> put_flash(:info, "Unfollowed.")}
+        {:noreply, socket |> load_follows() |> put_flash(:info, gettext("Unfollowed."))}
 
       {:error, :not_found} ->
-        {:noreply, put_flash(socket, :error, "Follow not found.")}
+        {:noreply, put_flash(socket, :error, gettext("Follow not found."))}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to unfollow.")}
+        {:noreply, put_flash(socket, :error, gettext("Failed to unfollow."))}
     end
   end
 
@@ -71,10 +71,10 @@ defmodule RevixWeb.FollowingLive do
         |> DeliverAcceptFollowWorker.new()
         |> Oban.insert()
 
-        {:noreply, socket |> load_follows() |> put_flash(:info, "Follower accepted.")}
+        {:noreply, socket |> load_follows() |> put_flash(:info, gettext("Follower accepted."))}
 
       {:error, :not_found} ->
-        {:noreply, put_flash(socket, :error, "Follow not found.")}
+        {:noreply, put_flash(socket, :error, gettext("Follow not found."))}
     end
   end
 
@@ -90,19 +90,21 @@ defmodule RevixWeb.FollowingLive do
      |> follow_done()
      |> assign_target("")
      |> load_follows()
-     |> put_flash(:info, "Follow request sent.")}
+     |> put_flash(:info, gettext("Follow request sent."))}
   end
 
   def handle_async(:follow, {:ok, {:error, :self_follow}}, socket) do
-    {:noreply, socket |> follow_done() |> put_flash(:error, "You cannot follow yourself.")}
+    {:noreply,
+     socket |> follow_done() |> put_flash(:error, gettext("You cannot follow yourself."))}
   end
 
   def handle_async(:follow, {:ok, {:error, :blocked}}, socket) do
-    {:noreply, socket |> follow_done() |> put_flash(:error, "That account is blocked.")}
+    {:noreply, socket |> follow_done() |> put_flash(:error, gettext("That account is blocked."))}
   end
 
   def handle_async(:follow, _result, socket) do
-    {:noreply, socket |> follow_done() |> put_flash(:error, "Failed to send follow request.")}
+    {:noreply,
+     socket |> follow_done() |> put_flash(:error, gettext("Failed to send follow request."))}
   end
 
   defp start_follow(socket, uri, true) do
@@ -114,7 +116,11 @@ defmodule RevixWeb.FollowingLive do
   end
 
   defp start_follow(socket, _uri, false) do
-    assign(socket, :target_error, "Enter an Actor URI like https://example.com/users/alice.")
+    assign(
+      socket,
+      :target_error,
+      gettext("Enter an Actor URI like https://example.com/users/alice.")
+    )
   end
 
   defp follow_done(socket), do: assign(socket, :follow_loading, false)
@@ -163,9 +169,17 @@ defmodule RevixWeb.FollowingLive do
   defp parse_tab(_tab, []), do: :following
   defp parse_tab(_tab, _pending), do: :followers
 
-  defp requests_label([]), do: nil
-  defp requests_label([_request]), do: " · 1 request"
-  defp requests_label(pending), do: " · #{length(pending)} requests"
+  defp followers_label(followers, []),
+    do: gettext("Followers (%{count})", count: length(followers))
+
+  defp followers_label(followers, pending) do
+    ngettext(
+      "Followers (%{followers}) · 1 request",
+      "Followers (%{followers}) · %{count} requests",
+      length(pending),
+      followers: length(followers)
+    )
+  end
 
   attr :person, :map, default: nil
   attr :uri, :string, required: true
@@ -178,7 +192,7 @@ defmodule RevixWeb.FollowingLive do
 
   defp person_link(assigns) do
     ~H"""
-    <a href={@person.url} class="flex items-center gap-2 min-w-0" title={@uri}>
+    <a href={localized_url(@person.url)} class="flex items-center gap-2 min-w-0" title={@uri}>
       <div class="avatar shrink-0">
         <div class="w-6 rounded-full">
           <.avatar_image

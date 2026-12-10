@@ -178,6 +178,7 @@ defmodule RevixWeb.FollowingLiveTest do
 
       # Pending requests open the followers tab, where Accept is.
       {:ok, lv, _html} = live(conn, ~p"/following")
+      assert has_element?(lv, "#followers-tab", "Followers (0) · 1 request")
 
       html =
         lv
@@ -199,6 +200,8 @@ defmodule RevixWeb.FollowingLiveTest do
       conn = log_in_person(conn, person_fixture())
       {:ok, lv, _html} = live(conn, ~p"/following")
       assert has_element?(lv, ~s(#following-tab[aria-current="page"]))
+      assert has_element?(lv, "#followers-tab", "Followers (0)")
+      refute has_element?(lv, "#followers-tab", "request")
 
       html = lv |> element("#followers-tab") |> render_click()
 

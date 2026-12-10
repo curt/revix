@@ -27,8 +27,8 @@ defmodule RevixWeb.PageTitlesTest do
     post: post
   } do
     for {path, title} <- [
-          {~p"/checkins/new", "New checkin"},
-          {~p"/checkins/#{checkin.id}/edit", "Edit checkin at Corner Cafe"},
+          {~p"/checkins/new", "New check-in"},
+          {~p"/checkins/#{checkin.id}/edit", "Edit check-in at Corner Cafe"},
           {~p"/places/#{place.id}/checkins/new", "Check in at Corner Cafe"},
           {~p"/posts/new", "New post"},
           {~p"/posts/#{post.id}/edit", "Edit Trip notes"},

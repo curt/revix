@@ -11,7 +11,7 @@ defmodule RevixWeb.SiteSettingsLive do
 
     {:ok,
      socket
-     |> assign(:page_title, "Site settings")
+     |> assign(:page_title, gettext("Site settings"))
      |> assign(:endpoint, CanonicalRoutes.home_url())
      |> assign(:form, site_form(site))
      |> assign(:description_html, Sites.description_html(site))}
@@ -36,7 +36,7 @@ defmodule RevixWeb.SiteSettingsLive do
       {:ok, site} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Site settings updated.")
+         |> put_flash(:info, gettext("Site settings updated."))
          |> assign(:site, site)
          |> assign(:form, site_form(site))
          |> assign(:description_html, Sites.description_html(site))}

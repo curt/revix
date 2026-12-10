@@ -145,7 +145,7 @@ defmodule RevixWeb.RemoteFetchLiveTest do
           {"a forbidden fetch", {:status, 403}, "signed requests"},
           {"another server error", {:status, 500}, "HTTP 500"},
           {"a non-public post", {:object, :private}, "isn't public"},
-          {"a profile URL", {:object, :actor}, "isn't a note or checkin"},
+          {"a profile URL", {:object, :actor}, "isn't a note or check-in"},
           {"a post with no author", {:object, :no_author}, "who wrote it"},
           {"a forged object", {:object, :forged}, "didn't check out"},
           {"a non-JSON answer", {:status, :html}, "ActivityPub object"},

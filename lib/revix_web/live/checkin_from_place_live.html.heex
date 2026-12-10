@@ -1,7 +1,12 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-xl">
     <.header>
-      New Checkin at {@place.name}
+      {gettext("New Check-in at %{place}", place: @place.name)}
     </.header>
 
     <div id="checkin-form-unsaved" phx-hook="UnsavedChanges">
@@ -17,25 +22,25 @@
         <div class="space-y-6">
           <%!-- Checkin Details Section --%>
           <div>
-            <h2 class="text-lg font-semibold mb-3">Checkin Details</h2>
+            <h2 class="text-lg font-semibold mb-3">{gettext("Check-in Details")}</h2>
 
             <.input
               field={@checkin_form[:content]}
               type="textarea"
-              label="Content"
+              label={gettext("Content")}
               rows="4"
             />
 
             <.input
               field={@checkin_form[:starts_at_local]}
               type="datetime-local"
-              label="Date and Time"
+              label={gettext("Date and Time")}
             />
 
             <.input
               field={@checkin_form[:starts_tz]}
               type="select"
-              label="Time Zone"
+              label={gettext("Time Zone")}
               options={@timezones}
             />
           </div>
@@ -71,14 +76,16 @@
     <.confirm_dialog
       id="publish-checkin-modal"
       show={@show_publish_modal}
-      title="Publish this checkin?"
+      title={gettext("Publish this check-in?")}
       on_cancel="cancel_publish"
       on_confirm="confirm_publish"
-      confirm_label="Publish"
+      confirm_label={gettext("Publish")}
       trigger_form="checkin-form"
     >
       <p class="py-4">
-        Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft.
+        {gettext(
+          "Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft."
+        )}
       </p>
     </.confirm_dialog>
   </div>

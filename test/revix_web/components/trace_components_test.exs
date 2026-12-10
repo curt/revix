@@ -4,6 +4,11 @@ defmodule RevixWeb.TraceComponentsTest do
   import Phoenix.LiveViewTest
   import RevixWeb.TraceComponents
 
+  # Components render inside a request, where RevixWeb.Plugs.PutLocale has run.
+  setup do
+    RevixWeb.Locale.put("en")
+  end
+
   test "format_distance/1 uses meters for anything that would round below 1.0 km" do
     assert format_distance(0.0) == "0 m"
     assert format_distance(949.4) == "949 m"

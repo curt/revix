@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang={RevixWeb.Locale.current()}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -40,13 +40,13 @@
     </script>
     <%= if assigns[:json_ld] do %>
       <script type="application/ld+json">
-        <%= raw(Jason.encode!(assigns[:json_ld], escape: :html_safe)) %>
+        <%= raw(Jason.encode!(json_ld(assigns[:json_ld]), escape: :html_safe)) %>
       </script>
     <% end %>
-    <%= for link <- assigns[:head_links] || [] do %>
-      <link rel={link.rel} href={link.href} type={link[:type]} />
+    <%= for link <- head_links(assigns[:head_links] || [], assigns[:current_path]) do %>
+      <link rel={link.rel} href={link.href} type={link[:type]} hreflang={link[:hreflang]} />
     <% end %>
-    <%= for {property, content} <- assigns[:head_meta] || [] do %>
+    <%= for {property, content} <- head_meta(assigns[:head_meta]) do %>
       <meta property={property} content={content} />
     <% end %>
     <%= for {name, content} <- assigns[:twitter_meta] || [] do %>
@@ -57,7 +57,7 @@
       <link rel="dns-prefetch" href={host} />
     <% end %>
   </head>
-  <body>
+  <body data-i18n={JSON.encode!(RevixWeb.JSTranslations.messages())}>
     {@inner_content}
   </body>
 </html>

@@ -1,0 +1,3487 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: fr\n"
+"Plural-Forms: nplurals=2; plural=(n>1);\n"
+
+#. Calendar.strftime/3 format for a short date.
+#: lib/revix_web/view_helpers.ex:13
+#, elixir-autogen, elixir-format
+msgid "%b %-d, %Y"
+msgstr "%-d %b %Y"
+
+#: lib/revix_web/live/pings_live.ex:100
+#, elixir-autogen, elixir-format
+msgid "%{count}d ago"
+msgstr "il y a %{count} j"
+
+#: lib/revix_web/live/pings_live.ex:99
+#, elixir-autogen, elixir-format
+msgid "%{count}h ago"
+msgstr "il y a %{count} h"
+
+#: lib/revix_web/live/pings_live.ex:98
+#, elixir-autogen, elixir-format
+msgid "%{count}m ago"
+msgstr "il y a %{count} min"
+
+#: lib/revix_web/live/conversation_live.ex:669
+#, elixir-autogen, elixir-format
+msgid "%{label}, %{count}"
+msgstr "%{label}, %{count}"
+
+#: lib/revix_web/live/place_edit_live.html.heex:233
+#: lib/revix_web/live/place_new_live.html.heex:217
+#, elixir-autogen, elixir-format
+msgid "(none)"
+msgstr "(aucun)"
+
+#: lib/revix_web/controllers/checkin_html/show.html.heex:54
+#: lib/revix_web/controllers/post_html/show.html.heex:64
+#, elixir-autogen, elixir-format
+msgid "+%{count} more"
+msgstr "+%{count} autres"
+
+#: lib/revix_web/live/conversation_live.ex:667
+#, elixir-autogen, elixir-format
+msgid "1 like"
+msgid_plural "%{count} likes"
+msgstr[0] "%{count} J’aime"
+msgstr[1] "%{count} J’aime"
+
+#: lib/revix_web/live/conversation_live.ex:664
+#, elixir-autogen, elixir-format
+msgid "1 reply"
+msgid_plural "%{count} replies"
+msgstr[0] "%{count} réponse"
+msgstr[1] "%{count} réponses"
+
+#: lib/revix_web/structured_data.ex:109
+#, elixir-autogen, elixir-format
+msgid "A %{distance} trace recorded by %{name} on %{day}."
+msgstr "Une trace de %{distance} enregistrée par %{name} le %{day}."
+
+#: lib/revix_web/structured_data.ex:102
+#, elixir-autogen, elixir-format
+msgid "A %{distance} trace recorded on %{day}."
+msgstr "Une trace de %{distance} enregistrée le %{day}."
+
+#: lib/revix_web/live/trace_new_live.html.heex:10
+#, elixir-autogen, elixir-format
+msgid "A GPX file recorded by a GPS device or app."
+msgstr "Un fichier GPX enregistré par un appareil ou une application GPS."
+
+#: lib/revix_web/controllers/person_settings_controller.ex:76
+#, elixir-autogen, elixir-format
+msgid "A link to confirm your email change has been sent to the new address."
+msgstr "Un lien pour confirmer le changement d’adresse e-mail a été envoyé à la nouvelle adresse."
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:52
+#, elixir-autogen, elixir-format
+msgid "A short line about you, shown on your profile and feed. Markdown is allowed."
+msgstr "Une courte phrase sur vous, affichée sur votre profil et votre fil. Le Markdown est accepté."
+
+#: lib/revix_web/structured_data.ex:105
+#, elixir-autogen, elixir-format
+msgid "A trace recorded by %{name} on %{day}."
+msgstr "Une trace enregistrée par %{name} le %{day}."
+
+#: lib/revix_web/structured_data.ex:99
+#, elixir-autogen, elixir-format
+msgid "A trace recorded on %{day}."
+msgstr "Une trace enregistrée le %{day}."
+
+#: lib/revix_web/live/api_tokens_live.ex:10
+#: lib/revix_web/live/api_tokens_live.html.heex:9
+#: lib/revix_web/live/api_tokens_live.html.heex:71
+#, elixir-autogen, elixir-format
+msgid "API tokens"
+msgstr "Jetons d’API"
+
+#: lib/revix_web/live/following_live.html.heex:115
+#, elixir-autogen, elixir-format
+msgid "Accept"
+msgstr "Accepter"
+
+#: lib/revix_web/live/following_live.html.heex:125
+#, elixir-autogen, elixir-format
+msgid "Accepted"
+msgstr "Acceptés"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "Account Settings"
+msgstr "Paramètres du compte"
+
+#: lib/revix_web/controllers/person_settings_controller.ex:9
+#, elixir-autogen, elixir-format
+msgid "Account settings"
+msgstr "Paramètres du compte"
+
+#: lib/revix_web/components/core_components.ex:666
+#, elixir-autogen, elixir-format
+msgid "Actions"
+msgstr "Actions"
+
+#: lib/revix_web/live/blocks_live.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "Activity from blocked people and servers is dropped. A domain block also covers its subdomains."
+msgstr "L’activité des personnes et serveurs bloqués est ignorée. Le blocage d’un domaine couvre aussi ses sous-domaines."
+
+#: lib/revix_web/live/block_dialog_component.ex:172
+#, elixir-autogen, elixir-format
+msgid "Activity from what you block is dropped from now on."
+msgstr "L’activité de ce que vous bloquez sera désormais ignorée."
+
+#: lib/revix_web/live/pings_live.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "ActivityPub Pings"
+msgstr "Pings ActivityPub"
+
+#: lib/revix_web/live/pings_live.html.heex:45
+#, elixir-autogen, elixir-format
+msgid "Actor"
+msgstr "Acteur"
+
+#: lib/revix_web/live/checkin_new_live.html.heex:84
+#, elixir-autogen, elixir-format
+msgid "Add it below."
+msgstr "Ajoutez-le ci-dessous."
+
+#: lib/revix_web/live/conversation_live.ex:1083
+#, elixir-autogen, elixir-format
+msgid "Add photos"
+msgstr "Ajouter des photos"
+
+#: lib/revix_web/live/blocks_live.html.heex:102
+#, elixir-autogen, elixir-format
+msgid "Added %{date}"
+msgstr "Ajouté le %{date}"
+
+#: lib/revix_web/live/place_edit_live.html.heex:84
+#: lib/revix_web/live/place_new_live.html.heex:91
+#: lib/revix_web/live/remote_fetch_live.ex:146
+#, elixir-autogen, elixir-format
+msgid "Address"
+msgstr "Adresse"
+
+#: lib/revix_web/live/block_dialog_component.ex:221
+#: lib/revix_web/live/blocks_live.html.heex:66
+#, elixir-autogen, elixir-format
+msgid "Also delete content already stored from them"
+msgstr "Supprimer aussi le contenu déjà enregistré qui en provient"
+
+#: lib/revix_web/components/photos_component.ex:101
+#: lib/revix_web/components/photos_component.ex:174
+#, elixir-autogen, elixir-format
+msgid "Alt text…"
+msgstr "Texte alternatif…"
+
+#: lib/revix_web/view_helpers.ex:21
+#, elixir-autogen, elixir-format
+msgid "Apr"
+msgstr "avr."
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:45
+#, elixir-autogen, elixir-format
+msgid "Architecture"
+msgstr "Architecture"
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:75
+#, elixir-autogen, elixir-format
+msgid "Atoms"
+msgstr "Atomes"
+
+#: lib/revix_web/components/layouts.ex:213
+#: lib/revix_web/components/layouts.ex:224
+#, elixir-autogen, elixir-format
+msgid "Attempting to reconnect…"
+msgstr "Tentative de reconnexion…"
+
+#: lib/revix_web/view_helpers.ex:25
+#, elixir-autogen, elixir-format
+msgid "Aug"
+msgstr "août"
+
+#: lib/revix_web/live/conversation_live.ex:870
+#, elixir-autogen, elixir-format
+msgid "Author"
+msgstr "Auteur"
+
+#: lib/revix_web/controllers/person_settings_controller.ex:110
+#, elixir-autogen, elixir-format
+msgid "Avatar updated successfully."
+msgstr "Photo de profil mise à jour."
+
+#: lib/revix_web/live/block_dialog_component.ex:160
+#: lib/revix_web/live/block_dialog_component.ex:181
+#: lib/revix_web/live/blocks_live.html.heex:28
+#, elixir-autogen, elixir-format
+msgid "Block"
+msgstr "Bloquer"
+
+#: lib/revix_web/live/conversation_live.ex:1020
+#: lib/revix_web/live/entry_like_live.html.heex:41
+#, elixir-autogen, elixir-format
+msgid "Block %{name}…"
+msgstr "Bloquer %{name}…"
+
+#: lib/revix_web/live/block_dialog_component.ex:157
+#, elixir-autogen, elixir-format
+msgid "Block remote content"
+msgstr "Bloquer du contenu distant"
+
+#: lib/revix_web/live/conversation_live.ex:1010
+#, elixir-autogen, elixir-format
+msgid "Blocked"
+msgstr "Bloqué"
+
+#: lib/revix_web/live/block_dialog_component.ex:137
+#: lib/revix_web/live/blocks_live.ex:60
+#, elixir-autogen, elixir-format
+msgid "Blocked %{value}."
+msgstr "%{value} est bloqué."
+
+#: lib/revix_web/live/blocks_live.html.heex:75
+#, elixir-autogen, elixir-format
+msgid "Blocking…"
+msgstr "Blocage…"
+
+#: lib/revix_web/components/layouts.ex:116
+#: lib/revix_web/live/blocks_live.ex:12
+#: lib/revix_web/live/blocks_live.html.heex:9
+#: lib/revix_web/live/blocks_live.html.heex:85
+#, elixir-autogen, elixir-format
+msgid "Blocks"
+msgstr "Blocages"
+
+#: lib/revix_web/live/conversation_live.ex:1021
+#: lib/revix_web/live/entry_like_live.html.heex:45
+#, elixir-autogen, elixir-format
+msgid "Block…"
+msgstr "Bloquer…"
+
+#: lib/revix_web/structured_data.ex:55
+#, elixir-autogen, elixir-format
+msgid "Browse places on %{site}."
+msgstr "Parcourez les lieux sur %{site}."
+
+#: lib/revix_web/components/core_components.ex:233
+#: lib/revix_web/live/place_merge_live.html.heex:77
+#: lib/revix_web/live/trace_edit_live.html.heex:136
+#, elixir-autogen, elixir-format
+msgid "Cancel"
+msgstr "Annuler"
+
+#: lib/revix_web/components/photos_component.ex:117
+#, elixir-autogen, elixir-format
+msgid "Cancel upload"
+msgstr "Annuler l’importation"
+
+#: lib/revix_web/live/conversation_live.ex:1099
+#, elixir-autogen, elixir-format
+msgid "Cancel upload of %{name}"
+msgstr "Annuler l’importation de %{name}"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:72
+#, elixir-autogen, elixir-format
+msgid "Change Email"
+msgstr "Changer d’adresse e-mail"
+
+#: lib/revix_web/live/tag_edit_live.ex:121
+#, elixir-autogen, elixir-format
+msgid "Change slug"
+msgstr "Changer le slug"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:72
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:98
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:147
+#, elixir-autogen, elixir-format
+msgid "Changing..."
+msgstr "Modification…"
+
+#: lib/revix_web/controllers/place_html/show.html.heex:15
+#, elixir-autogen, elixir-format
+msgid "Check in"
+msgstr "Faire un check-in"
+
+#: lib/revix_web/live/checkin_from_place_live.ex:30
+#, elixir-autogen, elixir-format
+msgid "Check in at %{place}"
+msgstr "Faire un check-in à %{place}"
+
+#: lib/revix_web/controllers/checkin_html/index.html.heex:36
+#: lib/revix_web/structured_data.ex:307
+#, elixir-autogen, elixir-format
+msgid "Check-in"
+msgstr "Check-in"
+
+#: lib/revix_web/live/checkin_from_place_live.html.heex:25
+#: lib/revix_web/live/checkin_new_live.html.heex:172
+#, elixir-autogen, elixir-format
+msgid "Check-in Details"
+msgstr "Détails du check-in"
+
+#: lib/revix_web/structured_data.ex:306
+#, elixir-autogen, elixir-format
+msgid "Check-in at %{name}"
+msgstr "Check-in à %{name}"
+
+#: lib/revix_web/controllers/note_controller.ex:90
+#, elixir-autogen, elixir-format
+msgid "Check-in by %{author}"
+msgstr "Check-in de %{author}"
+
+#: lib/revix_web/live/checkin_edit_live.ex:211
+#: lib/revix_web/live/checkin_edit_live.ex:230
+#, elixir-autogen, elixir-format
+msgid "Check-in deleted."
+msgstr "Check-in supprimé."
+
+#: lib/revix_web/controller_helpers.ex:74
+#, elixir-autogen, elixir-format
+msgid "Check-in has been deleted."
+msgstr "Le check-in a été supprimé."
+
+#: lib/revix_web/controller_helpers.ex:77
+#: lib/revix_web/live/checkin_edit_live.ex:87
+#, elixir-autogen, elixir-format
+msgid "Check-in not found."
+msgstr "Check-in introuvable."
+
+#: lib/revix_web/live/checkin_edit_live.ex:185
+#: lib/revix_web/live/checkin_from_place_live.ex:145
+#: lib/revix_web/live/checkin_new_live.ex:247
+#, elixir-autogen, elixir-format
+msgid "Check-in published."
+msgstr "Check-in publié."
+
+#: lib/revix_web/live/checkin_edit_live.ex:258
+#, elixir-autogen, elixir-format
+msgid "Check-in updated."
+msgstr "Check-in mis à jour."
+
+#: lib/revix_web/components/layouts.ex:81
+#: lib/revix_web/controllers/checkin_controller.ex:40
+#: lib/revix_web/controllers/checkin_html/index.html.heex:9
+#: lib/revix_web/controllers/place_html/show.html.heex:70
+#: lib/revix_web/structured_data.ex:74
+#, elixir-autogen, elixir-format
+msgid "Check-ins"
+msgstr "Check-ins"
+
+#: lib/revix_web/live/notification_settings_live.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "Choose how often Revix emails you a digest of new posts, replies, and likes. Choose “Off” to stop notification email — sign-in email still works."
+msgstr "Choisissez à quelle fréquence Revix vous envoie un résumé des nouvelles publications, réponses et mentions J’aime. Choisissez « Jamais » pour ne plus recevoir de notifications ; les e-mails de connexion arrivent toujours."
+
+#: lib/revix_web/live/block_dialog_component.ex:77
+#, elixir-autogen, elixir-format
+msgid "Choose one of the options above."
+msgstr "Choisissez l’une des options ci-dessus."
+
+#: lib/revix_web/live/place_edit_live.html.heex:93
+#: lib/revix_web/live/place_new_live.html.heex:100
+#, elixir-autogen, elixir-format
+msgid "City or town"
+msgstr "Ville ou commune"
+
+#: lib/revix_web/components/core_components.ex:283
+#: lib/revix_web/live/trace_edit_live.html.heex:170
+#, elixir-autogen, elixir-format
+msgid "Close"
+msgstr "Fermer"
+
+#: lib/revix_web/components/companions_component.ex:28
+#, elixir-autogen, elixir-format
+msgid "Companion changes save right away. You don't need to press Save."
+msgstr "Les personnes ajoutées ou retirées sont enregistrées aussitôt. Inutile d’appuyer sur Enregistrer."
+
+#: lib/revix_web/components/companions_component.ex:25
+#, elixir-autogen, elixir-format
+msgid "Companions"
+msgstr "Personnes présentes"
+
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:32
+#, elixir-autogen, elixir-format
+msgid "Confirm and sign in only this time"
+msgstr "Confirmer et se connecter cette fois seulement"
+
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:26
+#, elixir-autogen, elixir-format
+msgid "Confirm and stay logged in"
+msgstr "Confirmer et rester connecté"
+
+#: lib/revix_web/live/place_merge_live.html.heex:51
+#: lib/revix_web/live/place_merge_live.html.heex:70
+#, elixir-autogen, elixir-format
+msgid "Confirm merge"
+msgstr "Confirmer la fusion"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:93
+#, elixir-autogen, elixir-format
+msgid "Confirm new password"
+msgstr "Confirmer le nouveau mot de passe"
+
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:23
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:29
+#, elixir-autogen, elixir-format
+msgid "Confirming..."
+msgstr "Confirmation…"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:53
+#: lib/revix_web/live/checkin_edit_live.html.heex:57
+#: lib/revix_web/live/checkin_from_place_live.html.heex:30
+#: lib/revix_web/live/checkin_new_live.html.heex:177
+#: lib/revix_web/live/conversation_live.ex:556
+#: lib/revix_web/live/post_edit_live.html.heex:35
+#: lib/revix_web/live/post_new_live.html.heex:34
+#, elixir-autogen, elixir-format
+msgid "Content"
+msgstr "Contenu"
+
+#: lib/revix_web/live/conversation_live.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "Conversation"
+msgstr "Conversation"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:25
+#, elixir-autogen, elixir-format
+msgid "Copy it now. It won't be shown again."
+msgstr "Copiez-le maintenant. Il ne sera plus affiché."
+
+#: lib/revix_web/live/checkin_edit_live.ex:218
+#: lib/revix_web/live/checkin_edit_live.ex:237
+#, elixir-autogen, elixir-format
+msgid "Could not delete check-in."
+msgstr "Impossible de supprimer le check-in."
+
+#: lib/revix_web/live/post_edit_live.ex:257
+#: lib/revix_web/live/post_edit_live.ex:276
+#, elixir-autogen, elixir-format
+msgid "Could not delete post."
+msgstr "Impossible de supprimer la publication."
+
+#: lib/revix_web/live/trace_edit_live.ex:207
+#, elixir-autogen, elixir-format
+msgid "Could not delete that waypoint."
+msgstr "Impossible de supprimer ce point de passage."
+
+#: lib/revix_web/live/person_feed_live.ex:59
+#, elixir-autogen, elixir-format
+msgid "Could not follow %{name}."
+msgstr "Impossible de suivre %{name}."
+
+#: lib/revix_web/live/entry_like_live.ex:62
+#, elixir-autogen, elixir-format
+msgid "Could not like entry."
+msgstr "Impossible d’aimer ce contenu."
+
+#: lib/revix_web/live/conversation_live.ex:228
+#, elixir-autogen, elixir-format
+msgid "Could not like that reply."
+msgstr "Impossible d’aimer cette réponse."
+
+#: lib/revix_web/live/trace_edit_live.ex:81
+#, elixir-autogen, elixir-format
+msgid "Could not link that place."
+msgstr "Impossible de lier ce lieu."
+
+#: lib/revix_web/live/trace_edit_live.ex:189
+#, elixir-autogen, elixir-format
+msgid "Could not rename that waypoint."
+msgstr "Impossible de renommer ce point de passage."
+
+#: lib/revix_web/live/person_feed_live.ex:72
+#, elixir-autogen, elixir-format
+msgid "Could not unfollow %{name}."
+msgstr "Impossible de ne plus suivre %{name}."
+
+#: lib/revix_web/js_translations.ex:38
+#, elixir-autogen, elixir-format
+msgid "Couldn't find your location. Try again in a moment."
+msgstr "Impossible de trouver votre position. Réessayez dans un instant."
+
+#: lib/revix_web/live/conversation_live.ex:336
+#, elixir-autogen, elixir-format
+msgid "Couldn't post your reply."
+msgstr "Impossible de publier votre réponse."
+
+#: lib/revix_web/live/checkin_new_live.html.heex:65
+#, elixir-autogen, elixir-format
+msgid "Couldn't reach OpenStreetMap. Try Locate me again or enter the place manually."
+msgstr "OpenStreetMap est injoignable. Relancez « Me localiser » ou saisissez le lieu à la main."
+
+#: lib/revix_web/live/checkin_new_live.html.heex:69
+#, elixir-autogen, elixir-format
+msgid "Couldn't reach OpenStreetMap. Try Locate me again."
+msgstr "OpenStreetMap est injoignable. Relancez « Me localiser »."
+
+#: lib/revix_web/live/place_edit_live.html.heex:177
+#: lib/revix_web/live/place_new_live.html.heex:161
+#, elixir-autogen, elixir-format
+msgid "Couldn't reach OpenStreetMap. Try Search nearby again."
+msgstr "OpenStreetMap est injoignable. Relancez « Rechercher à proximité »."
+
+#: lib/revix_web/live/remote_fetch_live.ex:115
+#, elixir-autogen, elixir-format
+msgid "Couldn't reach that server."
+msgstr "Ce serveur est injoignable."
+
+#: lib/revix_web/controllers/trace_controller.ex:69
+#, elixir-autogen, elixir-format
+msgid "Couldn't reprocess the GPX."
+msgstr "Impossible de retraiter le GPX."
+
+#: lib/revix_web/live/conversation_live.ex:525
+#, elixir-autogen, elixir-format
+msgid "Couldn't save your edit."
+msgstr "Impossible d’enregistrer votre modification."
+
+#: lib/revix_web/live/remote_fetch_live.ex:48
+#, elixir-autogen, elixir-format
+msgid "Couldn't update the copy saved here: %{reason}"
+msgstr "Impossible de mettre à jour la copie enregistrée ici : %{reason}"
+
+#: lib/revix_web/live/place_edit_live.html.heex:104
+#: lib/revix_web/live/place_new_live.html.heex:111
+#, elixir-autogen, elixir-format
+msgid "Country"
+msgstr "Pays"
+
+#: lib/revix_web/live/place_new_live.html.heex:228
+#, elixir-autogen, elixir-format
+msgid "Create Place"
+msgstr "Créer le lieu"
+
+#: lib/revix_web/controllers/person_registration_html/new.html.heex:35
+#, elixir-autogen, elixir-format
+msgid "Create an account"
+msgstr "Créer un compte"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:63
+#, elixir-autogen, elixir-format
+msgid "Create token"
+msgstr "Créer un jeton"
+
+#: lib/revix_web/components/tags_component.ex:78
+#, elixir-autogen, elixir-format
+msgid "Create “%{name}”"
+msgstr "Créer « %{name} »"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:82
+#, elixir-autogen, elixir-format
+msgid "Created %{date}"
+msgstr "Créé le %{date}"
+
+#: lib/revix_web/controllers/person_registration_html/new.html.heex:34
+#, elixir-autogen, elixir-format
+msgid "Creating account..."
+msgstr "Création du compte…"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:61
+#, elixir-autogen, elixir-format
+msgid "Creating…"
+msgstr "Création…"
+
+#: lib/revix_web/components/layouts.ex:120
+#: lib/revix_web/components/layouts.ex:125
+#: lib/revix_web/controllers/credits_controller.ex:32
+#: lib/revix_web/controllers/credits_html/index.html.heex:8
+#: lib/revix_web/structured_data.ex:123
+#, elixir-autogen, elixir-format
+msgid "Credits"
+msgstr "Crédits"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:137
+#, elixir-autogen, elixir-format
+msgid "Current avatar"
+msgstr "Photo de profil actuelle"
+
+#: lib/revix_web/components/layouts.ex:371
+#, elixir-autogen, elixir-format
+msgid "Dark theme"
+msgstr "Thème sombre"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:38
+#: lib/revix_web/live/checkin_edit_live.html.heex:42
+#: lib/revix_web/live/checkin_from_place_live.html.heex:37
+#: lib/revix_web/live/checkin_new_live.html.heex:184
+#, elixir-autogen, elixir-format
+msgid "Date and Time"
+msgstr "Date et heure"
+
+#: lib/revix_web/view_helpers.ex:29
+#, elixir-autogen, elixir-format
+msgid "Dec"
+msgstr "déc."
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:145
+#: lib/revix_web/live/post_edit_live.html.heex:188
+#: lib/revix_web/live/tag_edit_live.ex:136
+#: lib/revix_web/live/trace_edit_live.html.heex:113
+#: lib/revix_web/live/trace_edit_live.html.heex:188
+#: lib/revix_web/live/trace_edit_live.html.heex:205
+#, elixir-autogen, elixir-format
+msgid "Delete"
+msgstr "Supprimer"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:116
+#, elixir-autogen, elixir-format
+msgid "Delete check-in…"
+msgstr "Supprimer le check-in…"
+
+#: lib/revix_web/live/post_edit_live.html.heex:160
+#, elixir-autogen, elixir-format
+msgid "Delete post…"
+msgstr "Supprimer la publication…"
+
+#: lib/revix_web/live/tag_edit_live.ex:126
+#, elixir-autogen, elixir-format
+msgid "Delete tag"
+msgstr "Supprimer l’étiquette"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:142
+#, elixir-autogen, elixir-format
+msgid "Delete this check-in?"
+msgstr "Supprimer ce check-in ?"
+
+#: lib/revix_web/live/post_edit_live.html.heex:185
+#, elixir-autogen, elixir-format
+msgid "Delete this post?"
+msgstr "Supprimer cette publication ?"
+
+#: lib/revix_web/live/conversation_live.ex:1000
+#, elixir-autogen, elixir-format
+msgid "Delete this reply?"
+msgstr "Supprimer cette réponse ?"
+
+#: lib/revix_web/live/tag_edit_live.ex:133
+#, elixir-autogen, elixir-format
+msgid "Delete this tag?"
+msgstr "Supprimer cette étiquette ?"
+
+#: lib/revix_web/live/trace_edit_live.html.heex:202
+#, elixir-autogen, elixir-format
+msgid "Delete this trace?"
+msgstr "Supprimer cette trace ?"
+
+#: lib/revix_web/live/trace_edit_live.html.heex:185
+#, elixir-autogen, elixir-format
+msgid "Delete this waypoint?"
+msgstr "Supprimer ce point de passage ?"
+
+#: lib/revix_web/live/trace_edit_live.html.heex:178
+#, elixir-autogen, elixir-format
+msgid "Delete trace"
+msgstr "Supprimer la trace"
+
+#: lib/revix_web/live/conversation_live.ex:999
+#, elixir-autogen, elixir-format
+msgid "Delete your reply from %{time}"
+msgstr "Supprimer votre réponse de %{time}"
+
+#: lib/revix_web/live/block_dialog_component.ex:224
+#: lib/revix_web/live/blocks_live.html.heex:69
+#, elixir-autogen, elixir-format
+msgid "Deleted content can't be restored."
+msgstr "Le contenu supprimé ne peut pas être restauré."
+
+#: lib/revix_web/live/tag_edit_live.ex:110
+#, elixir-autogen, elixir-format
+msgid "Description"
+msgstr "Description"
+
+#: lib/revix_web/live/site_settings_live.html.heex:23
+#, elixir-autogen, elixir-format
+msgid "Description (Markdown)"
+msgstr "Description (Markdown)"
+
+#: lib/revix_web/js_translations.ex:11
+#, elixir-autogen, elixir-format
+msgid "Details"
+msgstr "Détails"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:25
+#, elixir-autogen, elixir-format
+msgid "Display name"
+msgstr "Nom affiché"
+
+#: lib/revix_web/controllers/person_settings_controller.ex:37
+#, elixir-autogen, elixir-format
+msgid "Display name updated successfully."
+msgstr "Nom affiché mis à jour."
+
+#: lib/revix_web/js_translations.ex:18
+#, elixir-autogen, elixir-format
+msgid "Distance"
+msgstr "Distance"
+
+#: lib/revix_web/live/blocks_live.ex:122
+#: lib/revix_web/live/blocks_live.html.heex:29
+#, elixir-autogen, elixir-format
+msgid "Domain"
+msgstr "Domaine"
+
+#: lib/revix_web/live/blocks_live.html.heex:38
+#, elixir-autogen, elixir-format
+msgid "Domain, or a person's account URI"
+msgstr "Domaine, ou URI du compte d’une personne"
+
+#: lib/revix_web/live/entry_like_live.html.heex:58
+#, elixir-autogen, elixir-format
+msgid "Done"
+msgstr "Terminé"
+
+#: lib/revix_web/components/activity_components.ex:158
+#: lib/revix_web/controllers/checkin_html/index.html.heex:23
+#: lib/revix_web/controllers/post_html/index.html.heex:21
+#, elixir-autogen, elixir-format
+msgid "Draft"
+msgstr "Brouillon"
+
+#: lib/revix_web/live/checkin_edit_live.ex:259
+#: lib/revix_web/live/checkin_from_place_live.ex:145
+#: lib/revix_web/live/checkin_new_live.ex:248
+#: lib/revix_web/live/post_edit_live.ex:349
+#: lib/revix_web/live/post_new_live.ex:156
+#, elixir-autogen, elixir-format
+msgid "Draft saved."
+msgstr "Brouillon enregistré."
+
+#: lib/revix_web/controllers/checkin_html/index.html.heex:20
+#: lib/revix_web/controllers/post_html/index.html.heex:18
+#, elixir-autogen, elixir-format
+msgid "Drafts"
+msgstr "Brouillons"
+
+#: lib/revix_web/components/activity_components.ex:830
+#: lib/revix_web/controllers/place_html/show.html.heex:22
+#: lib/revix_web/controllers/trace_html/show.html.heex:28
+#: lib/revix_web/tag_page.ex:107
+#, elixir-autogen, elixir-format
+msgid "Edit"
+msgstr "Modifier"
+
+#: lib/revix_web/live/place_edit_live.ex:23
+#: lib/revix_web/live/post_edit_live.ex:397
+#: lib/revix_web/live/tag_edit_live.ex:38
+#: lib/revix_web/live/trace_edit_live.ex:49
+#, elixir-autogen, elixir-format
+msgid "Edit %{name}"
+msgstr "Modifier %{name}"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "Edit Check-in"
+msgstr "Modifier le check-in"
+
+#: lib/revix_web/live/place_edit_live.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "Edit Place"
+msgstr "Modifier le lieu"
+
+#: lib/revix_web/live/post_edit_live.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "Edit Post"
+msgstr "Modifier la publication"
+
+#: lib/revix_web/live/checkin_edit_live.ex:49
+#, elixir-autogen, elixir-format
+msgid "Edit check-in at %{place}"
+msgstr "Modifier le check-in à %{place}"
+
+#: lib/revix_web/live/conversation_live.ex:685
+#, elixir-autogen, elixir-format
+msgid "Edit reply"
+msgstr "Modifier la réponse"
+
+#: lib/revix_web/live/tag_edit_live.ex:99
+#, elixir-autogen, elixir-format
+msgid "Edit tag"
+msgstr "Modifier l’étiquette"
+
+#: lib/revix_web/live/conversation_live.ex:989
+#, elixir-autogen, elixir-format
+msgid "Edit your reply from %{time}"
+msgstr "Modifier votre réponse de %{time}"
+
+#: lib/revix_web/js_translations.ex:17
+#, elixir-autogen, elixir-format
+msgid "Elapsed"
+msgstr "Temps écoulé"
+
+#: lib/revix_web/js_translations.ex:14
+#, elixir-autogen, elixir-format
+msgid "Elevation"
+msgstr "Altitude"
+
+#: lib/revix_web/controllers/person_registration_html/new.html.heex:28
+#: lib/revix_web/controllers/person_session_html/new.html.heex:87
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:67
+#, elixir-autogen, elixir-format
+msgid "Email"
+msgstr "Adresse e-mail"
+
+#: lib/revix_web/live/notification_settings_live.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "Email Notifications"
+msgstr "Notifications par e-mail"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:104
+#, elixir-autogen, elixir-format
+msgid "Email and password"
+msgstr "E-mail et mot de passe"
+
+#: lib/revix_web/controllers/person_settings_controller.ex:127
+#, elixir-autogen, elixir-format
+msgid "Email change link is invalid or it has expired."
+msgstr "Le lien de changement d’adresse e-mail est invalide ou a expiré."
+
+#: lib/revix_web/controllers/person_settings_controller.ex:122
+#, elixir-autogen, elixir-format
+msgid "Email changed successfully."
+msgstr "Adresse e-mail modifiée."
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:113
+#, elixir-autogen, elixir-format
+msgid "Email me a sign-in link"
+msgstr "M’envoyer un lien de connexion"
+
+#: lib/revix_web/live/notification_settings_live.ex:13
+#, elixir-autogen, elixir-format
+msgid "Email notifications"
+msgstr "Notifications par e-mail"
+
+#: lib/revix_web/components/trace_components.ex:54
+#: lib/revix_web/js_translations.ex:20
+#, elixir-autogen, elixir-format
+msgid "End"
+msgstr "Arrivée"
+
+#: lib/revix_web/live/conversation_live.html.heex:146
+#: lib/revix_web/live/conversation_live.html.heex:182
+#, elixir-autogen, elixir-format
+msgid "End of the conversation"
+msgstr "Fin de la conversation"
+
+#: lib/revix_web/live/remote_fetch_live.ex:78
+#, elixir-autogen, elixir-format
+msgid "Enter a full URL, starting with https://."
+msgstr "Saisissez une URL complète, commençant par https://."
+
+#: lib/revix_web/live/checkin_new_live.html.heex:144
+#, elixir-autogen, elixir-format
+msgid "Enter manually..."
+msgstr "Saisir à la main…"
+
+#: lib/revix_web/js_translations.ex:32
+#, elixir-autogen, elixir-format
+msgid "Error: %{message}"
+msgstr "Erreur : %{message}"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:96
+#, elixir-autogen, elixir-format
+msgid "Expired"
+msgstr "Expiré"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:52
+#, elixir-autogen, elixir-format
+msgid "Expires after (days)"
+msgstr "Expire après (jours)"
+
+#: lib/revix_web/live/following_live.ex:107
+#, elixir-autogen, elixir-format
+msgid "Failed to send follow request."
+msgstr "Impossible d’envoyer la demande d’abonnement."
+
+#: lib/revix_web/live/pings_live.ex:45
+#, elixir-autogen, elixir-format
+msgid "Failed to send ping."
+msgstr "Impossible d’envoyer le ping."
+
+#: lib/revix_web/live/following_live.ex:62
+#, elixir-autogen, elixir-format
+msgid "Failed to unfollow."
+msgstr "Impossible de se désabonner."
+
+#: lib/revix_web/live/place_edit_live.ex:146
+#, elixir-autogen, elixir-format
+msgid "Failed to unlink OSM."
+msgstr "Impossible de dissocier OSM."
+
+#: lib/revix_web/view_helpers.ex:19
+#, elixir-autogen, elixir-format
+msgid "Feb"
+msgstr "févr."
+
+#: lib/revix_web/live/remote_fetch_live.ex:15
+#: lib/revix_web/live/remote_fetch_live.ex:128
+#, elixir-autogen, elixir-format
+msgid "Fetch a remote entry"
+msgstr "Récupérer un contenu distant"
+
+#: lib/revix_web/live/conversation_live.html.heex:109
+#, elixir-autogen, elixir-format
+msgid "Fetched from its server. It's removed after a week unless someone here engages with it."
+msgstr "Récupéré depuis son serveur. Supprimé au bout d’une semaine si personne ici n’y réagit."
+
+#: lib/revix_web/live/remote_fetch_live.ex:166
+#: lib/revix_web/live/remote_fetch_live.ex:169
+#, elixir-autogen, elixir-format
+msgid "Fetching…"
+msgstr "Récupération…"
+
+#: lib/revix_web/components/photos_component.ex:287
+#: lib/revix_web/components/trace_components.ex:20
+#: lib/revix_web/live/conversation_live.ex:674
+#, elixir-autogen, elixir-format
+msgid "File is too large (max 20MB)"
+msgstr "Fichier trop volumineux (20 Mo max.)"
+
+#: lib/revix_web/components/photos_component.ex:289
+#: lib/revix_web/live/conversation_live.ex:676
+#, elixir-autogen, elixir-format
+msgid "File type not accepted"
+msgstr "Type de fichier refusé"
+
+#: lib/revix_web/components/tags_component.ex:33
+#, elixir-autogen, elixir-format
+msgid "Find or create a tag"
+msgstr "Trouver ou créer une étiquette"
+
+#: lib/revix_web/live/trace_edit_live.html.heex:101
+#, elixir-autogen, elixir-format
+msgid "Find place"
+msgstr "Trouver un lieu"
+
+#: lib/revix_web/live/following_live.html.heex:37
+#: lib/revix_web/live/person_feed_live.html.heex:22
+#, elixir-autogen, elixir-format
+msgid "Follow"
+msgstr "Suivre"
+
+#: lib/revix_web/live/following_live.html.heex:102
+#, elixir-autogen, elixir-format
+msgid "Follow Request"
+msgstr "Demande d’abonnement"
+
+#: lib/revix_web/live/following_live.html.heex:43
+#, elixir-autogen, elixir-format
+msgid "Follow lists"
+msgstr "Abonnés et abonnements"
+
+#: lib/revix_web/live/following_live.ex:59
+#: lib/revix_web/live/following_live.ex:77
+#, elixir-autogen, elixir-format
+msgid "Follow not found."
+msgstr "Abonnement introuvable."
+
+#: lib/revix_web/live/following_live.ex:93
+#, elixir-autogen, elixir-format
+msgid "Follow request sent."
+msgstr "Demande d’abonnement envoyée."
+
+#: lib/revix_web/live/following_live.html.heex:24
+#, elixir-autogen, elixir-format
+msgid "Follow someone (Actor URI)"
+msgstr "Suivre quelqu’un (URI de l’acteur)"
+
+#: lib/revix_web/live/following_live.html.heex:130
+#, elixir-autogen, elixir-format
+msgid "Follower"
+msgstr "Abonné"
+
+#: lib/revix_web/live/following_live.ex:74
+#, elixir-autogen, elixir-format
+msgid "Follower accepted."
+msgstr "Demande d’abonnement acceptée."
+
+#: lib/revix_web/live/following_live.ex:173
+#, elixir-autogen, elixir-format
+msgid "Followers (%{count})"
+msgstr "Abonnés (%{count})"
+
+#: lib/revix_web/components/layouts.ex:99
+#: lib/revix_web/live/following_live.ex:17
+#: lib/revix_web/live/following_live.html.heex:8
+#: lib/revix_web/live/following_live.html.heex:72
+#: lib/revix_web/live/person_feed_live.html.heex:17
+#, elixir-autogen, elixir-format
+msgid "Following"
+msgstr "Abonnements"
+
+#: lib/revix_web/live/following_live.html.heex:50
+#, elixir-autogen, elixir-format
+msgid "Following (%{count})"
+msgstr "Abonnements (%{count})"
+
+#: lib/revix_web/live/notification_settings_live.html.heex:22
+#, elixir-autogen, elixir-format
+msgid "Frequency"
+msgstr "Fréquence"
+
+#: lib/revix_web/structured_data.ex:64
+#, elixir-autogen, elixir-format
+msgid "GPS traces recorded on %{site}."
+msgstr "Traces GPS enregistrées sur %{site}."
+
+#: lib/revix_web/live/trace_new_live.html.heex:34
+#, elixir-autogen, elixir-format
+msgid "GPX file"
+msgstr "Fichier GPX"
+
+#: lib/revix_web/js_translations.ex:28
+#, elixir-autogen, elixir-format
+msgid "Geolocation not supported"
+msgstr "Géolocalisation non prise en charge"
+
+#: lib/revix_web/js_translations.ex:26
+#, elixir-autogen, elixir-format
+msgid "Hide password"
+msgstr "Masquer le mot de passe"
+
+#: lib/revix_web/controllers/person_session_controller.ex:90
+#, elixir-autogen, elixir-format
+msgid "Invalid email or password"
+msgstr "E-mail ou mot de passe incorrect"
+
+#: lib/revix_web/view_helpers.ex:18
+#, elixir-autogen, elixir-format
+msgid "Jan"
+msgstr "janv."
+
+#: lib/revix_web/view_helpers.ex:24
+#, elixir-autogen, elixir-format
+msgid "Jul"
+msgstr "juil."
+
+#: lib/revix_web/view_helpers.ex:23
+#, elixir-autogen, elixir-format
+msgid "Jun"
+msgstr "juin"
+
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:59
+#, elixir-autogen, elixir-format
+msgid "Keep me logged in on this device"
+msgstr "Rester connecté sur cet appareil"
+
+#: lib/revix_web/live/conversation_live.ex:1201
+#, elixir-autogen, elixir-format
+msgid "Keep photo %{index}"
+msgstr "Garder la photo %{index}"
+
+#: lib/revix_web/components/layouts.ex:307
+#, elixir-autogen, elixir-format
+msgid "Language"
+msgstr "Langue"
+
+#: lib/revix_web/live/checkin_new_live.ex:421
+#: lib/revix_web/live/place_edit_live.html.heex:28
+#: lib/revix_web/live/place_new_live.html.heex:36
+#, elixir-autogen, elixir-format
+msgid "Latitude"
+msgstr "Latitude"
+
+#: lib/revix_web/live/trace_edit_live.html.heex:131
+#, elixir-autogen, elixir-format
+msgid "Leave it blank to call it %{name}."
+msgstr "Laissez vide pour l’appeler %{name}."
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:101
+#, elixir-autogen, elixir-format
+msgid "Leave it blank to get a sign-in link by email."
+msgstr "Laissez vide pour recevoir un lien de connexion par e-mail."
+
+#: lib/revix_web/components/layouts.ex:360
+#, elixir-autogen, elixir-format
+msgid "Light theme"
+msgstr "Thème clair"
+
+#: lib/revix_web/live/entry_like_live.html.heex:22
+#, elixir-autogen, elixir-format
+msgid "Like"
+msgstr "J’aime"
+
+#: lib/revix_web/live/conversation_live.ex:683
+#, elixir-autogen, elixir-format
+msgid "Like reply by %{name}"
+msgstr "Aimer la réponse de %{name}"
+
+#: lib/revix_web/live/trace_edit_live.html.heex:49
+#, elixir-autogen, elixir-format
+msgid "Link a waypoint to a place to show the trace on that place's page, or delete one that doesn't belong, such as a waypoint marked by mistake."
+msgstr "Liez un point de passage à un lieu pour afficher la trace sur la page de ce lieu, ou supprimez-en un qui n’a pas sa place, comme un point marqué par erreur."
+
+#: lib/revix_web/components/activity_components.ex:87
+#, elixir-autogen, elixir-format
+msgid "Load more"
+msgstr "Afficher plus"
+
+#: lib/revix_web/js_translations.ex:24
+#, elixir-autogen, elixir-format
+msgid "Loading more…"
+msgstr "Chargement…"
+
+#: lib/revix_web/live/checkin_new_live.html.heex:32
+#: lib/revix_web/live/place_new_live.html.heex:25
+#, elixir-autogen, elixir-format
+msgid "Locate me"
+msgstr "Me localiser"
+
+#: lib/revix_web/js_translations.ex:31
+#, elixir-autogen, elixir-format
+msgid "Located (±%{meters}m)"
+msgstr "Localisé (±%{meters} m)"
+
+#: lib/revix_web/js_translations.ex:29
+#, elixir-autogen, elixir-format
+msgid "Locating..."
+msgstr "Localisation…"
+
+#: lib/revix_web/js_translations.ex:36
+#, elixir-autogen, elixir-format
+msgid "Location is off for this site. Allow it in your browser and try again."
+msgstr "La localisation est désactivée pour ce site. Autorisez-la dans votre navigateur et réessayez."
+
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:65
+#, elixir-autogen, elixir-format
+msgid "Log me in only this time"
+msgstr "Me connecter cette fois seulement"
+
+#: lib/revix_web/controllers/person_session_controller.ex:141
+#, elixir-autogen, elixir-format
+msgid "Logged out successfully."
+msgstr "Vous êtes déconnecté."
+
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:47
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:56
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:62
+#, elixir-autogen, elixir-format
+msgid "Logging in..."
+msgstr "Connexion…"
+
+#: lib/revix_web/live/checkin_new_live.ex:439
+#: lib/revix_web/live/place_edit_live.html.heex:36
+#: lib/revix_web/live/place_new_live.html.heex:44
+#, elixir-autogen, elixir-format
+msgid "Longitude"
+msgstr "Longitude"
+
+#: lib/revix_web/controllers/person_session_controller.ex:134
+#, elixir-autogen, elixir-format
+msgid "Magic link is invalid or it has expired."
+msgstr "Le lien de connexion est invalide ou a expiré."
+
+#: lib/revix_web/view_helpers.ex:20
+#, elixir-autogen, elixir-format
+msgid "Mar"
+msgstr "mars"
+
+#: lib/revix_web/components/companions_component.ex:52
+#, elixir-autogen, elixir-format
+msgid "Matching people"
+msgstr "Personnes correspondantes"
+
+#: lib/revix_web/components/tags_component.ex:53
+#, elixir-autogen, elixir-format
+msgid "Matching tags"
+msgstr "Étiquettes correspondantes"
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:63
+#, elixir-autogen, elixir-format
+msgid "Memory"
+msgstr "Mémoire"
+
+#: lib/revix_web/components/layouts.ex:55
+#, elixir-autogen, elixir-format
+msgid "Menu"
+msgstr "Menu"
+
+#: lib/revix_web/controllers/place_html/show.html.heex:29
+#, elixir-autogen, elixir-format
+msgid "Merge"
+msgstr "Fusionner"
+
+#: lib/revix_web/live/place_merge_live.ex:15
+#, elixir-autogen, elixir-format
+msgid "Merge %{name}"
+msgstr "Fusionner %{name}"
+
+#: lib/revix_web/live/place_merge_live.ex:67
+#, elixir-autogen, elixir-format
+msgid "Merge failed. The selected places may no longer exist."
+msgstr "Échec de la fusion. Les lieux sélectionnés n’existent peut-être plus."
+
+#: lib/revix_web/live/place_merge_live.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "Merge into %{place}"
+msgstr "Fusionner dans %{place}"
+
+#: lib/revix_web/live/place_merge_live.html.heex:45
+#, elixir-autogen, elixir-format
+msgid "Merge selected into this place"
+msgstr "Fusionner la sélection dans ce lieu"
+
+#: lib/revix_web/components/photos_component.ex:269
+#: lib/revix_web/components/photos_component.ex:272
+#, elixir-autogen, elixir-format
+msgid "Move earlier"
+msgstr "Déplacer avant"
+
+#: lib/revix_web/components/photos_component.ex:278
+#: lib/revix_web/components/photos_component.ex:281
+#, elixir-autogen, elixir-format
+msgid "Move later"
+msgstr "Déplacer après"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:44
+#: lib/revix_web/live/place_edit_live.html.heex:22
+#: lib/revix_web/live/place_new_live.html.heex:30
+#: lib/revix_web/live/tag_edit_live.ex:106
+#: lib/revix_web/live/trace_edit_live.html.heex:21
+#, elixir-autogen, elixir-format
+msgid "Name"
+msgstr "Nom"
+
+#: lib/revix_web/live/trace_new_live.html.heex:21
+#, elixir-autogen, elixir-format
+msgid "Name (optional)"
+msgstr "Nom (facultatif)"
+
+#: lib/revix_web/js_translations.ex:16
+#, elixir-autogen, elixir-format
+msgid "Near"
+msgstr "Près de"
+
+#: lib/revix_web/controllers/checkin_html/show.html.heex:98
+#: lib/revix_web/controllers/place_html/show.html.heex:96
+#: lib/revix_web/live/checkin_new_live.html.heex:93
+#: lib/revix_web/live/place_edit_live.html.heex:192
+#: lib/revix_web/live/place_new_live.html.heex:176
+#, elixir-autogen, elixir-format
+msgid "Nearby Places"
+msgstr "Lieux à proximité"
+
+#: lib/revix_web/live/api_tokens_live.ex:87
+#, elixir-autogen, elixir-format
+msgid "Never used"
+msgstr "Jamais utilisé"
+
+#: lib/revix_web/live/checkin_new_live.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "New Check-in"
+msgstr "Nouveau check-in"
+
+#: lib/revix_web/live/checkin_from_place_live.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "New Check-in at %{place}"
+msgstr "Nouveau check-in à %{place}"
+
+#: lib/revix_web/live/place_new_live.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "New Place"
+msgstr "Nouveau lieu"
+
+#: lib/revix_web/live/post_new_live.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "New Post"
+msgstr "Nouvelle publication"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:143
+#, elixir-autogen, elixir-format
+msgid "New avatar"
+msgstr "Nouvelle photo de profil"
+
+#: lib/revix_web/components/layouts.ex:79
+#: lib/revix_web/controllers/checkin_html/index.html.heex:12
+#: lib/revix_web/live/checkin_new_live.ex:24
+#, elixir-autogen, elixir-format
+msgid "New check-in"
+msgstr "Nouveau check-in"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:85
+#, elixir-autogen, elixir-format
+msgid "New password"
+msgstr "Nouveau mot de passe"
+
+#: lib/revix_web/components/layouts.ex:86
+#: lib/revix_web/controllers/place_html/index.html.heex:11
+#: lib/revix_web/live/place_new_live.ex:20
+#, elixir-autogen, elixir-format
+msgid "New place"
+msgstr "Nouveau lieu"
+
+#: lib/revix_web/components/layouts.ex:72
+#: lib/revix_web/controllers/post_html/index.html.heex:11
+#: lib/revix_web/live/post_new_live.ex:19
+#, elixir-autogen, elixir-format
+msgid "New post"
+msgstr "Nouvelle publication"
+
+#: lib/revix_web/controllers/checkin_html/index.html.heex:17
+#, elixir-autogen, elixir-format
+msgid "No check-ins yet."
+msgstr "Aucun check-in pour l’instant."
+
+#: lib/revix_web/live/following_live.html.heex:146
+#, elixir-autogen, elixir-format
+msgid "No followers yet."
+msgstr "Aucun abonné pour l’instant."
+
+#: lib/revix_web/live/blocks_live.html.heex:55
+#, elixir-autogen, elixir-format
+msgid "No known account has this exact address. A user block matches the account's URI, which can differ from its profile page."
+msgstr "Aucun compte connu n’a exactement cette adresse. Un blocage d’utilisateur correspond à l’URI du compte, qui peut différer de sa page de profil."
+
+#: lib/revix_web/components/tags_component.ex:84
+#, elixir-autogen, elixir-format
+msgid "No more tags match “%{query}”."
+msgstr "Aucune autre étiquette ne correspond à « %{query} »."
+
+#: lib/revix_web/live/place_merge_live.html.heex:19
+#, elixir-autogen, elixir-format
+msgid "No other local places found nearby."
+msgstr "Aucun autre lieu local trouvé à proximité."
+
+#: lib/revix_web/components/companions_component.ex:80
+#, elixir-autogen, elixir-format
+msgid "No people match “%{query}”."
+msgstr "Personne ne correspond à « %{query} »."
+
+#: lib/revix_web/live/pings_live.html.heex:79
+#, elixir-autogen, elixir-format
+msgid "No pings yet."
+msgstr "Aucun ping pour l’instant."
+
+#: lib/revix_web/live/checkin_new_live.html.heex:82
+#: lib/revix_web/live/place_edit_live.html.heex:187
+#: lib/revix_web/live/place_new_live.html.heex:171
+#, elixir-autogen, elixir-format
+msgid "No places found nearby."
+msgstr "Aucun lieu trouvé à proximité."
+
+#: lib/revix_web/live/trace_edit_live.html.heex:167
+#, elixir-autogen, elixir-format
+msgid "No places nearby."
+msgstr "Aucun lieu à proximité."
+
+#: lib/revix_web/controllers/place_html/index.html.heex:14
+#, elixir-autogen, elixir-format
+msgid "No places yet."
+msgstr "Aucun lieu pour l’instant."
+
+#: lib/revix_web/controllers/post_html/index.html.heex:15
+#, elixir-autogen, elixir-format
+msgid "No posts yet."
+msgstr "Aucune publication pour l’instant."
+
+#: lib/revix_web/live/api_tokens_live.html.heex:117
+#, elixir-autogen, elixir-format
+msgid "No tokens yet."
+msgstr "Aucun jeton pour l’instant."
+
+#: lib/revix_web/controllers/trace_html/index.html.heex:14
+#, elixir-autogen, elixir-format
+msgid "No traces yet."
+msgstr "Aucune trace pour l’instant."
+
+#: lib/revix_web/live/conversation_live.ex:249
+#: lib/revix_web/live/pings_live.ex:42
+#, elixir-autogen, elixir-format
+msgid "Not authorized."
+msgstr "Non autorisé."
+
+#: lib/revix_web/live/following_live.html.heex:65
+#, elixir-autogen, elixir-format
+msgid "Not following anyone yet."
+msgstr "Aucun abonnement pour l’instant."
+
+#: lib/revix_web/controllers/note_controller.ex:93
+#, elixir-autogen, elixir-format
+msgid "Note by %{author}"
+msgstr "Note de %{author}"
+
+#: lib/revix_web/tag_page.ex:121
+#, elixir-autogen, elixir-format
+msgid "Nothing has this tag yet."
+msgstr "Rien ne porte encore cette étiquette."
+
+#: lib/revix_web/live/blocks_live.html.heex:126
+#, elixir-autogen, elixir-format
+msgid "Nothing is blocked."
+msgstr "Rien n’est bloqué."
+
+#: lib/revix_web/live/remote_fetch_live.ex:84
+#, elixir-autogen, elixir-format
+msgid "Nothing was found at that address."
+msgstr "Rien n’a été trouvé à cette adresse."
+
+#: lib/revix_web/live/notification_settings_live.ex:26
+#, elixir-autogen, elixir-format
+msgid "Notification frequency updated."
+msgstr "Fréquence des notifications mise à jour."
+
+#: lib/revix_web/components/layouts.ex:106
+#, elixir-autogen, elixir-format
+msgid "Notifications"
+msgstr "Notifications"
+
+#: lib/revix_web/view_helpers.ex:28
+#, elixir-autogen, elixir-format
+msgid "Nov"
+msgstr "nov."
+
+#: lib/revix_web/live/place_edit_live.html.heex:238
+#: lib/revix_web/live/place_new_live.html.heex:222
+#, elixir-autogen, elixir-format
+msgid "OSM ID"
+msgstr "ID OSM"
+
+#: lib/revix_web/live/place_edit_live.html.heex:232
+#: lib/revix_web/live/place_new_live.html.heex:216
+#, elixir-autogen, elixir-format
+msgid "OSM Type"
+msgstr "Type OSM"
+
+#: lib/revix_web/view_helpers.ex:27
+#, elixir-autogen, elixir-format
+msgid "Oct"
+msgstr "oct."
+
+#: lib/revix_web/live/checkin_new_live.html.heex:86
+#, elixir-autogen, elixir-format
+msgid "Only contributors can add new places."
+msgstr "Seuls les contributeurs peuvent ajouter des lieux."
+
+#: lib/revix_web/live/trace_new_live.ex:18
+#, elixir-autogen, elixir-format
+msgid "Only contributors can upload traces."
+msgstr "Seuls les contributeurs peuvent importer des traces."
+
+#: lib/revix_web/live/block_dialog_component.ex:191
+#, elixir-autogen, elixir-format
+msgid "Only this person"
+msgstr "Cette personne seulement"
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:122
+#, elixir-autogen, elixir-format
+msgid "OpenStreetMap tile server"
+msgstr "serveur de tuiles OpenStreetMap"
+
+#: lib/revix_web/components/photos_component.ex:93
+#: lib/revix_web/components/photos_component.ex:166
+#, elixir-autogen, elixir-format
+msgid "Optional caption…"
+msgstr "Légende facultative…"
+
+#: lib/revix_web/live/place_edit_live.html.heex:46
+#: lib/revix_web/live/place_new_live.html.heex:54
+#, elixir-autogen, elixir-format
+msgid "Optional. Lowercase, used in the place's link. A city or region needs a country code."
+msgstr "Facultatif. En minuscules, utilisé dans le lien du lieu. Une ville ou une région nécessite un code pays."
+
+#: lib/revix_web/live/tag_edit_live.ex:111
+#, elixir-autogen, elixir-format
+msgid "Optional. Markdown works here."
+msgstr "Facultatif. Le Markdown fonctionne ici."
+
+#: lib/revix_web/live/place_edit_live.html.heex:86
+#: lib/revix_web/live/place_new_live.html.heex:93
+#, elixir-autogen, elixir-format
+msgid "Optional. Shown on the place page; syncing a linked OpenStreetMap element fills it in."
+msgstr "Facultatif. Affiché sur la page du lieu ; la synchronisation d’un élément OpenStreetMap lié le remplit."
+
+#: lib/revix_web/live/conversation_live.ex:1032
+#, elixir-autogen, elixir-format
+msgid "Original"
+msgstr "Original"
+
+#: lib/revix_web/controllers/checkin_html/show.html.heex:78
+#, elixir-autogen, elixir-format
+msgid "Other Check-ins"
+msgstr "Autres check-ins"
+
+#: lib/revix_web/tag_page.ex:148
+#, elixir-autogen, elixir-format
+msgid "Other people's “%{tag}”"
+msgstr "« %{tag} » chez les autres"
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:95
+#, elixir-autogen, elixir-format
+msgid "Password (optional)"
+msgstr "Mot de passe (facultatif)"
+
+#: lib/revix_web/controllers/person_settings_controller.ex:94
+#, elixir-autogen, elixir-format
+msgid "Password updated successfully."
+msgstr "Mot de passe mis à jour."
+
+#: lib/revix_web/live/remote_fetch_live.ex:130
+#, elixir-autogen, elixir-format
+msgid "Paste the address of a public note or check-in on another server. It's saved here with its author and opened, but it stays out of activity lists unless you follow the author. If nobody here likes, replies to or tags it within a week, it's removed."
+msgstr "Collez l’adresse d’une note ou d’un check-in public sur un autre serveur. Il est enregistré ici avec son auteur puis ouvert, mais reste hors des fils d’activité sauf si vous suivez l’auteur. Si personne ici ne l’aime, n’y répond ou ne lui ajoute d’étiquette dans la semaine, il est supprimé."
+
+#: lib/revix_web/live/following_live.html.heex:97
+#, elixir-autogen, elixir-format
+msgid "Pending"
+msgstr "En attente"
+
+#: lib/revix_web/controllers/person_session_controller.ex:36
+#, elixir-autogen, elixir-format
+msgid "Person confirmed successfully."
+msgstr "Compte confirmé."
+
+#: lib/revix_web/components/photos_component.ex:54
+#, elixir-autogen, elixir-format
+msgid "Photos"
+msgstr "Photos"
+
+#: lib/revix_web/live/conversation_live.ex:1178
+#, elixir-autogen, elixir-format
+msgid "Photos on this reply"
+msgstr "Photos de cette réponse"
+
+#: lib/revix_web/controller_helpers.ex:64
+#, elixir-autogen, elixir-format
+msgid "Photos re-transformed."
+msgstr "Photos retraitées."
+
+#: lib/revix_web/live/conversation_live.ex:1072
+#, elixir-autogen, elixir-format
+msgid "Photos you added before closing weren't kept."
+msgstr "Les photos ajoutées avant la fermeture n’ont pas été conservées."
+
+#: lib/revix_web/live/pings_live.ex:39
+#, elixir-autogen, elixir-format
+msgid "Ping sent."
+msgstr "Ping envoyé."
+
+#: lib/revix_web/components/layouts.ex:113
+#: lib/revix_web/live/pings_live.ex:16
+#, elixir-autogen, elixir-format
+msgid "Pings"
+msgstr "Pings"
+
+#: lib/revix_web/live/checkin_new_live.html.heex:24
+#, elixir-autogen, elixir-format
+msgid "Place"
+msgstr "Lieu"
+
+#: lib/revix_web/live/place_edit_live.html.heex:21
+#: lib/revix_web/live/place_new_live.html.heex:21
+#, elixir-autogen, elixir-format
+msgid "Place Details"
+msgstr "Détails du lieu"
+
+#: lib/revix_web/live/checkin_new_live.ex:405
+#, elixir-autogen, elixir-format
+msgid "Place Name"
+msgstr "Nom du lieu"
+
+#: lib/revix_web/live/post_edit_live.html.heex:53
+#, elixir-autogen, elixir-format
+msgid "Place changes save right away. You don't need to press Save."
+msgstr "Les changements de lieu sont enregistrés aussitôt. Inutile d’appuyer sur Enregistrer."
+
+#: lib/revix_web/live/place_new_live.ex:75
+#, elixir-autogen, elixir-format
+msgid "Place created."
+msgstr "Lieu créé."
+
+#: lib/revix_web/live/place_edit_live.html.heex:44
+#: lib/revix_web/live/place_new_live.html.heex:52
+#, elixir-autogen, elixir-format
+msgid "Place link"
+msgstr "Lien du lieu"
+
+#: lib/revix_web/live/checkin_from_place_live.ex:57
+#: lib/revix_web/live/place_edit_live.ex:40
+#: lib/revix_web/live/place_merge_live.ex:23
+#, elixir-autogen, elixir-format
+msgid "Place not found."
+msgstr "Lieu introuvable."
+
+#: lib/revix_web/live/place_edit_live.ex:74
+#, elixir-autogen, elixir-format
+msgid "Place updated."
+msgstr "Lieu mis à jour."
+
+#: lib/revix_web/components/layouts.ex:88
+#: lib/revix_web/controllers/place_controller.ex:32
+#: lib/revix_web/controllers/place_html/index.html.heex:9
+#: lib/revix_web/live/checkin_new_live.ex:465
+#: lib/revix_web/live/checkin_new_live.html.heex:43
+#: lib/revix_web/structured_data.ex:68
+#: lib/revix_web/tag_page.ex:140
+#, elixir-autogen, elixir-format
+msgid "Places"
+msgstr "Lieux"
+
+#: lib/revix_web/live/post_edit_live.html.heex:51
+#: lib/revix_web/live/post_new_live.html.heex:48
+#, elixir-autogen, elixir-format
+msgid "Places (optional)"
+msgstr "Lieux (facultatif)"
+
+#: lib/revix_web/live/place_merge_live.ex:60
+#, elixir-autogen, elixir-format
+msgid "Places merged successfully."
+msgstr "Lieux fusionnés."
+
+#: lib/revix_web/live/checkin_new_live.ex:301
+#, elixir-autogen, elixir-format
+msgid "Please select a place before submitting."
+msgstr "Sélectionnez un lieu avant d’envoyer."
+
+#: lib/revix_web/js_translations.ex:15
+#, elixir-autogen, elixir-format
+msgid "Position"
+msgstr "Position"
+
+#: lib/revix_web/controllers/trace_html/show.html.heex:74
+#, elixir-autogen, elixir-format
+msgid "Position along the trace"
+msgstr "Position le long de la trace"
+
+#: lib/revix_web/live/post_edit_live.html.heex:24
+#: lib/revix_web/live/post_new_live.html.heex:23
+#, elixir-autogen, elixir-format
+msgid "Post Details"
+msgstr "Détails de la publication"
+
+#: lib/revix_web/live/post_edit_live.ex:250
+#: lib/revix_web/live/post_edit_live.ex:269
+#, elixir-autogen, elixir-format
+msgid "Post deleted."
+msgstr "Publication supprimée."
+
+#: lib/revix_web/controller_helpers.ex:75
+#, elixir-autogen, elixir-format
+msgid "Post has been deleted."
+msgstr "La publication a été supprimée."
+
+#: lib/revix_web/controller_helpers.ex:78
+#: lib/revix_web/live/post_edit_live.ex:94
+#, elixir-autogen, elixir-format
+msgid "Post not found."
+msgstr "Publication introuvable."
+
+#: lib/revix_web/live/post_edit_live.ex:231
+#: lib/revix_web/live/post_new_live.ex:156
+#, elixir-autogen, elixir-format
+msgid "Post published."
+msgstr "Publication mise en ligne."
+
+#: lib/revix_web/live/post_edit_live.ex:380
+#, elixir-autogen, elixir-format
+msgid "Post saved."
+msgstr "Publication enregistrée."
+
+#: lib/revix_web/live/place_edit_live.html.heex:101
+#: lib/revix_web/live/place_new_live.html.heex:108
+#, elixir-autogen, elixir-format
+msgid "Postal code"
+msgstr "Code postal"
+
+#: lib/revix_web/components/layouts.ex:74
+#: lib/revix_web/controllers/place_html/show.html.heex:52
+#: lib/revix_web/controllers/post_controller.ex:38
+#: lib/revix_web/controllers/post_html/index.html.heex:9
+#: lib/revix_web/controllers/trace_html/show.html.heex:113
+#: lib/revix_web/structured_data.ex:80
+#, elixir-autogen, elixir-format
+msgid "Posts"
+msgstr "Publications"
+
+#: lib/revix_web/structured_data.ex:61
+#, elixir-autogen, elixir-format
+msgid "Posts from the %{site} community."
+msgstr "Publications de la communauté %{site}."
+
+#: lib/revix_web/live/site_settings_live.html.heex:28
+#, elixir-autogen, elixir-format
+msgid "Preview"
+msgstr "Aperçu"
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:71
+#, elixir-autogen, elixir-format
+msgid "Processes"
+msgstr "Processus"
+
+#: lib/revix_web/live/trace_new_live.html.heex:59
+#, elixir-autogen, elixir-format
+msgid "Processing…"
+msgstr "Traitement…"
+
+#: lib/revix_web/components/layouts.ex:104
+#, elixir-autogen, elixir-format
+msgid "Profile"
+msgstr "Profil"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:128
+#: lib/revix_web/live/checkin_from_place_live.html.heex:82
+#: lib/revix_web/live/checkin_new_live.html.heex:228
+#: lib/revix_web/live/post_edit_live.html.heex:171
+#: lib/revix_web/live/post_new_live.html.heex:129
+#, elixir-autogen, elixir-format
+msgid "Publish"
+msgstr "Publier"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:125
+#: lib/revix_web/live/checkin_from_place_live.html.heex:79
+#: lib/revix_web/live/checkin_new_live.html.heex:225
+#, elixir-autogen, elixir-format
+msgid "Publish this check-in?"
+msgstr "Publier ce check-in ?"
+
+#: lib/revix_web/live/post_edit_live.html.heex:168
+#: lib/revix_web/live/post_new_live.html.heex:126
+#, elixir-autogen, elixir-format
+msgid "Publish this post?"
+msgstr "Mettre en ligne cette publication ?"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:132
+#: lib/revix_web/live/checkin_from_place_live.html.heex:86
+#: lib/revix_web/live/checkin_new_live.html.heex:232
+#: lib/revix_web/live/post_edit_live.html.heex:175
+#: lib/revix_web/live/post_new_live.html.heex:133
+#, elixir-autogen, elixir-format
+msgid "Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft."
+msgstr "La publication partage ce contenu avec vos abonnés. Vous pourrez le modifier ou le supprimer plus tard, mais pas le remettre en brouillon."
+
+#: lib/revix_web/components/core_components.ex:168
+#, elixir-autogen, elixir-format
+msgid "Publish…"
+msgstr "Publier…"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:115
+#, elixir-autogen, elixir-format
+msgid "Re-confirm to change"
+msgstr "Confirmez de nouveau pour modifier"
+
+#: lib/revix_web/components/activity_components.ex:846
+#, elixir-autogen, elixir-format
+msgid "Re-transform all photos in this check-in? This regenerates large, medium, and thumb versions from the originals."
+msgstr "Retraiter toutes les photos de ce check-in ? Les versions grande, moyenne et miniature sont régénérées à partir des originaux."
+
+#: lib/revix_web/components/activity_components.ex:852
+#, elixir-autogen, elixir-format
+msgid "Re-transform all photos in this post? This regenerates large, medium, and thumb versions from the originals."
+msgstr "Retraiter toutes les photos de cette publication ? Les versions grande, moyenne et miniature sont régénérées à partir des originaux."
+
+#: lib/revix_web/components/activity_components.ex:839
+#, elixir-autogen, elixir-format
+msgid "Re-transform photos"
+msgstr "Retraiter les photos"
+
+#: lib/revix_web/structured_data.ex:58
+#, elixir-autogen, elixir-format
+msgid "Recent check-ins on %{site}."
+msgstr "Check-ins récents sur %{site}."
+
+#: lib/revix_web/components/trace_components.ex:57
+#: lib/revix_web/js_translations.ex:23
+#, elixir-autogen, elixir-format
+msgid "Recording gap"
+msgstr "Interruption d’enregistrement"
+
+#: lib/revix_web/controllers/note_html/show.html.heex:22
+#, elixir-autogen, elixir-format
+msgid "Refetch"
+msgstr "Récupérer à nouveau"
+
+#: lib/revix_web/controllers/note_html/show.html.heex:16
+#, elixir-autogen, elixir-format
+msgid "Refetch this from its original server? The copy here is updated with its current text, attachments, tags and likes."
+msgstr "Récupérer à nouveau depuis le serveur d’origine ? La copie ici est mise à jour avec son texte, ses pièces jointes, ses étiquettes et ses mentions j’aime actuels."
+
+#: lib/revix_web/controllers/person_registration_controller.ex:8
+#, elixir-autogen, elixir-format
+msgid "Register"
+msgstr "S’inscrire"
+
+#: lib/revix_web/controllers/person_registration_html/new.html.heex:10
+#, elixir-autogen, elixir-format
+msgid "Register for an account"
+msgstr "Créer un compte"
+
+#: lib/revix_web/components/photos_component.ex:224
+#: lib/revix_web/live/blocks_live.html.heex:116
+#: lib/revix_web/live/blocks_live.html.heex:135
+#: lib/revix_web/live/conversation_live.ex:1207
+#, elixir-autogen, elixir-format
+msgid "Remove"
+msgstr "Retirer"
+
+#: lib/revix_web/components/photos_component.ex:205
+#, elixir-autogen, elixir-format
+msgid "Remove photo"
+msgstr "Retirer la photo"
+
+#: lib/revix_web/live/conversation_live.ex:1202
+#, elixir-autogen, elixir-format
+msgid "Remove photo %{index}"
+msgstr "Retirer la photo %{index}"
+
+#: lib/revix_web/components/photos_component.ex:221
+#, elixir-autogen, elixir-format
+msgid "Remove photo?"
+msgstr "Retirer la photo ?"
+
+#: lib/revix_web/live/blocks_live.html.heex:132
+#, elixir-autogen, elixir-format
+msgid "Remove this block?"
+msgstr "Retirer ce blocage ?"
+
+#: lib/revix_web/live/trace_edit_live.html.heex:82
+#, elixir-autogen, elixir-format
+msgid "Rename"
+msgstr "Renommer"
+
+#: lib/revix_web/live/conversation_live.html.heex:163
+#, elixir-autogen, elixir-format
+msgid "Replies"
+msgstr "Réponses"
+
+#: lib/revix_web/live/conversation_live.ex:659
+#: lib/revix_web/live/conversation_live.ex:686
+#: lib/revix_web/live/conversation_live.html.heex:6
+#: lib/revix_web/live/conversation_live.html.heex:159
+#, elixir-autogen, elixir-format
+msgid "Reply"
+msgstr "Répondre"
+
+#: lib/revix_web/controllers/note_controller.ex:95
+#, elixir-autogen, elixir-format
+msgid "Reply by %{author}"
+msgstr "Réponse de %{author}"
+
+#: lib/revix_web/live/conversation_live.ex:250
+#, elixir-autogen, elixir-format
+msgid "Reply not found."
+msgstr "Réponse introuvable."
+
+#: lib/revix_web/live/conversation_live.ex:960
+#, elixir-autogen, elixir-format
+msgid "Reply to %{name}"
+msgstr "Répondre à %{name}"
+
+#: lib/revix_web/controllers/trace_html/show.html.heex:41
+#, elixir-autogen, elixir-format
+msgid "Reprocess GPX"
+msgstr "Retraiter le GPX"
+
+#: lib/revix_web/controllers/trace_html/show.html.heex:35
+#, elixir-autogen, elixir-format
+msgid "Reprocess the original GPX? Stops and recording gaps are detected again; waypoint names and place links are kept."
+msgstr "Retraiter le GPX d’origine ? Les arrêts et les interruptions sont détectés à nouveau ; les noms des points de passage et les liens vers les lieux sont conservés."
+
+#: lib/revix_web/live/api_tokens_live.html.heex:107
+#: lib/revix_web/live/api_tokens_live.html.heex:126
+#, elixir-autogen, elixir-format
+msgid "Revoke"
+msgstr "Révoquer"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:123
+#, elixir-autogen, elixir-format
+msgid "Revoke this token?"
+msgstr "Révoquer ce jeton ?"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:89
+#, elixir-autogen, elixir-format
+msgid "Revoked"
+msgstr "Révoqué"
+
+#: lib/revix_web/live/conversation_live.ex:658
+#: lib/revix_web/live/notification_settings_live.html.heex:26
+#: lib/revix_web/live/site_settings_live.html.heex:32
+#: lib/revix_web/live/tag_edit_live.ex:113
+#: lib/revix_web/live/trace_edit_live.html.heex:33
+#: lib/revix_web/live/trace_edit_live.html.heex:134
+#, elixir-autogen, elixir-format
+msgid "Save"
+msgstr "Enregistrer"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:148
+#, elixir-autogen, elixir-format
+msgid "Save Avatar"
+msgstr "Enregistrer la photo de profil"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:92
+#: lib/revix_web/live/place_edit_live.html.heex:245
+#: lib/revix_web/live/post_edit_live.html.heex:133
+#, elixir-autogen, elixir-format
+msgid "Save Changes"
+msgstr "Enregistrer les modifications"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:29
+#, elixir-autogen, elixir-format
+msgid "Save Display Name"
+msgstr "Enregistrer le nom affiché"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:99
+#, elixir-autogen, elixir-format
+msgid "Save Password"
+msgstr "Enregistrer le mot de passe"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:55
+#, elixir-autogen, elixir-format
+msgid "Save Tagline"
+msgstr "Enregistrer la bio"
+
+#: lib/revix_web/components/core_components.ex:156
+#, elixir-autogen, elixir-format
+msgid "Save as Draft"
+msgstr "Enregistrer comme brouillon"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:108
+#: lib/revix_web/live/post_edit_live.html.heex:149
+#, elixir-autogen, elixir-format
+msgid "Save or discard your changes before viewing."
+msgstr "Enregistrez ou abandonnez vos modifications avant d’afficher."
+
+#: lib/revix_web/live/checkin_edit_live.ex:160
+#: lib/revix_web/live/post_edit_live.ex:201
+#, elixir-autogen, elixir-format
+msgid "Save or discard your changes first."
+msgstr "Enregistrez ou abandonnez d’abord vos modifications."
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:29
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:55
+#: lib/revix_web/live/notification_settings_live.html.heex:26
+#: lib/revix_web/live/site_settings_live.html.heex:32
+#, elixir-autogen, elixir-format
+msgid "Saving..."
+msgstr "Enregistrement…"
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:49
+#, elixir-autogen, elixir-format
+msgid "Schedulers"
+msgstr "Ordonnanceurs"
+
+#: lib/revix_web/components/companions_component.ex:38
+#, elixir-autogen, elixir-format
+msgid "Search by name or URI..."
+msgstr "Rechercher par nom ou URI…"
+
+#: lib/revix_web/live/place_edit_live.html.heex:162
+#: lib/revix_web/live/place_new_live.html.heex:145
+#, elixir-autogen, elixir-format
+msgid "Search nearby"
+msgstr "Rechercher à proximité"
+
+#: lib/revix_web/components/companions_component.ex:32
+#, elixir-autogen, elixir-format
+msgid "Search people"
+msgstr "Rechercher des personnes"
+
+#: lib/revix_web/live/post_edit_live.html.heex:75
+#: lib/revix_web/live/post_new_live.html.heex:69
+#, elixir-autogen, elixir-format
+msgid "Search places…"
+msgstr "Rechercher des lieux…"
+
+#: lib/revix_web/live/trace_edit_live.html.heex:159
+#, elixir-autogen, elixir-format
+msgid "Searching OpenStreetMap…"
+msgstr "Recherche dans OpenStreetMap…"
+
+#: lib/revix_web/live/checkin_new_live.html.heex:53
+#: lib/revix_web/live/place_edit_live.html.heex:173
+#: lib/revix_web/live/place_new_live.html.heex:155
+#, elixir-autogen, elixir-format
+msgid "Searching for nearby places…"
+msgstr "Recherche de lieux à proximité…"
+
+#: lib/revix_web/live/place_merge_live.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "Select nearby places to merge into %{place}. Their check-ins, posts, and trace waypoints will be reassigned to this place, and the selected places will be deleted. This action cannot be undone."
+msgstr "Sélectionnez les lieux proches à fusionner dans %{place}. Leurs check-ins, publications et points de passage seront réattribués à ce lieu, et les lieux sélectionnés seront supprimés. Cette action est irréversible."
+
+#: lib/revix_web/live/checkin_new_live.html.heex:163
+#, elixir-autogen, elixir-format
+msgid "Selected:"
+msgstr "Sélectionné :"
+
+#: lib/revix_web/live/pings_live.html.heex:27
+#, elixir-autogen, elixir-format
+msgid "Send Ping"
+msgstr "Envoyer un ping"
+
+#: lib/revix_web/live/pings_live.html.heex:27
+#, elixir-autogen, elixir-format
+msgid "Sending…"
+msgstr "Envoi…"
+
+#: lib/revix_web/view_helpers.ex:26
+#, elixir-autogen, elixir-format
+msgid "Sep"
+msgstr "sept."
+
+#: lib/revix_web/components/layouts.ex:102
+#, elixir-autogen, elixir-format
+msgid "Settings"
+msgstr "Paramètres"
+
+#: lib/revix_web/live/conversation_live.html.heex:40
+#, elixir-autogen, elixir-format
+msgid "Show 1 earlier reply"
+msgid_plural "Show %{count} earlier replies"
+msgstr[0] "Afficher %{count} réponse précédente"
+msgstr[1] "Afficher %{count} réponses précédentes"
+
+#: lib/revix_web/components/core_components.ex:100
+#: lib/revix_web/js_translations.ex:27
+#, elixir-autogen, elixir-format
+msgid "Show password"
+msgstr "Afficher le mot de passe"
+
+#: lib/revix_web/components/layouts.ex:127
+#: lib/revix_web/controllers/note_html/gate.html.heex:26
+#: lib/revix_web/controllers/person_session_controller.ex:8
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:50
+#: lib/revix_web/controllers/person_session_html/new.html.heex:10
+#, elixir-autogen, elixir-format
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: lib/revix_web/live/api_tokens_live.ex:56
+#, elixir-autogen, elixir-format
+msgid "Sign in again to create an API token."
+msgstr "Reconnectez-vous pour créer un jeton d’API."
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:104
+#, elixir-autogen, elixir-format
+msgid "Sign in and stay logged in"
+msgstr "Se connecter et rester connecté"
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:107
+#, elixir-autogen, elixir-format
+msgid "Sign in only this time"
+msgstr "Se connecter cette fois seulement"
+
+#: lib/revix_web/controllers/note_html/gate.html.heex:24
+#, elixir-autogen, elixir-format
+msgid "Sign in to read this conversation"
+msgstr "Connectez-vous pour lire cette conversation"
+
+#: lib/revix_web/controllers/note_controller.ex:74
+#, elixir-autogen, elixir-format
+msgid "Sign in · %{site}"
+msgstr "Connexion · %{site}"
+
+#: lib/revix_web/components/layouts.ex:122
+#, elixir-autogen, elixir-format
+msgid "Sign out"
+msgstr "Se déconnecter"
+
+#: lib/revix_web/components/layouts.ex:115
+#, elixir-autogen, elixir-format
+msgid "Site"
+msgstr "Site"
+
+#: lib/revix_web/live/site_settings_live.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "Site Settings"
+msgstr "Paramètres du site"
+
+#: lib/revix_web/live/site_settings_live.ex:14
+#, elixir-autogen, elixir-format
+msgid "Site settings"
+msgstr "Paramètres du site"
+
+#: lib/revix_web/live/site_settings_live.ex:39
+#, elixir-autogen, elixir-format
+msgid "Site settings updated."
+msgstr "Paramètres du site mis à jour."
+
+#: lib/revix_web/live/place_edit_live.html.heex:50
+#: lib/revix_web/live/tag_edit_live.ex:117
+#, elixir-autogen, elixir-format
+msgid "Slug"
+msgstr "Slug"
+
+#: lib/revix_web/components/activity_components.ex:561
+#: lib/revix_web/live/conversation_live.ex:690
+#, elixir-autogen, elixir-format
+msgid "Someone"
+msgstr "Quelqu’un"
+
+#: lib/revix_web/components/layouts.ex:219
+#, elixir-autogen, elixir-format
+msgid "Something went wrong"
+msgstr "Une erreur s’est produite"
+
+#: lib/revix_web/live/remote_fetch_live.ex:57
+#, elixir-autogen, elixir-format
+msgid "Something went wrong while fetching."
+msgstr "Une erreur s’est produite pendant la récupération."
+
+#: lib/revix_web/components/trace_components.ex:53
+#: lib/revix_web/js_translations.ex:19
+#, elixir-autogen, elixir-format
+msgid "Start"
+msgstr "Départ"
+
+#: lib/revix_web/live/place_edit_live.html.heex:96
+#: lib/revix_web/live/place_new_live.html.heex:103
+#, elixir-autogen, elixir-format
+msgid "State / Province"
+msgstr "État / Province"
+
+#: lib/revix_web/live/pings_live.html.heex:63
+#, elixir-autogen, elixir-format
+msgid "Status"
+msgstr "Statut"
+
+#: lib/revix_web/live/checkin_new_live.ex:288
+#, elixir-autogen, elixir-format
+msgid "Still searching for nearby places — pick one when the list appears."
+msgstr "Recherche de lieux à proximité en cours ; choisissez-en un quand la liste apparaît."
+
+#: lib/revix_web/components/trace_components.ex:55
+#: lib/revix_web/js_translations.ex:21
+#, elixir-autogen, elixir-format
+msgid "Stop"
+msgstr "Arrêt"
+
+#: lib/revix_web/live/place_edit_live.html.heex:90
+#: lib/revix_web/live/place_new_live.html.heex:97
+#, elixir-autogen, elixir-format
+msgid "Street address"
+msgstr "Adresse"
+
+#: lib/revix_web/live/place_edit_live.html.heex:145
+#: lib/revix_web/live/place_new_live.html.heex:129
+#, elixir-autogen, elixir-format
+msgid "Sync from OSM"
+msgstr "Synchroniser depuis OSM"
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:41
+#, elixir-autogen, elixir-format
+msgid "System"
+msgstr "Système"
+
+#: lib/revix_web/components/layouts.ex:349
+#, elixir-autogen, elixir-format
+msgid "System theme"
+msgstr "Thème du système"
+
+#: lib/revix_web/components/tags_component.ex:29
+#, elixir-autogen, elixir-format
+msgid "Tag changes save right away. You don't need to press Save."
+msgstr "Les changements d’étiquettes sont enregistrés aussitôt. Inutile d’appuyer sur Enregistrer."
+
+#: lib/revix_web/live/tag_edit_live.ex:74
+#, elixir-autogen, elixir-format
+msgid "Tag deleted."
+msgstr "Étiquette supprimée."
+
+#: lib/revix_web/components/tags_component.ex:39
+#, elixir-autogen, elixir-format
+msgid "Tag name..."
+msgstr "Nom de l’étiquette…"
+
+#: lib/revix_web/live/tag_edit_live.ex:19
+#: lib/revix_web/live/tag_edit_live.ex:79
+#, elixir-autogen, elixir-format
+msgid "Tag not found."
+msgstr "Étiquette introuvable."
+
+#: lib/revix_web/live/tag_edit_live.ex:82
+#, elixir-autogen, elixir-format
+msgid "Tag saved."
+msgstr "Étiquette enregistrée."
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:47
+#, elixir-autogen, elixir-format
+msgid "Tagline"
+msgstr "Bio"
+
+#: lib/revix_web/controllers/person_settings_controller.ex:52
+#, elixir-autogen, elixir-format
+msgid "Tagline updated successfully."
+msgstr "Bio mise à jour."
+
+#: lib/revix_web/components/tag_components.ex:24
+#: lib/revix_web/components/tags_component.ex:27
+#, elixir-autogen, elixir-format
+msgid "Tags"
+msgstr "Étiquettes"
+
+#: lib/revix_web/live/pings_live.html.heex:54
+#, elixir-autogen, elixir-format
+msgid "Target"
+msgstr "Cible"
+
+#: lib/revix_web/live/pings_live.html.heex:22
+#, elixir-autogen, elixir-format
+msgid "Target Actor URI"
+msgstr "URI de l’acteur cible"
+
+#: lib/revix_web/live/following_live.ex:102
+#, elixir-autogen, elixir-format
+msgid "That account is blocked."
+msgstr "Ce compte est bloqué."
+
+#: lib/revix_web/live/remote_fetch_live.ex:98
+#, elixir-autogen, elixir-format
+msgid "That address isn't a note or check-in. Profiles can't be fetched here."
+msgstr "Cette adresse n’est ni une note ni un check-in. Les profils ne peuvent pas être récupérés ici."
+
+#: lib/revix_web/live/remote_fetch_live.ex:81
+#, elixir-autogen, elixir-format
+msgid "That address isn't allowed. It must be a public https URL."
+msgstr "Cette adresse n’est pas autorisée. Il faut une URL https publique."
+
+#: lib/revix_web/live/remote_fetch_live.ex:114
+#, elixir-autogen, elixir-format
+msgid "That address redirects too many times."
+msgstr "Cette adresse redirige trop de fois."
+
+#: lib/revix_web/live/remote_fetch_live.ex:83
+#, elixir-autogen, elixir-format
+msgid "That person or server is blocked."
+msgstr "Cette personne ou ce serveur est bloqué."
+
+#: lib/revix_web/live/remote_fetch_live.ex:100
+#, elixir-autogen, elixir-format
+msgid "That post doesn't say who wrote it."
+msgstr "Cette publication n’indique pas son auteur."
+
+#: lib/revix_web/live/remote_fetch_live.ex:95
+#, elixir-autogen, elixir-format
+msgid "That post isn't public, so it wasn't saved."
+msgstr "Cette publication n’est pas publique ; elle n’a donc pas été enregistrée."
+
+#: lib/revix_web/live/remote_fetch_live.ex:103
+#, elixir-autogen, elixir-format
+msgid "That post now names a different author, so the copy here wasn't changed."
+msgstr "Cette publication indique désormais un autre auteur ; la copie ici n’a donc pas été modifiée."
+
+#: lib/revix_web/live/conversation_live.ex:311
+#: lib/revix_web/live/conversation_live.ex:535
+#, elixir-autogen, elixir-format
+msgid "That reply is no longer available."
+msgstr "Cette réponse n’est plus disponible."
+
+#: lib/revix_web/live/remote_fetch_live.ex:90
+#, elixir-autogen, elixir-format
+msgid "That server only answers signed requests, which Revix doesn't send yet."
+msgstr "Ce serveur ne répond qu’aux requêtes signées, que Revix n’envoie pas encore."
+
+#: lib/revix_web/components/activity_components.ex:101
+#, elixir-autogen, elixir-format
+msgid "That's everything."
+msgstr "Vous avez tout vu."
+
+#: lib/revix_web/live/remote_fetch_live.ex:41
+#, elixir-autogen, elixir-format
+msgid "That's from this site, so there's nothing to fetch."
+msgstr "Cela vient de ce site ; il n’y a rien à récupérer."
+
+#: lib/revix_web/live/place_merge_live.html.heex:53
+#, elixir-autogen, elixir-format
+msgid "The following places will be permanently deleted and their check-ins and posts reassigned to"
+msgstr "Les lieux suivants seront définitivement supprimés et leurs check-ins et publications réattribués à"
+
+#: lib/revix_web/controllers/person_session_controller.ex:50
+#, elixir-autogen, elixir-format
+msgid "The link is invalid or it has expired."
+msgstr "Le lien est invalide ou a expiré."
+
+#: lib/revix_web/controllers/note_controller.ex:97
+#, elixir-autogen, elixir-format
+msgid "The original has moved; it's saved here under its new address."
+msgstr "L’original a été déplacé ; il est enregistré ici sous sa nouvelle adresse."
+
+#: lib/revix_web/live/remote_fetch_live.ex:93
+#, elixir-autogen, elixir-format
+msgid "The server answered with an error (HTTP %{status})."
+msgstr "Le serveur a répondu par une erreur (HTTP %{status})."
+
+#: lib/revix_web/live/remote_fetch_live.ex:111
+#, elixir-autogen, elixir-format
+msgid "The server didn't answer with an ActivityPub object."
+msgstr "Le serveur n’a pas répondu par un objet ActivityPub."
+
+#: lib/revix_web/live/remote_fetch_live.ex:87
+#, elixir-autogen, elixir-format
+msgid "The server says that post doesn't exist, or it was deleted."
+msgstr "Le serveur indique que cette publication n’existe pas ou a été supprimée."
+
+#: lib/revix_web/live/remote_fetch_live.ex:108
+#, elixir-autogen, elixir-format
+msgid "The server's answer didn't check out: it claimed to come from somewhere else."
+msgstr "La réponse du serveur n’est pas valable : elle prétend venir d’ailleurs."
+
+#: lib/revix_web/live/remote_fetch_live.ex:113
+#, elixir-autogen, elixir-format
+msgid "The server's answer was too large."
+msgstr "La réponse du serveur était trop volumineuse."
+
+#: lib/revix_web/live/tag_edit_live.ex:119
+#, elixir-autogen, elixir-format
+msgid "The tag's name in its address. Links with the old slug still reach the tag."
+msgstr "Le nom de l’étiquette dans son adresse. Les liens avec l’ancien slug mènent toujours à l’étiquette."
+
+#: lib/revix_web/live/entry_form.ex:362
+#, elixir-autogen, elixir-format
+msgid "These GPX files couldn't be read: %{names}"
+msgstr "Ces fichiers GPX n’ont pas pu être lus : %{names}"
+
+#: lib/revix_web/js_translations.ex:34
+#, elixir-autogen, elixir-format
+msgid "This browser can't share its location."
+msgstr "Ce navigateur ne peut pas partager sa position."
+
+#: lib/revix_web/live/remote_fetch_live.ex:177
+#, elixir-autogen, elixir-format
+msgid "This can take a little while for posts with photos."
+msgstr "Cela peut prendre un moment pour les publications avec photos."
+
+#: lib/revix_web/live/place_merge_live.html.heex:63
+#, elixir-autogen, elixir-format
+msgid "This cannot be undone."
+msgstr "Cette action est irréversible."
+
+#: lib/revix_web/live/checkin_edit_live.ex:33
+#, elixir-autogen, elixir-format
+msgid "This check-in has been deleted."
+msgstr "Ce check-in a été supprimé."
+
+#: lib/revix_web/live/post_edit_live.ex:36
+#, elixir-autogen, elixir-format
+msgid "This post has been deleted."
+msgstr "Cette publication a été supprimée."
+
+#: lib/revix_web/live/trace_edit_live.html.heex:209
+#, elixir-autogen, elixir-format
+msgid "This removes the trace and its GPX files, and takes it off any posts. It cannot be undone."
+msgstr "Cela supprime la trace et ses fichiers GPX, et la retire de toutes les publications. Cette action est irréversible."
+
+#: lib/revix_web/live/trace_edit_live.html.heex:192
+#, elixir-autogen, elixir-format
+msgid "This removes “%{name}” from the trace and its map. The track itself is kept. It cannot be undone."
+msgstr "Cela retire « %{name} » de la trace et de sa carte. Le tracé lui-même est conservé. Cette action est irréversible."
+
+#: lib/revix_web/live/tag_edit_live.ex:140
+#, elixir-autogen, elixir-format
+msgid "This removes “%{tag}” from every entry and trace that has it. The entries and traces are kept. It cannot be undone."
+msgstr "Cela retire « %{tag} » de tous les contenus et traces qui la portent. Les contenus et les traces sont conservés. Cette action est irréversible."
+
+#: lib/revix_web/live/conversation_live.ex:530
+#, elixir-autogen, elixir-format
+msgid "This reply has been deleted."
+msgstr "Cette réponse a été supprimée."
+
+#: lib/revix_web/live/conversation_live.ex:793
+#: lib/revix_web/live/conversation_live.html.heex:96
+#, elixir-autogen, elixir-format
+msgid "This reply was deleted."
+msgstr "Cette réponse a été supprimée."
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:154
+#, elixir-autogen, elixir-format
+msgid "This will permanently delete the check-in and all its photos. This cannot be undone."
+msgstr "Le check-in et toutes ses photos seront définitivement supprimés. Cette action est irréversible."
+
+#: lib/revix_web/components/photos_component.ex:227
+#, elixir-autogen, elixir-format
+msgid "This will permanently delete the photo from this check-in."
+msgstr "La photo sera définitivement supprimée de ce check-in."
+
+#: lib/revix_web/live/post_edit_live.html.heex:197
+#, elixir-autogen, elixir-format
+msgid "This will permanently delete the post and all its photos. This cannot be undone."
+msgstr "La publication et toutes ses photos seront définitivement supprimées. Cette action est irréversible."
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:149
+#, elixir-autogen, elixir-format
+msgid "This will remove the check-in from public view and notify your followers. This cannot be undone."
+msgstr "Le check-in sera retiré de la vue publique et vos abonnés en seront avertis. Cette action est irréversible."
+
+#: lib/revix_web/live/post_edit_live.html.heex:192
+#, elixir-autogen, elixir-format
+msgid "This will remove the post from public view and notify your followers. This cannot be undone."
+msgstr "La publication sera retirée de la vue publique et vos abonnés en seront avertis. Cette action est irréversible."
+
+#: lib/revix_web/js_translations.ex:12
+#, elixir-autogen, elixir-format
+msgid "Time"
+msgstr "Heure"
+
+#: lib/revix_web/live/checkin_edit_live.html.heex:47
+#: lib/revix_web/live/checkin_from_place_live.html.heex:43
+#: lib/revix_web/live/checkin_new_live.html.heex:190
+#: lib/revix_web/live/post_edit_live.html.heex:43
+#: lib/revix_web/live/post_new_live.html.heex:41
+#: lib/revix_web/live/trace_edit_live.html.heex:25
+#: lib/revix_web/live/trace_new_live.html.heex:25
+#, elixir-autogen, elixir-format
+msgid "Time Zone"
+msgstr "Fuseau horaire"
+
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:71
+#, elixir-autogen, elixir-format
+msgid "Tip: If you prefer passwords, you can enable them in the person settings."
+msgstr "Astuce : si vous préférez les mots de passe, vous pouvez les activer dans les paramètres du compte."
+
+#: lib/revix_web/live/site_settings_live.html.heex:19
+#, elixir-autogen, elixir-format
+msgid "Title"
+msgstr "Titre"
+
+#: lib/revix_web/live/post_edit_live.html.heex:29
+#: lib/revix_web/live/post_new_live.html.heex:28
+#, elixir-autogen, elixir-format
+msgid "Title (optional)"
+msgstr "Titre (facultatif)"
+
+#: lib/revix_web/live/blocks_live.html.heex:48
+#, elixir-autogen, elixir-format
+msgid "To block only this person, choose User."
+msgstr "Pour ne bloquer que cette personne, choisissez Utilisateur."
+
+#: lib/revix_web/live/api_tokens_live.html.heex:23
+#, elixir-autogen, elixir-format
+msgid "Token “%{name}” created."
+msgstr "Jeton « %{name} » créé."
+
+#: lib/revix_web/live/api_tokens_live.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "Tokens let tools such as revix-import add content to this site as you. Treat one like a password."
+msgstr "Les jetons permettent à des outils comme revix-import d’ajouter du contenu à ce site en votre nom. Traitez-les comme des mots de passe."
+
+#: lib/revix_web/controllers/person_registration_controller.ex:37
+#, elixir-autogen, elixir-format
+msgid "Too many attempts. Please wait a few minutes and try again."
+msgstr "Trop de tentatives. Patientez quelques minutes et réessayez."
+
+#: lib/revix_web/live/conversation_live.ex:675
+#, elixir-autogen, elixir-format
+msgid "Too many files (max 4)"
+msgstr "Trop de fichiers (4 max.)"
+
+#: lib/revix_web/controllers/person_session_controller.ex:119
+#, elixir-autogen, elixir-format
+msgid "Too many sign-in attempts. Please wait a few minutes and try again."
+msgstr "Trop de tentatives de connexion. Patientez quelques minutes et réessayez."
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:67
+#, elixir-autogen, elixir-format
+msgid "Total"
+msgstr "Total"
+
+#: lib/revix_web/components/trace_components.ex:137
+#, elixir-autogen, elixir-format
+msgid "Trace changes save right away. You don't need to press Save."
+msgstr "Les changements de trace sont enregistrés aussitôt. Inutile d’appuyer sur Enregistrer."
+
+#: lib/revix_web/live/trace_edit_live.ex:152
+#, elixir-autogen, elixir-format
+msgid "Trace deleted."
+msgstr "Trace supprimée."
+
+#: lib/revix_web/live/trace_edit_live.ex:31
+#, elixir-autogen, elixir-format
+msgid "Trace not found."
+msgstr "Trace introuvable."
+
+#: lib/revix_web/controllers/trace_controller.ex:61
+#, elixir-autogen, elixir-format
+msgid "Trace reprocessed."
+msgstr "Trace retraitée."
+
+#: lib/revix_web/live/trace_edit_live.ex:140
+#, elixir-autogen, elixir-format
+msgid "Trace saved."
+msgstr "Trace enregistrée."
+
+#: lib/revix_web/live/trace_new_live.ex:69
+#, elixir-autogen, elixir-format
+msgid "Trace uploaded."
+msgstr "Trace importée."
+
+#: lib/revix_web/components/layouts.ex:95
+#: lib/revix_web/controllers/place_html/show.html.heex:48
+#: lib/revix_web/controllers/post_html/show.html.heex:85
+#: lib/revix_web/controllers/trace_controller.ex:25
+#: lib/revix_web/controllers/trace_html/index.html.heex:9
+#: lib/revix_web/structured_data.ex:117
+#: lib/revix_web/tag_page.ex:136
+#, elixir-autogen, elixir-format
+msgid "Traces"
+msgstr "Traces"
+
+#: lib/revix_web/components/trace_components.ex:135
+#, elixir-autogen, elixir-format
+msgid "Traces (optional)"
+msgstr "Traces (facultatif)"
+
+#: lib/revix_web/live/place_edit_live.html.heex:66
+#: lib/revix_web/live/place_new_live.html.heex:73
+#, elixir-autogen, elixir-format
+msgid "URL city"
+msgstr "Ville dans l’URL"
+
+#: lib/revix_web/live/place_edit_live.html.heex:56
+#: lib/revix_web/live/place_new_live.html.heex:63
+#, elixir-autogen, elixir-format
+msgid "URL country code"
+msgstr "Code pays dans l’URL"
+
+#: lib/revix_web/live/place_edit_live.html.heex:75
+#: lib/revix_web/live/place_new_live.html.heex:82
+#, elixir-autogen, elixir-format
+msgid "URL region"
+msgstr "Région dans l’URL"
+
+#: lib/revix_web/live/conversation_live.ex:1206
+#, elixir-autogen, elixir-format
+msgid "Undo"
+msgstr "Annuler"
+
+#: lib/revix_web/live/following_live.html.heex:85
+#: lib/revix_web/live/person_feed_live.html.heex:18
+#, elixir-autogen, elixir-format
+msgid "Unfollow"
+msgstr "Ne plus suivre"
+
+#: lib/revix_web/live/following_live.ex:56
+#, elixir-autogen, elixir-format
+msgid "Unfollowed."
+msgstr "Vous ne suivez plus cette personne."
+
+#: lib/revix_web/live/conversation_live.ex:698
+#, elixir-autogen, elixir-format
+msgid "Unknown"
+msgstr "Inconnu"
+
+#: lib/revix_web/live/conversation_live.ex:682
+#, elixir-autogen, elixir-format
+msgid "Unlike reply by %{name}"
+msgstr "Ne plus aimer la réponse de %{name}"
+
+#: lib/revix_web/live/place_edit_live.html.heex:130
+#: lib/revix_web/live/trace_edit_live.html.heex:92
+#, elixir-autogen, elixir-format
+msgid "Unlink"
+msgstr "Dissocier"
+
+#: lib/revix_web/js_translations.ex:13
+#, elixir-autogen, elixir-format
+msgid "Until"
+msgstr "Jusqu’à"
+
+#: lib/revix_web/components/activity_components.ex:735
+#, elixir-autogen, elixir-format
+msgid "Updated"
+msgstr "Mis à jour"
+
+#: lib/revix_web/controllers/note_controller.ex:37
+#: lib/revix_web/live/remote_fetch_live.ex:36
+#, elixir-autogen, elixir-format
+msgid "Updated from the original."
+msgstr "Mis à jour depuis l’original."
+
+#: lib/revix_web/live/trace_new_live.html.heex:60
+#, elixir-autogen, elixir-format
+msgid "Upload"
+msgstr "Importer"
+
+#: lib/revix_web/components/trace_components.ex:173
+#, elixir-autogen, elixir-format
+msgid "Upload GPX files"
+msgstr "Importer des fichiers GPX"
+
+#: lib/revix_web/live/trace_new_live.ex:25
+#: lib/revix_web/live/trace_new_live.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "Upload a trace"
+msgstr "Importer une trace"
+
+#: lib/revix_web/components/photos_component.ex:292
+#: lib/revix_web/components/trace_components.ex:25
+#: lib/revix_web/live/conversation_live.ex:677
+#, elixir-autogen, elixir-format
+msgid "Upload error: %{error}"
+msgstr "Erreur d’importation : %{error}"
+
+#: lib/revix_web/live/conversation_live.ex:657
+#, elixir-autogen, elixir-format
+msgid "Uploading…"
+msgstr "Importation…"
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:53
+#, elixir-autogen, elixir-format
+msgid "Uptime"
+msgstr "Durée de fonctionnement"
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:60
+#, elixir-autogen, elixir-format
+msgid "Use a different email"
+msgstr "Utiliser une autre adresse e-mail"
+
+#: lib/revix_web/js_translations.ex:25
+#, elixir-autogen, elixir-format
+msgid "Use two fingers to move the map"
+msgstr "Utilisez deux doigts pour déplacer la carte"
+
+#: lib/revix_web/live/blocks_live.ex:121
+#: lib/revix_web/live/blocks_live.html.heex:29
+#, elixir-autogen, elixir-format
+msgid "User"
+msgstr "Utilisateur"
+
+#: lib/revix_web/controllers/credits_controller.ex:33
+#: lib/revix_web/structured_data.ex:124
+#, elixir-autogen, elixir-format
+msgid "Version and system diagnostics for Revix."
+msgstr "Version et diagnostics système de Revix."
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "Version information and system diagnostics"
+msgstr "Informations de version et diagnostics système"
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:15
+#, elixir-autogen, elixir-format
+msgid "Versions"
+msgstr "Versions"
+
+#: lib/revix_web/components/core_components.ex:159
+#: lib/revix_web/live/checkin_edit_live.html.heex:100
+#: lib/revix_web/live/post_edit_live.html.heex:141
+#: lib/revix_web/live/tag_edit_live.ex:101
+#: lib/revix_web/live/trace_edit_live.html.heex:16
+#, elixir-autogen, elixir-format
+msgid "View"
+msgstr "Voir"
+
+#: lib/revix_web/controllers/note_html/gate.html.heex:19
+#: lib/revix_web/live/conversation_live.html.heex:24
+#, elixir-autogen, elixir-format
+msgid "View entry"
+msgstr "Voir le contenu"
+
+#: lib/revix_web/components/activity_components.ex:336
+#, elixir-autogen, elixir-format
+msgid "View reply"
+msgstr "Voir la réponse"
+
+#: lib/revix_web/components/trace_components.ex:56
+#: lib/revix_web/js_translations.ex:22
+#, elixir-autogen, elixir-format
+msgid "Waypoint"
+msgstr "Point de passage"
+
+#: lib/revix_web/live/trace_edit_live.ex:203
+#, elixir-autogen, elixir-format
+msgid "Waypoint deleted."
+msgstr "Point de passage supprimé."
+
+#: lib/revix_web/live/trace_edit_live.html.heex:127
+#, elixir-autogen, elixir-format
+msgid "Waypoint name"
+msgstr "Nom du point de passage"
+
+#: lib/revix_web/live/trace_edit_live.ex:176
+#, elixir-autogen, elixir-format
+msgid "Waypoint renamed."
+msgstr "Point de passage renommé."
+
+#: lib/revix_web/controllers/trace_html/show.html.heex:90
+#: lib/revix_web/live/trace_edit_live.html.heex:47
+#, elixir-autogen, elixir-format
+msgid "Waypoints"
+msgstr "Points de passage"
+
+#: lib/revix_web/components/layouts.ex:208
+#, elixir-autogen, elixir-format
+msgid "We can't find the internet"
+msgstr "Pas de connexion Internet"
+
+#: lib/revix_web/controllers/person_session_html/confirm.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "Welcome %{email}"
+msgstr "Bienvenue, %{email}"
+
+#: lib/revix_web/controllers/person_session_controller.ex:37
+#: lib/revix_web/controllers/person_session_controller.ex:83
+#, elixir-autogen, elixir-format
+msgid "Welcome back!"
+msgstr "Content de vous revoir !"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:45
+#, elixir-autogen, elixir-format
+msgid "What will use it, e.g. Klaxon import"
+msgstr "Ce qui l’utilisera, par ex. import Klaxon"
+
+#: lib/revix_web/live/trace_new_live.html.heex:30
+#, elixir-autogen, elixir-format
+msgid "Where the trace was recorded, for its local times."
+msgstr "Où la trace a été enregistrée, pour ses heures locales."
+
+#: lib/revix_web/live/trace_edit_live.html.heex:29
+#, elixir-autogen, elixir-format
+msgid "Where the trace was recorded. Changing it keeps the recorded times and shows them in this zone."
+msgstr "Où la trace a été enregistrée. Le changer conserve les heures enregistrées et les affiche dans ce fuseau."
+
+#: lib/revix_web/components/companions_component.ex:26
+#, elixir-autogen, elixir-format
+msgid "Who was with you?"
+msgstr "Qui était avec vous ?"
+
+#: lib/revix_web/live/conversation_live.ex:1062
+#, elixir-autogen, elixir-format
+msgid "Write a reply…"
+msgstr "Écrire une réponse…"
+
+#: lib/revix_web/live/tag_edit_live.ex:30
+#, elixir-autogen, elixir-format
+msgid "You are not allowed to edit this tag."
+msgstr "Vous n’avez pas le droit de modifier cette étiquette."
+
+#: lib/revix_web/live/trace_edit_live.ex:42
+#, elixir-autogen, elixir-format
+msgid "You are not allowed to edit this trace."
+msgstr "Vous n’avez pas le droit de modifier cette trace."
+
+#: lib/revix_web/live/checkin_edit_live.ex:27
+#, elixir-autogen, elixir-format
+msgid "You are not authorized to edit this check-in."
+msgstr "Vous n’êtes pas autorisé à modifier ce check-in."
+
+#: lib/revix_web/live/post_edit_live.ex:30
+#, elixir-autogen, elixir-format
+msgid "You are not authorized to edit this post."
+msgstr "Vous n’êtes pas autorisé à modifier cette publication."
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:66
+#, elixir-autogen, elixir-format
+msgid "You are running the local mail adapter."
+msgstr "Vous utilisez l’adaptateur de messagerie local."
+
+#: lib/revix_web/live/conversation_live.ex:528
+#, elixir-autogen, elixir-format
+msgid "You can only edit your own replies."
+msgstr "Vous ne pouvez modifier que vos propres réponses."
+
+#: lib/revix_web/live/following_live.ex:98
+#, elixir-autogen, elixir-format
+msgid "You cannot follow yourself."
+msgstr "Vous ne pouvez pas vous suivre vous-même."
+
+#: lib/revix_web/live/person_auth.ex:64
+#: lib/revix_web/person_auth.ex:250
+#, elixir-autogen, elixir-format
+msgid "You do not have permission to access this page."
+msgstr "Vous n’avez pas accès à cette page."
+
+#: lib/revix_web/live/checkin_new_live.ex:294
+#, elixir-autogen, elixir-format
+msgid "You do not have permission to create places."
+msgstr "Vous n’avez pas le droit de créer des lieux."
+
+#: lib/revix_web/js_translations.ex:42
+#, elixir-autogen, elixir-format
+msgid "You have unsaved changes. Leave this page?"
+msgstr "Vos modifications ne sont pas enregistrées. Quitter cette page ?"
+
+#: lib/revix_web/person_auth.ex:206
+#, elixir-autogen, elixir-format
+msgid "You must re-authenticate to access this page."
+msgstr "Vous devez vous identifier à nouveau pour accéder à cette page."
+
+#: lib/revix_web/live/person_auth.ex:53
+#: lib/revix_web/person_auth.ex:232
+#, elixir-autogen, elixir-format
+msgid "You must sign in to access this page."
+msgstr "Vous devez vous connecter pour accéder à cette page."
+
+#: lib/revix_web/live/conversation_live.ex:161
+#, elixir-autogen, elixir-format
+msgid "You must sign in to do that."
+msgstr "Vous devez vous connecter pour faire cela."
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:13
+#, elixir-autogen, elixir-format
+msgid "You need to reauthenticate to perform sensitive actions on your account."
+msgstr "Vous devez vous identifier à nouveau pour effectuer des actions sensibles sur votre compte."
+
+#: lib/revix_web/live/api_tokens_live.ex:63
+#, elixir-autogen, elixir-format
+msgid "You no longer have permission to create API tokens."
+msgstr "Vous n’avez plus le droit de créer des jetons d’API."
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:134
+#, elixir-autogen, elixir-format
+msgid "Your current avatar"
+msgstr "Votre photo de profil actuelle"
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:106
+#, elixir-autogen, elixir-format
+msgid "Your email is %{email}. To change it or your password, confirm it's you by signing in again."
+msgstr "Votre adresse e-mail est %{email}. Pour la modifier, ou votre mot de passe, confirmez votre identité en vous reconnectant."
+
+#: lib/revix_web/live/conversation_live.ex:680
+#, elixir-autogen, elixir-format
+msgid "Your photo couldn't be used, and a reply needs words or a photo."
+msgstr "Votre photo n’a pas pu être utilisée, et une réponse doit contenir du texte ou une photo."
+
+#: lib/revix_web/live/conversation_live.ex:280
+#, elixir-autogen, elixir-format
+msgid "Your photos are still uploading. Try again once they finish."
+msgstr "Vos photos sont encore en cours d’importation. Réessayez une fois l’importation terminée."
+
+#: lib/revix_web/controllers/person_settings_html/edit.html.heex:10
+#, elixir-autogen, elixir-format
+msgid "Your profile and sign-in details"
+msgstr "Votre profil et vos informations de connexion"
+
+#: lib/revix_web/components/activity_components.ex:312
+#: lib/revix_web/components/activity_components.ex:698
+#: lib/revix_web/components/activity_components.ex:710
+#, elixir-autogen, elixir-format
+msgid "a check-in"
+msgstr "un check-in"
+
+#: lib/revix_web/components/activity_components.ex:282
+#, elixir-autogen, elixir-format
+msgid "a note"
+msgstr "une note"
+
+#: lib/revix_web/live/conversation_live.ex:752
+#, elixir-autogen, elixir-format
+msgid "a place"
+msgstr "un lieu"
+
+#: lib/revix_web/components/activity_components.ex:239
+#: lib/revix_web/components/activity_components.ex:256
+#: lib/revix_web/components/activity_components.ex:697
+#: lib/revix_web/components/activity_components.ex:715
+#, elixir-autogen, elixir-format
+msgid "a post"
+msgstr "une publication"
+
+#: lib/revix_web/components/activity_components.ex:689
+#, elixir-autogen, elixir-format
+msgid "a remote check-in"
+msgstr "un check-in distant"
+
+#: lib/revix_web/components/activity_components.ex:690
+#, elixir-autogen, elixir-format
+msgid "a remote check-in at %{name}"
+msgstr "un check-in distant à %{name}"
+
+#: lib/revix_web/components/activity_components.ex:679
+#, elixir-autogen, elixir-format
+msgid "a remote note"
+msgstr "une note distante"
+
+#: lib/revix_web/components/activity_components.ex:685
+#, elixir-autogen, elixir-format
+msgid "a remote post"
+msgstr "une publication distante"
+
+#: lib/revix_web/components/activity_components.ex:683
+#, elixir-autogen, elixir-format
+msgid "a remote post, %{name}"
+msgstr "une publication distante, %{name}"
+
+#: lib/revix_web/components/activity_components.ex:680
+#, elixir-autogen, elixir-format
+msgid "a remote reply"
+msgstr "une réponse distante"
+
+#: lib/revix_web/components/activity_components.ex:304
+#: lib/revix_web/components/activity_components.ex:352
+#, elixir-autogen, elixir-format
+msgid "a reply"
+msgstr "une réponse"
+
+#: lib/revix_web/components/activity_components.ex:393
+#, elixir-autogen, elixir-format
+msgid "about"
+msgstr "à propos de"
+
+#: lib/revix_web/components/activity_components.ex:716
+#, elixir-autogen, elixir-format
+msgid "an entry"
+msgstr "un contenu"
+
+#: lib/revix_web/components/activity_components.ex:541
+#, elixir-autogen, elixir-format
+msgid "and %{count} more"
+msgstr "et %{count} autres"
+
+#: lib/revix_web/controllers/post_html/show.html.heex:47
+#, elixir-autogen, elixir-format
+msgid "at"
+msgstr "à"
+
+#: lib/revix_web/components/activity_components.ex:479
+#, elixir-autogen, elixir-format
+msgid "author profile"
+msgstr "profil de l’auteur"
+
+#: lib/revix_web/tag_page.ex:155
+#, elixir-autogen, elixir-format
+msgid "by %{author}"
+msgstr "de %{author}"
+
+#: lib/revix_web/live/conversation_live.ex:1120
+#, elixir-autogen, elixir-format
+msgid "characters left"
+msgstr "caractères restants"
+
+#: lib/revix_web/controllers/checkin_html/show.html.heex:37
+#, elixir-autogen, elixir-format
+msgid "checked in"
+msgstr "a fait un check-in"
+
+#: lib/revix_web/live/conversation_live.ex:751
+#, elixir-autogen, elixir-format
+msgid "checked in at"
+msgstr "était à"
+
+#: lib/revix_web/components/activity_components.ex:198
+#, elixir-autogen, elixir-format
+msgid "checked into"
+msgstr "était à"
+
+#: lib/revix_web/components/core_components.ex:77
+#, elixir-autogen, elixir-format
+msgid "close"
+msgstr "fermer"
+
+#: lib/revix_web/components/activity_components.ex:254
+#, elixir-autogen, elixir-format
+msgid "drafted"
+msgstr "a mis en brouillon"
+
+#: lib/revix_web/components/activity_components.ex:265
+#, elixir-autogen, elixir-format
+msgid "drafted a check-in to"
+msgstr "a mis en brouillon un check-in à"
+
+#: lib/revix_web/live/blocks_live.html.heex:39
+#, elixir-autogen, elixir-format
+msgid "example.com or https://example.com/users/alice"
+msgstr "example.com ou https://example.com/users/alice"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:82
+#, elixir-autogen, elixir-format
+msgid "expires %{date}"
+msgstr "expire le %{date}"
+
+#: lib/revix_web/components/activity_components.ex:376
+#, elixir-autogen, elixir-format
+msgid "from"
+msgstr "de"
+
+#: lib/revix_web/live/block_dialog_component.ex:212
+#, elixir-autogen, elixir-format
+msgid "including its subdomains"
+msgstr "y compris ses sous-domaines"
+
+#: lib/revix_web/live/pings_live.ex:97
+#, elixir-autogen, elixir-format
+msgid "just now"
+msgstr "à l’instant"
+
+#: lib/revix_web/live/api_tokens_live.ex:88
+#, elixir-autogen, elixir-format
+msgid "last used %{date}"
+msgstr "dernière utilisation le %{date}"
+
+#: lib/revix_web/components/activity_components.ex:298
+#, elixir-autogen, elixir-format
+msgid "liked"
+msgstr "a aimé"
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:110
+#, elixir-autogen, elixir-format
+msgid "or"
+msgstr "ou"
+
+#: lib/revix_web/components/activity_components.ex:237
+#: lib/revix_web/components/activity_components.ex:281
+#: lib/revix_web/live/conversation_live.ex:758
+#: lib/revix_web/live/conversation_live.ex:764
+#, elixir-autogen, elixir-format
+msgid "posted"
+msgstr "a publié"
+
+#: lib/revix_web/controllers/trace_html/show.html.heex:57
+#, elixir-autogen, elixir-format
+msgid "recorded"
+msgstr "a enregistré"
+
+#: lib/revix_web/components/activity_components.ex:330
+#: lib/revix_web/components/activity_components.ex:345
+#: lib/revix_web/components/activity_components.ex:387
+#: lib/revix_web/components/activity_components.ex:393
+#, elixir-autogen, elixir-format
+msgid "replied to"
+msgstr "a répondu à"
+
+#: lib/revix_web/live/conversation_live.ex:827
+#, elixir-autogen, elixir-format
+msgid "replying to"
+msgstr "en réponse à"
+
+#: lib/revix_web/components/activity_components.ex:204
+#: lib/revix_web/components/activity_components.ex:268
+#, elixir-autogen, elixir-format
+msgid "somewhere"
+msgstr "quelque part"
+
+#: lib/revix_web/live/blocks_live.html.heex:104
+#, elixir-autogen, elixir-format
+msgid "stored content deleted %{date}"
+msgstr "contenu enregistré supprimé le %{date}"
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:72
+#, elixir-autogen, elixir-format
+msgid "the mailbox page"
+msgstr "la boîte de réception"
+
+#: lib/revix_web/live/person_feed_live.ex:58
+#: lib/revix_web/live/person_feed_live.ex:71
+#, elixir-autogen, elixir-format
+msgid "this person"
+msgstr "cette personne"
+
+#: lib/revix_web/components/activity_components.ex:209
+#: lib/revix_web/controllers/checkin_html/show.html.heex:48
+#: lib/revix_web/controllers/post_html/show.html.heex:58
+#, elixir-autogen, elixir-format
+msgid "with"
+msgstr "avec"
+
+#: lib/revix_web/view_helpers.ex:22
+#, elixir-autogen, elixir-format
+msgctxt "abbreviated month"
+msgid "May"
+msgstr "mai"
+
+#: lib/revix_web/live/conversation_live.ex:550
+#, elixir-autogen, elixir-format
+msgid "%{field} %{error}."
+msgstr "%{field} %{error}."
+
+#: lib/revix_web/controllers/person_controller.ex:55
+#, elixir-autogen, elixir-format
+msgid "%{name}'s activity on %{site}."
+msgstr "L’activité de %{name} sur %{site}."
+
+#: lib/revix_web/controllers/credits_html.ex:32
+#, elixir-autogen, elixir-format
+msgid "%{size} B"
+msgstr "%{size} o"
+
+#: lib/revix_web/controllers/credits_html.ex:24
+#, elixir-autogen, elixir-format
+msgid "%{size} GB"
+msgstr "%{size} Go"
+
+#: lib/revix_web/controllers/credits_html.ex:30
+#, elixir-autogen, elixir-format
+msgid "%{size} KB"
+msgstr "%{size} Ko"
+
+#: lib/revix_web/controllers/credits_html.ex:27
+#, elixir-autogen, elixir-format
+msgid "%{size} MB"
+msgstr "%{size} Mo"
+
+#: lib/revix_web/live/conversation_live.ex:533
+#, elixir-autogen, elixir-format
+msgid "A reply can have at most %{count} photos."
+msgstr "Une réponse peut avoir au plus %{count} photos."
+
+#: lib/revix_web/live/blocks_live.html.heex:77
+#, elixir-autogen, elixir-format
+msgid "Add block"
+msgstr "Ajouter le blocage"
+
+#: lib/revix_web/live/blocks_live.html.heex:77
+#, elixir-autogen, elixir-format
+msgid "Add block and delete content"
+msgstr "Ajouter le blocage et supprimer le contenu"
+
+#: lib/revix_web/live/block_dialog_component.ex:88
+#, elixir-autogen, elixir-format
+msgid "Already blocked: %{value}."
+msgstr "Déjà bloqué : %{value}."
+
+#: lib/revix_web/controllers/fallback_controller.ex:17
+#: lib/revix_web/controllers/fallback_controller.ex:18
+#, elixir-autogen, elixir-format
+msgid "Bad Request"
+msgstr "Requête invalide"
+
+#: lib/revix_web/live/block_dialog_component.ex:160
+#, elixir-autogen, elixir-format
+msgid "Block and delete content"
+msgstr "Bloquer et supprimer le contenu"
+
+#: lib/revix_web/live/block_dialog_component.ex:133
+#, elixir-autogen, elixir-format
+msgid "Blocked %{value}. Content already stored from them will be deleted shortly."
+msgstr "%{value} est bloqué. Le contenu déjà enregistré qui en provient sera bientôt supprimé."
+
+#: lib/revix_web/live/trace_new_live.ex:89
+#, elixir-autogen, elixir-format
+msgid "Check the name and time zone, then try again."
+msgstr "Vérifiez le nom et le fuseau horaire, puis réessayez."
+
+#: lib/revix_web/live/trace_new_live.ex:73
+#, elixir-autogen, elixir-format
+msgid "Choose a GPX file to upload."
+msgstr "Choisissez un fichier GPX à importer."
+
+#: lib/revix_web/live/checkin_new_live.html.heex:100
+#: lib/revix_web/live/place_edit_live.html.heex:199
+#: lib/revix_web/live/place_new_live.html.heex:183
+#, elixir-autogen, elixir-format
+msgid "Collapse place list"
+msgstr "Replier la liste des lieux"
+
+#: lib/revix_web/live/trace_edit_live.html.heex:110
+#, elixir-autogen, elixir-format
+msgid "Delete %{name}"
+msgstr "Supprimer %{name}"
+
+#: lib/revix_web/live/post_edit_live.ex:399
+#, elixir-autogen, elixir-format
+msgid "Edit post"
+msgstr "Modifier la publication"
+
+#: lib/revix_web/live/following_live.ex:122
+#, elixir-autogen, elixir-format
+msgid "Enter an Actor URI like https://example.com/users/alice."
+msgstr "Saisissez une URI d’acteur comme https://example.com/users/alice."
+
+#: lib/revix_web/controllers/tag_controller.ex:33
+#, elixir-autogen, elixir-format
+msgid "Everything tagged “%{tag}” on %{site}."
+msgstr "Tout ce qui porte l’étiquette « %{tag} » sur %{site}."
+
+#: lib/revix_web/live/checkin_new_live.html.heex:101
+#: lib/revix_web/live/place_edit_live.html.heex:200
+#: lib/revix_web/live/place_new_live.html.heex:184
+#, elixir-autogen, elixir-format
+msgid "Expand place list"
+msgstr "Déplier la liste des lieux"
+
+#: lib/revix_web/live/place_edit_live.ex:219
+#: lib/revix_web/live/place_new_live.ex:198
+#, elixir-autogen, elixir-format
+msgid "Failed to fetch from OSM. Try again later."
+msgstr "Impossible de récupérer les données OSM. Réessayez plus tard."
+
+#: lib/revix_web/components/layouts.ex:114
+#: lib/revix_web/live/remote_fetch_live.ex:169
+#, elixir-autogen, elixir-format
+msgid "Fetch"
+msgstr "Récupérer"
+
+#: lib/revix_web/live/following_live.html.heex:37
+#, elixir-autogen, elixir-format
+msgid "Following…"
+msgstr "Abonnement…"
+
+#: lib/revix_web/controllers/fallback_controller.ex:11
+#, elixir-autogen, elixir-format
+msgid "Forbidden"
+msgstr "Interdit"
+
+#: lib/revix_web/controllers/fallback_controller.ex:10
+#, elixir-autogen, elixir-format
+msgid "Gone"
+msgstr "Supprimé"
+
+#: lib/revix_web/live/conversation_live.html.heex:146
+#, elixir-autogen, elixir-format
+msgid "No replies yet"
+msgstr "Aucune réponse pour l’instant"
+
+#: lib/revix_web/controllers/fallback_controller.ex:9
+#, elixir-autogen, elixir-format
+msgid "Not Found"
+msgstr "Introuvable"
+
+#: lib/revix_web/live/place_edit_live.ex:212
+#: lib/revix_web/live/place_new_live.ex:191
+#, elixir-autogen, elixir-format
+msgid "OSM element not found. Check the type and ID."
+msgstr "Élément OSM introuvable. Vérifiez le type et l’ID."
+
+#: lib/revix_web/components/trace_components.ex:22
+#, elixir-autogen, elixir-format
+msgid "Only GPX files can be uploaded"
+msgstr "Seuls les fichiers GPX peuvent être importés"
+
+#: lib/revix_web/live/trace_edit_live.ex:249
+#, elixir-autogen, elixir-format
+msgid "OpenStreetMap couldn't be reached, so only places already here are listed."
+msgstr "OpenStreetMap est injoignable ; seuls les lieux déjà présents ici sont listés."
+
+#: lib/revix_web/controllers/place_html/show.html.heex:58
+#: lib/revix_web/controllers/post_controller.ex:153
+#: lib/revix_web/controllers/post_html/index.html.heex:33
+#: lib/revix_web/controllers/post_html/show.html.heex:13
+#: lib/revix_web/controllers/trace_html/show.html.heex:115
+#, elixir-autogen, elixir-format
+msgid "Post"
+msgstr "Publication"
+
+#: lib/revix_web/live/conversation_live.ex:1128
+#, elixir-autogen, elixir-format
+msgid "Posting…"
+msgstr "Publication…"
+
+#: lib/revix_web/components/companions_component.ex:103
+#: lib/revix_web/components/trace_components.ex:150
+#: lib/revix_web/components/trace_components.ex:183
+#: lib/revix_web/live/post_edit_live.html.heex:64
+#: lib/revix_web/live/post_new_live.html.heex:58
+#: lib/revix_web/live/trace_new_live.html.heex:47
+#, elixir-autogen, elixir-format
+msgid "Remove %{name}"
+msgstr "Retirer %{name}"
+
+#: lib/revix_web/live/blocks_live.html.heex:114
+#, elixir-autogen, elixir-format
+msgid "Remove block on %{value}"
+msgstr "Retirer le blocage de %{value}"
+
+#: lib/revix_web/components/tags_component.ex:96
+#, elixir-autogen, elixir-format
+msgid "Remove tag %{name}"
+msgstr "Retirer l’étiquette %{name}"
+
+#: lib/revix_web/live/trace_edit_live.html.heex:79
+#, elixir-autogen, elixir-format
+msgid "Rename %{name}"
+msgstr "Renommer %{name}"
+
+#: lib/revix_web/live/conversation_live.ex:1128
+#, elixir-autogen, elixir-format
+msgid "Saving…"
+msgstr "Enregistrement…"
+
+#: lib/revix_web/live/entry_like_live.html.heex:69
+#, elixir-autogen, elixir-format
+msgid "Show all %{count} likers"
+msgstr "Voir les %{count} personnes qui ont aimé"
+
+#: lib/revix_web/live/block_dialog_component.ex:143
+#, elixir-autogen, elixir-format
+msgid "That %{error}."
+msgstr "Cette valeur %{error}."
+
+#: lib/revix_web/live/trace_new_live.ex:83
+#, elixir-autogen, elixir-format
+msgid "That GPX file couldn't be read."
+msgstr "Ce fichier GPX n’a pas pu être lu."
+
+#: lib/revix_web/live/trace_new_live.ex:86
+#, elixir-autogen, elixir-format
+msgid "That GPX file has no timestamps, so it can't be a recorded trace."
+msgstr "Ce fichier GPX n’a pas d’horodatage ; ce ne peut donc pas être une trace enregistrée."
+
+#: lib/revix_web/live/trace_new_live.ex:82
+#, elixir-autogen, elixir-format
+msgid "That file isn't a GPX file."
+msgstr "Ce fichier n’est pas un fichier GPX."
+
+#: lib/revix_web/components/trace_components.ex:21
+#, elixir-autogen, elixir-format
+msgid "Too many files"
+msgstr "Trop de fichiers"
+
+#: lib/revix_web/components/photos_component.ex:288
+#, elixir-autogen, elixir-format
+msgid "Too many files (max 10)"
+msgstr "Trop de fichiers (10 max.)"
+
+#: lib/revix_web/controllers/fallback_controller.ex:15
+#, elixir-autogen, elixir-format
+msgid "Unauthorized"
+msgstr "Non autorisé"
+
+#: lib/revix_web/controllers/checkin_html/index.html.heex:22
+#: lib/revix_web/controllers/post_html/index.html.heex:20
+#, elixir-autogen, elixir-format
+msgid "Untitled Draft"
+msgstr "Brouillon sans titre"
+
+#: lib/revix_web/live/block_dialog_component.ex:142
+#, elixir-autogen, elixir-format
+msgid "could not be blocked"
+msgstr "n’a pas pu être bloquée"
+
+#: lib/revix_web/live/notification_settings_live.ex:40
+#, elixir-autogen, elixir-format
+msgid "Daily"
+msgstr "Tous les jours"
+
+#: lib/revix_web/live/notification_settings_live.ex:39
+#, elixir-autogen, elixir-format
+msgid "Hourly"
+msgstr "Toutes les heures"
+
+#: lib/revix_web/live/notification_settings_live.ex:42
+#, elixir-autogen, elixir-format
+msgid "Monthly"
+msgstr "Tous les mois"
+
+#: lib/revix_web/live/notification_settings_live.ex:43
+#, elixir-autogen, elixir-format
+msgid "Off"
+msgstr "Jamais"
+
+#: lib/revix_web/live/notification_settings_live.ex:41
+#, elixir-autogen, elixir-format
+msgid "Weekly"
+msgstr "Toutes les semaines"
+
+#: lib/revix_web/controller_helpers.ex:14
+#, elixir-autogen, elixir-format
+msgid "%{title} · %{site}"
+msgstr "%{title} · %{site}"
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:51
+#, elixir-autogen, elixir-format
+msgid "A link is on its way to %{email}. Use it to confirm your account or sign in."
+msgstr "Un lien est en route vers %{email}. Utilisez-le pour confirmer votre compte ou vous connecter."
+
+#: lib/revix_web/tag_page.ex:98
+#, elixir-autogen, elixir-format
+msgid "A tag by %{author}"
+msgstr "Une étiquette de %{author}"
+
+#: lib/revix_web/live/blocks_live.html.heex:141
+#, elixir-autogen, elixir-format
+msgid "Activity from %{value} will be accepted again. Content that was already deleted won't come back."
+msgstr "L’activité de %{value} sera de nouveau acceptée. Le contenu déjà supprimé ne reviendra pas."
+
+#: lib/revix_web/live/block_dialog_component.ex:176
+#, elixir-autogen, elixir-format
+msgid "Already blocked (%{value})."
+msgstr "Déjà bloqué (%{value})."
+
+#: lib/revix_web/controllers/person_registration_html/new.html.heex:12
+#, elixir-autogen, elixir-format
+msgid "Already registered? %{sign_in}"
+msgstr "Vous avez déjà un compte ? %{sign_in}"
+
+#: lib/revix_web/live/api_tokens_live.html.heex:132
+#, elixir-autogen, elixir-format
+msgid "Anything using %{name} will stop working at once. This can't be undone."
+msgstr "Tout ce qui utilise %{name} cessera de fonctionner immédiatement. Cette action est irréversible."
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:16
+#, elixir-autogen, elixir-format
+msgid "Don't have an account? %{register}"
+msgstr "Pas encore de compte ? %{register}"
+
+#: lib/revix_web/live/block_dialog_component.ex:209
+#, elixir-autogen, elixir-format
+msgid "Everyone on %{host}"
+msgstr "Tout le monde sur %{host}"
+
+#: lib/revix_web/live/checkin_new_live.ex:462
+#, elixir-autogen, elixir-format
+msgid "Find the place in %{places} and check in from its page."
+msgstr "Trouvez le lieu dans %{places} et faites un check-in depuis sa page."
+
+#: lib/revix_web/live/following_live.ex:176
+#, elixir-autogen, elixir-format
+msgid "Followers (%{followers}) · 1 request"
+msgid_plural "Followers (%{followers}) · %{count} requests"
+msgstr[0] "Abonnés (%{followers}) · %{count} demande"
+msgstr[1] "Abonnés (%{followers}) · %{count} demandes"
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:40
+#, elixir-autogen, elixir-format
+msgid "If %{email} has an account here, a sign-in link is on its way. It works once and expires soon."
+msgstr "Si %{email} a un compte ici, un lien de connexion est en route. Il ne fonctionne qu’une fois et expire bientôt."
+
+#: lib/revix_web/controllers/credits_html/index.html.heex:92
+#, elixir-autogen, elixir-format
+msgid "Place search and location data are provided by %{osm} via the %{overpass}. Map tiles are served by the %{tiles}. OpenStreetMap data is © OpenStreetMap contributors, available under the %{license}."
+msgstr "La recherche de lieux et les données de localisation sont fournies par %{osm} via %{overpass}. Les tuiles de la carte sont servies par le %{tiles}. Les données OpenStreetMap sont © les contributeurs d’OpenStreetMap, disponibles sous la %{license}."
+
+#: lib/revix_web/controllers/person_registration_html/new.html.heex:17
+#, elixir-autogen, elixir-format
+msgid "Sign in to your account now."
+msgstr "Connectez-vous à votre compte dès maintenant."
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:22
+#, elixir-autogen, elixir-format
+msgid "Sign up for an account now."
+msgstr "Inscrivez-vous dès maintenant."
+
+#: lib/revix_web/live/blocks_live.html.heex:45
+#, elixir-autogen, elixir-format
+msgid "This blocks everyone on %{domain}."
+msgstr "Cela bloque tout le monde sur %{domain}."
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:69
+#, elixir-autogen, elixir-format
+msgid "To see sent emails, visit %{mailbox}."
+msgstr "Pour voir les e-mails envoyés, ouvrez %{mailbox}."
+
+#: lib/revix_web/live/checkin_new_live.html.heex:38
+#, elixir-autogen, elixir-format
+msgid "You can also find the place in %{places} and check in from its page."
+msgstr "Vous pouvez aussi trouver le lieu dans %{places} et faire un check-in depuis sa page."
+
+#: lib/revix_web/components/layouts.ex:111
+#, elixir-autogen, elixir-format
+msgid "Admin"
+msgstr "Administration"
+
+#: lib/revix_web/js_translations.ex:39
+#, elixir-autogen, elixir-format
+msgid "Copied"
+msgstr "Copié"
+
+#: lib/revix_web/js_translations.ex:40
+#, elixir-autogen, elixir-format
+msgid "Copy failed"
+msgstr "Échec de la copie"
+
+#: lib/revix_web/components/photos_component.ex:185
+#, elixir-autogen, elixir-format
+msgid "Copy inline link"
+msgstr "Copier le lien intégré"
+
+#: lib/revix_web/components/photos_component.ex:107
+#, elixir-autogen, elixir-format
+msgid "Save to get an inline link."
+msgstr "Enregistrez pour obtenir un lien intégré."
+
+#: lib/revix_web/components/layouts.ex:117
+#, elixir-autogen, elixir-format
+msgid "Tokens"
+msgstr "Jetons"
+
+#: lib/revix_web/components/layouts.ex:93
+#: lib/revix_web/controllers/trace_html/index.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "Upload trace"
+msgstr "Importer une trace"

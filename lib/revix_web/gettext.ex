@@ -21,5 +21,5 @@ defmodule RevixWeb.Gettext do
 
   See the [Gettext Docs](https://hexdocs.pm/gettext) for detailed usage.
   """
-  use Gettext.Backend, otp_app: :revix
+  use Gettext.Backend, otp_app: :revix, default_locale: "en", allowed_locales: ~w(en fr)
 end

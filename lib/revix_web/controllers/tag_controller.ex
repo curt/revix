@@ -4,7 +4,7 @@ defmodule RevixWeb.TagController do
   alias Phoenix.LiveView.Controller
   alias Revix.ActivityFeed
   alias Revix.Tags
-  alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.Locale, as: LiveLocale
   alias RevixWeb.TagPage
 
   action_fallback RevixWeb.FallbackController
@@ -20,7 +20,7 @@ defmodule RevixWeb.TagController do
 
   defp show_by_format(conn, tag, _format) do
     tag
-    |> CanonicalRoutes.tag_path()
+    |> tag_path()
     |> show_canonical(conn, tag)
   end
 
@@ -28,7 +28,13 @@ defmodule RevixWeb.TagController do
     conn
     |> assign(:head_links, TagPage.head_links(tag))
     |> assign(:page_title, TagPage.page_title(tag, conn.assigns.site))
-    |> assign(:meta_description, "Everything tagged “#{tag.name}” on #{conn.assigns.site.title}.")
+    |> assign(
+      :meta_description,
+      gettext("Everything tagged “%{tag}” on %{site}.",
+        tag: tag.name,
+        site: conn.assigns.site.title
+      )
+    )
     |> render_page(tag, conn.assigns.current_scope)
   end
 
@@ -50,5 +56,8 @@ defmodule RevixWeb.TagController do
   end
 
   defp render_page(conn, tag, _scope),
-    do: Controller.live_render(conn, RevixWeb.TagFeedLive, session: %{"tag_id" => tag.id})
+    do:
+      Controller.live_render(conn, RevixWeb.TagFeedLive,
+        session: Map.put(LiveLocale.session(conn), "tag_id", tag.id)
+      )
 end

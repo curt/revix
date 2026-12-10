@@ -10,8 +10,6 @@ defmodule RevixWeb.NoteController do
 
   action_fallback RevixWeb.FallbackController
 
-  @moved "The original has moved; it's saved here under its new address."
-
   def show(conn, %{"id" => id}) do
     with {:ok, note} <- Entries.Notes.get_note_page_entry(id) do
       show_by_format(conn, note, get_format(conn))
@@ -36,10 +34,10 @@ defmodule RevixWeb.NoteController do
   defp remote_only(_lookup), do: {:error, :not_found}
 
   defp refetched({:updated, _entry}, conn, note),
-    do: back_to_note(conn, note, :info, "Updated from the original.")
+    do: back_to_note(conn, note, :info, gettext("Updated from the original."))
 
   # The original now answers under another id, which is stored as a new entry.
-  defp refetched({:ok, entry}, conn, _note), do: back_to_note(conn, entry, :info, @moved)
+  defp refetched({:ok, entry}, conn, _note), do: back_to_note(conn, entry, :info, moved())
 
   defp refetched({:stale, _entry, reason}, conn, note),
     do: back_to_note(conn, note, :error, RemoteFetchLive.error_message(reason))
@@ -73,7 +71,7 @@ defmodule RevixWeb.NoteController do
     render(conn, :gate,
       root: gate_root(root),
       sign_in_path: ~p"/people/signin?#{[return_to: ~p"/notes/#{note.id}"]}",
-      page_title: "Sign in · #{conn.assigns.site.title}"
+      page_title: gettext("Sign in · %{site}", site: conn.assigns.site.title)
     )
   end
 
@@ -82,13 +80,21 @@ defmodule RevixWeb.NoteController do
       note: note,
       person_token: get_session(conn, :person_token),
       page_title:
-        "#{title_noun(note)} by #{ConversationLive.author_name(note.author, note.author_uri)} · #{conn.assigns.site.title}"
+        page_title(
+          title(note, ConversationLive.author_name(note.author, note.author_uri)),
+          conn.assigns.site.title
+        )
     )
   end
 
-  defp title_noun(%Entry{type: :checkin}), do: "Checkin"
-  defp title_noun(%Entry{in_reply_to_uri: nil}), do: "Note"
-  defp title_noun(_note), do: "Reply"
+  defp title(%Entry{type: :checkin}, author), do: gettext("Check-in by %{author}", author: author)
+
+  defp title(%Entry{in_reply_to_uri: nil}, author),
+    do: gettext("Note by %{author}", author: author)
+
+  defp title(_note, author), do: gettext("Reply by %{author}", author: author)
+
+  defp moved, do: gettext("The original has moved; it's saved here under its new address.")
 
   defp gate_root(%Entry{origin: :local} = root), do: root
   defp gate_root(_root), do: nil

@@ -36,6 +36,9 @@ defmodule RevixWeb.ConnCase do
   setup tags do
     Revix.DataCase.setup_sandbox(tags)
 
+    # Components rendered outside a request still need the locale PutLocale sets.
+    RevixWeb.Locale.put(RevixWeb.Locale.default())
+
     # A distinct loopback address per test keeps per-IP rate limits from
     # carrying over between tests that all sign in.
     remote_ip = {127, :rand.uniform(254), :rand.uniform(254), :rand.uniform(254)}

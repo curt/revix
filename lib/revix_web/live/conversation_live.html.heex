@@ -3,12 +3,12 @@
   <% is_nil(@current_scope) -> %>
     <div id="conversation-signed-out" class="inline-flex items-center gap-3 align-top">
       <.icon_link id="conversation-sign-in" href={@sign_in_path} icon="hero-chat-bubble-left">
-        Reply
+        {gettext("Reply")}
       </.icon_link>
       <.avatar_stack id="reply-avatars" authors={unique_authors(@notes)} />
     </div>
   <% note_focus?(assigns) -> %>
-    <section id="conversation" class="my-4 basis-full" aria-label="Conversation">
+    <section id="conversation" class="my-4 basis-full" aria-label={gettext("Conversation")}>
       <a
         :if={@root.uri != @focus.uri}
         id="conversation-root"
@@ -21,7 +21,7 @@
           <.root_summary root={@root} />
         </span>
         <span class="text-accent whitespace-nowrap">
-          View entry <.icon name="hero-chevron-right" class="w-4 h-4" />
+          {gettext("View entry")} <.icon name="hero-chevron-right" class="w-4 h-4" />
         </span>
       </a>
 
@@ -37,7 +37,11 @@
               |> JS.focus(to: "#earlier-replies > li:first-child")
             }
           >
-            Show {length(@ancestors) - 1} earlier replies
+            {ngettext(
+              "Show 1 earlier reply",
+              "Show %{count} earlier replies",
+              length(@ancestors) - 1
+            )}
           </button>
         <% end %>
         <ol
@@ -88,7 +92,9 @@
         data-own={to_string(own?(@focus, @current_scope))}
       >
         <%= if @focus.tombstoned_at do %>
-          <p class="text-base italic text-base-content/60">This reply was deleted.</p>
+          <p class="text-base italic text-base-content/60">
+            {gettext("This reply was deleted.")}
+          </p>
         <% else %>
           <div class="flex items-center gap-3">
             <.note_avatar author={@focus.author} author_uri={@focus.author_uri} width={10} />
@@ -100,7 +106,9 @@
             class="mt-2 flex items-center gap-1.5 text-xs text-base-content/60"
           >
             <.icon name="hero-clock" class="size-4 shrink-0" />
-            Fetched from its server. It's removed after a week unless someone here engages with it.
+            {gettext(
+              "Fetched from its server. It's removed after a week unless someone here engages with it."
+            )}
           </p>
           <p :if={@focus.type == :checkin} class="mt-2 text-sm" data-checkin-place>
             <.root_summary root={@focus} />
@@ -135,7 +143,7 @@
         id="conversation-end"
         class="px-4 py-6 text-center text-sm text-base-content/60 border-t border-base-300"
       >
-        {if @rows == [], do: "No replies yet", else: "End of the conversation"}
+        {if @rows == [], do: gettext("No replies yet"), else: gettext("End of the conversation")}
       </p>
     </section>
   <% true -> %>
@@ -148,11 +156,11 @@
         phx-value-parent_uri={@root.uri}
         phx-value-trigger="reply-to-entry"
       >
-        Reply <.icon name="hero-chat-bubble-left" class="w-6 h-6" />
+        {gettext("Reply")} <.icon name="hero-chat-bubble-left" class="w-6 h-6" />
       </button>
       <.avatar_stack id="reply-avatars" authors={unique_authors(@notes)} />
     </div>
-    <section id="conversation" class="basis-full" aria-label="Replies">
+    <section id="conversation" class="basis-full" aria-label={gettext("Replies")}>
       <ol id="conversation-replies" class="list-none m-0 p-0">
         <.note_row
           :for={row <- @rows}
@@ -171,7 +179,7 @@
         id="conversation-end"
         class="px-4 py-6 text-center text-sm text-base-content/60 border-t border-base-300"
       >
-        End of the conversation
+        {gettext("End of the conversation")}
       </p>
     </section>
 <% end %>

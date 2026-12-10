@@ -107,3 +107,19 @@ describe("setupCooperativeTouch", () => {
     expect(map.dragging.disable).toHaveBeenCalled()
   })
 })
+
+describe("setupCooperativeTouch in another language", () => {
+  afterEach(() => {
+    delete document.body.dataset.i18n
+    document.body.innerHTML = ""
+  })
+
+  it("translates the hint", () => {
+    document.body.dataset.i18n = JSON.stringify({ "Use two fingers to move the map": "Utilisez deux doigts" })
+    Object.defineProperty(navigator, "maxTouchPoints", { configurable: true, value: 1 })
+    const map = createMapStub()
+    setupCooperativeTouch(map)
+
+    expect(map.container.querySelector("div").textContent).toBe("Utilisez deux doigts")
+  })
+})

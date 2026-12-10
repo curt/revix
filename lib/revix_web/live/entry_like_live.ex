@@ -1,6 +1,8 @@
 defmodule RevixWeb.EntryLikeLive do
   use RevixWeb, :live_view
 
+  on_mount RevixWeb.Live.Locale
+
   alias Revix.Entries
   alias Revix.Likes
   alias Revix.People.Scope
@@ -57,7 +59,7 @@ defmodule RevixWeb.EntryLikeLive do
     case Likes.like_entry(scope, entry_uri, tz, context_uri) do
       {:ok, _} -> {:noreply, socket}
       {:error, :self_like} -> {:noreply, socket}
-      {:error, _} -> {:noreply, put_flash(socket, :error, "Could not like entry.")}
+      {:error, _} -> {:noreply, put_flash(socket, :error, gettext("Could not like entry."))}
     end
   end
 

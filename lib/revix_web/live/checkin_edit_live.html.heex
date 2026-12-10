@@ -1,7 +1,12 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-xl">
     <.header>
-      Edit Checkin
+      {gettext("Edit Check-in")}
     </.header>
 
     <div class="my-4">
@@ -30,26 +35,26 @@
     >
       <div class="space-y-6">
         <div :if={@can_edit_datetime}>
-          <h2 class="text-lg font-semibold mb-3">Date and Time</h2>
+          <h2 class="text-lg font-semibold mb-3">{gettext("Date and Time")}</h2>
           <.input
             field={@form[:starts_at_local]}
             type="datetime-local"
-            label="Date and Time"
+            label={gettext("Date and Time")}
           />
           <.input
             field={@form[:starts_tz]}
             type="select"
-            label="Time Zone"
+            label={gettext("Time Zone")}
             options={@timezones}
           />
         </div>
 
         <div>
-          <h2 class="text-lg font-semibold mb-3">Content</h2>
+          <h2 class="text-lg font-semibold mb-3">{gettext("Content")}</h2>
           <.input
             field={@form[:content]}
             type="textarea"
-            label="Content"
+            label={gettext("Content")}
             rows="4"
           />
         </div>
@@ -84,7 +89,7 @@
         <.draft_submit_buttons :if={not @checkin_published} />
         <div :if={@checkin_published} class="flex gap-2">
           <.button type="submit" class="btn btn-primary flex-1">
-            Save Changes
+            {gettext("Save Changes")}
           </.button>
           <button
             type="button"
@@ -92,7 +97,7 @@
             class="btn btn-ghost"
             phx-click="view"
           >
-            View
+            {gettext("View")}
           </button>
         </div>
         <p
@@ -100,7 +105,7 @@
           id="pending-edits-note"
           class="mt-2 text-sm text-base-content/70"
         >
-          Save or discard your changes before viewing.
+          {gettext("Save or discard your changes before viewing.")}
         </p>
 
         <button
@@ -108,7 +113,7 @@
           class="btn btn-ghost btn-sm text-error w-full mt-1"
           phx-click="request_delete"
         >
-          Delete checkin…
+          {gettext("Delete check-in…")}
         </button>
       </div>
     </.form>
@@ -117,14 +122,16 @@
     <.confirm_dialog
       id="publish-checkin-modal"
       show={@show_publish_modal}
-      title="Publish this checkin?"
+      title={gettext("Publish this check-in?")}
       on_cancel="cancel_publish"
       on_confirm="confirm_publish"
-      confirm_label="Publish"
+      confirm_label={gettext("Publish")}
       trigger_form="edit-checkin-form"
     >
       <p class="py-4">
-        Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft.
+        {gettext(
+          "Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft."
+        )}
       </p>
     </.confirm_dialog>
 
@@ -132,17 +139,21 @@
     <.confirm_dialog
       id="delete-checkin-modal"
       show={@pending_delete}
-      title="Delete this checkin?"
+      title={gettext("Delete this check-in?")}
       on_cancel="cancel_delete"
       on_confirm="confirm_delete"
-      confirm_label="Delete"
+      confirm_label={gettext("Delete")}
       confirm_class="btn-error"
     >
       <p :if={@checkin_published} class="py-4">
-        This will remove the checkin from public view and notify your followers. This cannot be undone.
+        {gettext(
+          "This will remove the check-in from public view and notify your followers. This cannot be undone."
+        )}
       </p>
       <p :if={not @checkin_published} class="py-4">
-        This will permanently delete the checkin and all its photos. This cannot be undone.
+        {gettext(
+          "This will permanently delete the check-in and all its photos. This cannot be undone."
+        )}
       </p>
     </.confirm_dialog>
   </div>

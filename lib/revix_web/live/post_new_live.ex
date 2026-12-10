@@ -16,7 +16,7 @@ defmodule RevixWeb.PostNewLive do
 
     socket =
       socket
-      |> assign(:page_title, "New post")
+      |> assign(:page_title, gettext("New post"))
       |> assign(:post_form, Entries.change_post(scope.role) |> to_form(as: :post))
       |> assign(:companions, [])
       |> assign(:companion_query, "")
@@ -153,7 +153,7 @@ defmodule RevixWeb.PostNewLive do
 
         if mode == :publish, do: Entries.enqueue_delivery(post, "Create")
 
-        flash = if mode == :publish, do: "Post published.", else: "Draft saved."
+        flash = if mode == :publish, do: gettext("Post published."), else: gettext("Draft saved.")
 
         {:noreply,
          socket
@@ -169,7 +169,7 @@ defmodule RevixWeb.PostNewLive do
   end
 
   defp save_destination(:draft, post), do: ~p"/posts/#{post.id}/edit"
-  defp save_destination(_mode, post), do: CanonicalRoutes.post_path(post)
+  defp save_destination(_mode, post), do: post_path(post)
 
   # View saves a draft, then shows it.
   defp entries_mode(:view), do: :draft

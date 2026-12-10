@@ -6,7 +6,10 @@ defmodule RevixWeb.PageController do
   alias Revix.Places
   alias Revix.Sites
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.Locale, as: LiveLocale
   alias RevixWeb.StructuredData
+
+  plug RevixWeb.Plugs.EntryLocale when action == :index
 
   def index(conn, _params) do
     case get_format(conn) do
@@ -21,7 +24,7 @@ defmodule RevixWeb.PageController do
 
   defp render_home(conn) do
     if conn.assigns.current_scope do
-      Controller.live_render(conn, RevixWeb.HomeFeedLive, [])
+      Controller.live_render(conn, RevixWeb.HomeFeedLive, session: LiveLocale.session(conn))
     else
       limit = Application.get_env(:revix, :home)[:activity_limit] || 50
       activities = ActivityFeed.build_feed_activities(nil, limit)
@@ -43,7 +46,7 @@ defmodule RevixWeb.PageController do
 
   defp geo_features(places) do
     Enum.map(places, fn p ->
-      Map.merge(p.coordinates, %{properties: %{name: p.name, url: p.url}})
+      Map.merge(p.coordinates, %{properties: %{name: p.name, url: localized_url(p.url)}})
     end)
   end
 end

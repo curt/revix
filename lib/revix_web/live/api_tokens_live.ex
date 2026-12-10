@@ -7,7 +7,7 @@ defmodule RevixWeb.ApiTokensLive do
   def mount(_params, session, socket) do
     {:ok,
      socket
-     |> assign(page_title: "API tokens", new_token: nil, pending_revoke: nil)
+     |> assign(page_title: gettext("API tokens"), new_token: nil, pending_revoke: nil)
      |> put_private(:revix_person_session_token, session["person_token"])
      |> assign_form(ApiTokens.change_token())
      |> load_tokens()}
@@ -53,14 +53,14 @@ defmodule RevixWeb.ApiTokensLive do
   defp saved({:error, :reauthenticate}, socket) do
     {:noreply,
      socket
-     |> put_flash(:error, "Sign in again to create an API token.")
+     |> put_flash(:error, gettext("Sign in again to create an API token."))
      |> redirect(to: ~p"/people/signin?return_to=/settings/tokens")}
   end
 
   defp saved({:error, :forbidden}, socket) do
     {:noreply,
      socket
-     |> put_flash(:error, "You no longer have permission to create API tokens.")
+     |> put_flash(:error, gettext("You no longer have permission to create API tokens."))
      |> redirect(to: ~p"/")}
   end
 
@@ -84,5 +84,6 @@ defmodule RevixWeb.ApiTokensLive do
 
   defp expired?(token, now), do: DateTime.compare(token.expires_at, now) != :gt
 
-  defp date(datetime), do: Calendar.strftime(datetime, "%b %-d, %Y")
+  defp last_used(nil), do: gettext("Never used")
+  defp last_used(datetime), do: gettext("last used %{date}", date: format_date(datetime))
 end

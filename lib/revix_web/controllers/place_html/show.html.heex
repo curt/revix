@@ -1,4 +1,9 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-7xl h-card">
     <link class="u-uid" href={@place.uri} />
     <a class="u-url" href={@place.url} hidden></a>
@@ -7,21 +12,21 @@
         {@place.name}
         <:actions :if={@current_scope}>
           <.icon_link href={~p"/places/#{@place.id}/checkins/new"} icon="hero-map-pin">
-            Check in
+            {gettext("Check in")}
           </.icon_link>
           <.icon_link
             :if={Revix.People.Scope.owner?(@current_scope)}
             href={~p"/places/#{@place.id}/edit"}
             icon="hero-pencil-square"
           >
-            Edit
+            {gettext("Edit")}
           </.icon_link>
           <.icon_link
             :if={Revix.People.Scope.owner?(@current_scope)}
             href={~p"/places/#{@place.id}/merge"}
             icon="hero-arrows-pointing-in"
           >
-            Merge
+            {gettext("Merge")}
           </.icon_link>
         </:actions>
       </.detail_header>
@@ -40,17 +45,17 @@
     <.map traces={map_traces(Enum.take(@traces, @map_trace_limit))} />
     <.osm_link place={@place} />
     <div :if={@traces != []} id="traces">
-      <.trace_list traces={@traces} title="Traces" />
+      <.trace_list traces={@traces} title={gettext("Traces")} />
     </div>
     <%= if @posts != [] do %>
       <div id="posts">
-        <.inline_list :let={post} title="Posts" entries={@posts}>
-          <a href={post.url} class="inline-block py-1 -my-1">
+        <.inline_list :let={post} title={gettext("Posts")} entries={@posts}>
+          <a href={localized_url(post.url)} class="inline-block py-1 -my-1">
             <.avatar_image
               :if={post.author}
               person={post.author}
               class="inline-block w-5 h-5 rounded-full align-middle mr-1"
-            />{post.name || "Post"}
+            />{post.name || gettext("Post")}
             <%= if post.published_at_local do %>
               <span class="text-base-content/60">
                 {Calendar.strftime(post.published_at_local, "%Y-%m-%d")}
@@ -62,8 +67,8 @@
     <% end %>
     <%= if @checkins != [] do %>
       <div id="checkins">
-        <.inline_list :let={checkin} title="Checkins" entries={@checkins}>
-          <a href={checkin.url} class="inline-block py-1 -my-1">
+        <.inline_list :let={checkin} title={gettext("Check-ins")} entries={@checkins}>
+          <a href={localized_url(checkin.url)} class="inline-block py-1 -my-1">
             <.avatar_image
               :if={checkin.author}
               person={checkin.author}
@@ -88,8 +93,8 @@
     <% end %>
     <%= if @nearby != [] do %>
       <div id="nearby">
-        <.inline_list :let={nearby} title="Nearby Places" entries={@nearby}>
-          <a href={nearby.place.url} class="inline-block py-1 -my-1 align-middle">
+        <.inline_list :let={nearby} title={gettext("Nearby Places")} entries={@nearby}>
+          <a href={localized_url(nearby.place.url)} class="inline-block py-1 -my-1 align-middle">
             {nearby.place.name}
             <span class="text-base-content/60">
               {format_distance(nearby.distance)}

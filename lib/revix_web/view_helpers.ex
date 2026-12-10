@@ -1,7 +1,32 @@
 defmodule RevixWeb.View.Helpers do
   @moduledoc """
-  Formats local dates and times with their time zone abbreviation.
+  Formats dates and times for display: local times with their time zone
+  abbreviation, and dates in the current locale.
   """
+
+  use Gettext, backend: RevixWeb.Gettext
+
+  @doc "A date such as “Dec 9, 2026”, ordered and named for the current locale."
+  def format_date(date) do
+    gettext_comment("Calendar.strftime/3 format for a short date.")
+
+    Calendar.strftime(date, gettext("%b %-d, %Y"),
+      abbreviated_month_names: &abbreviated_month_name/1
+    )
+  end
+
+  defp abbreviated_month_name(1), do: gettext("Jan")
+  defp abbreviated_month_name(2), do: gettext("Feb")
+  defp abbreviated_month_name(3), do: gettext("Mar")
+  defp abbreviated_month_name(4), do: gettext("Apr")
+  defp abbreviated_month_name(5), do: pgettext("abbreviated month", "May")
+  defp abbreviated_month_name(6), do: gettext("Jun")
+  defp abbreviated_month_name(7), do: gettext("Jul")
+  defp abbreviated_month_name(8), do: gettext("Aug")
+  defp abbreviated_month_name(9), do: gettext("Sep")
+  defp abbreviated_month_name(10), do: gettext("Oct")
+  defp abbreviated_month_name(11), do: gettext("Nov")
+  defp abbreviated_month_name(12), do: gettext("Dec")
 
   @doc """
   Formats a NaiveDateTime with its IANA timezone into a string with the

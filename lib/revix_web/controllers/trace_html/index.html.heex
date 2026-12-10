@@ -1,12 +1,17 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-7xl">
     <.header>
-      Traces
+      {gettext("Traces")}
       <:actions :if={@can_upload}>
-        <.collection_action href={~p"/traces/new"}>Upload trace</.collection_action>
+        <.collection_action href={~p"/traces/new"}>{gettext("Upload trace")}</.collection_action>
       </:actions>
     </.header>
-    <.collection_empty :if={@traces == []}>No traces yet.</.collection_empty>
+    <.collection_empty :if={@traces == []}>{gettext("No traces yet.")}</.collection_empty>
     <.map :if={@traces != []} />
     <.trace_list traces={@traces} class="h-feed" item_class="h-entry" />
   </div>

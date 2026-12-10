@@ -1,6 +1,11 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-xl">
-    <.header>New Place</.header>
+    <.header>{gettext("New Place")}</.header>
 
     <.form
       for={@form}
@@ -13,37 +18,49 @@
     >
       <div class="space-y-6">
         <div>
-          <h2 class="text-lg font-semibold mb-3">Place Details</h2>
+          <h2 class="text-lg font-semibold mb-3">{gettext("Place Details")}</h2>
 
           <div id="place-new-hook" phx-hook="PlaceNew" class="mb-4 flex items-center gap-3">
             <button type="button" id="locate-btn" class="btn btn-outline">
-              <.icon name="hero-map-pin" class="w-4 h-4" /> Locate me
+              <.icon name="hero-map-pin" class="w-4 h-4" /> {gettext("Locate me")}
             </button>
             <span id="locate-status" class="text-sm text-base-content/70"></span>
           </div>
 
-          <.input field={@form[:name]} type="text" label="Name" />
+          <.input field={@form[:name]} type="text" label={gettext("Name")} />
           <div class="sm:flex sm:gap-4">
             <div class="sm:w-1/2">
-              <.input field={@form[:latitude]} type="number" label="Latitude" step="any" />
+              <.input
+                field={@form[:latitude]}
+                type="number"
+                label={gettext("Latitude")}
+                step="any"
+              />
             </div>
             <div class="sm:w-1/2">
-              <.input field={@form[:longitude]} type="number" label="Longitude" step="any" />
+              <.input
+                field={@form[:longitude]}
+                type="number"
+                label={gettext("Longitude")}
+                step="any"
+              />
             </div>
           </div>
         </div>
 
         <div>
-          <h2 class="text-lg font-semibold mb-3">Place link</h2>
+          <h2 class="text-lg font-semibold mb-3">{gettext("Place link")}</h2>
           <p id="place-url-help" class="text-sm text-base-content/60 mb-3">
-            Optional. Lowercase, used in the place's link. A city or region needs a country code.
+            {gettext(
+              "Optional. Lowercase, used in the place's link. A city or region needs a country code."
+            )}
           </p>
           <div class="sm:flex sm:gap-4">
             <div class="sm:w-1/4">
               <.input
                 field={@form[:country]}
                 type="text"
-                label="URL country code"
+                label={gettext("URL country code")}
                 aria-describedby="place-url-help"
                 placeholder="us"
                 maxlength="2"
@@ -53,7 +70,7 @@
               <.input
                 field={@form[:city]}
                 type="text"
-                label="URL city"
+                label={gettext("URL city")}
                 placeholder="scottsdale"
                 aria-describedby="place-url-help"
               />
@@ -62,7 +79,7 @@
               <.input
                 field={@form[:secondary]}
                 type="text"
-                label="URL region"
+                label={gettext("URL region")}
                 aria-describedby="place-url-help"
                 placeholder="az"
               />
@@ -71,25 +88,27 @@
         </div>
 
         <div id="place-address">
-          <h2 class="text-lg font-semibold mb-3">Address</h2>
+          <h2 class="text-lg font-semibold mb-3">{gettext("Address")}</h2>
           <p class="text-sm text-base-content/60 mb-3">
-            Optional. Shown on the place page; syncing a linked OpenStreetMap element fills it in.
+            {gettext(
+              "Optional. Shown on the place page; syncing a linked OpenStreetMap element fills it in."
+            )}
           </p>
-          <.input field={@form[:street_address]} type="text" label="Street address" />
+          <.input field={@form[:street_address]} type="text" label={gettext("Street address")} />
           <div class="sm:flex sm:gap-4">
             <div class="sm:w-1/2">
-              <.input field={@form[:locality]} type="text" label="City or town" />
+              <.input field={@form[:locality]} type="text" label={gettext("City or town")} />
             </div>
             <div class="sm:w-1/2">
-              <.input field={@form[:region]} type="text" label="State / Province" />
+              <.input field={@form[:region]} type="text" label={gettext("State / Province")} />
             </div>
           </div>
           <div class="sm:flex sm:gap-4">
             <div class="sm:w-1/2">
-              <.input field={@form[:postal_code]} type="text" label="Postal code" />
+              <.input field={@form[:postal_code]} type="text" label={gettext("Postal code")} />
             </div>
             <div class="sm:w-1/2">
-              <.input field={@form[:country_name]} type="text" label="Country" />
+              <.input field={@form[:country_name]} type="text" label={gettext("Country")} />
             </div>
           </div>
         </div>
@@ -107,7 +126,7 @@
               >
                 <span :if={@osm_sync_loading} class="loading loading-spinner loading-xs"></span>
                 <.icon :if={not @osm_sync_loading} name="hero-arrow-path" class="w-4 h-4" />
-                Sync from OSM
+                {gettext("Sync from OSM")}
               </button>
             </div>
             <div :if={@osm_sync_error} class="mb-4 text-sm text-error">
@@ -123,7 +142,9 @@
               disabled={@osm_loading}
             >
               <span :if={@osm_loading} class="loading loading-spinner loading-xs"></span>
-              <.icon :if={not @osm_loading} name="hero-map-pin" class="w-4 h-4" /> Search nearby
+              <.icon :if={not @osm_loading} name="hero-map-pin" class="w-4 h-4" /> {gettext(
+                "Search nearby"
+              )}
             </button>
           </div>
 
@@ -131,11 +152,13 @@
             :if={@osm_loading}
             class="mb-4 flex items-center gap-2 text-sm text-base-content/70"
           >
-            <span class="loading loading-spinner loading-sm"></span> Searching for nearby places…
+            <span class="loading loading-spinner loading-sm"></span> {gettext(
+              "Searching for nearby places…"
+            )}
           </div>
 
           <div :if={not @osm_loading and @osm_search_error} class="mb-4 text-sm text-error">
-            Couldn't reach OpenStreetMap. Try Search nearby again.
+            {gettext("Couldn't reach OpenStreetMap. Try Search nearby again.")}
           </div>
 
           <div
@@ -145,18 +168,20 @@
             }
             class="mb-4 text-sm text-base-content/70"
           >
-            No places found nearby.
+            {gettext("No places found nearby.")}
           </div>
 
           <div :if={@osm_results != []} class="mb-4">
             <div class="flex items-center gap-2 mb-1">
-              <label class="block text-sm font-medium">Nearby Places</label>
+              <label class="block text-sm font-medium">{gettext("Nearby Places")}</label>
               <button
                 type="button"
                 class="text-base-content/50 hover:text-base-content transition-colors"
                 phx-click="toggle_osm_list"
                 aria-label={
-                  if @osm_list_open, do: "Collapse place list", else: "Expand place list"
+                  if @osm_list_open,
+                    do: gettext("Collapse place list"),
+                    else: gettext("Expand place list")
                 }
               >
                 <.icon
@@ -188,19 +213,19 @@
               <.input
                 field={@form[:osm_type]}
                 type="select"
-                label="OSM Type"
-                prompt="(none)"
+                label={gettext("OSM Type")}
+                prompt={gettext("(none)")}
                 options={[{"node", "node"}, {"way", "way"}, {"relation", "relation"}]}
               />
             </div>
             <div class="sm:w-2/3">
-              <.input field={@form[:osm_id]} type="number" label="OSM ID" />
+              <.input field={@form[:osm_id]} type="number" label={gettext("OSM ID")} />
             </div>
           </div>
         </div>
 
         <.button type="submit" class="btn btn-primary w-full">
-          Create Place
+          {gettext("Create Place")}
         </.button>
       </div>
     </.form>

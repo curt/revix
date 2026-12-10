@@ -6,7 +6,7 @@ defmodule RevixWeb.PersonSettingsController do
 
   import RevixWeb.PersonAuth, only: [require_sudo_mode: 2]
 
-  plug :put_page_title, "Account settings"
+  plug :put_page_title, gettext_noop("Account settings")
   plug :require_sudo_for_credentials
   plug :assign_person_changesets
 
@@ -34,7 +34,7 @@ defmodule RevixWeb.PersonSettingsController do
     case People.update_person_display_name(person, person_params) do
       {:ok, _} ->
         conn
-        |> put_flash(:info, "Display name updated successfully.")
+        |> put_flash(:info, gettext("Display name updated successfully."))
         |> redirect(to: ~p"/people/settings")
 
       {:error, changeset} ->
@@ -49,7 +49,7 @@ defmodule RevixWeb.PersonSettingsController do
     case People.update_person_summary(person, person_params) do
       {:ok, _} ->
         conn
-        |> put_flash(:info, "Tagline updated successfully.")
+        |> put_flash(:info, gettext("Tagline updated successfully."))
         |> redirect(to: ~p"/people/settings")
 
       {:error, changeset} ->
@@ -73,7 +73,7 @@ defmodule RevixWeb.PersonSettingsController do
         conn
         |> put_flash(
           :info,
-          "A link to confirm your email change has been sent to the new address."
+          gettext("A link to confirm your email change has been sent to the new address.")
         )
         |> redirect(to: ~p"/people/settings")
 
@@ -91,7 +91,7 @@ defmodule RevixWeb.PersonSettingsController do
         PersonAuth.disconnect_sessions(expired_tokens)
 
         conn
-        |> put_flash(:info, "Password updated successfully.")
+        |> put_flash(:info, gettext("Password updated successfully."))
         |> PersonAuth.put_return_to(~p"/people/settings")
         |> PersonAuth.log_in_person(person)
 
@@ -107,7 +107,7 @@ defmodule RevixWeb.PersonSettingsController do
     case People.update_person_avatar(person, person_params) do
       {:ok, _} ->
         conn
-        |> put_flash(:info, "Avatar updated successfully.")
+        |> put_flash(:info, gettext("Avatar updated successfully."))
         |> redirect(to: ~p"/people/settings")
 
       {:error, changeset} ->
@@ -119,12 +119,12 @@ defmodule RevixWeb.PersonSettingsController do
     case People.update_person_email(conn.assigns.current_scope.person, token) do
       {:ok, _person} ->
         conn
-        |> put_flash(:info, "Email changed successfully.")
+        |> put_flash(:info, gettext("Email changed successfully."))
         |> redirect(to: ~p"/people/settings")
 
       {:error, _} ->
         conn
-        |> put_flash(:error, "Email change link is invalid or it has expired.")
+        |> put_flash(:error, gettext("Email change link is invalid or it has expired."))
         |> redirect(to: ~p"/people/settings")
     end
   end
@@ -142,6 +142,10 @@ defmodule RevixWeb.PersonSettingsController do
   end
 
   defp put_page_title(conn, title) do
-    assign(conn, :page_title, "#{title} · #{conn.assigns.site.title}")
+    assign(
+      conn,
+      :page_title,
+      page_title(Gettext.gettext(RevixWeb.Gettext, title), conn.assigns.site.title)
+    )
   end
 end

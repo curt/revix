@@ -35,7 +35,7 @@ defmodule RevixWeb.PostController do
       posts: posts,
       draft_posts: drafts,
       like_counts: like_counts,
-      page_title: "Posts · #{site_title}",
+      page_title: page_title(gettext("Posts"), site_title),
       meta_description: StructuredData.index_description(:posts, site_title)
     )
   end
@@ -46,7 +46,9 @@ defmodule RevixWeb.PostController do
     |> Enum.filter(&(&1.place && &1.place.coordinates))
     |> Enum.uniq_by(& &1.place_uri)
     |> Enum.map(fn ep ->
-      Map.merge(ep.place.coordinates, %{properties: %{name: ep.place.name, url: ep.place.url}})
+      Map.merge(ep.place.coordinates, %{
+        properties: %{name: ep.place.name, url: localized_url(ep.place.url)}
+      })
     end)
   end
 
@@ -85,7 +87,7 @@ defmodule RevixWeb.PostController do
          params["month"] != canonical_date.month ||
          params["day"] != canonical_date.day ||
          params["slug"] != canonical_slug do
-      conn |> put_status(301) |> redirect(to: CanonicalRoutes.post_path(post))
+      conn |> put_status(301) |> redirect(to: post_path(post))
     else
       like_counts = Likes.count_active_likes_by_object_uris([post.uri])
       og = StructuredData.post_og(post)
@@ -120,7 +122,7 @@ defmodule RevixWeb.PostController do
     |> Enum.filter(& &1.place.coordinates)
     |> Enum.map(fn ep ->
       Map.merge(ep.place.coordinates, %{
-        properties: %{name: ep.place.name, url: ep.place.url, focus: true}
+        properties: %{name: ep.place.name, url: localized_url(ep.place.url), focus: true}
       })
     end)
   end
@@ -146,7 +148,7 @@ defmodule RevixWeb.PostController do
   end
 
   defp post_page_title(%{name: name}, site_title) when is_binary(name) and name != "",
-    do: "#{name} · #{site_title}"
+    do: page_title(name, site_title)
 
-  defp post_page_title(_post, site_title), do: "Post · #{site_title}"
+  defp post_page_title(_post, site_title), do: page_title(gettext("Post"), site_title)
 end

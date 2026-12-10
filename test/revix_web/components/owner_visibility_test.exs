@@ -7,6 +7,11 @@ defmodule RevixWeb.OwnerVisibilityTest do
   alias Revix.People.Person
   alias Revix.People.Scope
 
+  # Components render inside a request, where RevixWeb.Plugs.PutLocale has run.
+  setup do
+    RevixWeb.Locale.put("en")
+  end
+
   defp scope(role, uri \\ "https://example.com/people/me"),
     do: Scope.for_person(%Person{role: role, uri: uri, email: "me@example.com"})
 

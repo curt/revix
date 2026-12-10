@@ -1,4 +1,9 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-200 h-entry">
     <link class="u-uid" href={@checkin.uri} />
     <data class="u-url" value={@checkin.url}></data>
@@ -29,7 +34,7 @@
         </div>
         <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline gap-1 sm:gap-x-1">
           <span>
-            <.author_hcard author={@checkin.author} /> checked in
+            <.author_hcard author={@checkin.author} /> {gettext("checked in")}
           </span>
           <time class="dt-start" datetime={DateTime.to_iso8601(@checkin.starts_at_utc)}>
             {Calendar.strftime(@checkin.starts_at_local, "%Y-%m-%d")} {format_local_datetime(
@@ -40,13 +45,15 @@
           </time>
           <%= if @companions != [] do %>
             <span id="companion-section">
-              with
+              {gettext("with")}
               <span class="inline-flex -space-x-2 align-middle">
                 <%= for ep <- Enum.take(@companions, 5), ep.person do %>
                   <.activity_avatar author={ep.person} width={6} mf2="p-category" />
                 <% end %>
                 <%= if length(@companions) > 5 do %>
-                  <span class="text-sm ml-1">+{length(@companions) - 5} more</span>
+                  <span class="text-sm ml-1">{gettext("+%{count} more",
+                    count: length(@companions) - 5
+                  )}</span>
                 <% end %>
               </span>
             </span>
@@ -68,8 +75,8 @@
     </article>
     <%= if @checkins != [] do %>
       <div id="checkins">
-        <.inline_list :let={checkin} title="Other Checkins" entries={@checkins}>
-          <a href={checkin.url} class="inline-block py-1 -my-1">
+        <.inline_list :let={checkin} title={gettext("Other Check-ins")} entries={@checkins}>
+          <a href={localized_url(checkin.url)} class="inline-block py-1 -my-1">
             <.avatar_image
               :if={checkin.author}
               person={checkin.author}
@@ -88,8 +95,8 @@
     <% end %>
     <%= if @nearby != [] do %>
       <div id="nearby">
-        <.inline_list :let={nearby} title="Nearby Places" entries={@nearby}>
-          <a href={nearby.place.url} class="inline-block py-1 -my-1">
+        <.inline_list :let={nearby} title={gettext("Nearby Places")} entries={@nearby}>
+          <a href={localized_url(nearby.place.url)} class="inline-block py-1 -my-1">
             {nearby.place.name}
             <span class="text-base-content/60">
               {format_distance(nearby.distance)}

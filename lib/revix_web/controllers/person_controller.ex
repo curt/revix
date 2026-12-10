@@ -6,6 +6,7 @@ defmodule RevixWeb.PersonController do
   alias Revix.People
   alias Revix.Places
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.Locale, as: LiveLocale
   alias RevixWeb.StructuredData
 
   action_fallback RevixWeb.FallbackController
@@ -40,14 +41,19 @@ defmodule RevixWeb.PersonController do
     conn = assign(conn, :head_links, person_head_links(person))
 
     if conn.assigns.current_scope do
-      Controller.live_render(conn, RevixWeb.PersonFeedLive, session: %{"person_id" => person.id})
+      Controller.live_render(conn, RevixWeb.PersonFeedLive,
+        session: Map.put(LiveLocale.session(conn), "person_id", person.id)
+      )
     else
       limit = Application.get_env(:revix, :home)[:activity_limit] || 50
       activities = ActivityFeed.build_person_activities(person, nil, limit)
 
       name = person.display_name || person.username
-      page_title = "#{name} · #{conn.assigns.site.title}"
-      meta_description = "#{name}'s activity on #{conn.assigns.site.title}."
+      page_title = page_title(name, conn.assigns.site.title)
+
+      meta_description =
+        gettext("%{name}'s activity on %{site}.", name: name, site: conn.assigns.site.title)
+
       og = StructuredData.person_og(person)
 
       conn
@@ -80,7 +86,7 @@ defmodule RevixWeb.PersonController do
 
   defp geo_features(places) do
     Enum.map(places, fn p ->
-      Map.merge(p.coordinates, %{properties: %{name: p.name, url: p.url}})
+      Map.merge(p.coordinates, %{properties: %{name: p.name, url: localized_url(p.url)}})
     end)
   end
 end

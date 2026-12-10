@@ -280,7 +280,7 @@ defmodule RevixWeb.ActivityComponentsTest do
           }
         )
 
-      assert html =~ "a checkin"
+      assert html =~ "a check-in"
     end
 
     test "never shows a snippet, even when the liked object has content" do
@@ -832,7 +832,7 @@ defmodule RevixWeb.ActivityComponentsTest do
         )
 
       assert html =~ "replied to"
-      assert html =~ "a checkin"
+      assert html =~ "a check-in"
       assert html =~ ~s(href="/notes/c7")
     end
 
@@ -1089,14 +1089,14 @@ defmodule RevixWeb.ActivityComponentsTest do
       assert mf2_attr(html, "a.u-like-of", "href") == ["https://example.com/checkins/1"]
 
       assert html |> LazyHTML.query("a.u-like-of") |> LazyHTML.text() |> String.trim() ==
-               "a checkin"
+               "a check-in"
     end
 
     test "a like of a missing object likes nothing" do
       html =
         render_component(&ActivityComponents.like_activity/1, like: %{author: nil, object: nil})
 
-      assert html =~ "a checkin"
+      assert html =~ "a check-in"
       refute html =~ "u-like-of"
     end
 

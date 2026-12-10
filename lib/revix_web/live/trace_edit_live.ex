@@ -27,7 +27,8 @@ defmodule RevixWeb.TraceEditLive do
   end
 
   defp mount_trace({:error, :not_found}, socket),
-    do: {:ok, socket |> put_flash(:error, "Trace not found.") |> redirect(to: ~p"/traces")}
+    do:
+      {:ok, socket |> put_flash(:error, gettext("Trace not found.")) |> redirect(to: ~p"/traces")}
 
   defp mount_trace({:ok, trace}, socket) do
     socket.assigns.current_scope
@@ -38,14 +39,14 @@ defmodule RevixWeb.TraceEditLive do
   defp mount_editable(false, trace, socket) do
     {:ok,
      socket
-     |> put_flash(:error, "You are not allowed to edit this trace.")
+     |> put_flash(:error, gettext("You are not allowed to edit this trace."))
      |> redirect(to: ~p"/traces/#{trace.id}")}
   end
 
   defp mount_editable(true, trace, socket) do
     {:ok,
      socket
-     |> assign(:page_title, "Edit #{trace.name}")
+     |> assign(:page_title, gettext("Edit %{name}", name: trace.name))
      |> assign(:trace, trace)
      |> assign(:form, trace |> Trace.update_changeset(%{}) |> to_form())
      |> assign(:timezones, Tzdata.zone_list() |> Enum.sort())
@@ -77,7 +78,7 @@ defmodule RevixWeb.TraceEditLive do
          {:ok, _} <- Traces.link_waypoint_place(socket.assigns.current_scope, waypoint, place) do
       {:noreply, socket |> reload_trace() |> clear_lookup()}
     else
-      _ -> {:noreply, put_flash(socket, :error, "Could not link that place.")}
+      _ -> {:noreply, put_flash(socket, :error, gettext("Could not link that place."))}
     end
   end
 
@@ -136,7 +137,7 @@ defmodule RevixWeb.TraceEditLive do
   defp after_save({:ok, trace}, socket) do
     {:noreply,
      socket
-     |> put_flash(:info, "Trace saved.")
+     |> put_flash(:info, gettext("Trace saved."))
      |> reload_trace()
      |> assign(:form, trace |> Trace.update_changeset(%{}) |> to_form())}
   end
@@ -146,7 +147,9 @@ defmodule RevixWeb.TraceEditLive do
 
   # The author was checked at mount, so deleting succeeds or raises.
   defp after_delete({:ok, _trace}, socket),
-    do: {:noreply, socket |> put_flash(:info, "Trace deleted.") |> redirect(to: ~p"/traces")}
+    do:
+      {:noreply,
+       socket |> put_flash(:info, gettext("Trace deleted.")) |> redirect(to: ~p"/traces")}
 
   defp start_rename(nil, socket), do: {:noreply, socket}
 
@@ -169,7 +172,10 @@ defmodule RevixWeb.TraceEditLive do
   defp after_rename({:ok, _waypoint}, socket),
     do:
       {:noreply,
-       socket |> put_flash(:info, "Waypoint renamed.") |> reload_trace() |> clear_rename()}
+       socket
+       |> put_flash(:info, gettext("Waypoint renamed."))
+       |> reload_trace()
+       |> clear_rename()}
 
   defp after_rename({:error, %Ecto.Changeset{} = changeset}, socket) do
     form = changeset |> Map.put(:action, :update) |> to_form(as: :waypoint)
@@ -178,7 +184,9 @@ defmodule RevixWeb.TraceEditLive do
 
   defp after_rename({:error, reason}, socket) do
     Logger.warning("Could not rename trace waypoint: #{inspect(reason)}")
-    {:noreply, socket |> put_flash(:error, "Could not rename that waypoint.") |> clear_rename()}
+
+    {:noreply,
+     socket |> put_flash(:error, gettext("Could not rename that waypoint.")) |> clear_rename()}
   end
 
   defp clear_rename(socket), do: assign(socket, renaming_waypoint: nil, name_form: nil)
@@ -192,11 +200,11 @@ defmodule RevixWeb.TraceEditLive do
   end
 
   defp after_delete_waypoint({:ok, _waypoint}, socket),
-    do: {:noreply, socket |> put_flash(:info, "Waypoint deleted.") |> reload_trace()}
+    do: {:noreply, socket |> put_flash(:info, gettext("Waypoint deleted.")) |> reload_trace()}
 
   defp after_delete_waypoint({:error, reason}, socket) do
     Logger.warning("Could not delete trace waypoint: #{inspect(reason)}")
-    {:noreply, put_flash(socket, :error, "Could not delete that waypoint.")}
+    {:noreply, put_flash(socket, :error, gettext("Could not delete that waypoint."))}
   end
 
   # Only waypoints of the trace being edited, whatever id the client sends.
@@ -238,7 +246,7 @@ defmodule RevixWeb.TraceEditLive do
       place_loading: false,
       lookup_ref: nil,
       place_search_error:
-        "OpenStreetMap couldn't be reached, so only places already here are listed."
+        gettext("OpenStreetMap couldn't be reached, so only places already here are listed.")
     )
   end
 

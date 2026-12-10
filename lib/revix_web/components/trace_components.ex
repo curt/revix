@@ -3,7 +3,8 @@ defmodule RevixWeb.TraceComponents do
   use Phoenix.Component
   import RevixWeb.CoreComponents, only: [icon: 1]
   import RevixWeb.ActivityComponents, only: [avatar_image: 1]
-  use RevixWeb, :verified_routes
+  use RevixWeb, :localized_routes
+  use Gettext, backend: RevixWeb.Gettext
 
   alias Revix.Traces
   alias Revix.Uploaders.Gpx
@@ -16,10 +17,12 @@ defmodule RevixWeb.TraceComponents do
   def format_distance(meters), do: "#{:erlang.float_to_binary(meters / 1000, decimals: 1)} km"
 
   @doc "Why a GPX upload was refused, for the person who chose the file."
-  def upload_error_message(:too_large), do: "File is too large (max 20MB)"
-  def upload_error_message(:too_many_files), do: "Too many files"
-  def upload_error_message(:not_accepted), do: "Only GPX files can be uploaded"
-  def upload_error_message(error), do: "Upload error: #{inspect(error)}"
+  def upload_error_message(:too_large), do: gettext("File is too large (max 20MB)")
+  def upload_error_message(:too_many_files), do: gettext("Too many files")
+  def upload_error_message(:not_accepted), do: gettext("Only GPX files can be uploaded")
+
+  def upload_error_message(error),
+    do: gettext("Upload error: %{error}", error: inspect(error))
 
   @doc """
   Waypoints in time order, untimed ones last. The sort is stable, so ties
@@ -47,11 +50,11 @@ defmodule RevixWeb.TraceComponents do
   defp gap_end(false, local), do: Calendar.strftime(local, "%Y-%m-%d %H:%M %Z")
 
   @doc "A waypoint's kind as a label."
-  def kind_label(:start), do: "Start"
-  def kind_label(:end), do: "End"
-  def kind_label(:stop), do: "Stop"
-  def kind_label(:marked), do: "Waypoint"
-  def kind_label(:gap), do: "Recording gap"
+  def kind_label(:start), do: gettext("Start")
+  def kind_label(:end), do: gettext("End")
+  def kind_label(:stop), do: gettext("Stop")
+  def kind_label(:marked), do: gettext("Waypoint")
+  def kind_label(:gap), do: gettext("Recording gap")
 
   @doc """
   The traces as `<.map traces={...}>` draws them: each normalized GPX file's
@@ -129,9 +132,9 @@ defmodule RevixWeb.TraceComponents do
 
     ~H"""
     <div :if={@can_add or @selected != []} id="traces-section">
-      <h2 class="text-lg font-semibold mb-3">Traces (optional)</h2>
+      <h2 class="text-lg font-semibold mb-3">{gettext("Traces (optional)")}</h2>
       <p :if={@saves_immediately} class="text-sm text-base-content/70 mb-3" data-saves-immediately>
-        Trace changes save right away. You don't need to press Save.
+        {gettext("Trace changes save right away. You don't need to press Save.")}
       </p>
       <div id="selected-traces" class="flex flex-wrap gap-2 mb-2">
         <div
@@ -144,7 +147,7 @@ defmodule RevixWeb.TraceComponents do
             phx-click="remove_trace"
             phx-value-id={trace.id}
             class="btn btn-xs btn-circle btn-ghost"
-            aria-label={"Remove #{trace.name}"}
+            aria-label={gettext("Remove %{name}", name: trace.name)}
           >
             <.icon name="hero-x-mark" class="w-3 h-3" />
           </button>
@@ -167,7 +170,7 @@ defmodule RevixWeb.TraceComponents do
         </li>
       </ul>
       <div :if={@uploads}>
-        <label for={@uploads.ref} class="label mb-1">Upload GPX files</label>
+        <label for={@uploads.ref} class="label mb-1">{gettext("Upload GPX files")}</label>
         <.live_file_input upload={@uploads} class="file-input file-input-bordered w-full" />
         <ul id="gpx-entries" class="mt-2 space-y-1">
           <li :for={entry <- @uploads.entries} class="flex items-center gap-2 text-sm">
@@ -177,7 +180,7 @@ defmodule RevixWeb.TraceComponents do
               phx-click="cancel_trace_upload"
               phx-value-ref={entry.ref}
               class="btn btn-xs btn-ghost"
-              aria-label={"Remove #{entry.client_name}"}
+              aria-label={gettext("Remove %{name}", name: entry.client_name)}
             >
               <.icon name="hero-x-mark" class="w-3 h-3" />
             </button>

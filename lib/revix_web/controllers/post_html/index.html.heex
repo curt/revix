@@ -1,29 +1,36 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-7xl">
     <.header>
-      Posts
+      {gettext("Posts")}
       <:actions :if={Revix.People.Scope.owner?(@current_scope)}>
-        <.collection_action href={~p"/posts/new"}>New post</.collection_action>
+        <.collection_action href={~p"/posts/new"}>{gettext("New post")}</.collection_action>
       </:actions>
     </.header>
-    <.collection_empty :if={@posts == [] and @draft_posts == []}>No posts yet.</.collection_empty>
+    <.collection_empty :if={@posts == [] and @draft_posts == []}>
+      {gettext("No posts yet.")}
+    </.collection_empty>
     <.map :if={@posts != []} />
-    <.inline_list :let={post} title="Drafts" entries={@draft_posts}>
-      <a href={post.url} class="inline-block py-1 -my-1 align-middle">
-        {post.name || "Untitled Draft"}
-        <span class="badge badge-warning badge-sm ml-1">Draft</span>
+    <.inline_list :let={post} title={gettext("Drafts")} entries={@draft_posts}>
+      <a href={localized_url(post.url)} class="inline-block py-1 -my-1 align-middle">
+        {post.name || gettext("Untitled Draft")}
+        <span class="badge badge-warning badge-sm ml-1">{gettext("Draft")}</span>
         <span class="text-base-content/60">
           <.draft_updated entry={post} />
         </span>
       </a>
     </.inline_list>
     <.inline_list :let={post} entries={@posts} class="h-feed" item_class="h-entry">
-      <a href={post.url} class="inline-block py-1 -my-1 u-url">
+      <a href={localized_url(post.url)} class="inline-block py-1 -my-1 u-url">
         <.avatar_image
           :if={post.author}
           person={post.author}
           class="inline-block w-5 h-5 rounded-full align-middle mr-1"
-        /><span class="p-name">{post.name || "Post"}</span>
+        /><span class="p-name">{post.name || gettext("Post")}</span>
         <data
           :if={post.published_at_utc}
           class="dt-published"

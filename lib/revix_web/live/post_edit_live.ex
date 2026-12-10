@@ -27,13 +27,13 @@ defmodule RevixWeb.PostEditLive do
           post.author_uri != scope.person.uri ->
             {:ok,
              socket
-             |> put_flash(:error, "You are not authorized to edit this post.")
-             |> redirect(to: CanonicalRoutes.post_path(post))}
+             |> put_flash(:error, gettext("You are not authorized to edit this post."))
+             |> redirect(to: post_path(post))}
 
           not is_nil(post.tombstoned_at) ->
             {:ok,
              socket
-             |> put_flash(:error, "This post has been deleted.")
+             |> put_flash(:error, gettext("This post has been deleted."))
              |> redirect(to: ~p"/posts")}
 
           true ->
@@ -91,7 +91,7 @@ defmodule RevixWeb.PostEditLive do
       {:error, :not_found} ->
         {:ok,
          socket
-         |> put_flash(:error, "Post not found.")
+         |> put_flash(:error, gettext("Post not found."))
          |> redirect(to: ~p"/posts")}
     end
   end
@@ -198,11 +198,11 @@ defmodule RevixWeb.PostEditLive do
   end
 
   def handle_event("view", _params, %{assigns: %{pending_edits: true}} = socket) do
-    {:noreply, put_flash(socket, :error, "Save or discard your changes first.")}
+    {:noreply, put_flash(socket, :error, gettext("Save or discard your changes first."))}
   end
 
   def handle_event("view", _params, socket) do
-    {:noreply, redirect(socket, to: CanonicalRoutes.post_path(socket.assigns.post))}
+    {:noreply, redirect(socket, to: post_path(socket.assigns.post))}
   end
 
   def handle_event("confirm_publish", _params, socket) do
@@ -228,8 +228,8 @@ defmodule RevixWeb.PostEditLive do
 
         {:noreply,
          socket
-         |> put_flash(:info, "Post published.")
-         |> redirect(to: CanonicalRoutes.post_path(updated))}
+         |> put_flash(:info, gettext("Post published."))
+         |> redirect(to: post_path(updated))}
 
       {:error, changeset} ->
         {:noreply,
@@ -247,14 +247,14 @@ defmodule RevixWeb.PostEditLive do
       {:ok, _tombstoned} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Post deleted.")
-         |> redirect(to: CanonicalRoutes.person_path(person))}
+         |> put_flash(:info, gettext("Post deleted."))
+         |> redirect(to: person_path(person))}
 
       {:error, _} ->
         {:noreply,
          socket
          |> assign(:pending_delete, false)
-         |> put_flash(:error, "Could not delete post.")}
+         |> put_flash(:error, gettext("Could not delete post."))}
     end
   end
 
@@ -266,14 +266,14 @@ defmodule RevixWeb.PostEditLive do
       {:ok, _deleted} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Post deleted.")
-         |> redirect(to: CanonicalRoutes.person_path(person))}
+         |> put_flash(:info, gettext("Post deleted."))
+         |> redirect(to: person_path(person))}
 
       {:error, _} ->
         {:noreply,
          socket
          |> assign(:pending_delete, false)
-         |> put_flash(:error, "Could not delete post.")}
+         |> put_flash(:error, gettext("Could not delete post."))}
     end
   end
 
@@ -346,7 +346,7 @@ defmodule RevixWeb.PostEditLive do
 
         {:noreply,
          socket
-         |> put_flash(:info, "Draft saved.")
+         |> put_flash(:info, gettext("Draft saved."))
          |> redirect(to: draft_destination(after_save, updated))}
 
       {:error, changeset} ->
@@ -377,8 +377,8 @@ defmodule RevixWeb.PostEditLive do
 
         {:noreply,
          socket
-         |> put_flash(:info, "Post saved.")
-         |> redirect(to: CanonicalRoutes.post_path(updated))}
+         |> put_flash(:info, gettext("Post saved."))
+         |> redirect(to: post_path(updated))}
 
       {:error, changeset} ->
         {:noreply,
@@ -387,14 +387,16 @@ defmodule RevixWeb.PostEditLive do
   end
 
   defp draft_destination(:draft, post), do: ~p"/posts/#{post.id}/edit"
-  defp draft_destination(:view, post), do: CanonicalRoutes.post_path(post)
+  defp draft_destination(:view, post), do: post_path(post)
 
   defp track_pending_edits(socket) do
     assign_pending_edits(socket, socket.assigns.post, @editable_fields)
   end
 
-  defp edit_title(%{name: name}) when is_binary(name) and name != "", do: "Edit #{name}"
-  defp edit_title(_post), do: "Edit post"
+  defp edit_title(%{name: name}) when is_binary(name) and name != "",
+    do: gettext("Edit %{name}", name: name)
+
+  defp edit_title(_post), do: gettext("Edit post")
 
   defp build_image_captions(entry_images) do
     Map.new(entry_images, fn ei ->

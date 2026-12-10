@@ -70,15 +70,10 @@ defmodule Revix.NotificationsTest do
     end
   end
 
-  describe "get_schedule/1 and schedule_options/0" do
+  describe "get_schedule/1" do
     test "reads the cadence off the struct" do
       person = person_fixture()
       assert Notifications.get_schedule(person) == :daily
-    end
-
-    test "schedule_options/0 covers every cadence" do
-      values = Enum.map(Notifications.schedule_options(), fn {_label, value} -> value end)
-      assert values == [:hourly, :daily, :weekly, :monthly, :none]
     end
   end
 
@@ -475,7 +470,7 @@ defmodule Revix.NotificationsTest do
       assert [%Notification{type: :companion_tag, summary: summary, url: url}] =
                rows_for(companion.uri)
 
-      assert summary =~ "tagged you on a checkin"
+      assert summary =~ "tagged you on a check-in"
       assert url == checkin.url
     end
 
@@ -743,13 +738,13 @@ defmodule Revix.NotificationsTest do
       with_content = checkin_fixture(%{author_uri: owner.uri, content: "great espresso downtown"})
       assert :ok = Notifications.notify_new_entry(with_content)
       assert [%Notification{summary: s1}] = rows_for(sub_a.uri)
-      assert s1 =~ "published a checkin: great espresso downtown"
+      assert s1 =~ "published a check-in: great espresso downtown"
 
       sub_b = subscriber_fixture(:daily)
       blank = checkin_fixture(%{author_uri: owner.uri, content: nil})
       assert :ok = Notifications.notify_new_entry(blank)
       assert [%Notification{summary: s2}] = rows_for(sub_b.uri)
-      assert String.ends_with?(s2, "published a checkin")
+      assert String.ends_with?(s2, "published a check-in")
     end
 
     test "checkin summary is prefixed with the place name" do
@@ -769,7 +764,7 @@ defmodule Revix.NotificationsTest do
       assert :ok = Notifications.notify_new_entry(checkin)
 
       assert [%Notification{summary: summary}] = rows_for(sub.uri)
-      assert summary =~ "published a checkin: Blue Bottle Coffee — third time this week"
+      assert summary =~ "published a check-in: Blue Bottle Coffee — third time this week"
     end
 
     test "like summary falls back to the URI when the actor is unknown" do
@@ -813,7 +808,7 @@ defmodule Revix.NotificationsTest do
       assert :ok = Notifications.notify_new_entry(code_only)
 
       assert [%Notification{summary: summary}] = rows_for(sub.uri)
-      assert summary =~ "published a checkin"
+      assert summary =~ "published a check-in"
       refute summary =~ ": "
     end
 
@@ -890,7 +885,7 @@ defmodule Revix.NotificationsTest do
                Notifications.refresh_entry_notifications(edit_entry(checkin, %{name: "Dinner"}))
 
       assert [%Notification{type: :companion_tag, summary: summary}] = rows_for(companion.uri)
-      assert summary =~ "tagged you on a checkin: Dinner"
+      assert summary =~ "tagged you on a check-in: Dinner"
       refute summary =~ "Lunch"
     end
 
@@ -906,7 +901,7 @@ defmodule Revix.NotificationsTest do
       assert :ok = Notifications.refresh_entry_notifications(edited)
 
       assert [%Notification{summary: summary}] = rows_for(sub.uri)
-      assert summary =~ "published a checkin: New Cafe"
+      assert summary =~ "published a check-in: New Cafe"
       refute summary =~ "Old Cafe"
     end
 

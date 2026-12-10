@@ -6,7 +6,9 @@ defmodule RevixWeb.ActivityComponents do
 
   use Phoenix.Component
 
-  use Phoenix.VerifiedRoutes, endpoint: RevixWeb.Endpoint, router: RevixWeb.Router
+  use RevixWeb, :localized_routes
+  use Gettext, backend: RevixWeb.Gettext
+  import RevixWeb.LocalizedPaths, only: [localized_url: 1]
   import Phoenix.HTML, only: [raw: 1]
   import RevixWeb.CoreComponents, only: [icon: 1, icon_link: 1]
   import RevixWeb.View.Helpers, only: [format_local_date: 2, format_local_datetime: 3]
@@ -82,7 +84,7 @@ defmodule RevixWeb.ActivityComponents do
         phx-hook="InfiniteScroll"
         class="my-6 flex flex-col items-center gap-2"
       >
-        <button type="button" id="load-more" class="btn btn-ghost btn-sm">Load more</button>
+        <button type="button" id="load-more" class="btn btn-ghost btn-sm">{gettext("Load more")}</button>
         <span
           id="activity-feed-status"
           role="status"
@@ -96,7 +98,7 @@ defmodule RevixWeb.ActivityComponents do
         tabindex="-1"
         class="my-6 text-center text-sm text-base-content/60"
       >
-        That's everything.
+        {gettext("That's everything.")}
       </p>
     </div>
     """
@@ -153,7 +155,7 @@ defmodule RevixWeb.ActivityComponents do
     assigns = assign(assigns, :entry, entry)
 
     ~H"""
-    <span class="badge badge-warning badge-sm">Draft</span>
+    <span class="badge badge-warning badge-sm">{gettext("Draft")}</span>
     <.draft_updated entry={@entry} />
     """
   end
@@ -193,18 +195,18 @@ defmodule RevixWeb.ActivityComponents do
 
   def checkin_activity(assigns) do
     ~H"""
-    checked into
+    {gettext("checked into")}
     <%= if place_name = place_name(@checkin) do %>
-      <a href={@checkin.url} class="font-semibold hover:underline u-url p-name">
+      <a href={localized_url(@checkin.url)} class="font-semibold hover:underline u-url p-name">
         {place_name}
       </a>
     <% else %>
-      <span class="font-semibold p-name">{@checkin.name || "somewhere"}</span>
+      <span class="font-semibold p-name">{@checkin.name || gettext("somewhere")}</span>
       <data :if={url = Map.get(@checkin, :url)} class="u-url" value={url}></data>
     <% end %>
     <%= if @checkin.companions != [] do %>
       <div class="inline-block">
-        <span class="text-sm italic">with</span>
+        <span class="text-sm italic">{gettext("with")}</span>
         <span class="inline-flex -space-x-2 align-middle">
           <%= for ep <- Enum.take(@checkin.companions, 5), ep.person do %>
             <.activity_avatar author={ep.person} width={5} mf2="p-category" />
@@ -232,9 +234,9 @@ defmodule RevixWeb.ActivityComponents do
 
   def post_activity(assigns) do
     ~H"""
-    posted
-    <a href={@post.url} class="font-semibold hover:underline u-url p-name">
-      {@post.name || "a post"}
+    {gettext("posted")}
+    <a href={localized_url(@post.url)} class="font-semibold hover:underline u-url p-name">
+      {@post.name || gettext("a post")}
     </a>
     <.entry_snippet entry={@post} />
     <RevixWeb.TagComponents.tag_chips
@@ -249,9 +251,9 @@ defmodule RevixWeb.ActivityComponents do
 
   def draft_activity(assigns) do
     ~H"""
-    drafted
-    <a href={@post.url} class="font-semibold hover:underline">
-      {@post.name || "a post"}
+    {gettext("drafted")}
+    <a href={localized_url(@post.url)} class="font-semibold hover:underline">
+      {@post.name || gettext("a post")}
     </a>
     """
   end
@@ -260,10 +262,10 @@ defmodule RevixWeb.ActivityComponents do
 
   def draft_checkin_activity(assigns) do
     ~H"""
-    drafted a checkin to
-    <a href={"/checkins/#{@checkin.id}/edit"} class="font-semibold hover:underline">
+    {gettext("drafted a check-in to")}
+    <a href={~p"/checkins/#{@checkin.id}/edit"} class="font-semibold hover:underline">
       {get_in(@checkin, [Access.key(:place), Access.key(:name)]) ||
-        @checkin.name || "somewhere"}
+        @checkin.name || gettext("somewhere")}
     </a>
     """
   end
@@ -276,7 +278,8 @@ defmodule RevixWeb.ActivityComponents do
 
   def remote_note_activity(assigns) do
     ~H"""
-    posted <a href={~p"/notes/#{@note.id}"} class="font-semibold hover:underline">a note</a>
+    {gettext("posted")}
+    <a href={~p"/notes/#{@note.id}"} class="font-semibold hover:underline">{gettext("a note")}</a>
     <data :if={url = Map.get(@note, :url)} class="u-url" value={url}></data>
     <.entry_snippet entry={@note} />
     """
@@ -292,13 +295,13 @@ defmodule RevixWeb.ActivityComponents do
     <span aria-hidden="true">
       <.icon name="hero-heart-solid" class="w-4 h-4 inline text-error" />
     </span>
-    liked
+    {gettext("liked")}
     <%= case @like.object do %>
       <% %{origin: :remote} = entry -> %>
         <.remote_activity_target entry={entry} class="u-like-of" />
       <% %{type: :note} = entry -> %>
         <a href={like_target_href(entry)} class="font-semibold hover:underline u-like-of">
-          a reply
+          {gettext("a reply")}
         </a>
       <% entry -> %>
         <%= if url = entry && like_target_href(entry) do %>
@@ -306,7 +309,7 @@ defmodule RevixWeb.ActivityComponents do
             {like_target_label(entry)}
           </a>
         <% else %>
-          <span class="font-semibold">a checkin</span>
+          <span class="font-semibold">{gettext("a check-in")}</span>
         <% end %>
     <% end %>
     """
@@ -324,13 +327,13 @@ defmodule RevixWeb.ActivityComponents do
     ~H"""
     <%= cond do %>
       <% match?(%{origin: :remote}, @comment.in_reply_to) -> %>
-        replied to <.remote_activity_target entry={@comment.in_reply_to} />
+        {gettext("replied to")} <.remote_activity_target entry={@comment.in_reply_to} />
         <a
           :if={is_binary(@comment.id)}
           href={~p"/notes/#{@comment.id}"}
           class="ml-1 text-sm text-base-content/70 underline hover:text-base-content"
         >
-          View reply
+          {gettext("View reply")}
         </a>
       <% root = comment_root_entry(@comment) -> %>
         <.comment_target
@@ -339,14 +342,14 @@ defmodule RevixWeb.ActivityComponents do
           root={root}
         />
       <% true -> %>
-        replied to
+        {gettext("replied to")}
         <.activity_avatar author={@comment.in_reply_to && @comment.in_reply_to.author} width={7} />
         <a
           :if={is_binary(@comment.id)}
           href={~p"/notes/#{@comment.id}"}
           class="font-semibold hover:underline"
         >
-          a reply
+          {gettext("a reply")}
         </a>
     <% end %>
     <data :if={url = Map.get(@comment, :url)} class="u-url" value={url}></data>
@@ -370,7 +373,7 @@ defmodule RevixWeb.ActivityComponents do
       {remote_target_label(@entry)}
     </a>
     <span :if={match?(%{url: _}, @author)} class="whitespace-nowrap">
-      from <.activity_avatar author={@author} width={6} remote_badge />
+      {gettext("from")} <.activity_avatar author={@author} width={6} remote_badge />
     </span>
     """
   end
@@ -381,13 +384,13 @@ defmodule RevixWeb.ActivityComponents do
 
   defp comment_target(%{parent_author: nil} = assigns) do
     ~H"""
-    replied to <.comment_root_label comment_id={@comment_id} root={@root} />
+    {gettext("replied to")} <.comment_root_label comment_id={@comment_id} root={@root} />
     """
   end
 
   defp comment_target(assigns) do
     ~H"""
-    replied to <.activity_avatar author={@parent_author} width={7} /> about
+    {gettext("replied to")} <.activity_avatar author={@parent_author} width={7} /> {gettext("about")}
     <.comment_root_label comment_id={@comment_id} root={@root} />
     """
   end
@@ -472,8 +475,8 @@ defmodule RevixWeb.ActivityComponents do
     ~H"""
     <%= if @author do %>
       <a
-        href={@author.url}
-        aria-label={@author.display_name || @author.username || "author profile"}
+        href={localized_url(@author.url)}
+        aria-label={@author.display_name || @author.username || gettext("author profile")}
         title={@author.display_name || @author.username}
         class={[
           "inline-block shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
@@ -535,7 +538,7 @@ defmodule RevixWeb.ActivityComponents do
       <span
         :if={@overflow > 0}
         data-overflow
-        aria-label={"and #{@overflow} more"}
+        aria-label={gettext("and %{count} more", count: @overflow)}
         class="inline-flex items-center justify-center min-w-6 h-6 px-1 rounded-full ring-2 ring-base-100 bg-base-300 text-xs font-semibold"
       >
         +{@overflow}
@@ -555,7 +558,7 @@ defmodule RevixWeb.ActivityComponents do
   def person_profile(assigns) do
     ~H"""
     <RevixWeb.CoreComponents.detail_header title_class="p-name">
-      {@person.display_name || @person.username || "Someone"}
+      {@person.display_name || @person.username || gettext("Someone")}
       <:actions :if={@actions != []}>{render_slot(@actions)}</:actions>
     </RevixWeb.CoreComponents.detail_header>
     <data :if={@person.username} class="p-nickname" value={@person.username}></data>
@@ -577,7 +580,7 @@ defmodule RevixWeb.ActivityComponents do
   def author_hcard(assigns) do
     ~H"""
     <span :if={@author} class="p-author h-card">
-      <a class="u-url p-name" href={@author.url}>{person_name(@author)}</a>
+      <a class="u-url p-name" href={localized_url(@author.url)}>{person_name(@author)}</a>
     </span>
     """
   end
@@ -598,7 +601,7 @@ defmodule RevixWeb.ActivityComponents do
 
     ~H"""
     <span class={[@class, "h-card"]}>
-      <a class="u-url p-name" href={@place.url}>{@place.name}</a>
+      <a class="u-url p-name" href={localized_url(@place.url)}>{@place.name}</a>
       <%= if @coordinates do %>
         <data class="p-latitude" value={elem(@coordinates, 1)}></data>
         <data class="p-longitude" value={elem(@coordinates, 0)}></data>
@@ -671,28 +674,28 @@ defmodule RevixWeb.ActivityComponents do
 
   # A remote entry's page here is where people can see it and its replies.
   defp like_target_href(%{origin: :remote, id: id}) when is_binary(id), do: ~p"/notes/#{id}"
-  defp like_target_href(object), do: Map.get(object, :url)
+  defp like_target_href(object), do: object |> Map.get(:url) |> localized_url()
 
-  defp remote_target_label(%{type: :note, in_reply_to_uri: nil}), do: "a remote note"
-  defp remote_target_label(%{type: :note}), do: "a remote reply"
+  defp remote_target_label(%{type: :note, in_reply_to_uri: nil}), do: gettext("a remote note")
+  defp remote_target_label(%{type: :note}), do: gettext("a remote reply")
 
   defp remote_target_label(%{type: :post, name: name}) when is_binary(name) and name != "",
-    do: "a remote post, #{name}"
+    do: gettext("a remote post, %{name}", name: name)
 
-  defp remote_target_label(%{type: :post}), do: "a remote post"
+  defp remote_target_label(%{type: :post}), do: gettext("a remote post")
 
   defp remote_target_label(entry) do
     case place_name(entry) do
-      nil -> "a remote checkin"
-      name -> "a remote checkin at #{name}"
+      nil -> gettext("a remote check-in")
+      name -> gettext("a remote check-in at %{name}", name: name)
     end
   end
 
   defp like_target_label(%{type: :post, name: name}) when is_binary(name) and name != "",
     do: name
 
-  defp like_target_label(%{type: :post}), do: "a post"
-  defp like_target_label(entry), do: place_name(entry) || "a checkin"
+  defp like_target_label(%{type: :post}), do: gettext("a post")
+  defp like_target_label(entry), do: place_name(entry) || gettext("a check-in")
 
   defp comment_root_entry(%{in_reply_to: %{type: :note} = parent}), do: comment_root_entry(parent)
   defp comment_root_entry(%{in_reply_to: %{type: _type} = entry}), do: entry
@@ -704,13 +707,13 @@ defmodule RevixWeb.ActivityComponents do
   defp comment_target_label(%{type: :checkin, place: %{name: name}}) when is_binary(name),
     do: name
 
-  defp comment_target_label(%{type: :checkin}), do: "a checkin"
+  defp comment_target_label(%{type: :checkin}), do: gettext("a check-in")
 
   defp comment_target_label(%{type: :post, name: name}) when is_binary(name) and name != "",
     do: name
 
-  defp comment_target_label(%{type: :post}), do: "a post"
-  defp comment_target_label(_), do: "an entry"
+  defp comment_target_label(%{type: :post}), do: gettext("a post")
+  defp comment_target_label(_), do: gettext("an entry")
 
   defp place_name(%{place: %{name: name}}) when is_binary(name) and name != "", do: name
   defp place_name(_), do: nil
@@ -729,7 +732,7 @@ defmodule RevixWeb.ActivityComponents do
     assigns = assign(assigns, :tz, Map.get(assigns.entry, :starts_tz))
 
     ~H"""
-    Updated <.draft_updated_time entry={@entry} tz={@tz} />
+    {gettext("Updated")} <.draft_updated_time entry={@entry} tz={@tz} />
     """
   end
 
@@ -773,19 +776,23 @@ defmodule RevixWeb.ActivityComponents do
     <div class="flex flex-wrap items-start gap-2 my-4">
       {live_render(@conn, RevixWeb.EntryLikeLive,
         id: "like-section",
-        session: %{
-          "entry_uri" => @entry_uri,
-          "entry_author_uri" => @entry_author_uri,
-          "person_token" => @person_token
-        }
+        session:
+          %{
+            "entry_uri" => @entry_uri,
+            "entry_author_uri" => @entry_author_uri,
+            "person_token" => @person_token
+          }
+          |> Map.merge(RevixWeb.Live.Locale.session(@conn))
       )}
       {live_render(@conn, RevixWeb.ConversationLive,
         id: "conversation-section",
-        session: %{
-          "focus_uri" => @entry_uri,
-          "person_token" => @person_token,
-          "return_to" => Phoenix.Controller.current_path(@conn)
-        }
+        session:
+          %{
+            "focus_uri" => @entry_uri,
+            "person_token" => @person_token,
+            "return_to" => Phoenix.Controller.current_path(@conn)
+          }
+          |> Map.merge(RevixWeb.Live.Locale.session(@conn))
       )}
     </div>
     """
@@ -820,19 +827,31 @@ defmodule RevixWeb.ActivityComponents do
       href={@edit_href}
       icon="hero-pencil-square"
     >
-      Edit
+      {gettext("Edit")}
     </.icon_link>
     <.link
       :if={Scope.owner?(@current_scope) && @has_images}
       href={@retransform_href}
       method="post"
-      data-confirm={"Re-transform all photos in this #{@entry_label}? This regenerates large, medium, and thumb versions from the originals."}
+      data-confirm={retransform_confirm(@entry_label)}
       class="btn btn-soft p-2 no-underline"
     >
-      Re-transform photos <.icon name="hero-arrow-path" class="w-4 h-4" />
+      {gettext("Re-transform photos")} <.icon name="hero-arrow-path" class="w-4 h-4" />
     </.link>
     """
   end
+
+  defp retransform_confirm("checkin"),
+    do:
+      gettext(
+        "Re-transform all photos in this check-in? This regenerates large, medium, and thumb versions from the originals."
+      )
+
+  defp retransform_confirm("post"),
+    do:
+      gettext(
+        "Re-transform all photos in this post? This regenerates large, medium, and thumb versions from the originals."
+      )
 
   @doc """
   An "OSM" badge linking a place to its OpenStreetMap object. Renders nothing

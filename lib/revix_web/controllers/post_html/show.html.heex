@@ -1,11 +1,16 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-200 h-entry">
     <link class="u-uid" href={@post.uri} />
     <data class="u-url" value={@post.url}></data>
     <data :if={@post.summary not in [nil, ""]} class="p-summary" value={@post.summary}></data>
     <article>
       <.detail_header title_class="p-name">
-        {@post.name || "Post"}
+        {@post.name || gettext("Post")}
         <:actions :if={
           entry_owner_actions?(@current_scope, @post.author_uri, @post.entry_images != [])
         }>
@@ -39,7 +44,7 @@
           <% end %>
           <%= if @post.entry_places != [] do %>
             <span>
-              at
+              {gettext("at")}
               <%= for {ep, i} <- Enum.with_index(@post.entry_places) do %>
                 <.place_hcard place={ep.place} />
                 <%= if i < length(@post.entry_places) - 1 do %>
@@ -50,13 +55,15 @@
           <% end %>
           <%= if @post.companions != [] do %>
             <span id="companion-section">
-              with
+              {gettext("with")}
               <span class="inline-flex -space-x-2 align-middle">
                 <%= for ep <- Enum.take(@post.companions, 5), ep.person do %>
                   <.activity_avatar author={ep.person} width={6} mf2="p-category" />
                 <% end %>
                 <%= if length(@post.companions) > 5 do %>
-                  <span class="text-sm ml-1">+{length(@post.companions) - 5} more</span>
+                  <span class="text-sm ml-1">{gettext("+%{count} more",
+                    count: length(@post.companions) - 5
+                  )}</span>
                 <% end %>
               </span>
             </span>
@@ -75,7 +82,7 @@
       />
       <% traces = Enum.map(@post.entry_traces, & &1.trace) %>
       <div :if={traces != []} id="traces">
-        <.trace_list traces={traces} title="Traces" />
+        <.trace_list traces={traces} title={gettext("Traces")} />
       </div>
       <%= if traces != [] or Enum.any?(@post.entry_places, & &1.place.coordinates) do %>
         <.map traces={map_traces(traces)} />

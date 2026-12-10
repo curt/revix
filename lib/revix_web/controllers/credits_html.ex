@@ -21,13 +21,13 @@ defmodule RevixWeb.CreditsHTML do
   end
 
   defp format_bytes(bytes) when bytes >= 1_073_741_824,
-    do: "#{Float.round(bytes / 1_073_741_824, 1)} GB"
+    do: gettext("%{size} GB", size: Float.round(bytes / 1_073_741_824, 1))
 
   defp format_bytes(bytes) when bytes >= 1_048_576,
-    do: "#{Float.round(bytes / 1_048_576, 1)} MB"
+    do: gettext("%{size} MB", size: Float.round(bytes / 1_048_576, 1))
 
   defp format_bytes(bytes) when bytes >= 1024,
-    do: "#{Float.round(bytes / 1024, 1)} KB"
+    do: gettext("%{size} KB", size: Float.round(bytes / 1024, 1))
 
-  defp format_bytes(bytes), do: "#{bytes} B"
+  defp format_bytes(bytes), do: gettext("%{size} B", size: bytes)
 end

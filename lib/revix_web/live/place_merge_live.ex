@@ -2,7 +2,6 @@ defmodule RevixWeb.PlaceMergeLive do
   use RevixWeb, :live_view
 
   alias Revix.Places
-  alias RevixWeb.CanonicalRoutes
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -13,7 +12,7 @@ defmodule RevixWeb.PlaceMergeLive do
         {:ok,
          socket
          |> assign(:place, place)
-         |> assign(:page_title, "Merge #{place.name}")
+         |> assign(:page_title, gettext("Merge %{name}", name: place.name))
          |> assign(:nearby, nearby)
          |> assign(:selected_ids, MapSet.new())
          |> assign(:confirm, false)}
@@ -21,7 +20,7 @@ defmodule RevixWeb.PlaceMergeLive do
       {:error, :not_found} ->
         {:ok,
          socket
-         |> put_flash(:error, "Place not found.")
+         |> put_flash(:error, gettext("Place not found."))
          |> redirect(to: ~p"/places")}
     end
   end
@@ -58,14 +57,14 @@ defmodule RevixWeb.PlaceMergeLive do
       {:ok, _counts} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Places merged successfully.")
-         |> redirect(to: CanonicalRoutes.place_path(target))}
+         |> put_flash(:info, gettext("Places merged successfully."))
+         |> redirect(to: place_path(target))}
 
       {:error, _reason} ->
         {:noreply,
          socket
          |> assign(:confirm, false)
-         |> put_flash(:error, "Merge failed. The selected places may no longer exist.")}
+         |> put_flash(:error, gettext("Merge failed. The selected places may no longer exist."))}
     end
   end
 end

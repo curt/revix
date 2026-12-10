@@ -1,3 +1,5 @@
+import { t } from "./i18n.js"
+
 const toggleSelector = "button[data-password-reveal]"
 
 /**
@@ -12,7 +14,7 @@ export function installPasswordReveal(doc = document) {
   const setRevealed = (button, input, revealed) => {
     input.type = revealed ? "text" : "password"
     const label = button.querySelector("[data-password-reveal-label]")
-    if (label) label.textContent = revealed ? "Hide password" : "Show password"
+    if (label) label.textContent = t(revealed ? "Hide password" : "Show password")
     const icon = button.querySelector("[data-password-reveal-icon]")
     icon?.classList.toggle("hero-eye", !revealed)
     icon?.classList.toggle("hero-eye-slash", revealed)

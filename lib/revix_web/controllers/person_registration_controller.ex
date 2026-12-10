@@ -5,7 +5,7 @@ defmodule RevixWeb.PersonRegistrationController do
   alias Revix.People.Person
   alias RevixWeb.SignInThrottle
 
-  plug :put_page_title, "Register"
+  plug :put_page_title, gettext_noop("Register")
 
   def new(conn, _params) do
     changeset = People.change_person_email(%Person{})
@@ -34,7 +34,7 @@ defmodule RevixWeb.PersonRegistrationController do
   defp sign_up({:error, :rate_limited}, conn, _person_params, email) do
     conn
     |> put_status(:too_many_requests)
-    |> put_flash(:error, "Too many attempts. Please wait a few minutes and try again.")
+    |> put_flash(:error, gettext("Too many attempts. Please wait a few minutes and try again."))
     |> render(:new, changeset: Ecto.Changeset.change(%Person{}, email: email))
   end
 
@@ -56,6 +56,10 @@ defmodule RevixWeb.PersonRegistrationController do
   end
 
   defp put_page_title(conn, title) do
-    assign(conn, :page_title, "#{title} · #{conn.assigns.site.title}")
+    assign(
+      conn,
+      :page_title,
+      page_title(Gettext.gettext(RevixWeb.Gettext, title), conn.assigns.site.title)
+    )
   end
 end

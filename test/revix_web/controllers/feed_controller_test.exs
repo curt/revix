@@ -323,7 +323,7 @@ defmodule RevixWeb.FeedControllerTest do
       conn = get(conn, "/feed.atom")
       body = response(conn, 200)
       assert body =~ "liked"
-      assert body =~ "a checkin"
+      assert body =~ "a check-in"
     end
 
     test "like renders without content element", %{conn: conn, checkin: checkin} do

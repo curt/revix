@@ -5,6 +5,9 @@ defmodule RevixWeb.PersonAuth do
   """
 
   use RevixWeb, :verified_routes
+  use Gettext, backend: RevixWeb.Gettext
+
+  alias RevixWeb.Locale
 
   import Plug.Conn
   import Phoenix.Controller
@@ -65,7 +68,7 @@ defmodule RevixWeb.PersonAuth do
     conn
     |> renew_session(nil)
     |> delete_resp_cookie(@remember_me_cookie)
-    |> redirect(to: ~p"/")
+    |> redirect(to: Locale.localize_path(~p"/"))
   end
 
   @doc """
@@ -200,9 +203,9 @@ defmodule RevixWeb.PersonAuth do
       conn
     else
       conn
-      |> put_flash(:error, "You must re-authenticate to access this page.")
+      |> put_flash(:error, gettext("You must re-authenticate to access this page."))
       |> maybe_store_return_to()
-      |> redirect(to: ~p"/people/signin")
+      |> redirect(to: Locale.localize_path(~p"/people/signin"))
       |> halt()
     end
   end
@@ -216,7 +219,7 @@ defmodule RevixWeb.PersonAuth do
 
   def redirect_if_person_is_authenticated(conn, _opts), do: conn
 
-  defp signed_in_path(_conn), do: ~p"/"
+  defp signed_in_path(_conn), do: Locale.localize_path(~p"/")
 
   @doc """
   Plug for routes that require the person to be authenticated.
@@ -226,9 +229,9 @@ defmodule RevixWeb.PersonAuth do
 
   def require_authenticated_person(conn, _opts) do
     conn
-    |> put_flash(:error, "You must sign in to access this page.")
+    |> put_flash(:error, gettext("You must sign in to access this page."))
     |> maybe_store_return_to()
-    |> redirect(to: ~p"/people/signin")
+    |> redirect(to: Locale.localize_path(~p"/people/signin"))
     |> halt()
   end
 
@@ -244,7 +247,7 @@ defmodule RevixWeb.PersonAuth do
       conn
     else
       conn
-      |> put_flash(:error, "You do not have permission to access this page.")
+      |> put_flash(:error, gettext("You do not have permission to access this page."))
       |> redirect(to: signed_in_path(conn))
       |> halt()
     end
@@ -307,13 +310,17 @@ defmodule RevixWeb.PersonAuth do
   defp put_return_to(true, conn, path), do: put_return_to(conn, path)
   defp put_return_to(false, conn, _path), do: conn
 
-  defp storable_return_to?("/people/signin" <> _), do: false
   defp storable_return_to?("//" <> _), do: false
 
   defp storable_return_to?("/" <> _ = path),
-    do: not String.contains?(path, "\\") and not Regex.match?(~r/[\x00-\x20\x7F]/, path)
+    do:
+      not sign_in_page?(path) and not String.contains?(path, "\\") and
+        not Regex.match?(~r/[\x00-\x20\x7F]/, path)
 
   defp storable_return_to?(_path), do: false
+
+  defp sign_in_page?(path),
+    do: path |> Locale.split_path() |> elem(1) |> String.starts_with?("/people/signin")
 
   @doc """
   Remembers `path` as where to go after the next sign-in, for

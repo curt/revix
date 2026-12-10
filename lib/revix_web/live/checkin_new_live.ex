@@ -21,7 +21,7 @@ defmodule RevixWeb.CheckinNewLive do
 
     socket =
       socket
-      |> assign(:page_title, "New checkin")
+      |> assign(:page_title, gettext("New check-in"))
       |> assign(:checkin_form, Entries.change_checkin(scope.role) |> to_form(as: :checkin))
       |> assign(:place_changeset, Places.change_place())
       |> assign(:place_results, [])
@@ -244,8 +244,8 @@ defmodule RevixWeb.CheckinNewLive do
   defp maybe_enqueue_create(:publish, checkin), do: Entries.enqueue_delivery(checkin, "Create")
   defp maybe_enqueue_create(_mode, _checkin), do: :ok
 
-  defp saved_flash(:publish), do: "Checkin published."
-  defp saved_flash(_mode), do: "Draft saved."
+  defp saved_flash(:publish), do: gettext("Check-in published.")
+  defp saved_flash(_mode), do: gettext("Draft saved.")
 
   defp clear_publish(socket),
     do: assign(socket, show_publish_modal: false, pending_publish_params: nil)
@@ -285,20 +285,20 @@ defmodule RevixWeb.CheckinNewLive do
     put_flash(
       socket,
       :error,
-      "Still searching for nearby places — pick one when the list appears."
+      gettext("Still searching for nearby places — pick one when the list appears.")
     )
   end
 
   defp show_place_error(socket, :unauthorized) do
     socket
-    |> put_flash(:error, "You do not have permission to create places.")
+    |> put_flash(:error, gettext("You do not have permission to create places."))
     |> assign(place_mode: :none, selected_place: nil)
     |> focus_checkin_error("locate-btn")
   end
 
   defp show_place_error(socket, :no_place_selected) do
     socket
-    |> put_flash(:error, "Please select a place before submitting.")
+    |> put_flash(:error, gettext("Please select a place before submitting."))
     |> assign(:place_list_open, true)
     |> focus_checkin_error("locate-btn")
   end
@@ -322,7 +322,7 @@ defmodule RevixWeb.CheckinNewLive do
   defp focus_checkin_error(socket, id), do: push_event(socket, "focus-element", %{id: id})
 
   defp save_destination(:draft, checkin), do: ~p"/checkins/#{checkin.id}/edit"
-  defp save_destination(_mode, checkin), do: CanonicalRoutes.checkin_path(checkin)
+  defp save_destination(_mode, checkin), do: checkin_path(checkin)
 
   # View saves a draft, then shows it.
   defp entries_mode(:view), do: :draft
@@ -402,7 +402,7 @@ defmodule RevixWeb.CheckinNewLive do
         id="place_manual_name"
         name="place_manual[name]"
         type="text"
-        label="Place Name"
+        label={gettext("Place Name")}
         value={@changeset.changes[:name] || ""}
         errors={
           if @changeset.action do
@@ -418,7 +418,7 @@ defmodule RevixWeb.CheckinNewLive do
             id="place_manual_latitude"
             name="place_manual[latitude]"
             type="number"
-            label="Latitude"
+            label={gettext("Latitude")}
             value={@changeset.changes[:latitude] || ""}
             step="any"
             readonly={not @can_edit_coords}
@@ -436,7 +436,7 @@ defmodule RevixWeb.CheckinNewLive do
             id="place_manual_longitude"
             name="place_manual[longitude]"
             type="number"
-            label="Longitude"
+            label={gettext("Longitude")}
             value={@changeset.changes[:longitude] || ""}
             step="any"
             readonly={not @can_edit_coords}
@@ -458,8 +458,13 @@ defmodule RevixWeb.CheckinNewLive do
   defp places_fallback(assigns) do
     ~H"""
     <span id="places-fallback">
-      Find the place in <.link href={~p"/places"} class="link">Places</.link>
-      and check in from its page.
+      <.sentence text={
+        gettext("Find the place in %{places} and check in from its page.", places: "%{places}")
+      }>
+        <:part name="places">
+          <.link href={~p"/places"} class="link">{gettext("Places")}</.link>
+        </:part>
+      </.sentence>
     </span>
     """
   end

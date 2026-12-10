@@ -25,7 +25,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
 
     test "renders new checkin form", %{conn: conn} do
       {:ok, _view, html} = live(conn, ~p"/checkins/new")
-      assert html =~ "New Checkin"
+      assert html =~ "New Check-in"
       assert html =~ "locate-btn"
       assert html =~ "Time Zone"
     end
@@ -190,7 +190,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
 
       html = render_hook(view, "locate", %{lat: "bad", lon: "data", accuracy: "oops"})
 
-      assert html =~ "New Checkin"
+      assert html =~ "New Check-in"
     end
 
     test "select_place event marks a place as selected", %{conn: conn} do
@@ -582,7 +582,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
       |> render_submit(%{action: "publish"})
 
       {:error, {:redirect, %{to: path}}} = render_click(view, "confirm_publish", %{})
-      assert {^path, %{"info" => "Checkin published."}} = assert_redirect(view)
+      assert {^path, %{"info" => "Check-in published."}} = assert_redirect(view)
 
       # Verify checkin was created in DB
       checkins = Revix.Entries.get_local_checkins_for_place(place)
@@ -639,7 +639,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
         )
         |> render_submit()
 
-      assert html =~ "New Checkin"
+      assert html =~ "New Check-in"
     end
 
     test "companions are persisted atomically with checkin", %{conn: conn, person: person} do
@@ -682,7 +682,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
         )
         |> render_submit()
 
-      assert html =~ "New Checkin"
+      assert html =~ "New Check-in"
     end
 
     test "re-renders form with errors when checkin data is invalid", %{conn: conn} do
@@ -699,7 +699,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
         |> form("#checkin-form", checkin: %{starts_at_local: "", starts_tz: "UTC"})
         |> render_submit()
 
-      assert html =~ "New Checkin"
+      assert html =~ "New Check-in"
     end
   end
 
@@ -1015,7 +1015,7 @@ defmodule RevixWeb.CheckinNewLiveTest do
           }
         })
 
-      assert html =~ "New Checkin"
+      assert html =~ "New Check-in"
       places = Revix.Repo.all(Revix.Places.Place)
       refute Enum.any?(places, &(&1.name == "Sneaky Place"))
     end

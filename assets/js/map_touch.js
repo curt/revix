@@ -1,3 +1,5 @@
+import { t } from "./i18n.js"
+
 export function setupCooperativeTouch(map) {
   const touchCapable =
     "ontouchstart" in window || navigator.maxTouchPoints > 0 || navigator.msMaxTouchPoints > 0
@@ -9,7 +11,7 @@ export function setupCooperativeTouch(map) {
   const hintStorageKey = "revix:map-two-finger-hint-shown"
 
   const hint = document.createElement("div")
-  hint.textContent = "Use two fingers to move the map"
+  hint.textContent = t("Use two fingers to move the map")
   hint.className =
     "pointer-events-none absolute left-1/2 top-3 z-[500] hidden -translate-x-1/2 rounded-full border border-base-300 bg-base-100 px-3 py-1 text-xs font-medium text-base-content shadow-sm"
   container.appendChild(hint)

@@ -302,3 +302,48 @@ describe("PlaceSearch hook — updated()", () => {
     expect(() => hook.updated()).not.toThrow()
   })
 })
+
+describe("PlaceSearch hook in another language", () => {
+  afterEach(() => {
+    delete document.body.dataset.i18n
+    document.body.innerHTML = ""
+  })
+
+  it("reports locating, its accuracy, and failures in the page's language", () => {
+    document.body.dataset.i18n = JSON.stringify({
+      "Locating...": "Localisation…",
+      "Located (±%{meters}m)": "Localisé (±%{meters} m)",
+      "Location is off for this site. Allow it in your browser and try again.": "Localisation désactivée.",
+      "Couldn't find your location. Try again in a moment.": "Position introuvable.",
+      "This browser can't share its location.": "Navigateur sans localisation."
+    })
+    const geolocation = { getCurrentPosition: vi.fn() }
+    Object.defineProperty(navigator, "geolocation", { value: geolocation, configurable: true })
+    const form = makeForm({ withLocateBtn: true })
+    mountHook(form)
+    const status = () => form.querySelector("#locate-status").textContent
+    const click = () => {
+      form.querySelector("#locate-btn").disabled = false
+      form.querySelector("#locate-btn").click()
+    }
+
+    click()
+    expect(status()).toBe("Localisation…")
+
+    geolocation.getCurrentPosition.mockImplementation((success) => success({ coords: { latitude: 1, longitude: 2, accuracy: 12.4 } }))
+    click()
+    expect(status()).toBe("Localisé (±12 m)")
+
+    geolocation.getCurrentPosition.mockImplementation((_success, failure) => failure({ code: 1 }))
+    click()
+    expect(status()).toBe("Localisation désactivée.")
+
+    geolocation.getCurrentPosition.mockImplementation((_success, failure) => failure({ code: 3 }))
+    click()
+    expect(status()).toBe("Position introuvable.")
+
+    Object.defineProperty(navigator, "geolocation", { value: undefined, configurable: true })
+    click()
+    expect(status()).toBe("Navigateur sans localisation.")
+  })
+})

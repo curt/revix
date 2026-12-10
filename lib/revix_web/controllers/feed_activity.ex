@@ -33,7 +33,7 @@ defmodule RevixWeb.FeedActivity do
     author = get_in(like, [Access.key(:author), Access.key(:display_name)]) || "Someone"
 
     place =
-      get_in(like, [Access.key(:object), Access.key(:place), Access.key(:name)]) || "a checkin"
+      get_in(like, [Access.key(:object), Access.key(:place), Access.key(:name)]) || "a check-in"
 
     "#{author} liked #{place}"
   end

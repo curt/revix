@@ -17,7 +17,7 @@ defmodule RevixWeb.PlaceNewLive do
 
     {:ok,
      socket
-     |> assign(:page_title, "New place")
+     |> assign(:page_title, gettext("New place"))
      |> assign(:form, form)
      |> assign(:osm_form_type, nil)
      |> assign(:osm_form_id, nil)
@@ -72,8 +72,8 @@ defmodule RevixWeb.PlaceNewLive do
       {:ok, new_place} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Place created.")
-         |> redirect(to: CanonicalRoutes.place_path(new_place))}
+         |> put_flash(:info, gettext("Place created."))
+         |> redirect(to: place_path(new_place))}
 
       {:error, changeset} ->
         {:noreply,
@@ -188,14 +188,14 @@ defmodule RevixWeb.PlaceNewLive do
            socket
            |> assign(:osm_sync_loading, false)
            |> assign(:osm_sync_task_ref, nil)
-           |> assign(:osm_sync_error, "OSM element not found. Check the type and ID.")}
+           |> assign(:osm_sync_error, gettext("OSM element not found. Check the type and ID."))}
 
         {:error, _} ->
           {:noreply,
            socket
            |> assign(:osm_sync_loading, false)
            |> assign(:osm_sync_task_ref, nil)
-           |> assign(:osm_sync_error, "Failed to fetch from OSM. Try again later.")}
+           |> assign(:osm_sync_error, gettext("Failed to fetch from OSM. Try again later."))}
       end
     else
       {:noreply, socket}

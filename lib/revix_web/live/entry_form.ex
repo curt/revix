@@ -19,6 +19,8 @@ defmodule RevixWeb.Live.EntryForm do
     owners may choose or upload traces, and only their own; anyone editing the entry
     may detach one.
   """
+  use Gettext, backend: RevixWeb.Gettext
+
   import Phoenix.Component, only: [assign: 2, assign: 3]
 
   import Phoenix.LiveView,
@@ -353,5 +355,10 @@ defmodule RevixWeb.Live.EntryForm do
   defp flash_unreadable([], socket), do: socket
 
   defp flash_unreadable(names, socket),
-    do: put_flash(socket, :error, "These GPX files couldn't be read: #{Enum.join(names, ", ")}")
+    do:
+      put_flash(
+        socket,
+        :error,
+        gettext("These GPX files couldn't be read: %{names}", names: Enum.join(names, ", "))
+      )
 end

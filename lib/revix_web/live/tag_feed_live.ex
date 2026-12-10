@@ -9,6 +9,7 @@ defmodule RevixWeb.TagFeedLive do
   alias RevixWeb.Live.ActivityFeedHelpers, as: Helpers
   alias RevixWeb.TagPage
 
+  on_mount RevixWeb.Live.Locale
   on_mount {RevixWeb.Live.PersonAuth, :require_authenticated_person}
 
   @impl true
@@ -56,7 +57,12 @@ defmodule RevixWeb.TagFeedLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+    <Layouts.app
+      flash={@flash}
+      current_scope={@current_scope}
+      site={@site}
+      current_path={@current_path}
+    >
       <.tag_page
         tag={@tag}
         can_edit={@can_edit}

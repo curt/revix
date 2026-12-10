@@ -51,7 +51,7 @@ defmodule RevixWeb.PhotosComponent do
 
     ~H"""
     <div>
-      <h2 class="text-lg font-semibold mb-3">Photos</h2>
+      <h2 class="text-lg font-semibold mb-3">{gettext("Photos")}</h2>
 
       <.live_file_input upload={@uploads} class="file-input file-input-bordered w-full" />
 
@@ -90,7 +90,7 @@ defmodule RevixWeb.PhotosComponent do
               <textarea
                 name={"photo_caption[#{entry.ref}]"}
                 class="textarea textarea-bordered textarea-sm w-full"
-                placeholder="Optional caption…"
+                placeholder={gettext("Optional caption…")}
                 phx-change="update_caption"
                 phx-debounce="300"
                 rows="2"
@@ -98,12 +98,14 @@ defmodule RevixWeb.PhotosComponent do
               <textarea
                 name={"photo_alt[#{entry.ref}]"}
                 class="textarea textarea-bordered textarea-sm w-full"
-                placeholder="Alt text…"
+                placeholder={gettext("Alt text…")}
                 phx-change="update_alt"
                 phx-debounce="300"
                 rows="2"
               >{get_in(@upload_captions, [entry.ref, :alt]) || ""}</textarea>
-              <p class="text-xs text-base-content/60">Save to get an inline link.</p>
+              <p class="text-xs text-base-content/60">
+                {gettext("Save to get an inline link.")}
+              </p>
             </div>
 
             <%!-- Cancel button --%>
@@ -112,7 +114,7 @@ defmodule RevixWeb.PhotosComponent do
               phx-click="cancel_upload"
               phx-value-ref={entry.ref}
               class="btn btn-ghost btn-sm btn-square text-error shrink-0"
-              aria-label="Cancel upload"
+              aria-label={gettext("Cancel upload")}
             >
               &times;
             </button>
@@ -161,7 +163,7 @@ defmodule RevixWeb.PhotosComponent do
               <textarea
                 name={"photo_caption[#{image_id}]"}
                 class="textarea textarea-bordered textarea-sm w-full"
-                placeholder="Optional caption…"
+                placeholder={gettext("Optional caption…")}
                 phx-change="update_caption"
                 phx-debounce="300"
                 rows="2"
@@ -169,7 +171,7 @@ defmodule RevixWeb.PhotosComponent do
               <textarea
                 name={"photo_alt[#{image_id}]"}
                 class="textarea textarea-bordered textarea-sm w-full"
-                placeholder="Alt text…"
+                placeholder={gettext("Alt text…")}
                 phx-change="update_alt"
                 phx-debounce="300"
                 rows="2"
@@ -180,7 +182,8 @@ defmodule RevixWeb.PhotosComponent do
                   data-copy-text={inline_link(entry_image.image)}
                   class="btn btn-ghost btn-xs gap-1"
                 >
-                  <.icon name="hero-clipboard-document" class="w-4 h-4" /> Copy inline link
+                  <.icon name="hero-clipboard-document" class="w-4 h-4" />
+                  {gettext("Copy inline link")}
                 </button>
                 <span
                   id={"copy-status-#{image_id}"}
@@ -198,7 +201,7 @@ defmodule RevixWeb.PhotosComponent do
               phx-click="request_remove_image"
               phx-value-image-id={image_id}
               class="btn btn-ghost btn-sm btn-square text-error shrink-0"
-              aria-label="Remove photo"
+              aria-label={gettext("Remove photo")}
             >
               <.icon name="hero-trash" class="w-4 h-4" />
             </button>
@@ -214,13 +217,13 @@ defmodule RevixWeb.PhotosComponent do
       <.confirm_dialog
         id={"#{@container_id}-remove-dialog"}
         show={not is_nil(@pending_remove_image_id)}
-        title="Remove photo?"
+        title={gettext("Remove photo?")}
         on_cancel="cancel_remove_image"
         on_confirm="confirm_remove_image"
-        confirm_label="Remove"
+        confirm_label={gettext("Remove")}
         confirm_class="btn-error"
       >
-        <p class="py-4">This will permanently delete the photo from this checkin.</p>
+        <p class="py-4">{gettext("This will permanently delete the photo from this check-in.")}</p>
       </.confirm_dialog>
     </div>
     """
@@ -262,26 +265,28 @@ defmodule RevixWeb.PhotosComponent do
         type="button"
         data-photo-move="earlier"
         class="btn btn-ghost btn-xs btn-square"
-        title="Move earlier"
+        title={gettext("Move earlier")}
       >
         <.icon name="hero-chevron-up" class="w-4 h-4" />
-        <span class="sr-only">Move earlier</span>
+        <span class="sr-only">{gettext("Move earlier")}</span>
       </button>
       <button
         type="button"
         data-photo-move="later"
         class="btn btn-ghost btn-xs btn-square"
-        title="Move later"
+        title={gettext("Move later")}
       >
         <.icon name="hero-chevron-down" class="w-4 h-4" />
-        <span class="sr-only">Move later</span>
+        <span class="sr-only">{gettext("Move later")}</span>
       </button>
     </div>
     """
   end
 
-  defp upload_error_to_string(:too_large), do: "File is too large (max 20MB)"
-  defp upload_error_to_string(:too_many_files), do: "Too many files (max 10)"
-  defp upload_error_to_string(:not_accepted), do: "File type not accepted"
-  defp upload_error_to_string(err), do: "Upload error: #{inspect(err)}"
+  defp upload_error_to_string(:too_large), do: gettext("File is too large (max 20MB)")
+  defp upload_error_to_string(:too_many_files), do: gettext("Too many files (max 10)")
+  defp upload_error_to_string(:not_accepted), do: gettext("File type not accepted")
+
+  defp upload_error_to_string(err),
+    do: gettext("Upload error: %{error}", error: inspect(err))
 end

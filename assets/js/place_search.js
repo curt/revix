@@ -1,3 +1,5 @@
+import { t } from "./i18n.js"
+
 /**
  * PlaceSearch LiveView hook — pushes browser datetime/timezone on mount for
  * field pre-filling, and wires the optional "Locate me" button to push
@@ -33,14 +35,14 @@ export function createPlaceSearchHook() {
 
       locateBtn.addEventListener("click", () => {
         if (!navigator.geolocation) {
-          fail("This browser can't share its location.")
+          fail(t("This browser can't share its location."))
           return
         }
-        locateStatus.textContent = "Locating..."
+        locateStatus.textContent = t("Locating...")
         locateBtn.disabled = true
         navigator.geolocation.getCurrentPosition(
           ({coords: {latitude, longitude, accuracy}}) => {
-            locateStatus.textContent = `Located (±${Math.round(accuracy)}m)`
+            locateStatus.textContent = t("Located (±%{meters}m)", { meters: Math.round(accuracy) })
             if (fallback) fallback.hidden = true
             this.pushEvent("locate", {lat: latitude, lon: longitude, accuracy})
           },
@@ -64,6 +66,6 @@ export function createPlaceSearchHook() {
 // and TIMEOUT (3) both mean "try again".
 function locationErrorMessage(err) {
   return err.code === 1
-    ? "Location is off for this site. Allow it in your browser and try again."
-    : "Couldn't find your location. Try again in a moment."
+    ? t("Location is off for this site. Allow it in your browser and try again.")
+    : t("Couldn't find your location. Try again in a moment.")
 }

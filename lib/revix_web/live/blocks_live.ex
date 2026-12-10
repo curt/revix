@@ -9,7 +9,7 @@ defmodule RevixWeb.BlocksLive do
   def mount(_params, _session, socket) do
     {:ok,
      socket
-     |> assign(:page_title, "Blocks")
+     |> assign(:page_title, gettext("Blocks"))
      |> assign(:pending_remove, nil)
      |> reset_form()
      |> load_blocks()}
@@ -57,7 +57,7 @@ defmodule RevixWeb.BlocksLive do
      socket
      |> reset_form()
      |> load_blocks()
-     |> put_flash(:info, "Blocked #{block.value}.")}
+     |> put_flash(:info, gettext("Blocked %{value}.", value: block.value))}
   end
 
   defp saved({:error, changeset}, socket) do
@@ -118,6 +118,6 @@ defmodule RevixWeb.BlocksLive do
 
   defp load_blocks(socket), do: assign(socket, :blocks, Blocks.list_blocks())
 
-  defp block_kind_label(:user), do: "User"
-  defp block_kind_label(:domain), do: "Domain"
+  defp block_kind_label(:user), do: gettext("User")
+  defp block_kind_label(:domain), do: gettext("Domain")
 end

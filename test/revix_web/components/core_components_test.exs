@@ -12,6 +12,45 @@ defmodule RevixWeb.CoreComponentsTest do
     """)
   end
 
+  describe "sentence/1" do
+    defp sentence(text) do
+      assigns = %{text: text}
+
+      rendered_to_string(~H"""
+      <RevixWeb.CoreComponents.sentence text={@text}>
+        <:part name="who"><b>Ada</b></:part><:part name="where"><i>Paris</i></:part>
+      </RevixWeb.CoreComponents.sentence>
+      """)
+    end
+
+    test "fills each placeholder with its part, in the text's order" do
+      assert sentence("%{where}: %{who} was here.") == "<i>Paris</i>: <b>Ada</b> was here."
+    end
+
+    test "escapes the text around the parts" do
+      assert sentence("<%{who}> & co") == "&lt;<b>Ada</b>&gt; &amp; co"
+    end
+
+    test "drops the whitespace the formatter puts around a part" do
+      assigns = %{}
+
+      html =
+        rendered_to_string(~H"""
+        <RevixWeb.CoreComponents.sentence text="See %{link}.">
+          <:part name="link">
+            <a href="/x">x</a>
+          </:part>
+        </RevixWeb.CoreComponents.sentence>
+        """)
+
+      assert html == ~s(See <a href="/x">x</a>.)
+    end
+
+    test "leaves a placeholder without a part as written" do
+      assert sentence("%{who} met %{whom}") == "<b>Ada</b> met %{whom}"
+    end
+  end
+
   describe "map/1" do
     test "renders a div with id=map" do
       assert render_map() =~ ~s(id="map")

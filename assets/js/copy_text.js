@@ -1,3 +1,5 @@
+import { t } from "./i18n.js"
+
 const MESSAGE_MS = 3000
 
 /**
@@ -13,8 +15,8 @@ export function installCopyText(doc = document) {
 
     // The executor turns a missing clipboard API (insecure origins) into a rejection.
     new Promise((resolve) => resolve(navigator.clipboard.writeText(button.dataset.copyText)))
-      .then(() => report(status, "Copied"))
-      .catch(() => report(status, "Copy failed"))
+      .then(() => report(status, t("Copied")))
+      .catch(() => report(status, t("Copy failed")))
   }
 
   doc.addEventListener("click", onClick)

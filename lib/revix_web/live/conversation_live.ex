@@ -18,6 +18,8 @@ defmodule RevixWeb.ConversationLive do
   """
   use RevixWeb, :live_view
 
+  on_mount RevixWeb.Live.Locale
+
   import RevixWeb.Live.EntryHelpers
 
   alias Revix.Blocks
@@ -34,7 +36,6 @@ defmodule RevixWeb.ConversationLive do
   alias RevixWeb.Live.PersonAuth
 
   @max_images 4
-  @unusable_photos "Your photo couldn't be used, and a reply needs words or a photo."
   @row_action "btn btn-ghost btn-sm gap-1 max-sm:min-h-11 max-sm:min-w-11"
   @image_upload_opts [
     accept: ~w(.jpg .jpeg .gif .png .webp),
@@ -157,7 +158,7 @@ defmodule RevixWeb.ConversationLive do
   @impl true
   def handle_event(event, _params, %{assigns: %{current_scope: nil}} = socket)
       when event in ~w(open_composer edit_note save like_note unlike_note delete_note) do
-    {:noreply, assign(socket, :notice, "You must sign in to do that.")}
+    {:noreply, assign(socket, :notice, gettext("You must sign in to do that."))}
   end
 
   @impl true
@@ -224,7 +225,7 @@ defmodule RevixWeb.ConversationLive do
 
     case Likes.like_entry(scope, uri, tz, Entries.Notes.thread_uri(root)) do
       {:error, reason} when reason != :self_like ->
-        {:noreply, assign(socket, :notice, "Could not like that reply.")}
+        {:noreply, assign(socket, :notice, gettext("Could not like that reply."))}
 
       _ ->
         {:noreply, assign(socket, :notice, nil)}
@@ -245,8 +246,8 @@ defmodule RevixWeb.ConversationLive do
       Entries.tombstone_entry(note)
       {:noreply, socket |> assign(:notice, nil) |> focus_element("note-#{note.id}")}
     else
-      {:error, :unauthorized} -> {:noreply, assign(socket, :notice, "Not authorized.")}
-      _ -> {:noreply, assign(socket, :notice, "Reply not found.")}
+      {:error, :unauthorized} -> {:noreply, assign(socket, :notice, gettext("Not authorized."))}
+      _ -> {:noreply, assign(socket, :notice, gettext("Reply not found."))}
     end
   end
 
@@ -276,7 +277,7 @@ defmodule RevixWeb.ConversationLive do
      assign(
        socket,
        :composer_error,
-       "Your photos are still uploading. Try again once they finish."
+       gettext("Your photos are still uploading. Try again once they finish.")
      )}
   end
 
@@ -307,7 +308,7 @@ defmodule RevixWeb.ConversationLive do
   end
 
   defp post_reply(nil, _content, socket),
-    do: {:noreply, assign(socket, :composer_error, "That reply is no longer available.")}
+    do: {:noreply, assign(socket, :composer_error, gettext("That reply is no longer available."))}
 
   defp post_reply(parent, content, socket) do
     %{current_scope: scope, timezone: tz, root: root} = socket.assigns
@@ -332,7 +333,7 @@ defmodule RevixWeb.ConversationLive do
 
   defp finish_post({:error, changeset}, _content, socket) do
     {:noreply,
-     assign(socket, :composer_error, save_error("Couldn't post your reply.", changeset))}
+     assign(socket, :composer_error, save_error(gettext("Couldn't post your reply."), changeset))}
   end
 
   # A reply with no words is saved only because photos were coming. When none
@@ -340,7 +341,7 @@ defmodule RevixWeb.ConversationLive do
   # hears of it.
   defp finish_reply(true, note, socket) do
     Entries.Notes.discard_unannounced_note(note)
-    {:noreply, assign(socket, :composer_error, @unusable_photos)}
+    {:noreply, assign(socket, :composer_error, unusable_photos())}
   end
 
   defp finish_reply(false, note, socket) do
@@ -356,7 +357,7 @@ defmodule RevixWeb.ConversationLive do
       announce: false
     )
 
-    {:noreply, assign(socket, :composer_error, @unusable_photos)}
+    {:noreply, assign(socket, :composer_error, unusable_photos())}
   end
 
   defp finish_edit(false, note, updated, plan, socket) do
@@ -521,15 +522,17 @@ defmodule RevixWeb.ConversationLive do
   defp consume_edit_uploads(_socket, _note), do: []
 
   defp edit_error_message({:error, %Ecto.Changeset{} = changeset}),
-    do: save_error("Couldn't save your edit.", changeset)
+    do: save_error(gettext("Couldn't save your edit."), changeset)
 
-  defp edit_error_message({:error, :unauthorized}), do: "You can only edit your own replies."
-  defp edit_error_message({:error, :tombstoned}), do: "This reply has been deleted."
+  defp edit_error_message({:error, :unauthorized}),
+    do: gettext("You can only edit your own replies.")
+
+  defp edit_error_message({:error, :tombstoned}), do: gettext("This reply has been deleted.")
 
   defp edit_error_message({:error, :too_many_images}),
-    do: "A reply can have at most #{@max_images} photos."
+    do: gettext("A reply can have at most %{count} photos.", count: @max_images)
 
-  defp edit_error_message(_error), do: "That reply is no longer available."
+  defp edit_error_message(_error), do: gettext("That reply is no longer available.")
 
   defp authorize_edit(%{author_uri: uri}, %Scope{person: %{uri: uri}}), do: :ok
   defp authorize_edit(_note, _scope), do: {:error, :unauthorized}
@@ -544,11 +547,14 @@ defmodule RevixWeb.ConversationLive do
       changeset
       |> Ecto.Changeset.traverse_errors(&RevixWeb.CoreComponents.translate_error/1)
       |> Enum.flat_map(fn {field, messages} ->
-        Enum.map(messages, &"#{Phoenix.Naming.humanize(field)} #{&1}.")
+        Enum.map(messages, &gettext("%{field} %{error}.", field: field_label(field), error: &1))
       end)
 
     Enum.join([lead | details], " ")
   end
+
+  defp field_label(:content), do: gettext("Content")
+  defp field_label(field), do: Phoenix.Naming.humanize(field)
 
   # Blocks
 
@@ -648,25 +654,40 @@ defmodule RevixWeb.ConversationLive do
 
   defp submit_label(composer, uploads), do: submit_label_for(composer.mode, uploading?(uploads))
 
-  defp submit_label_for(_mode, true), do: "Uploading…"
-  defp submit_label_for(:edit, false), do: "Save"
-  defp submit_label_for(:reply, false), do: "Reply"
+  defp submit_label_for(_mode, true), do: gettext("Uploading…")
+  defp submit_label_for(:edit, false), do: gettext("Save")
+  defp submit_label_for(:reply, false), do: gettext("Reply")
 
-  defp with_count(label, 0, _one, _many), do: label
-  defp with_count(label, 1, one, _many), do: "#{label}, 1 #{one}"
-  defp with_count(label, count, _one, many), do: "#{label}, #{count} #{many}"
+  defp with_count(label, 0, _kind), do: label
+
+  defp with_count(label, count, :replies),
+    do: count_label(label, ngettext("1 reply", "%{count} replies", count))
+
+  defp with_count(label, count, :likes),
+    do: count_label(label, ngettext("1 like", "%{count} likes", count))
+
+  defp count_label(label, count), do: gettext("%{label}, %{count}", label: label, count: count)
 
   defp remaining(nil, _content), do: nil
   defp remaining(max, content), do: max - String.length(content || "")
 
-  defp upload_error_to_string(:too_large), do: "File is too large (max 20MB)"
-  defp upload_error_to_string(:too_many_files), do: "Too many files (max 4)"
-  defp upload_error_to_string(:not_accepted), do: "File type not accepted"
-  defp upload_error_to_string(err), do: "Upload error: #{inspect(err)}"
+  defp upload_error_to_string(:too_large), do: gettext("File is too large (max 20MB)")
+  defp upload_error_to_string(:too_many_files), do: gettext("Too many files (max 4)")
+  defp upload_error_to_string(:not_accepted), do: gettext("File type not accepted")
+  defp upload_error_to_string(err), do: gettext("Upload error: %{error}", error: inspect(err))
+
+  defp unusable_photos,
+    do: gettext("Your photo couldn't be used, and a reply needs words or a photo.")
+
+  defp like_label(true, name), do: gettext("Unlike reply by %{name}", name: name)
+  defp like_label(false, name), do: gettext("Like reply by %{name}", name: name)
+
+  defp composer_title(:edit), do: gettext("Edit reply")
+  defp composer_title(_mode), do: gettext("Reply")
 
   @doc false
   def author_name(nil, uri), do: remote_handle(uri)
-  def author_name(author, _uri), do: author.display_name || author.username || "Someone"
+  def author_name(author, _uri), do: author.display_name || author.username || gettext("Someone")
 
   @doc false
   def author_handle(nil, _uri), do: nil
@@ -674,7 +695,7 @@ defmodule RevixWeb.ConversationLive do
   def author_handle(%{username: nil}, _uri), do: nil
   def author_handle(%{username: username}, _uri), do: "@#{username}"
 
-  defp remote_handle(nil), do: "Unknown"
+  defp remote_handle(nil), do: gettext("Unknown")
 
   defp remote_handle(uri) do
     parsed = URI.parse(uri)
@@ -727,19 +748,20 @@ defmodule RevixWeb.ConversationLive do
 
   def root_summary(%{root: %{type: :checkin}} = assigns) do
     ~H"""
-    checked in at <span class="font-semibold">{(@root.place && @root.place.name) || "a place"}</span>
+    {gettext("checked in at")}
+    <span class="font-semibold">{(@root.place && @root.place.name) || gettext("a place")}</span>
     """
   end
 
   def root_summary(%{root: %{name: name}} = assigns) when is_binary(name) and name != "" do
     ~H"""
-    posted <span class="font-semibold">{@root.name}</span>
+    {gettext("posted")} <span class="font-semibold">{@root.name}</span>
     """
   end
 
   def root_summary(assigns) do
     ~H"""
-    posted
+    {gettext("posted")}
     """
   end
 
@@ -768,7 +790,7 @@ defmodule RevixWeb.ConversationLive do
         <div :if={@row.connects_next?} class="w-0.5 grow bg-base-300 mt-1 -mb-3" data-thread-line>
         </div>
       </div>
-      <p class="text-sm italic text-base-content/60 py-1">This reply was deleted.</p>
+      <p class="text-sm italic text-base-content/60 py-1">{gettext("This reply was deleted.")}</p>
     </li>
     """
   end
@@ -802,7 +824,7 @@ defmodule RevixWeb.ConversationLive do
           class="text-xs text-base-content/60 mb-0.5"
           data-replying-to
         >
-          <.icon name="hero-arrow-uturn-left" class="w-3 h-3" /> replying to
+          <.icon name="hero-arrow-uturn-left" class="w-3 h-3" /> {gettext("replying to")}
           <a href={"#note-#{@note.in_reply_to.id}"}>
             {author_name(@note.in_reply_to.author, @note.in_reply_to.author_uri)}
           </a>
@@ -845,7 +867,7 @@ defmodule RevixWeb.ConversationLive do
         class="inline-flex items-center gap-0.5 rounded px-1.5 text-xs bg-base-200 text-base-content/80"
         data-author-badge
       >
-        <.icon name="hero-pencil" class="w-3 h-3" /> Author
+        <.icon name="hero-pencil" class="w-3 h-3" /> {gettext("Author")}
       </span>
       <span :if={handle = author_handle(@note.author, @note.author_uri)} class="text-base-content/60">
         {handle}
@@ -935,7 +957,7 @@ defmodule RevixWeb.ConversationLive do
         phx-click="open_composer"
         phx-value-parent_uri={@note.uri}
         phx-value-trigger={"reply-to-#{@note.id}"}
-        aria-label={with_count("Reply to #{@name}", @replies, "reply", "replies")}
+        aria-label={with_count(gettext("Reply to %{name}", name: @name), @replies, :replies)}
       >
         <.icon name="hero-chat-bubble-left" class="w-4 h-4" />
         <span :if={@replies > 0}>{@replies}</span>
@@ -947,14 +969,7 @@ defmodule RevixWeb.ConversationLive do
         phx-click={if @liked?, do: "unlike_note", else: "like_note"}
         phx-value-uri={@note.uri}
         disabled={@own?}
-        aria-label={
-          with_count(
-            "#{if @liked?, do: "Unlike", else: "Like"} reply by #{@name}",
-            @likes,
-            "like",
-            "likes"
-          )
-        }
+        aria-label={with_count(like_label(@liked?, @name), @likes, :likes)}
         aria-pressed={to_string(@liked?)}
       >
         <.icon
@@ -971,7 +986,7 @@ defmodule RevixWeb.ConversationLive do
           phx-click="edit_note"
           phx-value-note_id={@note.id}
           phx-value-trigger={"edit-note-#{@note.id}"}
-          aria-label={"Edit your reply from #{@time}"}
+          aria-label={gettext("Edit your reply from %{time}", time: @time)}
         >
           <.icon name="hero-pencil-square" class="w-4 h-4" />
         </button>
@@ -981,8 +996,8 @@ defmodule RevixWeb.ConversationLive do
           class={[@row_action, "text-error"]}
           phx-click="delete_note"
           phx-value-note_id={@note.id}
-          aria-label={"Delete your reply from #{@time}"}
-          data-confirm="Delete this reply?"
+          aria-label={gettext("Delete your reply from %{time}", time: @time)}
+          data-confirm={gettext("Delete this reply?")}
         >
           <.icon name="hero-trash" class="w-4 h-4" />
         </button>
@@ -992,7 +1007,7 @@ defmodule RevixWeb.ConversationLive do
         id={"blocked-author-#{@note.id}"}
         class="badge badge-ghost badge-sm"
       >
-        Blocked
+        {gettext("Blocked")}
       </span>
       <button
         :if={@note.origin == :remote and Scope.owner?(@current_scope)}
@@ -1002,19 +1017,19 @@ defmodule RevixWeb.ConversationLive do
         phx-click="open"
         phx-target="#block-dialog"
         phx-value-uri={@note.author_uri}
-        aria-label={"Block #{@name}…"}
-        title="Block…"
+        aria-label={gettext("Block %{name}…", name: @name)}
+        title={gettext("Block…")}
       >
         <.icon name="hero-no-symbol" class="w-4 h-4" />
       </button>
       <a
         :if={@show_original and @note.origin == :remote and is_binary(@note.url)}
-        href={@note.url}
+        href={localized_url(@note.url)}
         class={@row_action}
         rel="nofollow noopener"
         data-original-link
       >
-        <.icon name="hero-arrow-top-right-on-square" class="w-4 h-4" /> Original
+        <.icon name="hero-arrow-top-right-on-square" class="w-4 h-4" /> {gettext("Original")}
       </a>
     </div>
     """
@@ -1033,7 +1048,7 @@ defmodule RevixWeb.ConversationLive do
     ~H"""
     <.sheet_dialog
       id="composer"
-      title={if @composer.mode == :edit, do: "Edit reply", else: "Reply"}
+      title={composer_title(@composer.mode)}
       on_close="close_composer"
       return_focus={@composer.return_focus}
     >
@@ -1042,9 +1057,9 @@ defmodule RevixWeb.ConversationLive do
         <textarea
           id="composer-content"
           name="content"
-          aria-label={if @composer.mode == :edit, do: "Edit reply", else: "Reply"}
+          aria-label={composer_title(@composer.mode)}
           class="textarea textarea-bordered w-full font-serif"
-          placeholder="Write a reply…"
+          placeholder={gettext("Write a reply…")}
           rows="4"
           data-dialog-initial-focus
           {limit_attrs(@max_length)}
@@ -1054,7 +1069,7 @@ defmodule RevixWeb.ConversationLive do
           id="composer-photos-dropped"
           class="text-sm text-base-content/70 mt-1"
         >
-          Photos you added before closing weren't kept.
+          {gettext("Photos you added before closing weren't kept.")}
         </p>
         <.composer_images
           :if={@composer.mode == :edit}
@@ -1065,7 +1080,7 @@ defmodule RevixWeb.ConversationLive do
           <.live_file_input
             :if={@composer.mode == :reply or edit_slots_left?(@composer.note, @removed_image_ids)}
             upload={@uploads.images}
-            aria-label="Add photos"
+            aria-label={gettext("Add photos")}
             class="file-input file-input-bordered file-input-sm w-full"
           />
           <div
@@ -1081,7 +1096,7 @@ defmodule RevixWeb.ConversationLive do
               phx-click="cancel_upload"
               phx-value-ref={entry.ref}
               class="btn btn-ghost btn-xs text-error"
-              aria-label={"Cancel upload of #{entry.client_name}"}
+              aria-label={gettext("Cancel upload of %{name}", name: entry.client_name)}
             >
               &times;
             </button>
@@ -1102,14 +1117,16 @@ defmodule RevixWeb.ConversationLive do
             id="composer-remaining"
             class={["text-sm", if(left < 0, do: "text-error", else: "text-base-content/60")]}
           >
-            {left}<span class="sr-only"> characters left</span>
+            {left}<span class="sr-only">{gettext("characters left")}</span>
           </span>
           <button
             id="composer-submit"
             type="submit"
             class="btn btn-primary btn-sm"
             disabled={not submittable?(@composer, @content, @uploads)}
-            phx-disable-with={if @composer.mode == :edit, do: "Saving…", else: "Posting…"}
+            phx-disable-with={
+              if @composer.mode == :edit, do: gettext("Saving…"), else: gettext("Posting…")
+            }
           >
             {submit_label(@composer, @uploads)}
           </button>
@@ -1158,7 +1175,7 @@ defmodule RevixWeb.ConversationLive do
     <ul
       :if={@note.entry_images != []}
       class="flex flex-wrap gap-2 mt-2"
-      aria-label="Photos on this reply"
+      aria-label={gettext("Photos on this reply")}
     >
       <li
         :for={{entry_image, index} <- Enum.with_index(@note.entry_images, 1)}
@@ -1181,11 +1198,13 @@ defmodule RevixWeb.ConversationLive do
           phx-value-image-id={entry_image.image.id}
           aria-label={
             if MapSet.member?(@removed_image_ids, entry_image.image.id),
-              do: "Keep photo #{index}",
-              else: "Remove photo #{index}"
+              do: gettext("Keep photo %{index}", index: index),
+              else: gettext("Remove photo %{index}", index: index)
           }
         >
-          {if MapSet.member?(@removed_image_ids, entry_image.image.id), do: "Undo", else: "Remove"}
+          {if MapSet.member?(@removed_image_ids, entry_image.image.id),
+            do: gettext("Undo"),
+            else: gettext("Remove")}
         </button>
       </li>
     </ul>

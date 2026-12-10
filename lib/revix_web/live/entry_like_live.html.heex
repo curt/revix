@@ -19,7 +19,7 @@
   <% end %>
   <%= if is_nil(@current_scope) do %>
     <.icon_link href={~p"/people/signin"} icon="hero-heart" icon_class="w-6 h-6 text-current">
-      Like
+      {gettext("Like")}
     </.icon_link>
   <% end %>
   <%= cond do %>
@@ -37,8 +37,12 @@
               phx-click="open"
               phx-target="#liker-block-dialog"
               phx-value-uri={like.author_uri}
-              aria-label={"Block #{like.author.display_name || like.author.username || like.author_uri}…"}
-              title="Block…"
+              aria-label={
+                gettext("Block %{name}…",
+                  name: like.author.display_name || like.author.username || like.author_uri
+                )
+              }
+              title={gettext("Block…")}
             >
               <.icon name="hero-no-symbol" class="size-3.5" />
             </button>
@@ -51,7 +55,7 @@
           phx-click="hide_all_likers"
           phx-mounted={JS.focus()}
         >
-          Done
+          {gettext("Done")}
         </button>
       </div>
     <% @owner? -> %>
@@ -62,7 +66,7 @@
         phx-click="show_all_likers"
         phx-mounted={@likers_closed && JS.focus()}
         aria-expanded="false"
-        aria-label={"Show all #{length(@likes)} likers"}
+        aria-label={gettext("Show all %{count} likers", count: length(@likes))}
       >
         <.avatar_stack id="like-avatars" authors={Enum.map(@likes, & &1.author)} linked={false} />
       </button>

@@ -3,6 +3,40 @@ defmodule RevixWeb.View.HelpersTest do
 
   import RevixWeb.View.Helpers
 
+  describe "format_date/1" do
+    test "names the month in the current locale" do
+      RevixWeb.Locale.put("en")
+      assert format_date(~U[2026-12-09 22:00:00Z]) == "Dec 9, 2026"
+      assert format_date(~N[2026-05-01 08:00:00]) == "May 1, 2026"
+
+      RevixWeb.Locale.put("fr")
+      assert format_date(~U[2026-12-09 22:00:00Z]) == "9 déc. 2026"
+      assert format_date(~N[2026-05-01 08:00:00]) == "1 mai 2026"
+    end
+
+    test "explains its format string to translators" do
+      pot = File.read!("priv/gettext/default.pot")
+
+      assert pot =~
+               ~r/#\. Calendar\.strftime\/3 format for a short date\.\n(#.*\n)*msgid "%b %-d, %Y"/
+    end
+
+    test "names every month" do
+      dates = for month <- 1..12, do: Date.new!(2026, month, 1)
+
+      RevixWeb.Locale.put("en")
+
+      assert Enum.map(dates, &format_date/1) ==
+               ~w(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec) |> Enum.map(&"#{&1} 1, 2026")
+
+      RevixWeb.Locale.put("fr")
+
+      assert Enum.map(dates, &format_date/1) ==
+               ~w(janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.)
+               |> Enum.map(&"1 #{&1} 2026")
+    end
+  end
+
   describe "format_local_datetime/2" do
     test "formats time with standard time abbreviation" do
       assert format_local_datetime(~N[2026-01-15 10:30:00], "America/New_York") == "10:30 EST"

@@ -1,16 +1,22 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-xl">
-    <.header>Merge into {@place.name}</.header>
+    <.header>{gettext("Merge into %{place}", place: @place.name)}</.header>
 
     <p class="mb-6 text-base-content/70">
-      Select nearby places to merge into <strong>{@place.name}</strong>. Their checkins, posts,
-      and trace waypoints will be reassigned to this place, and the selected places will be deleted.
-      This action cannot be undone.
+      {gettext(
+        "Select nearby places to merge into %{place}. Their check-ins, posts, and trace waypoints will be reassigned to this place, and the selected places will be deleted. This action cannot be undone.",
+        place: @place.name
+      )}
     </p>
 
     <%= if @nearby == [] do %>
       <div class="text-base-content/70 text-sm">
-        No other local places found nearby.
+        {gettext("No other local places found nearby.")}
       </div>
     <% else %>
       <div class="space-y-2 mb-6">
@@ -36,14 +42,17 @@
           phx-click="confirm"
           disabled={MapSet.size(@selected_ids) == 0}
         >
-          <.icon name="hero-arrows-pointing-in" class="w-4 h-4" /> Merge selected into this place
+          <.icon name="hero-arrows-pointing-in" class="w-4 h-4" /> {gettext(
+            "Merge selected into this place"
+          )}
         </button>
       <% else %>
         <div class="bg-warning/10 border border-warning rounded p-4 space-y-3">
-          <p class="font-semibold text-warning-content">Confirm merge</p>
+          <p class="font-semibold text-warning-content">{gettext("Confirm merge")}</p>
           <p class="text-sm">
-            The following places will be permanently deleted and their checkins and posts
-            reassigned to <strong>{@place.name}</strong>:
+            {gettext(
+              "The following places will be permanently deleted and their check-ins and posts reassigned to"
+            )} <strong>{@place.name}</strong>:
           </p>
           <ul class="text-sm list-disc list-inside space-y-1">
             <%= for %{place: candidate} <- @nearby,
@@ -51,21 +60,21 @@
               <li>{candidate.name}</li>
             <% end %>
           </ul>
-          <p class="text-sm font-semibold text-error">This cannot be undone.</p>
+          <p class="text-sm font-semibold text-error">{gettext("This cannot be undone.")}</p>
           <div class="flex gap-3">
             <button
               type="button"
               class="btn btn-error flex-1"
               phx-click="merge"
             >
-              Confirm merge
+              {gettext("Confirm merge")}
             </button>
             <button
               type="button"
               class="btn btn-ghost flex-1"
               phx-click="cancel_confirm"
             >
-              Cancel
+              {gettext("Cancel")}
             </button>
           </div>
         </div>
