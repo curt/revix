@@ -103,10 +103,18 @@ jobs:
           MIX_ENV: prod
 
       - name: Run Elixir tests with coverage
-        run: mix coveralls.github
+        run: mix coveralls.multiple --type github --type json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
+
+      # Reused by the coverage job after merge to main.
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v5
+        with:
+          name: coverage
+          path: cover/excoveralls.json
+          retention-days: 30
 
       - name: Restore npm cache
         uses: actions/cache@v5
@@ -123,6 +131,48 @@ jobs:
 
       - name: Run JavaScript tests
         run: npm test --prefix assets
+
+  # Posts the merged PR's coverage for main instead of rerunning tests.
+  coverage:
+    name: Post main coverage
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Download merged PR coverage
+        id: download
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha // empty')
+          if [ -z "$head" ]; then
+            echo "::notice::No pull request for $GITHUB_SHA; skipping coverage."
+            exit 0
+          fi
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event pull_request \
+            --commit "$head" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run_id" ] || ! gh run download "$run_id" --repo "$GITHUB_REPOSITORY" -n coverage -D cover; then
+            echo "::notice::No coverage artifact for PR head $head; skipping coverage."
+            exit 0
+          fi
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Post coverage to Coveralls
+        if: steps.download.outputs.found == 'true'
+        run: scripts/coveralls-post.sh
+        env:
+          COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
+          COVERALLS_SERVICE_NAME: github
+          COVERALLS_BRANCH: main
+          COVERALLS_SHA: ${{ github.sha }}
 
   docker:
     name: Build and push Docker image

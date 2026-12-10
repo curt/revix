@@ -127,6 +127,10 @@ tests:
 coverage:
 	mix test.coverage
 
+coveralls-push:
+	@$(call require-env-var,COVERALLS_REPO_TOKEN)
+	scripts/coveralls-post.sh
+
 credo:
 	mix credo --strict
 
