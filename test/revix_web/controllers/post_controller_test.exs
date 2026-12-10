@@ -1117,7 +1117,7 @@ defmodule RevixWeb.PostControllerTest do
         })
 
       conn = get(conn, "/posts/#{post.id}/2026/05/10/my-post")
-      assert html_response(conn, 200) =~ ~s(class="mx-auto max-w-7xl h-entry")
+      assert html_response(conn, 200) =~ ~s(class="mx-auto max-w-200 h-entry")
     end
 
     test "u-uid link contains post uri", %{conn: conn} do

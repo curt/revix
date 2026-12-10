@@ -25,7 +25,7 @@ defmodule RevixWeb.OwnerVisibilityTest do
       |> LazyHTML.attribute("href")
     end
 
-    @owner_links ~w(/posts/new /places/new /pings /settings/site)
+    @owner_links ~w(/posts/new /places/new /pings /fetch /settings/site /settings/blocks /settings/tokens)
 
     test "shows the owner-only links to the owner" do
       hrefs = nav_hrefs(scope(:owner))

@@ -157,14 +157,14 @@ defmodule RevixWeb.TraceControllerTest do
   describe "the site menu" do
     test "links to traces for everyone and to uploading for contributors", %{conn: conn} do
       html = conn |> get(~p"/") |> html_response(200)
-      assert html =~ ~s(href="/traces">Traces)
+      assert html =~ ~s(href="/traces")
       refute html =~ ~s(href="/traces/new")
 
       %{conn: conn, person: person} = register_and_log_in_person(%{conn: conn})
       refute conn |> get(~p"/") |> html_response(200) =~ ~s(href="/traces/new")
 
       People.set_person_role(person, :contributor)
-      assert conn |> get(~p"/") |> html_response(200) =~ ~s(href="/traces/new">Upload Trace)
+      assert conn |> get(~p"/") |> html_response(200) =~ ~s(aria-label="Upload trace")
     end
   end
 

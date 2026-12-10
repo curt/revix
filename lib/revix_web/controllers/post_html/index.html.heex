@@ -3,7 +3,7 @@
     <.header>
       Posts
       <:actions :if={Revix.People.Scope.owner?(@current_scope)}>
-        <.collection_action href={~p"/posts/new"}>New Post</.collection_action>
+        <.collection_action href={~p"/posts/new"}>New post</.collection_action>
       </:actions>
     </.header>
     <.collection_empty :if={@posts == [] and @draft_posts == []}>No posts yet.</.collection_empty>
