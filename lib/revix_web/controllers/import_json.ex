@@ -2,6 +2,7 @@ defmodule RevixWeb.ImportJSON do
   @moduledoc "Response bodies for `RevixWeb.ImportController`."
 
   alias Revix.Media.Image
+  alias Revix.Tags.Tag
 
   def written(status, %Image{id: id}), do: %{status: status, id: id}
 
@@ -18,6 +19,19 @@ defmodule RevixWeb.ImportJSON do
 
   def error({:too_many_ids, field, limit}),
     do: %{error: :invalid, errors: %{field => ["must contain at most #{limit} IDs"]}}
+
+  def error(:invalid_tags),
+    do: %{error: :invalid, errors: %{tags: ["must be an array of names"]}}
+
+  def error({:invalid_tag, name}) do
+    rule =
+      "must be at most #{Tag.name_max()} characters, with a letter or digit and no control characters"
+
+    %{error: :invalid, errors: %{tags: ["#{inspect(name)} #{rule}"]}}
+  end
+
+  def error({:too_many_tags, limit}),
+    do: %{error: :invalid, errors: %{tags: ["must contain at most #{limit} names"]}}
 
   def error({:missing, kind, id}), do: %{error: :missing, kind: kind, id: id}
   def error(reason), do: %{error: reason}
