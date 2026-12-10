@@ -117,6 +117,10 @@ defmodule RevixWeb.PostNewLive do
      |> assign(:pending_publish_params, post_params)}
   end
 
+  def handle_event("submit", %{"post" => post_params, "action" => "view"}, socket) do
+    do_create_post(socket, post_params, :view)
+  end
+
   def handle_event("submit", %{"post" => post_params}, socket) do
     do_create_post(socket, post_params, :draft)
   end
@@ -137,7 +141,7 @@ defmodule RevixWeb.PostNewLive do
            &CanonicalRoutes.post_url/1,
            companion_uris,
            place_uris,
-           mode: mode,
+           mode: entries_mode(mode),
            enqueue_delivery: mode != :publish
          ) do
       {:ok, post} ->
@@ -154,7 +158,7 @@ defmodule RevixWeb.PostNewLive do
         {:noreply,
          socket
          |> put_flash(:info, flash)
-         |> redirect(to: CanonicalRoutes.post_path(post))}
+         |> redirect(to: save_destination(mode, post))}
 
       {:error, changeset} ->
         {:noreply,
@@ -163,4 +167,11 @@ defmodule RevixWeb.PostNewLive do
          |> assign(post_form: Map.put(changeset, :action, :insert) |> to_form(as: :post))}
     end
   end
+
+  defp save_destination(:draft, post), do: ~p"/posts/#{post.id}/edit"
+  defp save_destination(_mode, post), do: CanonicalRoutes.post_path(post)
+
+  # View saves a draft, then shows it.
+  defp entries_mode(:view), do: :draft
+  defp entries_mode(mode), do: mode
 end
