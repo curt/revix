@@ -156,6 +156,29 @@ defmodule Revix.NotificationsTest do
       assert [%Notification{type: :followed_entry}] = rows_for(owner_follower.uri)
     end
 
+    test "a followers-only entry notifies followers, not every subscriber" do
+      owner = owner_fixture()
+      follower = subscriber_fixture(:daily)
+      stranger = subscriber_fixture(:daily)
+      insert_follow(follower.uri, owner.uri)
+
+      checkin = checkin_fixture(%{author_uri: owner.uri, visibility: :followers})
+      assert :ok = Notifications.notify_new_entry(checkin)
+
+      assert [%Notification{type: :followed_entry}] = rows_for(follower.uri)
+      assert rows_for(stranger.uri) == []
+    end
+
+    test "an instance entry notifies every subscriber" do
+      owner = owner_fixture()
+      sub = subscriber_fixture(:daily)
+
+      checkin = checkin_fixture(%{author_uri: owner.uri, visibility: :instance})
+      assert :ok = Notifications.notify_new_entry(checkin)
+
+      assert [%Notification{type: :owner_entry}] = rows_for(sub.uri)
+    end
+
     test "owner author who is also followed yields a single owner_entry row" do
       owner = owner_fixture()
       follower = subscriber_fixture(:daily)

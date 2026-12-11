@@ -37,6 +37,12 @@
               )}
             </time>
           <% end %>
+          <.visibility_badge
+            :if={@post.published_at_utc}
+            visibility={@post.visibility}
+            author_uri={@post.author_uri}
+            current_scope={@current_scope}
+          />
           <%= if @post.entry_places != [] do %>
             <span>
               at

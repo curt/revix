@@ -21,6 +21,19 @@ defmodule RevixWeb.Live.EntryHelpers do
     }
   end
 
+  @doc """
+  Options for the visibility toggle, as `{label, value, icon}` triples.
+  Values are the string forms of `Revix.Ecto.Visibility`.
+  """
+  def visibility_options do
+    [
+      {"Public", "public", "hero-globe-alt"},
+      {"Instance", "instance", "hero-server"},
+      {"Followers", "followers", "hero-user-group"},
+      {"Private", "private", "hero-lock-closed"}
+    ]
+  end
+
   def search_companions("", _exclude_uri), do: []
 
   def search_companions(query, exclude_uri) do

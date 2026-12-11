@@ -97,31 +97,22 @@ defmodule RevixWeb.PersonFeedLive do
 
   @impl true
   def handle_info({:checkin_created, checkin}, socket) do
-    if checkin.author_uri == socket.assigns.person.uri do
-      case Entries.get_local_checkin(checkin.id) do
-        {:ok, full_checkin} ->
-          {:noreply, prepend_activity(socket, {:checkin, full_checkin})}
-
-        _ ->
-          {:noreply, socket}
-      end
+    with true <- checkin.author_uri == socket.assigns.person.uri,
+         {:ok, full_checkin} <-
+           Entries.get_local_checkin(checkin.id, socket.assigns.current_scope) do
+      {:noreply, prepend_activity(socket, {:checkin, full_checkin})}
     else
-      {:noreply, socket}
+      _hidden -> {:noreply, socket}
     end
   end
 
   @impl true
   def handle_info({:post_created, post}, socket) do
-    if post.author_uri == socket.assigns.person.uri do
-      case Entries.get_local_post(post.id) do
-        {:ok, full_post} ->
-          {:noreply, prepend_activity(socket, {:post, full_post})}
-
-        _ ->
-          {:noreply, socket}
-      end
+    with true <- post.author_uri == socket.assigns.person.uri,
+         {:ok, full_post} <- Entries.get_local_post(post.id, socket.assigns.current_scope) do
+      {:noreply, prepend_activity(socket, {:post, full_post})}
     else
-      {:noreply, socket}
+      _hidden -> {:noreply, socket}
     end
   end
 
@@ -129,13 +120,12 @@ defmodule RevixWeb.PersonFeedLive do
   def handle_info({:like_created, like}, socket) do
     scope = socket.assigns.current_scope
 
-    if like.author_uri == socket.assigns.person.uri and show_like?(like, scope) do
-      case Likes.get_like_with_object(like.id) do
-        nil -> {:noreply, socket}
-        full_like -> {:noreply, prepend_activity(socket, {:like, full_like})}
-      end
+    with true <- like.author_uri == socket.assigns.person.uri,
+         %{} = full_like <- Likes.get_like_with_object(like.id),
+         true <- ActivityFeed.like_visible?(full_like, scope) do
+      {:noreply, prepend_activity(socket, {:like, full_like})}
     else
-      {:noreply, socket}
+      _ -> {:noreply, socket}
     end
   end
 
@@ -143,16 +133,12 @@ defmodule RevixWeb.PersonFeedLive do
   def handle_info({:note_created, comment}, socket) do
     scope = socket.assigns.current_scope
 
-    if comment.author_uri == socket.assigns.person.uri and show_comment?(comment, scope) do
-      case Entries.Notes.get_note_for_feed(comment.id) do
-        {:ok, full_comment} ->
-          {:noreply, prepend_activity(socket, {:comment, full_comment})}
-
-        _ ->
-          {:noreply, socket}
-      end
+    with true <- comment.author_uri == socket.assigns.person.uri,
+         {:ok, full_comment} <- Entries.Notes.get_note_for_feed(comment.id),
+         true <- ActivityFeed.comment_visible?(full_comment, scope) do
+      {:noreply, prepend_activity(socket, {:comment, full_comment})}
     else
-      {:noreply, socket}
+      _ -> {:noreply, socket}
     end
   end
 
@@ -164,10 +150,6 @@ defmodule RevixWeb.PersonFeedLive do
 
   @impl true
   def handle_info(_msg, socket), do: {:noreply, socket}
-
-  defp show_like?(_like, _scope), do: true
-
-  defp show_comment?(_comment, _scope), do: true
 
   defp prepend_activity(socket, activity) do
     new_activities =

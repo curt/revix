@@ -162,6 +162,25 @@ defmodule Revix.PlacesTest do
     end
   end
 
+  describe "listing places with only hidden entries" do
+    test "leaves them out of lists, the sitemap and nearby places" do
+      hidden_checkin = place_fixture(%{name: "Hidden checkin"})
+      checkin_fixture(%{place_uri: hidden_checkin.uri, visibility: :instance})
+      hidden_post = place_fixture(%{name: "Hidden post"})
+      attach_post(hidden_post, %{visibility: :followers})
+      shown = listed_place_fixture(%{name: "Shown"})
+
+      assert Enum.map(Places.get_local_places(), & &1.id) == [shown.id]
+      assert Enum.map(Places.get_local_places_for_sitemap(), & &1.id) == [shown.id]
+
+      origin = place_fixture()
+      near = Places.get_local_places_near(origin) |> Enum.map(& &1.place.id)
+      assert shown.id in near
+      refute hidden_checkin.id in near
+      refute hidden_post.id in near
+    end
+  end
+
   describe "get_local_places_for_sitemap/0" do
     test "returns only places with checkins or posts" do
       listed = listed_place_fixture()
@@ -1187,6 +1206,30 @@ defmodule Revix.PlacesTest do
       waypoint_fixture(trace, %{place_uri: place.uri})
 
       assert [] = Places.get_places_for_person(person, nil)
+    end
+
+    test "shows places of hidden entries only to viewers who may see them" do
+      person = person_fixture()
+      follower = person_fixture()
+      {:ok, _} = Revix.Follows.follow(Scope.for_person(follower), person.uri)
+
+      checkin_place = place_fixture()
+      post_place = place_fixture()
+
+      checkin_fixture(%{
+        author_uri: person.uri,
+        place_uri: checkin_place.uri,
+        visibility: :private
+      })
+
+      attach_post(post_place, %{author_uri: person.uri, visibility: :followers})
+
+      assert person_ids(person, nil) == []
+      assert person_ids(person, person_scope_fixture()) == []
+      assert person_ids(person, Scope.for_person(follower)) == [post_place.id]
+
+      assert person_ids(person, Scope.for_person(person)) ==
+               Enum.sort([checkin_place.id, post_place.id])
     end
 
     test "returns each place at most once even with multiple checkins there" do

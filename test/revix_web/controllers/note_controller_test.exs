@@ -5,6 +5,8 @@ defmodule RevixWeb.NoteControllerTest do
   import Revix.PlacesFixtures
   import Revix.EntriesFixtures
 
+  alias Revix.People.Scope
+
   describe "GET /notes/:id signed in" do
     setup :register_and_log_in_person
 
@@ -500,6 +502,14 @@ defmodule RevixWeb.NoteControllerTest do
       assert conn |> get(~p"/notes/#{leaf.id}") |> html_response(200) =~ ~s(id="note-#{leaf.id}")
     end
 
+    test "still shows a note whose parent entry is missing (root walk hits an error)", %{
+      conn: conn
+    } do
+      note = remote_note("orphan", "https://remote.example.com/notes/does-not-exist")
+
+      assert get(conn, ~p"/notes/#{note.id}").status == 200
+    end
+
     test "gives up on a chain longer than 50 replies", %{conn: conn} do
       checkin = checkin_fixture(%{place_uri: place_fixture(%{slug: "deeper"}).uri})
       leaf = reply_chain(checkin.uri, 51)
@@ -621,6 +631,60 @@ defmodule RevixWeb.NoteControllerTest do
       assert body["id"] == comment.uri
       assert body["formerType"] == "Note"
       assert body["deleted"]
+    end
+  end
+
+  describe "GET /notes/:id root post visibility" do
+    test "returns 404 to anonymous for a comment on a non-public post" do
+      author = person_fixture()
+      post = post_fixture(%{author_uri: author.uri, visibility: :private})
+      comment = comment_fixture(person_scope_fixture(author), post)
+
+      conn = get(build_conn(), ~p"/notes/#{comment.id}")
+      assert conn.status == 404
+
+      conn =
+        build_conn()
+        |> put_req_header("accept", "application/activity+json")
+        |> get(~p"/notes/#{comment.id}")
+
+      assert conn.status == 404
+    end
+
+    test "returns 404 to a signed-in non-follower for a comment on a followers-only post" do
+      author = person_fixture()
+      viewer = person_fixture()
+      post = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      comment = comment_fixture(person_scope_fixture(author), post)
+
+      conn =
+        build_conn()
+        |> log_in_person(viewer)
+        |> put_req_header("accept", "application/activity+json")
+        |> get(~p"/notes/#{comment.id}")
+
+      assert conn.status == 404
+    end
+
+    test "returns the note to a follower for a comment on a followers-only post" do
+      author = person_fixture()
+      follower = person_fixture()
+      {:ok, _} = Revix.Follows.follow(Scope.for_person(follower), author.uri)
+      post = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      comment = comment_fixture(person_scope_fixture(author), post)
+
+      conn =
+        build_conn()
+        |> log_in_person(follower)
+        |> put_req_header("accept", "application/activity+json")
+        |> get(~p"/notes/#{comment.id}")
+
+      assert conn.status == 200
+      assert get_resp_header(conn, "content-type") |> hd() =~ "application/activity+json"
+
+      followers = RevixWeb.CanonicalRoutes.person_followers_url(author.id)
+      body = Jason.decode!(conn.resp_body)
+      assert {body["to"], body["cc"]} == {[followers], []}
     end
   end
 end

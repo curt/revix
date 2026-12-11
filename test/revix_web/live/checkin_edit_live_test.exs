@@ -116,6 +116,76 @@ defmodule RevixWeb.CheckinEditLiveTest do
     end
   end
 
+  describe "visibility on edit page" do
+    setup :register_and_log_in_person
+
+    setup %{person: person} do
+      place = place_fixture(%{slug: "test-cafe"})
+      checkin = checkin_fixture(%{place_uri: place.uri, author_uri: person.uri})
+      {:ok, checkin: checkin, place: place}
+    end
+
+    test "shows a published checkin's visibility as a badge, not a toggle", %{
+      conn: conn,
+      person: person,
+      place: place
+    } do
+      checkin =
+        checkin_fixture(%{place_uri: place.uri, author_uri: person.uri, visibility: :instance})
+
+      {:ok, view, html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
+      refute html =~ ~s(name="checkin[visibility]")
+      assert has_element?(view, "span.badge", "Instance")
+    end
+
+    test "saving keeps a published checkin's visibility", %{
+      conn: conn,
+      person: person,
+      checkin: checkin
+    } do
+      {:ok, view, _html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
+
+      {:error, {:redirect, %{to: _path}}} =
+        render_submit(view, "submit", %{
+          "checkin" => %{"content" => "Updated", "visibility" => "followers"}
+        })
+
+      {:ok, updated} =
+        Entries.get_local_checkin(checkin.id, Revix.People.Scope.for_person(person))
+
+      assert updated.visibility == :public
+    end
+
+    test "a draft checkin shows the toggle and saving changes its visibility", %{
+      conn: conn,
+      person: person,
+      place: place
+    } do
+      draft =
+        checkin_fixture(%{
+          place_uri: place.uri,
+          author_uri: person.uri,
+          published_at_utc: nil,
+          published_at_local: nil,
+          published_tz: nil
+        })
+
+      {:ok, view, html} = live(conn, ~p"/checkins/#{draft.id}/edit")
+      assert html =~ ~s(data-visibility-option="public" aria-pressed="true")
+
+      {:error, {:redirect, _}} =
+        render_submit(view, "submit", %{
+          "checkin" => %{"content" => "Draft", "visibility" => "followers"},
+          "action" => "draft"
+        })
+
+      {:ok, updated} =
+        Entries.get_local_checkin(draft.id, Revix.People.Scope.for_person(person))
+
+      assert updated.visibility == :followers
+    end
+  end
+
   # ── Companion management (immediate) ─────────────────────────────────────────
 
   describe "companion management on edit page" do
@@ -828,7 +898,11 @@ defmodule RevixWeb.CheckinEditLiveTest do
       refute has_element?(view, "#view-entry")
     end
 
-    test "View saves the draft and redirects to the show page", %{conn: conn, draft: draft} do
+    test "View saves the draft and redirects to the show page", %{
+      conn: conn,
+      draft: draft,
+      scope: scope
+    } do
       {:ok, view, _html} = live(conn, ~p"/checkins/#{draft.id}/edit")
 
       {:error, {:redirect, %{to: path}}} =
@@ -836,7 +910,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
         |> form("#edit-checkin-form", checkin: %{content: "Viewed content"})
         |> render_submit(%{action: "view"})
 
-      {:ok, updated} = Entries.get_local_checkin(draft.id)
+      {:ok, updated} = Entries.get_local_checkin(draft.id, scope)
       assert updated.content == "Viewed content"
       assert is_nil(updated.published_at_utc)
       assert path == RevixWeb.CanonicalRoutes.checkin_path(updated)

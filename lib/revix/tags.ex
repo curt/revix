@@ -113,14 +113,15 @@ defmodule Revix.Tags do
   Places of the published entries with `tag` (a checkin's place, a post's
   places) and of the waypoints of traces with `tag`, by name. Like the tag's
   entry lists, remote entries count only for a `:viewer_uri` who follows their
-  author.
+  author, and local ones only when `:scope` may see them.
   """
   def list_places_for_tag(%Tag{} = tag, opts \\ []) do
     viewer_uri = Keyword.get(opts, :viewer_uri)
+    scope = Keyword.get(opts, :scope)
 
     uris =
-      checkin_place_uris(tag, viewer_uri) ++
-        post_place_uris(tag, viewer_uri) ++ waypoint_place_uris(tag)
+      checkin_place_uris(tag, viewer_uri, scope) ++
+        post_place_uris(tag, viewer_uri, scope) ++ waypoint_place_uris(tag)
 
     Repo.all(
       from p in Place,
@@ -129,19 +130,21 @@ defmodule Revix.Tags do
     )
   end
 
-  defp checkin_place_uris(tag, viewer_uri) do
+  defp checkin_place_uris(tag, viewer_uri, scope) do
     tag
     |> published_tagged_entries()
     |> Revix.Entries.Query.visible_to(viewer_uri)
+    |> Revix.Entries.Query.audience(scope)
     |> where([e], not is_nil(e.place_uri))
     |> select([e], e.place_uri)
     |> Repo.all()
   end
 
-  defp post_place_uris(tag, viewer_uri) do
+  defp post_place_uris(tag, viewer_uri, scope) do
     tag
     |> published_tagged_entries()
     |> Revix.Entries.Query.visible_to(viewer_uri)
+    |> Revix.Entries.Query.audience(scope)
     |> join(:inner, [e], ep in EntryPlace, on: ep.entry_uri == e.uri)
     |> select([_e, _et, ep], ep.place_uri)
     |> Repo.all()

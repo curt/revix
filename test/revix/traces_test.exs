@@ -330,7 +330,7 @@ defmodule Revix.TracesTest do
     end
   end
 
-  describe "list_entries_for_trace/1" do
+  describe "list_entries_for_trace/2" do
     test "published, live, local entries newest first, without drafts or deleted ones" do
       trace = trace_fixture()
       older = post_fixture(%{published_at_utc: ~U[2026-01-01 00:00:00Z]})
@@ -343,7 +343,22 @@ defmodule Revix.TracesTest do
       for entry <- [older, newer, draft, deleted, remote], do: entry_trace_fixture(entry, trace)
       entry_trace_fixture(unlinked, trace_fixture())
 
-      assert Enum.map(Traces.list_entries_for_trace(trace), & &1.id) == [newer.id, older.id]
+      assert Enum.map(Traces.list_entries_for_trace(trace, nil), & &1.id) == [newer.id, older.id]
+    end
+
+    test "lists only entries the viewer may see" do
+      trace = trace_fixture()
+      author = Revix.PeopleFixtures.person_fixture()
+      public = post_fixture(%{author_uri: author.uri, visibility: :public})
+      private = post_fixture(%{author_uri: author.uri, visibility: :private})
+      for entry <- [public, private], do: entry_trace_fixture(entry, trace)
+
+      assert Enum.map(Traces.list_entries_for_trace(trace, nil), & &1.id) == [public.id]
+
+      assert private.id in Enum.map(
+               Traces.list_entries_for_trace(trace, Revix.People.Scope.for_person(author)),
+               & &1.id
+             )
     end
   end
 

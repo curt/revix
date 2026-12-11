@@ -9,6 +9,7 @@ defmodule Revix.Entries.Entry do
   alias Revix.ActivityPub.TagUri
   alias Revix.Ecto.EntryType
   alias Revix.Ecto.Origin
+  alias Revix.Ecto.Visibility
   alias Revix.EntryPeople.EntryPerson
   alias Revix.EntryPlaces.EntryPlace
   alias Revix.People.Person
@@ -28,6 +29,14 @@ defmodule Revix.Entries.Entry do
     field :context, :string
 
     field :origin, Origin
+
+    # Who may see a local checkin or post; fixed once published. Replies
+    # follow their conversation's root.
+    field :visibility, Visibility, default: :public
+
+    # Set on a reply under a non-public root: that root's author, whose
+    # followers the reply is addressed to. See `Notes.addressed_as_conversation/1`.
+    field :audience_author, :any, virtual: true
 
     # Published datetime - all three components
     field :published_at_utc, :utc_datetime
@@ -79,14 +88,14 @@ defmodule Revix.Entries.Entry do
 
   def draft_post_changeset(entry, attrs, _role) do
     entry
-    |> cast(attrs, [:content, :name])
+    |> cast(attrs, [:content, :name, :visibility])
     |> maybe_convert_content_to_html()
     |> set_context()
   end
 
   def publish_post_changeset(entry, attrs, _role) do
     entry
-    |> cast(attrs, [:content, :name, :published_tz])
+    |> cast(attrs, [:content, :name, :published_tz, :visibility])
     |> validate_required([:published_tz])
     |> validate_timezone(:published_tz)
     |> maybe_convert_content_to_html()
@@ -141,7 +150,7 @@ defmodule Revix.Entries.Entry do
 
   def publish_draft_post_changeset(entry, attrs, _role) do
     entry
-    |> cast(attrs, [:content, :name, :published_tz])
+    |> cast(attrs, [:content, :name, :published_tz, :visibility])
     |> validate_required([:published_tz])
     |> validate_timezone(:published_tz)
     |> maybe_convert_content_to_html()
@@ -151,6 +160,7 @@ defmodule Revix.Entries.Entry do
   def update_post_changeset(entry, attrs, role \\ :user) do
     entry
     |> cast(attrs, [:content, :name])
+    |> cast_draft_visibility(attrs)
     |> maybe_convert_content_to_html()
     |> cast_post_datetime_fields(attrs, role)
     |> set_modified_at()
@@ -190,6 +200,7 @@ defmodule Revix.Entries.Entry do
   def update_checkin_changeset(entry, attrs, role \\ :user) do
     entry
     |> cast(attrs, [:content])
+    |> cast_draft_visibility(attrs)
     |> maybe_convert_content_to_html()
     |> cast_datetime_fields(attrs, role)
     |> set_modified_at()
@@ -306,7 +317,7 @@ defmodule Revix.Entries.Entry do
 
   def checkin_changeset(entry, attrs, role) do
     entry
-    |> cast(attrs, [:content, :starts_at_local, :starts_tz])
+    |> cast(attrs, [:content, :starts_at_local, :starts_tz, :visibility])
     |> validate_required([:starts_at_local, :starts_tz])
     |> validate_timezone(:starts_tz)
     |> maybe_convert_content_to_html()
@@ -318,7 +329,7 @@ defmodule Revix.Entries.Entry do
 
   def draft_checkin_changeset(entry, attrs, role) do
     entry
-    |> cast(attrs, [:content, :starts_at_local, :starts_tz])
+    |> cast(attrs, [:content, :starts_at_local, :starts_tz, :visibility])
     |> validate_required([:starts_at_local, :starts_tz])
     |> validate_timezone(:starts_tz)
     |> maybe_convert_content_to_html()
@@ -338,6 +349,12 @@ defmodule Revix.Entries.Entry do
     |> change()
     |> put_change(:tombstoned_at, DateTime.utc_now(:second))
   end
+
+  # Published entries keep their visibility: copies may already be out.
+  defp cast_draft_visibility(%{data: %{published_at_utc: nil}} = changeset, attrs),
+    do: cast(changeset, attrs, [:visibility])
+
+  defp cast_draft_visibility(changeset, _attrs), do: changeset
 
   defp validate_timezone(changeset, field) do
     validate_change(changeset, field, fn _, tz ->

@@ -9,7 +9,7 @@ defmodule RevixWeb.PostController do
   action_fallback RevixWeb.FallbackController
 
   def index(conn, _params) do
-    posts = Entries.get_recent_posts()
+    posts = Entries.get_recent_posts(50, scope: conn.assigns[:current_scope])
     drafts = get_author_drafts(conn.assigns.current_scope)
     index_by_format(conn, posts, drafts, get_format(conn))
   end
@@ -51,8 +51,10 @@ defmodule RevixWeb.PostController do
   end
 
   def show(conn, %{"id" => id} = params) do
-    with {:ok, post} <- Entries.get_local_post(id),
-         :ok <- Entries.authorize_view(post, conn.assigns.current_scope) do
+    # The federation pipeline has no current_scope, so anonymous fetchers of
+    # the activity format only ever see public posts; signed-in viewers see
+    # what the post's visibility allows (the authorize_view draft rule included).
+    with {:ok, post} <- Entries.get_local_post(id, conn.assigns.current_scope) do
       show_by_format(conn, post, params, get_format(conn))
     end
   end
@@ -113,7 +115,7 @@ defmodule RevixWeb.PostController do
 
   # Owner-only: the router's :require_owner pipeline guards this action.
   def retransform_images(conn, %{"id" => id}),
-    do: retransform_entry_images(conn, Entries.get_local_post(id), :post)
+    do: retransform_entry_images(conn, Entries.get_any_local_post(id), :post)
 
   defp show_geo_features(post) do
     post.entry_places

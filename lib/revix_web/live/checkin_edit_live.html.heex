@@ -52,6 +52,18 @@
             label="Content"
             rows="4"
           />
+
+          <.visibility_toggle
+            :if={!@checkin_published}
+            field={@form[:visibility]}
+            options={@visibility_options}
+          />
+          <.visibility_badge
+            :if={@checkin_published}
+            visibility={@checkin.visibility}
+            author_uri={@checkin.author_uri}
+            current_scope={@current_scope}
+          />
         </div>
 
         <%!-- Photos Section --%>

@@ -630,7 +630,11 @@ defmodule RevixWeb.PostEditLiveTest do
       assert html =~ ~s(name="post[published_tz]")
     end
 
-    test "save as draft updates content without setting published_at", %{conn: conn, draft: draft} do
+    test "save as draft updates content without setting published_at", %{
+      conn: conn,
+      person: person,
+      draft: draft
+    } do
       {:ok, view, _html} = live(conn, ~p"/posts/#{draft.id}/edit")
 
       {:error, {:redirect, %{to: path}}} =
@@ -641,7 +645,7 @@ defmodule RevixWeb.PostEditLiveTest do
 
       assert path == ~p"/posts/#{draft.id}/edit"
       assert {^path, %{"info" => "Draft saved."}} = assert_redirect(view)
-      {:ok, updated} = Entries.get_local_post(draft.id)
+      {:ok, updated} = Entries.get_local_post(draft.id, person_scope_fixture(person))
       assert updated.content == "Updated draft"
       assert is_nil(updated.published_at_utc)
     end
@@ -661,7 +665,7 @@ defmodule RevixWeb.PostEditLiveTest do
         })
 
       assert path == ~p"/posts/#{draft.id}/edit"
-      {:ok, updated} = Entries.get_local_post(draft.id)
+      {:ok, updated} = Entries.get_local_post(draft.id, person_scope_fixture(person))
       assert updated.content == "Updated"
       assert is_nil(updated.published_at_utc)
     end
@@ -687,7 +691,11 @@ defmodule RevixWeb.PostEditLiveTest do
       assert html =~ "Publish this post?"
     end
 
-    test "cancel_publish hides modal without publishing", %{conn: conn, draft: draft} do
+    test "cancel_publish hides modal without publishing", %{
+      conn: conn,
+      person: person,
+      draft: draft
+    } do
       {:ok, view, _html} = live(conn, ~p"/posts/#{draft.id}/edit")
 
       render_submit(view, "submit", %{
@@ -698,7 +706,7 @@ defmodule RevixWeb.PostEditLiveTest do
       html = render_click(view, "cancel_publish", %{})
       refute html =~ "Publish this post?"
 
-      {:ok, unchanged} = Entries.get_local_post(draft.id)
+      {:ok, unchanged} = Entries.get_local_post(draft.id, person_scope_fixture(person))
       assert is_nil(unchanged.published_at_utc)
     end
 
@@ -737,7 +745,11 @@ defmodule RevixWeb.PostEditLiveTest do
       )
     end
 
-    test "confirm_publish with missing timezone shows form error", %{conn: conn, draft: draft} do
+    test "confirm_publish with missing timezone shows form error", %{
+      conn: conn,
+      person: person,
+      draft: draft
+    } do
       {:ok, view, _html} = live(conn, ~p"/posts/#{draft.id}/edit")
 
       render_submit(view, "submit", %{
@@ -749,7 +761,7 @@ defmodule RevixWeb.PostEditLiveTest do
       refute html =~ "Publish this post?"
       assert html =~ "Edit Post"
 
-      {:ok, unchanged} = Entries.get_local_post(draft.id)
+      {:ok, unchanged} = Entries.get_local_post(draft.id, person_scope_fixture(person))
       assert is_nil(unchanged.published_at_utc)
     end
   end
@@ -771,6 +783,52 @@ defmodule RevixWeb.PostEditLiveTest do
     test "non-owner does not see timezone field on published post", %{conn: conn, post: post} do
       {:ok, _view, html} = live(conn, ~p"/posts/#{post.id}/edit")
       refute html =~ ~s(name="post[published_tz]")
+    end
+
+    test "shows the visibility as a badge, not a toggle", %{conn: conn, person: person} do
+      post = post_fixture(%{author_uri: person.uri, visibility: :followers})
+      {:ok, view, html} = live(conn, ~p"/posts/#{post.id}/edit")
+      refute html =~ ~s(name="post[visibility]")
+      assert has_element?(view, "span.badge", "Followers")
+    end
+
+    test "saving keeps the post's visibility", %{conn: conn, person: person, post: post} do
+      {:ok, view, _html} = live(conn, ~p"/posts/#{post.id}/edit")
+
+      {:error, {:redirect, _}} =
+        render_submit(view, "submit", %{
+          "post" => %{"content" => "Updated", "visibility" => "followers"}
+        })
+
+      {:ok, updated} = Entries.get_local_post(post.id, person_scope_fixture(person))
+      assert updated.visibility == :public
+    end
+  end
+
+  describe "visibility on a draft post" do
+    setup :register_and_log_in_person
+
+    setup %{person: person} do
+      {:ok, draft: draft_post_fixture(%{author_uri: person.uri})}
+    end
+
+    test "shows the visibility toggle", %{conn: conn, draft: draft} do
+      {:ok, _view, html} = live(conn, ~p"/posts/#{draft.id}/edit")
+      assert html =~ ~s(name="post[visibility]")
+      assert html =~ ~s(data-visibility-option="public" aria-pressed="true")
+    end
+
+    test "saving the draft changes its visibility", %{conn: conn, person: person, draft: draft} do
+      {:ok, view, _html} = live(conn, ~p"/posts/#{draft.id}/edit")
+
+      {:error, {:redirect, _}} =
+        render_submit(view, "submit", %{
+          "post" => %{"content" => "Draft", "visibility" => "followers"},
+          "action" => "draft"
+        })
+
+      {:ok, updated} = Entries.get_local_post(draft.id, person_scope_fixture(person))
+      assert updated.visibility == :followers
     end
   end
 
@@ -998,7 +1056,11 @@ defmodule RevixWeb.PostEditLiveTest do
       refute has_element?(view, "#view-entry")
     end
 
-    test "View saves the draft and redirects to the show page", %{conn: conn, draft: draft} do
+    test "View saves the draft and redirects to the show page", %{
+      conn: conn,
+      draft: draft,
+      scope: scope
+    } do
       {:ok, view, _html} = live(conn, ~p"/posts/#{draft.id}/edit")
 
       {:error, {:redirect, %{to: path}}} =
@@ -1007,7 +1069,7 @@ defmodule RevixWeb.PostEditLiveTest do
           "action" => "view"
         })
 
-      {:ok, updated} = Entries.get_local_post(draft.id)
+      {:ok, updated} = Entries.get_local_post(draft.id, scope)
       assert updated.content == "Viewed draft"
       assert is_nil(updated.published_at_utc)
       assert path == RevixWeb.CanonicalRoutes.post_path(updated)

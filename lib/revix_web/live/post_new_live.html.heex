@@ -36,6 +36,11 @@
             label="Time Zone"
             options={@timezones}
           />
+
+          <.visibility_toggle
+            field={@post_form[:visibility]}
+            options={@visibility_options}
+          />
         </div>
 
         <%!-- Place Section --%>

@@ -1,7 +1,8 @@
 defmodule Revix.Workers.DeliverEntryWorker do
   @moduledoc """
-  Sends a local entry's Create, Update, or Delete to its author's followers and
-  to the author of a remote parent.
+  Sends a local entry's Create, Update, or Delete to its author's followers (for
+  a reply under a non-public root, the root author's) and to the author of a
+  remote parent.
   """
 
   use Oban.Worker, queue: :federation, max_attempts: 1
@@ -20,6 +21,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
     |> preload(^entry_preloads())
     |> Repo.one()
     |> entry_or_deleted(args)
+    |> inherit_root_visibility()
     |> deliver(type)
   end
 
@@ -44,12 +46,25 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
   defp entry_or_deleted(nil, _args), do: {:cancel, :not_found}
 
+  # A reply is only as visible as the checkin or post its conversation hangs
+  # off, and reaches that root's audience.
+  defp inherit_root_visibility({:ok, %Entry{} = entry}),
+    do: {:ok, Notes.addressed_as_conversation(entry)}
+
+  defp inherit_root_visibility(found), do: found
+
+  # Private and instance-only entries never leave: their audience is here.
+  defp deliver({:ok, %Entry{visibility: visibility}}, _type)
+       when visibility in [:private, :instance],
+       do: :ok
+
   defp deliver({:ok, entry}, type) do
     with {:ok, actor} <- People.get_local_person_by_uri(entry.author_uri) do
       remote_parent = remote_parent(entry)
       activity = build_activity(type, entry, remote_parent)
 
-      entry.author_uri
+      entry
+      |> audience_owner_uri()
       |> Follows.get_deliverable_followers()
       |> Enum.map(& &1.follower_uri)
       |> Enum.concat(parent_author_uris(remote_parent))
@@ -64,15 +79,8 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
   defp deliver(cancel, _type), do: cancel
 
-  # A reply to an entry from another server also goes to that entry's author.
-  defp remote_parent(%Entry{type: :note} = note), do: Notes.remote_parent(note)
-  defp remote_parent(_entry), do: nil
-
-  defp parent_author_uris(nil), do: []
-  defp parent_author_uris(%Entry{author_uri: uri}), do: [uri]
-
-  defp resolved_inbox({:ok, inbox_url}), do: [inbox_url]
-  defp resolved_inbox(_unresolved), do: []
+  defp audience_owner_uri(%Entry{audience_author: %{uri: uri}}), do: uri
+  defp audience_owner_uri(%Entry{author_uri: uri}), do: uri
 
   defp build_activity("Create", entry, remote_parent), do: wrap_create(entry, remote_parent)
   defp build_activity("Update", entry, remote_parent), do: wrap_update(entry, remote_parent)
@@ -87,23 +95,36 @@ defmodule Revix.Workers.DeliverEntryWorker do
     |> Revix.ActivityPub.contextify()
   end
 
+  # A reply to an entry from another server also goes to that entry's author.
+  defp remote_parent(%Entry{type: :note} = note), do: Notes.remote_parent(note)
+  defp remote_parent(_entry), do: nil
+
+  defp parent_author_uris(nil), do: []
+  defp parent_author_uris(%Entry{author_uri: uri}), do: [uri]
+
+  defp resolved_inbox({:ok, inbox_url}), do: [inbox_url]
+  defp resolved_inbox(_unresolved), do: []
+
   defp wrap_create(entry, remote_parent) do
+    {to, cc} = Revix.ActivityPub.activity_audience(entry)
+    cc = Enum.uniq(cc ++ parent_author_uris(remote_parent))
+
     %{
       "type" => "Create",
       "id" => entry.uri <> "#create",
       "actor" => entry.author_uri,
       "published" => format_datetime(entry.published_at_utc),
       "object" => build_object(entry, remote_parent),
-      "to" => ["https://www.w3.org/ns/activitystreams#Public"],
-      "cc" => [
-        Revix.URLs.person_followers_url(entry.author.id) | parent_author_uris(remote_parent)
-      ]
+      "to" => to,
+      "cc" => cc
     }
     |> Revix.ActivityPub.contextify()
   end
 
   defp wrap_update(entry, remote_parent) do
     modified_at = entry.modified_at_utc || entry.published_at_utc
+    {to, cc} = Revix.ActivityPub.activity_audience(entry)
+    cc = Enum.uniq(cc ++ parent_author_uris(remote_parent))
 
     %{
       "type" => "Update",
@@ -111,10 +132,8 @@ defmodule Revix.Workers.DeliverEntryWorker do
       "actor" => entry.author_uri,
       "published" => format_datetime(modified_at),
       "object" => build_object(entry, remote_parent),
-      "to" => ["https://www.w3.org/ns/activitystreams#Public"],
-      "cc" => [
-        Revix.URLs.person_followers_url(entry.author.id) | parent_author_uris(remote_parent)
-      ]
+      "to" => to,
+      "cc" => cc
     }
     |> Revix.ActivityPub.contextify()
   end

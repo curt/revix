@@ -48,7 +48,7 @@ defmodule RevixWeb.HomeFeedLive do
 
   @impl true
   def handle_info({:checkin_created, checkin}, socket) do
-    case Entries.get_local_checkin(checkin.id) do
+    case Entries.get_local_checkin(checkin.id, socket.assigns.current_scope) do
       {:ok, full_checkin} ->
         {:noreply, prepend_activity(socket, {:checkin, full_checkin})}
 
@@ -59,7 +59,7 @@ defmodule RevixWeb.HomeFeedLive do
 
   @impl true
   def handle_info({:post_created, post}, socket) do
-    case Entries.get_local_post(post.id) do
+    case Entries.get_local_post(post.id, socket.assigns.current_scope) do
       {:ok, full_post} ->
         {:noreply, prepend_activity(socket, {:post, full_post})}
 
@@ -72,13 +72,11 @@ defmodule RevixWeb.HomeFeedLive do
   def handle_info({:like_created, like}, socket) do
     scope = socket.assigns.current_scope
 
-    if show_like?(like, scope) do
-      case Likes.get_like_with_object(like.id) do
-        nil -> {:noreply, socket}
-        full_like -> {:noreply, prepend_activity(socket, {:like, full_like})}
-      end
+    with %{} = full_like <- Likes.get_like_with_object(like.id),
+         true <- ActivityFeed.like_visible?(full_like, scope) do
+      {:noreply, prepend_activity(socket, {:like, full_like})}
     else
-      {:noreply, socket}
+      _hidden -> {:noreply, socket}
     end
   end
 
@@ -86,23 +84,17 @@ defmodule RevixWeb.HomeFeedLive do
   def handle_info({:note_created, comment}, socket) do
     scope = socket.assigns.current_scope
 
-    if show_comment?(comment, scope) do
-      case Entries.Notes.get_note_for_feed(comment.id) do
-        {:ok, full_comment} ->
-          {:noreply, prepend_activity(socket, ActivityFeed.note_activity(full_comment))}
-
-        _ ->
-          {:noreply, socket}
-      end
+    with true <- show_comment?(comment, scope),
+         {:ok, full_comment} <- Entries.Notes.get_note_for_feed(comment.id),
+         true <- ActivityFeed.comment_visible?(full_comment, scope) do
+      {:noreply, prepend_activity(socket, ActivityFeed.note_activity(full_comment))}
     else
-      {:noreply, socket}
+      _ -> {:noreply, socket}
     end
   end
 
   @impl true
   def handle_info(_msg, socket), do: {:noreply, socket}
-
-  defp show_like?(_like, _scope), do: true
 
   # A remote note reaches the feed only for people who follow its author.
   defp show_comment?(%{origin: :remote, author_uri: author_uri}, %{person: %{uri: uri}}),

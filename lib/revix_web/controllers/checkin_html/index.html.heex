@@ -26,6 +26,12 @@
           person={checkin.author}
           class="inline-block w-5 h-5 rounded-full align-middle mr-1"
         /><span class="p-name">{(checkin.place && checkin.place.name) || checkin.name || "Checkin"}</span>
+        <.visibility_badge
+          icon_only
+          visibility={checkin.visibility}
+          author_uri={checkin.author_uri}
+          current_scope={@current_scope}
+        />
         <data
           :if={checkin.published_at_utc}
           class="dt-published"

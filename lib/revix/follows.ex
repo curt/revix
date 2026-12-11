@@ -270,6 +270,20 @@ defmodule Revix.Follows do
     )
   end
 
+  @doc "The URIs among `following_uris` that `follower_uri` follows (accepted, active), as a set."
+  def followed_among(_follower_uri, []), do: MapSet.new()
+
+  def followed_among(follower_uri, following_uris) do
+    from(f in Follow,
+      where:
+        f.follower_uri == ^follower_uri and f.following_uri in ^following_uris and
+          is_nil(f.unfollowed_at) and not is_nil(f.accepted_at),
+      select: f.following_uri
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
   def follower_of?(nil, _following_uri), do: false
 
   def follower_of?(follower_uri, following_uri) do
