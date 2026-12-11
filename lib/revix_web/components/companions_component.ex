@@ -22,20 +22,20 @@ defmodule RevixWeb.CompanionsComponent do
   def companions_section(assigns) do
     ~H"""
     <div>
-      <h2 class="text-lg font-semibold mb-3">Companions</h2>
-      <p class="text-sm text-base-content/70 mb-3">Who was with you?</p>
+      <h2 class="text-lg font-semibold mb-3">{gettext("Companions")}</h2>
+      <p class="text-sm text-base-content/70 mb-3">{gettext("Who was with you?")}</p>
       <p :if={@saves_immediately} class="text-sm text-base-content/70 mb-3" data-saves-immediately>
-        Companion changes save right away. You don't need to press Save.
+        {gettext("Companion changes save right away. You don't need to press Save.")}
       </p>
 
       <div id="companion-picker" class="relative" phx-hook="CompanionPicker">
-        <label for="companion-search" class="label text-sm mb-1">Search people</label>
+        <label for="companion-search" class="label text-sm mb-1">{gettext("Search people")}</label>
         <input
           type="text"
           id="companion-search"
           name="companion_query"
           value={@companion_query}
-          placeholder="Search by name or URI..."
+          placeholder={gettext("Search by name or URI...")}
           phx-change="search_companions"
           phx-debounce="300"
           autocomplete="off"
@@ -49,7 +49,7 @@ defmodule RevixWeb.CompanionsComponent do
           :if={@companion_results != []}
           id="companion-results"
           data-companion-query={@companion_query}
-          aria-label="Matching people"
+          aria-label={gettext("Matching people")}
           class="absolute z-10 w-full bg-base-100 border border-base-300 rounded shadow-lg mt-1"
         >
           <li :for={person <- @companion_results}>
@@ -77,7 +77,7 @@ defmodule RevixWeb.CompanionsComponent do
         </ul>
         <p id="companion-search-status" role="status" class="mt-1 text-sm text-base-content/70">
           <%= if no_matches?(@companion_query, @companion_results) do %>
-            No people match “{String.trim(@companion_query)}”.
+            {gettext("No people match “%{query}”.", query: String.trim(@companion_query))}
           <% end %>
         </p>
       </div>
@@ -100,7 +100,7 @@ defmodule RevixWeb.CompanionsComponent do
             type="button"
             phx-click="remove_companion"
             phx-value-uri={companion.uri}
-            aria-label={"Remove #{companion_name(companion)}"}
+            aria-label={gettext("Remove %{name}", name: companion_name(companion))}
             class="ml-1 hover:text-error"
           >
             &times;

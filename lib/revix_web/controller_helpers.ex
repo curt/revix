@@ -1,10 +1,17 @@
 defmodule RevixWeb.Controller.Helpers do
   @moduledoc """
-  Responses shared by controllers: ActivityPub and GeoJSON bodies, tombstones,
-  social meta, and image re-transform redirects.
+  Responses shared by controllers: page titles, ActivityPub and GeoJSON
+  bodies, tombstones, social meta, and image re-transform redirects.
   """
 
   use RevixWeb, :verified_routes
+  use Gettext, backend: RevixWeb.Gettext
+
+  alias RevixWeb.Locale
+
+  @doc "A page's `<title>`: its own name, then the site's."
+  def page_title(title, site_title),
+    do: gettext("%{title} · %{site}", title: title, site: site_title)
 
   def activity(conn, data, opts \\ []) do
     conn
@@ -46,7 +53,7 @@ defmodule RevixWeb.Controller.Helpers do
   """
   def retransform_entry_images(conn, {:ok, %{tombstoned_at: ts}}, kind) when not is_nil(ts) do
     conn
-    |> Phoenix.Controller.put_flash(:error, "#{entry_label(kind)} has been deleted.")
+    |> Phoenix.Controller.put_flash(:error, deleted_message(kind))
     |> Phoenix.Controller.redirect(to: entry_index_path(kind))
   end
 
@@ -54,22 +61,25 @@ defmodule RevixWeb.Controller.Helpers do
     Revix.Media.retransform_images_for_entry(entry.id)
 
     conn
-    |> Phoenix.Controller.put_flash(:info, "Photos re-transformed.")
+    |> Phoenix.Controller.put_flash(:info, gettext("Photos re-transformed."))
     |> Phoenix.Controller.redirect(to: entry_show_path(kind, entry.id))
   end
 
   def retransform_entry_images(conn, {:error, _reason}, kind) do
     conn
-    |> Phoenix.Controller.put_flash(:error, "#{entry_label(kind)} not found.")
+    |> Phoenix.Controller.put_flash(:error, not_found_message(kind))
     |> Phoenix.Controller.redirect(to: entry_index_path(kind))
   end
 
-  defp entry_label(:checkin), do: "Checkin"
-  defp entry_label(:post), do: "Post"
+  defp deleted_message(:checkin), do: gettext("Check-in has been deleted.")
+  defp deleted_message(:post), do: gettext("Post has been deleted.")
 
-  defp entry_index_path(:checkin), do: ~p"/checkins"
-  defp entry_index_path(:post), do: ~p"/posts"
+  defp not_found_message(:checkin), do: gettext("Check-in not found.")
+  defp not_found_message(:post), do: gettext("Post not found.")
 
-  defp entry_show_path(:checkin, id), do: ~p"/checkins/#{id}"
-  defp entry_show_path(:post, id), do: ~p"/posts/#{id}"
+  defp entry_index_path(:checkin), do: Locale.localize_path(~p"/checkins")
+  defp entry_index_path(:post), do: Locale.localize_path(~p"/posts")
+
+  defp entry_show_path(:checkin, id), do: Locale.localize_path(~p"/checkins/#{id}")
+  defp entry_show_path(:post, id), do: Locale.localize_path(~p"/posts/#{id}")
 end

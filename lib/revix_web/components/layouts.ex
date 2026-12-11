@@ -7,6 +7,9 @@ defmodule RevixWeb.Layouts do
 
   alias Phoenix.LiveView.JS
   alias Revix.People.Scope
+  alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Locale
+  alias RevixWeb.LocalizedPaths
 
   # Embed all files in layouts/* within this module.
   # The default root.html.heex file contains the HTML
@@ -36,6 +39,10 @@ defmodule RevixWeb.Layouts do
 
   attr :site, Revix.Sites.Site, required: true, doc: "the current site settings"
 
+  attr :current_path, :string,
+    default: nil,
+    doc: "the page's path, which the language menu links in each locale"
+
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -45,7 +52,7 @@ defmodule RevixWeb.Layouts do
         <div class="relative">
           <button
             type="button"
-            aria-label="Menu"
+            aria-label={gettext("Menu")}
             aria-controls="site-menu"
             aria-expanded="false"
             phx-mounted={JS.ignore_attributes(["aria-expanded"])}
@@ -62,60 +69,62 @@ defmodule RevixWeb.Layouts do
             <.menu_entry
               href={~p"/posts"}
               new_href={Scope.owner?(@current_scope) && ~p"/posts/new"}
-              new_label="New post"
+              new_label={gettext("New post")}
             >
-              Posts
+              {gettext("Posts")}
             </.menu_entry>
             <.menu_entry
               href={~p"/checkins"}
               new_href={@current_scope && ~p"/checkins/new"}
-              new_label="New check-in"
+              new_label={gettext("New check-in")}
             >
-              Check-ins
+              {gettext("Check-ins")}
             </.menu_entry>
             <.menu_entry
               href={~p"/places"}
               new_href={Scope.owner?(@current_scope) && ~p"/places/new"}
-              new_label="New place"
+              new_label={gettext("New place")}
             >
-              Places
+              {gettext("Places")}
             </.menu_entry>
             <.menu_entry
               href={~p"/traces"}
               new_href={Scope.contributor?(@current_scope) && ~p"/traces/new"}
-              new_label="Upload trace"
+              new_label={gettext("Upload trace")}
             >
-              Traces
+              {gettext("Traces")}
             </.menu_entry>
             <%= if @current_scope do %>
               <li>
-                <.link href={~p"/following"}>Following</.link>
+                <.link href={~p"/following"}>{gettext("Following")}</.link>
               </li>
               <li>
-                <span class="text-accent">Settings</span>
+                <span class="text-accent">{gettext("Settings")}</span>
                 <ul>
-                  <li><.link href={~p"/people/settings"}>Profile</.link></li>
-                  <li><.link href={~p"/settings/notifications"}>Notifications</.link></li>
+                  <li><.link href={~p"/people/settings"}>{gettext("Profile")}</.link></li>
+                  <li>
+                    <.link href={~p"/settings/notifications"}>{gettext("Notifications")}</.link>
+                  </li>
                 </ul>
               </li>
               <li :if={Scope.owner?(@current_scope)}>
-                <span class="text-accent">Admin</span>
+                <span class="text-accent">{gettext("Admin")}</span>
                 <ul>
-                  <li><.link href={~p"/pings"}>Pings</.link></li>
-                  <li><.link href={~p"/fetch"}>Fetch</.link></li>
-                  <li><.link href={~p"/settings/site"}>Site</.link></li>
-                  <li><.link href={~p"/settings/blocks"}>Blocks</.link></li>
-                  <li><.link href={~p"/settings/tokens"}>Tokens</.link></li>
+                  <li><.link href={~p"/pings"}>{gettext("Pings")}</.link></li>
+                  <li><.link href={~p"/fetch"}>{gettext("Fetch")}</.link></li>
+                  <li><.link href={~p"/settings/site"}>{gettext("Site")}</.link></li>
+                  <li><.link href={~p"/settings/blocks"}>{gettext("Blocks")}</.link></li>
+                  <li><.link href={~p"/settings/tokens"}>{gettext("Tokens")}</.link></li>
                 </ul>
               </li>
-              <li><.link href={~p"/credits"}>Credits</.link></li>
+              <li><.link href={~p"/credits"}>{gettext("Credits")}</.link></li>
               <li>
-                <.link href={~p"/people/signout"} method="delete">Sign out</.link>
+                <.link href={~p"/people/signout"} method="delete">{gettext("Sign out")}</.link>
               </li>
             <% else %>
-              <li><.link href={~p"/credits"}>Credits</.link></li>
+              <li><.link href={~p"/credits"}>{gettext("Credits")}</.link></li>
               <li>
-                <.link href={~p"/people/signin"}>Sign in</.link>
+                <.link href={~p"/people/signin"}>{gettext("Sign in")}</.link>
               </li>
             <% end %>
           </ul>
@@ -136,6 +145,9 @@ defmodule RevixWeb.Layouts do
               </div>
             </li>
           <% end %>
+          <li>
+            <.language_menu current_path={@current_path} />
+          </li>
           <li>
             <.theme_toggle />
           </li>
@@ -193,29 +205,133 @@ defmodule RevixWeb.Layouts do
       <.flash
         id="client-error"
         kind={:error}
-        title="We can't find the internet"
+        title={gettext("We can't find the internet")}
         phx-disconnected={show(".phx-client-error #client-error") |> JS.remove_attribute("hidden")}
         phx-connected={hide("#client-error") |> JS.set_attribute({"hidden", ""})}
         hidden
       >
-        Attempting to reconnect…
+        {gettext("Attempting to reconnect…")}
       </.flash>
 
       <.flash
         id="server-error"
         kind={:error}
-        title="Something went wrong"
+        title={gettext("Something went wrong")}
         phx-disconnected={show(".phx-server-error #server-error") |> JS.remove_attribute("hidden")}
         phx-connected={hide("#server-error") |> JS.set_attribute({"hidden", ""})}
         hidden
       >
-        Attempting to reconnect…
+        {gettext("Attempting to reconnect…")}
       </.flash>
     </div>
     """
   end
 
   defp s3_asset_host, do: Application.get_env(:waffle, :asset_host)
+
+  @doc """
+  The root layout's `<link>`s: the page's own, with the canonical one moved
+  to the current locale, then the page in every locale as `hreflang`
+  alternates, the default locale also standing for `x-default`. The
+  alternates follow the canonical page when there is one, else the current
+  path.
+  """
+  def head_links(links, current_path) do
+    Enum.map(links, &localize_canonical/1) ++
+      alternate_links(canonical_path(links) || current_path)
+  end
+
+  defp canonical_path(links) do
+    links
+    |> Enum.find_value(fn link -> link.rel == "canonical" && link.href end)
+    |> local_path()
+  end
+
+  defp local_path(nil), do: nil
+
+  defp local_path(url) do
+    uri = URI.parse(url)
+    URI.to_string(%URI{path: uri.path || "/", query: uri.query})
+  end
+
+  defp localize_canonical(%{rel: "canonical", href: href} = link),
+    do: %{link | href: Locale.localize_url(href)}
+
+  defp localize_canonical(link), do: link
+
+  @doc "The page's `<meta property>` pairs, with `og:url` moved to the current locale."
+  def head_meta(nil), do: []
+  def head_meta(meta), do: Enum.map(meta, &localize_og_url/1)
+
+  defp localize_og_url({"og:url", url}), do: {"og:url", LocalizedPaths.localized_url(url)}
+  defp localize_og_url(pair), do: pair
+
+  @page_url_keys ["url", "mainEntityOfPage", "item"]
+
+  @doc "The page's JSON-LD, with this site's page URLs moved to the current locale."
+  def json_ld(data) when is_map(data),
+    do: Map.new(data, fn {key, value} -> {key, json_ld_value(key, value)} end)
+
+  def json_ld(data) when is_list(data), do: Enum.map(data, &json_ld/1)
+  def json_ld(data), do: data
+
+  defp json_ld_value(key, url) when key in @page_url_keys and is_binary(url),
+    do: LocalizedPaths.localized_url(url)
+
+  defp json_ld_value(_key, value), do: json_ld(value)
+
+  defp alternate_links(nil), do: []
+
+  defp alternate_links(current_path) do
+    [{_default, default_path} | _rest] = alternates = Locale.alternates(current_path)
+
+    for {hreflang, path} <- alternates ++ [{"x-default", default_path}],
+        do: %{rel: "alternate", hreflang: hreflang, href: CanonicalRoutes.absolute_url(path)}
+  end
+
+  @doc """
+  Links the current page in each locale, named in its own language. Choosing
+  one also saves it as the reader's preference (see `assets/js/app.js`).
+  """
+  attr :current_path, :string, default: nil
+
+  def language_menu(assigns) do
+    assigns =
+      assign(assigns,
+        current: Locale.current(),
+        alternates: Enum.map(Locale.alternates(assigns.current_path || "/"), &menu_choice/1)
+      )
+
+    ~H"""
+    <details id="language-menu" class="dropdown dropdown-end">
+      <summary class="btn btn-ghost btn-sm" aria-label={gettext("Language")}>
+        <.icon name="hero-language" class="size-5" />
+        <span class="uppercase">{@current}</span>
+      </summary>
+      <ul class="menu dropdown-content z-[1100] mt-2 w-36 rounded-box bg-base-200 p-2 shadow">
+        <li :for={{locale, path} <- @alternates}>
+          <a
+            href={path}
+            hreflang={locale}
+            lang={locale}
+            data-locale-choice={locale}
+            aria-current={locale == @current && "true"}
+          >
+            {Locale.name(locale)}
+          </a>
+        </li>
+      </ul>
+    </details>
+    """
+  end
+
+  # Without scripts no cookie records the choice, and the unprefixed home page
+  # would send the reader back to their browser's language;
+  # `Plugs.EntryLocale` saves a `?locale=` instead.
+  # Only the default locale's home page is unprefixed.
+  defp menu_choice({locale, "/"}), do: {locale, "/?locale=" <> locale}
+  defp menu_choice({locale, "/?" <> query}), do: {locale, "/?" <> query <> "&locale=" <> locale}
+  defp menu_choice(alternate), do: alternate
 
   @doc """
   Provides dark vs light theme toggle based on themes defined in app.css.
@@ -230,7 +346,7 @@ defmodule RevixWeb.Layouts do
       <button
         class="flex p-2 cursor-pointer w-1/3"
         type="button"
-        aria-label="System theme"
+        aria-label={gettext("System theme")}
         aria-pressed="true"
         data-phx-theme="system"
         phx-mounted={JS.ignore_attributes(["aria-pressed"])}
@@ -241,7 +357,7 @@ defmodule RevixWeb.Layouts do
       <button
         class="flex p-2 cursor-pointer w-1/3"
         type="button"
-        aria-label="Light theme"
+        aria-label={gettext("Light theme")}
         aria-pressed="false"
         data-phx-theme="light"
         phx-mounted={JS.ignore_attributes(["aria-pressed"])}
@@ -252,7 +368,7 @@ defmodule RevixWeb.Layouts do
       <button
         class="flex p-2 cursor-pointer w-1/3"
         type="button"
-        aria-label="Dark theme"
+        aria-label={gettext("Dark theme")}
         aria-pressed="false"
         data-phx-theme="dark"
         phx-mounted={JS.ignore_attributes(["aria-pressed"])}

@@ -7,6 +7,7 @@ defmodule RevixWeb.HomeFeedLive do
   alias Revix.Sites
   alias RevixWeb.Live.ActivityFeedHelpers, as: Helpers
 
+  on_mount RevixWeb.Live.Locale
   on_mount {RevixWeb.Live.PersonAuth, :require_authenticated_person}
 
   @impl true

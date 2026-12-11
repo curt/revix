@@ -230,13 +230,13 @@ defmodule RevixWeb.StructuredDataTest do
     test "headline is 'Checkin at Place Name' when place is loaded" do
       checkin = checkin(%{place: place(%{name: "Mountain View"})})
       result = StructuredData.checkin_json_ld(checkin)
-      assert result["headline"] == "Checkin at Mountain View"
+      assert result["headline"] == "Check-in at Mountain View"
     end
 
     test "headline is 'Checkin' when place is nil" do
       checkin = checkin(%{place: nil})
       result = StructuredData.checkin_json_ld(checkin)
-      assert result["headline"] == "Checkin"
+      assert result["headline"] == "Check-in"
     end
 
     test "includes contentLocation with name and geo when place has coordinates" do
@@ -641,6 +641,13 @@ defmodule RevixWeb.StructuredDataTest do
                "A trace recorded by A Person on 2026-11-30."
     end
 
+    test "leaves out both the distance and the author when it has neither" do
+      trace =
+        trace(%{author: nil, distance_meters: 0.0, starts_at_local: ~N[2026-11-30 16:00:00]})
+
+      assert StructuredData.trace_description(trace) == "A trace recorded on 2026-11-30."
+    end
+
     test "keeps the distance of a trace under a meter" do
       trace = trace(%{distance_meters: 0.4})
       assert StructuredData.trace_description(trace) =~ ~r/^A 0 m trace/
@@ -826,14 +833,14 @@ defmodule RevixWeb.StructuredDataTest do
       result = StructuredData.checkin_og(c)
 
       assert {"og:type", "article"} in result
-      assert {"og:title", "Checkin at Mountain View"} in result
+      assert {"og:title", "Check-in at Mountain View"} in result
       assert Enum.any?(result, fn {k, v} -> k == "og:url" and v =~ "/checkins/" end)
     end
 
     test "og:title is 'Checkin' when place is nil" do
       c = checkin(%{place: nil})
       result = StructuredData.checkin_og(c)
-      assert {"og:title", "Checkin"} in result
+      assert {"og:title", "Check-in"} in result
     end
 
     test "includes og:description when content is present" do

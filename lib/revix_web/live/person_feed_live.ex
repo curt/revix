@@ -8,6 +8,7 @@ defmodule RevixWeb.PersonFeedLive do
   alias Revix.People
   alias RevixWeb.Live.ActivityFeedHelpers, as: Helpers
 
+  on_mount RevixWeb.Live.Locale
   on_mount {RevixWeb.Live.PersonAuth, :require_authenticated_person}
 
   @impl true
@@ -54,8 +55,8 @@ defmodule RevixWeb.PersonFeedLive do
         {:noreply, assign(socket, :following?, true)}
 
       {:error, _reason} ->
-        name = person.display_name || person.username || "this person"
-        {:noreply, put_flash(socket, :error, "Could not follow #{name}.")}
+        name = person.display_name || person.username || gettext("this person")
+        {:noreply, put_flash(socket, :error, gettext("Could not follow %{name}.", name: name))}
     end
   end
 
@@ -67,8 +68,8 @@ defmodule RevixWeb.PersonFeedLive do
     # viewer — the desired end state is "not following", which we now reflect.
     case Follows.unfollow(scope, person.uri) do
       {:error, %Ecto.Changeset{}} ->
-        name = person.display_name || person.username || "this person"
-        {:noreply, put_flash(socket, :error, "Could not unfollow #{name}.")}
+        name = person.display_name || person.username || gettext("this person")
+        {:noreply, put_flash(socket, :error, gettext("Could not unfollow %{name}.", name: name))}
 
       _ok_or_not_found ->
         {:noreply, assign(socket, :following?, false)}

@@ -60,6 +60,15 @@ Phoenix 1.8, `phx.gen.auth`, built for ActivityPub federation. Each context's mo
 - **README**: update it for substantial features, same style, ≤20% word growth.
 - No `@spec` typespecs.
 
+## Localization
+
+English is unprefixed, French is `/fr/...`; the path alone sets the locale (`Plugs.PutLocale`). Only `GET /` redirects by cookie or `Accept-Language` (`Plugs.EntryLocale`). Routes come from Routex (`RoutexBackend`); browser scopes sit in `preprocess_using`, feeds, federation and APIs outside.
+
+- **Paths**: `~p` follows the locale; `~o` is Phoenix's. `*_path` helpers come from `LocalizedPaths`; `localized_url/1` localizes a stored local URL for an `href`. Stored and federated URIs use `CanonicalRoutes`. `PersonAuth`, `Live.PersonAuth` and `ControllerHelpers` wrap `~p` in `Locale.localize_path/1` (the router imports them).
+- **LiveViews**: `live_session`s pass the locale via `Live.Locale.session/1`. A `live_render` child needs `on_mount RevixWeb.Live.Locale` and `Live.Locale.session(conn)` in its session.
+- **Text**: wrap it in `gettext`/`ngettext` with `%{name}` bindings, never concatenation; markup inside a sentence goes in `<.sentence>` parts, and titles use `page_title/2`. Feeds, emails and ActivityPub stay English. Scripts use `t()` from `assets/js/i18n.js`; add keys to `RevixWeb.JSTranslations`. Then `mix gettext.extract --merge` and translate the new `fr` entries.
+- **Tests**: components rendered outside a request need `Locale.put("en")` in setup (`ConnCase` does it).
+
 ## Oban
 
 Cron workers live in `lib/revix/workers/`, registered in `config/config.exs`. New remote-person activity types need a `Repo.exists?` predicate in `activity_checks/0` (`lib/revix/people.ex`), named `foo?` (not `is_foo?`), plus a case in `test/revix/workers/purge_inactive_remote_people_worker_test.exs`.

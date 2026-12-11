@@ -5,7 +5,7 @@ defmodule RevixWeb.PersonSessionController do
   alias RevixWeb.PersonAuth
   alias RevixWeb.SignInThrottle
 
-  plug :put_page_title, "Sign in"
+  plug :put_page_title, gettext_noop("Sign in")
 
   def new(conn, params) do
     link_sent = link_sent(conn.assigns.flash)
@@ -33,8 +33,8 @@ defmodule RevixWeb.PersonSessionController do
   def create(conn, %{"person" => %{"token" => token} = person_params} = params) do
     info =
       case params do
-        %{"_action" => "confirmed"} -> "Person confirmed successfully."
-        _ -> "Welcome back!"
+        %{"_action" => "confirmed"} -> gettext("Person confirmed successfully.")
+        _ -> gettext("Welcome back!")
       end
 
     case People.login_person_by_magic_link(token) do
@@ -47,7 +47,7 @@ defmodule RevixWeb.PersonSessionController do
 
       {:error, :not_found} ->
         conn
-        |> put_flash(:error, "The link is invalid or it has expired.")
+        |> put_flash(:error, gettext("The link is invalid or it has expired."))
         |> render(:new, form: Phoenix.Component.to_form(%{}, as: "person"))
     end
   end
@@ -80,14 +80,14 @@ defmodule RevixWeb.PersonSessionController do
   defp password_sign_in(:ok, conn, email, password, person_params) do
     if person = People.get_person_by_email_and_password(email, password) do
       conn
-      |> put_flash(:info, "Welcome back!")
+      |> put_flash(:info, gettext("Welcome back!"))
       |> PersonAuth.log_in_person(person, person_params)
     else
       form = Phoenix.Component.to_form(person_params, as: "person")
 
       # In order to prevent user enumeration attacks, don't disclose whether the email is registered.
       conn
-      |> put_flash(:error, "Invalid email or password")
+      |> put_flash(:error, gettext("Invalid email or password"))
       |> render(:new, form: form)
     end
   end
@@ -114,7 +114,10 @@ defmodule RevixWeb.PersonSessionController do
 
     conn
     |> put_status(:too_many_requests)
-    |> put_flash(:error, "Too many sign-in attempts. Please wait a few minutes and try again.")
+    |> put_flash(
+      :error,
+      gettext("Too many sign-in attempts. Please wait a few minutes and try again.")
+    )
     |> render(:new, form: form)
   end
 
@@ -128,18 +131,22 @@ defmodule RevixWeb.PersonSessionController do
       |> render(:confirm)
     else
       conn
-      |> put_flash(:error, "Magic link is invalid or it has expired.")
+      |> put_flash(:error, gettext("Magic link is invalid or it has expired."))
       |> redirect(to: ~p"/people/signin")
     end
   end
 
   def delete(conn, _params) do
     conn
-    |> put_flash(:info, "Logged out successfully.")
+    |> put_flash(:info, gettext("Logged out successfully."))
     |> PersonAuth.log_out_person()
   end
 
   defp put_page_title(conn, title) do
-    assign(conn, :page_title, "#{title} · #{conn.assigns.site.title}")
+    assign(
+      conn,
+      :page_title,
+      page_title(Gettext.gettext(RevixWeb.Gettext, title), conn.assigns.site.title)
+    )
   end
 end

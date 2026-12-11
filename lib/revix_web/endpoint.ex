@@ -65,6 +65,7 @@ defmodule RevixWeb.Endpoint do
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
+  plug RevixWeb.Plugs.LocalePrefix
   plug RevixWeb.Router
 
   defp authenticate_import(conn, opts),

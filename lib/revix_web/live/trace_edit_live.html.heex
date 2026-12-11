@@ -1,4 +1,9 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-xl">
     <.header>
       {@trace.name}
@@ -8,17 +13,24 @@
         )}
       </:subtitle>
       <:actions>
-        <.icon_link navigate={~p"/traces/#{@trace.id}"} icon="hero-eye">View</.icon_link>
+        <.icon_link navigate={~p"/traces/#{@trace.id}"} icon="hero-eye">{gettext("View")}</.icon_link>
       </:actions>
     </.header>
 
     <.form for={@form} id="trace-form" phx-hook="UnsavedChanges" phx-submit="save">
-      <.input field={@form[:name]} type="text" label="Name" />
-      <.input field={@form[:starts_tz]} type="select" label="Time Zone" options={@timezones} />
+      <.input field={@form[:name]} type="text" label={gettext("Name")} />
+      <.input
+        field={@form[:starts_tz]}
+        type="select"
+        label={gettext("Time Zone")}
+        options={@timezones}
+      />
       <p class="-mt-1 mb-3 text-sm text-base-content/70">
-        Where the trace was recorded. Changing it keeps the recorded times and shows them in this zone.
+        {gettext(
+          "Where the trace was recorded. Changing it keeps the recorded times and shows them in this zone."
+        )}
       </p>
-      <.button type="submit" class="btn btn-primary">Save</.button>
+      <.button type="submit" class="btn btn-primary">{gettext("Save")}</.button>
     </.form>
 
     <%!-- Its own form: LiveView sends the search box's changes only from inside one.
@@ -32,10 +44,11 @@
       />
     </form>
 
-    <h2 class="text-lg font-semibold mt-6 mb-2">Waypoints</h2>
+    <h2 class="text-lg font-semibold mt-6 mb-2">{gettext("Waypoints")}</h2>
     <p class="text-sm text-base-content/70 mb-3">
-      Link a waypoint to a place to show the trace on that place's page, or delete one that
-      doesn't belong, such as a waypoint marked by mistake.
+      {gettext(
+        "Link a waypoint to a place to show the trace on that place's page, or delete one that doesn't belong, such as a waypoint marked by mistake."
+      )}
     </p>
     <ul class="space-y-3">
       <li
@@ -62,19 +75,21 @@
             class="btn btn-xs btn-ghost"
             phx-click="edit_waypoint_name"
             phx-value-id={waypoint.id}
-            aria-label={"Rename #{waypoint.name || kind_label(waypoint.kind)}"}
+            aria-label={
+              gettext("Rename %{name}", name: waypoint.name || kind_label(waypoint.kind))
+            }
           >
-            Rename
+            {gettext("Rename")}
           </button>
           <%= if waypoint.place do %>
-            <a href={waypoint.place.url} class="text-sm">{waypoint.place.name}</a>
+            <a href={localized_url(waypoint.place.url)} class="text-sm">{waypoint.place.name}</a>
             <button
               type="button"
               class="btn btn-xs"
               phx-click="unlink_place"
               phx-value-id={waypoint.id}
             >
-              Unlink
+              {gettext("Unlink")}
             </button>
           <% else %>
             <button
@@ -83,7 +98,7 @@
               phx-click="find_place"
               phx-value-id={waypoint.id}
             >
-              Find place
+              {gettext("Find place")}
             </button>
           <% end %>
           <button
@@ -91,9 +106,11 @@
             class="btn btn-xs btn-ghost text-error"
             phx-click="request_delete_waypoint"
             phx-value-id={waypoint.id}
-            aria-label={"Delete #{waypoint.name || kind_label(waypoint.kind)}"}
+            aria-label={
+              gettext("Delete %{name}", name: waypoint.name || kind_label(waypoint.kind))
+            }
           >
-            Delete
+            {gettext("Delete")}
           </button>
         </div>
 
@@ -107,16 +124,16 @@
           <.input
             field={@name_form[:name]}
             type="text"
-            label="Waypoint name"
+            label={gettext("Waypoint name")}
             phx-mounted={JS.focus()}
           />
           <p class="-mt-1 mb-2 text-sm text-base-content/70">
-            Leave it blank to call it {kind_label(waypoint.kind)}.
+            {gettext("Leave it blank to call it %{name}.", name: kind_label(waypoint.kind))}
           </p>
           <div class="flex gap-2">
-            <.button type="submit" class="btn btn-primary btn-sm">Save</.button>
+            <.button type="submit" class="btn btn-primary btn-sm">{gettext("Save")}</.button>
             <button type="button" class="btn btn-sm" phx-click="cancel_waypoint_name">
-              Cancel
+              {gettext("Cancel")}
             </button>
           </div>
         </.form>
@@ -139,16 +156,18 @@
             </li>
           </ul>
           <p :if={@place_loading} class="text-sm text-base-content/60 mt-1">
-            <span class="loading loading-spinner loading-xs"></span> Searching OpenStreetMap…
+            <span class="loading loading-spinner loading-xs"></span> {gettext(
+              "Searching OpenStreetMap…"
+            )}
           </p>
           <p
             :if={!@place_loading && @place_results == []}
             class="text-sm text-base-content/60 mt-1"
           >
-            No places nearby.
+            {gettext("No places nearby.")}
           </p>
           <button type="button" class="btn btn-xs btn-ghost mt-1" phx-click="close_lookup">
-            Close
+            {gettext("Close")}
           </button>
         </div>
       </li>
@@ -156,35 +175,40 @@
 
     <div class="mt-8">
       <button type="button" class="btn btn-error btn-outline" phx-click="request_delete">
-        Delete trace
+        {gettext("Delete trace")}
       </button>
     </div>
 
     <.confirm_dialog
       id="delete-waypoint-modal"
       show={@pending_waypoint != nil}
-      title="Delete this waypoint?"
+      title={gettext("Delete this waypoint?")}
       on_cancel="cancel_delete_waypoint"
       on_confirm="confirm_delete_waypoint"
-      confirm_label="Delete"
+      confirm_label={gettext("Delete")}
       confirm_class="btn-error"
     >
       <p :if={@pending_waypoint} class="py-4">
-        This removes “{@pending_waypoint.name || kind_label(@pending_waypoint.kind)}” from the trace and its map. The track itself is kept. It cannot be undone.
+        {gettext(
+          "This removes “%{name}” from the trace and its map. The track itself is kept. It cannot be undone.",
+          name: @pending_waypoint.name || kind_label(@pending_waypoint.kind)
+        )}
       </p>
     </.confirm_dialog>
 
     <.confirm_dialog
       id="delete-trace-modal"
       show={@pending_delete}
-      title="Delete this trace?"
+      title={gettext("Delete this trace?")}
       on_cancel="cancel_delete"
       on_confirm="confirm_delete"
-      confirm_label="Delete"
+      confirm_label={gettext("Delete")}
       confirm_class="btn-error"
     >
       <p class="py-4">
-        This removes the trace and its GPX files, and takes it off any posts. It cannot be undone.
+        {gettext(
+          "This removes the trace and its GPX files, and takes it off any posts. It cannot be undone."
+        )}
       </p>
     </.confirm_dialog>
   </div>

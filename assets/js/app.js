@@ -28,6 +28,7 @@ import { createPlaceSearchHook } from "./place_search.js"
 import { installFocusElement } from "./focus_element.js"
 import { installCopyText } from "./copy_text.js"
 import { installPasswordReveal } from "./password_reveal.js"
+import { installLocaleChoice } from "./locale_choice.js"
 import { installFlashClose } from "./flash_close.js"
 import { createPlaceNewHook } from "./place_new.js"
 import { createInfiniteScrollHook } from "./infinite_scroll.js"
@@ -82,6 +83,7 @@ installSiteNavigation(document)
 installFocusElement(document)
 installCopyText(document)
 installPasswordReveal(document)
+installLocaleChoice(document)
 installFlashClose(document)
 
 // Show author-only dates (e.g. draft "Updated") in the browser's zone

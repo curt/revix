@@ -270,3 +270,25 @@ describe("setupTraceSlider", () => {
     expect(slider.disabled).toBe(true)
   })
 })
+
+describe("describePosition in another language", () => {
+  afterEach(() => {
+    delete document.body.dataset.i18n
+  })
+
+  it("translates the labels and a nearby waypoint's kind", () => {
+    document.body.dataset.i18n = JSON.stringify({ Near: "Près de", Time: "Heure", Elapsed: "Écoulé", Elevation: "Altitude", Distance: "Parcouru", Position: "Coordonnées", Start: "Départ" })
+    const profile = buildProfile([[p(40.0, -105.0, 0, 1600), p(40.01, -105.0, 60, 1650)]])
+    const start = { ...p(40.0, -105.0, 0), name: null, kind: "start" }
+
+    expect(describePosition(profile.points[0], profile, "UTC", [start]).map(([label]) => label)).toEqual([
+      "Près de",
+      "Heure",
+      "Écoulé",
+      "Altitude",
+      "Parcouru",
+      "Coordonnées",
+    ])
+    expect(describePosition(profile.points[0], profile, "UTC", [start])[0][1]).toBe("Départ")
+  })
+})

@@ -1,6 +1,7 @@
 defmodule RevixWeb.NotificationSettingsLive do
   use RevixWeb, :live_view
 
+  alias Revix.Ecto.NotificationSchedule
   alias Revix.Notifications
   alias Revix.People.Person
   alias Revix.People.Scope
@@ -9,7 +10,8 @@ defmodule RevixWeb.NotificationSettingsLive do
   def mount(_params, _session, socket) do
     {:ok,
      socket
-     |> assign(:page_title, "Email notifications")
+     |> assign(:page_title, gettext("Email notifications"))
+     |> assign(:schedule_options, schedule_options())
      |> assign(:form, schedule_form(current_person(socket)))}
   end
 
@@ -21,7 +23,7 @@ defmodule RevixWeb.NotificationSettingsLive do
       {:ok, updated} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Notification frequency updated.")
+         |> put_flash(:info, gettext("Notification frequency updated."))
          |> assign(:current_scope, Scope.for_person(updated))
          |> assign(:form, schedule_form(updated))}
 
@@ -31,6 +33,14 @@ defmodule RevixWeb.NotificationSettingsLive do
   end
 
   defp current_person(socket), do: socket.assigns.current_scope.person
+
+  defp schedule_options, do: Enum.map(NotificationSchedule.values(), &{schedule_label(&1), &1})
+
+  defp schedule_label(:hourly), do: gettext("Hourly")
+  defp schedule_label(:daily), do: gettext("Daily")
+  defp schedule_label(:weekly), do: gettext("Weekly")
+  defp schedule_label(:monthly), do: gettext("Monthly")
+  defp schedule_label(:none), do: gettext("Off")
 
   defp schedule_form(%Person{} = person) do
     person

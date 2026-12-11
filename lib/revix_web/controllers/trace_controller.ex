@@ -22,7 +22,7 @@ defmodule RevixWeb.TraceController do
     |> render(
       traces: Traces.list_traces(),
       can_upload: Scope.contributor?(conn.assigns.current_scope),
-      page_title: "Traces · #{site_title}",
+      page_title: page_title(gettext("Traces"), site_title),
       meta_description: StructuredData.index_description(:traces, site_title)
     )
   end
@@ -45,7 +45,7 @@ defmodule RevixWeb.TraceController do
       entries: Traces.list_entries_for_trace(trace, conn.assigns.current_scope),
       tags: Revix.Tags.list_tags_for_trace(trace),
       can_edit: Traces.can_edit?(conn.assigns.current_scope, trace),
-      page_title: "#{trace.name} · #{conn.assigns.site.title}"
+      page_title: page_title(trace.name, conn.assigns.site.title)
     )
   end
 
@@ -56,14 +56,17 @@ defmodule RevixWeb.TraceController do
   end
 
   defp reprocessed({:ok, _trace}, conn, trace),
-    do: conn |> put_flash(:info, "Trace reprocessed.") |> redirect(to: ~p"/traces/#{trace.id}")
+    do:
+      conn
+      |> put_flash(:info, gettext("Trace reprocessed."))
+      |> redirect(to: ~p"/traces/#{trace.id}")
 
   defp reprocessed({:error, reason}, _conn, _trace) when reason in [:unauthorized, :not_found],
     do: {:error, reason}
 
   defp reprocessed({:error, _reason}, conn, trace) do
     conn
-    |> put_flash(:error, "Couldn't reprocess the GPX.")
+    |> put_flash(:error, gettext("Couldn't reprocess the GPX."))
     |> redirect(to: ~p"/traces/#{trace.id}")
   end
 
@@ -85,7 +88,9 @@ defmodule RevixWeb.TraceController do
     |> Enum.filter(& &1.place)
     |> Enum.uniq_by(& &1.place_uri)
     |> Enum.map(fn %{place: place} ->
-      Map.merge(place.coordinates, %{properties: %{name: place.name, url: place.url, focus: true}})
+      Map.merge(place.coordinates, %{
+        properties: %{name: place.name, url: localized_url(place.url), focus: true}
+      })
     end)
   end
 end

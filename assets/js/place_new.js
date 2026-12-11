@@ -1,3 +1,5 @@
+import { t } from "./i18n.js"
+
 export function createPlaceNewHook() {
   return {
     mounted() {
@@ -7,18 +9,18 @@ export function createPlaceNewHook() {
 
       locateBtn.addEventListener("click", () => {
         if (!navigator.geolocation) {
-          locateStatus.textContent = "Geolocation not supported"
+          locateStatus.textContent = t("Geolocation not supported")
           return
         }
-        locateStatus.textContent = "Locating..."
+        locateStatus.textContent = t("Locating...")
         locateBtn.disabled = true
         navigator.geolocation.getCurrentPosition(
           ({coords: {latitude, longitude, accuracy}}) => {
-            locateStatus.textContent = `Located (±${Math.round(accuracy)}m)`
+            locateStatus.textContent = t("Located (±%{meters}m)", { meters: Math.round(accuracy) })
             this.pushEvent("locate", {lat: latitude, lon: longitude, accuracy})
           },
           (err) => {
-            locateStatus.textContent = `Error: ${err.message}`
+            locateStatus.textContent = t("Error: %{message}", { message: err.message })
             locateBtn.disabled = false
           },
           {enableHighAccuracy: true, timeout: 15000}

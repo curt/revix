@@ -13,7 +13,7 @@ defmodule RevixWeb.PingsLive do
 
     {:ok,
      socket
-     |> assign(:page_title, "Pings")
+     |> assign(:page_title, gettext("Pings"))
      |> assign(:pings, pings)
      |> assign(:people, load_people(pings))
      |> assign(:target_uri, "")
@@ -36,13 +36,13 @@ defmodule RevixWeb.PingsLive do
          |> assign(:pings, pings)
          |> assign(:people, load_people(pings))
          |> assign(:target_uri, "")
-         |> put_flash(:info, "Ping sent.")}
+         |> put_flash(:info, gettext("Ping sent."))}
 
       {:error, :unauthorized} ->
-        {:noreply, put_flash(socket, :error, "Not authorized.")}
+        {:noreply, put_flash(socket, :error, gettext("Not authorized."))}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to send ping.")}
+        {:noreply, put_flash(socket, :error, gettext("Failed to send ping."))}
     end
   end
 
@@ -68,7 +68,7 @@ defmodule RevixWeb.PingsLive do
 
   defp person_link(assigns) do
     ~H"""
-    <a href={@person.url} class="flex items-center gap-2 min-w-0" title={@uri}>
+    <a href={localized_url(@person.url)} class="flex items-center gap-2 min-w-0" title={@uri}>
       <div class="avatar shrink-0">
         <div class="w-6 rounded-full">
           <.avatar_image person={@person} alt={person_display_name(@person)} />
@@ -91,13 +91,13 @@ defmodule RevixWeb.PingsLive do
   defp format_age(%{inserted_at: dt}) do
     diff = DateTime.diff(DateTime.utc_now(), dt, :second)
 
-    cond do
-      diff < 60 -> "just now"
-      diff < 3600 -> "#{div(diff, 60)}m ago"
-      diff < 86_400 -> "#{div(diff, 3600)}h ago"
-      true -> "#{div(diff, 86_400)}d ago"
-    end
+    age(diff)
   end
+
+  defp age(diff) when diff < 60, do: gettext("just now")
+  defp age(diff) when diff < 3600, do: gettext("%{count}m ago", count: div(diff, 60))
+  defp age(diff) when diff < 86_400, do: gettext("%{count}h ago", count: div(diff, 3600))
+  defp age(diff), do: gettext("%{count}d ago", count: div(diff, 86_400))
 
   defp status_class(:pending), do: "text-yellow-600"
   defp status_class(:delivered), do: "text-green-600"

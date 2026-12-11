@@ -7,13 +7,12 @@ defmodule RevixWeb.RemoteFetchLive do
   use RevixWeb, :live_view
 
   alias Revix.Federation.RemoteEntries
-  alias RevixWeb.CanonicalRoutes
 
   @impl true
   def mount(_params, _session, socket) do
     {:ok,
      socket
-     |> assign(page_title: "Fetch a remote entry", error: nil, fetching: false)
+     |> assign(page_title: gettext("Fetch a remote entry"), error: nil, fetching: false)
      |> assign_form("")}
   end
 
@@ -34,15 +33,20 @@ defmodule RevixWeb.RemoteFetchLive do
     do: {:noreply, redirect(socket, to: entry_path(entry))}
 
   def handle_async(:fetch, {:ok, {:updated, entry}}, socket),
-    do: {:noreply, opened(socket, entry, "Updated from the original.")}
+    do: {:noreply, opened(socket, entry, gettext("Updated from the original."))}
 
   def handle_async(:fetch, {:ok, {:existing, entry}}, socket),
-    do: {:noreply, opened(socket, entry, "That's from this site, so there's nothing to fetch.")}
+    do:
+      {:noreply,
+       opened(socket, entry, gettext("That's from this site, so there's nothing to fetch."))}
 
   def handle_async(:fetch, {:ok, {:stale, entry, reason}}, socket) do
     {:noreply,
      socket
-     |> put_flash(:error, "Couldn't update the copy saved here: " <> error_message(reason))
+     |> put_flash(
+       :error,
+       gettext("Couldn't update the copy saved here: %{reason}", reason: error_message(reason))
+     )
      |> redirect(to: entry_path(entry))}
   end
 
@@ -50,7 +54,7 @@ defmodule RevixWeb.RemoteFetchLive do
     do: {:noreply, failed(socket, error_message(reason))}
 
   def handle_async(:fetch, {:exit, _reason}, socket),
-    do: {:noreply, failed(socket, "Something went wrong while fetching.")}
+    do: {:noreply, failed(socket, gettext("Something went wrong while fetching."))}
 
   defp opened(socket, entry, message),
     do: socket |> put_flash(:info, message) |> redirect(to: entry_path(entry))
@@ -65,59 +69,67 @@ defmodule RevixWeb.RemoteFetchLive do
 
   defp assign_form(socket, url), do: assign(socket, :form, to_form(%{"url" => url}, as: :fetch))
 
-  defp entry_path(%{origin: :remote, id: id}), do: CanonicalRoutes.note_path(id)
-  defp entry_path(%{type: :checkin, id: id}), do: CanonicalRoutes.checkin_path(id)
-  defp entry_path(%{type: :post, id: id}), do: CanonicalRoutes.post_path(id)
-  defp entry_path(%{id: id}), do: CanonicalRoutes.note_path(id)
+  defp entry_path(%{origin: :remote, id: id}), do: note_path(id)
+  defp entry_path(%{type: :checkin, id: id}), do: checkin_path(id)
+  defp entry_path(%{type: :post, id: id}), do: post_path(id)
+  defp entry_path(%{id: id}), do: note_path(id)
 
   @doc false
-  def error_message(:invalid_url), do: "Enter a full URL, starting with https://."
-  def error_message(:unsafe_url), do: "That address isn't allowed. It must be a public https URL."
-  def error_message(:blocked), do: "That person or server is blocked."
-  def error_message(:not_found), do: "Nothing was found at that address."
+  def error_message(:invalid_url), do: gettext("Enter a full URL, starting with https://.")
+
+  def error_message(:unsafe_url),
+    do: gettext("That address isn't allowed. It must be a public https URL.")
+
+  def error_message(:blocked), do: gettext("That person or server is blocked.")
+  def error_message(:not_found), do: gettext("Nothing was found at that address.")
 
   def error_message({:http_error, status}) when status in [404, 410],
-    do: "The server says that post doesn't exist, or it was deleted."
+    do: gettext("The server says that post doesn't exist, or it was deleted.")
 
   def error_message({:http_error, status}) when status in [401, 403],
-    do: "That server only answers signed requests, which Revix doesn't send yet."
+    do: gettext("That server only answers signed requests, which Revix doesn't send yet.")
 
   def error_message({:http_error, status}),
-    do: "The server answered with an error (HTTP #{status})."
+    do: gettext("The server answered with an error (HTTP %{status}).", status: status)
 
-  def error_message(:not_public), do: "That post isn't public, so it wasn't saved."
+  def error_message(:not_public), do: gettext("That post isn't public, so it wasn't saved.")
 
   def error_message(:unsupported_type),
-    do: "That address isn't a note or checkin. Profiles can't be fetched here."
+    do: gettext("That address isn't a note or check-in. Profiles can't be fetched here.")
 
-  def error_message(:no_author), do: "That post doesn't say who wrote it."
+  def error_message(:no_author), do: gettext("That post doesn't say who wrote it.")
 
   def error_message(:not_owner),
-    do: "That post now names a different author, so the copy here wasn't changed."
+    do: gettext("That post now names a different author, so the copy here wasn't changed.")
 
   def error_message(reason)
       when reason in [:id_mismatch, :actor_id_origin_mismatch] or
              is_struct(reason, Ecto.Changeset),
-      do: "The server's answer didn't check out: it claimed to come from somewhere else."
+      do: gettext("The server's answer didn't check out: it claimed to come from somewhere else.")
 
   def error_message(reason) when reason in [:invalid_json, :invalid_object],
-    do: "The server didn't answer with an ActivityPub object."
+    do: gettext("The server didn't answer with an ActivityPub object.")
 
-  def error_message(:too_large), do: "The server's answer was too large."
-  def error_message(:too_many_redirects), do: "That address redirects too many times."
-  def error_message(_reason), do: "Couldn't reach that server."
+  def error_message(:too_large), do: gettext("The server's answer was too large.")
+  def error_message(:too_many_redirects), do: gettext("That address redirects too many times.")
+  def error_message(_reason), do: gettext("Couldn't reach that server.")
 
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+    <Layouts.app
+      flash={@flash}
+      current_scope={@current_scope}
+      site={@site}
+      current_path={@current_path}
+    >
       <div class="mx-auto max-w-3xl">
         <.header>
-          Fetch a remote entry
+          {gettext("Fetch a remote entry")}
           <:subtitle>
-            Paste the address of a public note or checkin on another server. It's saved here
-            with its author and opened, but it stays out of activity lists unless you follow
-            the author. If nobody here likes, replies to or tags it within a week, it's removed.
+            {gettext(
+              "Paste the address of a public note or check-in on another server. It's saved here with its author and opened, but it stays out of activity lists unless you follow the author. If nobody here likes, replies to or tags it within a week, it's removed."
+            )}
           </:subtitle>
         </.header>
 
@@ -131,7 +143,7 @@ defmodule RevixWeb.RemoteFetchLive do
           <.input
             field={@form[:url]}
             type="url"
-            label="Address"
+            label={gettext("Address")}
             placeholder="https://example.social/@someone/123"
             required
             autocomplete="off"
@@ -149,8 +161,12 @@ defmodule RevixWeb.RemoteFetchLive do
             <span>{@error}</span>
           </p>
           <div class="flex flex-wrap items-center gap-3">
-            <.button id="remote-fetch-submit" phx-disable-with="Fetching…" disabled={@fetching}>
-              {if @fetching, do: "Fetching…", else: "Fetch"}
+            <.button
+              id="remote-fetch-submit"
+              phx-disable-with={gettext("Fetching…")}
+              disabled={@fetching}
+            >
+              {if @fetching, do: gettext("Fetching…"), else: gettext("Fetch")}
             </.button>
             <p
               :if={@fetching}
@@ -158,7 +174,7 @@ defmodule RevixWeb.RemoteFetchLive do
               role="status"
               class="text-sm text-base-content/70"
             >
-              This can take a little while for posts with photos.
+              {gettext("This can take a little while for posts with photos.")}
             </p>
           </div>
         </.form>

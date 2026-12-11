@@ -7,11 +7,22 @@ defmodule RevixWeb.LayoutsTest do
   alias Revix.People.Person
   alias Revix.People.Scope
 
-  defp render_app(scope) do
-    assigns = %{scope: scope, site: %Revix.Sites.Site{title: "Trail Log"}}
+  # Components render inside a request, where RevixWeb.Plugs.PutLocale has run.
+  setup do
+    RevixWeb.Locale.put("en")
+  end
+
+  defp render_app(scope, current_path \\ "/") do
+    assigns = %{
+      scope: scope,
+      site: %Revix.Sites.Site{title: "Trail Log"},
+      current_path: current_path
+    }
 
     ~H"""
-    <RevixWeb.Layouts.app flash={%{}} current_scope={@scope} site={@site}>page</RevixWeb.Layouts.app>
+    <RevixWeb.Layouts.app flash={%{}} current_scope={@scope} site={@site} current_path={@current_path}>
+      page
+    </RevixWeb.Layouts.app>
     """
     |> rendered_to_string()
     |> LazyHTML.from_fragment()
@@ -30,6 +41,44 @@ defmodule RevixWeb.LayoutsTest do
            ]
 
     assert [_] = doc |> LazyHTML.query("#site-menu[hidden]") |> Enum.to_list()
+  end
+
+  describe "language menu" do
+    defp language_links(doc) do
+      doc
+      |> LazyHTML.query("#language-menu a[data-locale-choice]")
+      |> Enum.map(fn link ->
+        %{
+          href: link |> LazyHTML.attribute("href") |> hd(),
+          hreflang: link |> LazyHTML.attribute("hreflang") |> hd(),
+          current: link |> LazyHTML.attribute("aria-current") |> List.first(),
+          text: link |> LazyHTML.text() |> String.trim()
+        }
+      end)
+    end
+
+    test "links the current page in every language, named in that language" do
+      assert language_links(render_app(nil, "/posts/abc")) == [
+               %{href: "/posts/abc", hreflang: "en", current: "true", text: "English"},
+               %{href: "/fr/posts/abc", hreflang: "fr", current: nil, text: "Français"}
+             ]
+    end
+
+    test "marks the current locale from a localized path" do
+      RevixWeb.Locale.put("fr")
+
+      assert [%{href: "/@ada", current: nil}, %{href: "/fr/@ada", current: "true"}] =
+               language_links(render_app(nil, "/fr/@ada"))
+    end
+
+    test "links the home page in each language without a current path" do
+      assert [%{href: "/?locale=en"}, %{href: "/fr"}] = language_links(render_app(nil, nil))
+    end
+
+    test "keeps the home page's query alongside the saved choice" do
+      assert [%{href: "/?page=2&locale=en"}, %{href: "/fr?page=2"}] =
+               language_links(render_app(nil, "/fr?page=2"))
+    end
   end
 
   test "theme controls name each mode and expose the selected one" do
@@ -208,7 +257,7 @@ defmodule RevixWeb.LayoutsTest do
 
   test "the menu has no Home link, since the site title links home" do
     doc = render_app(nil)
-    assert doc |> LazyHTML.query(".menu a[href='/']") |> Enum.to_list() == []
+    assert doc |> LazyHTML.query("#site-menu a[href='/']") |> Enum.to_list() == []
     assert doc |> LazyHTML.query("nav a[href='/']") |> LazyHTML.text() == "Trail Log"
   end
 
@@ -227,5 +276,114 @@ defmodule RevixWeb.LayoutsTest do
   test "the header shows no name, and still no email, without a display name or username" do
     html = render_app(scope(display_name: nil, username: nil)) |> LazyHTML.to_html()
     refute html =~ "ada@example.com"
+  end
+
+  describe "head_links/2" do
+    @base RevixWeb.Endpoint.url()
+
+    test "points the canonical link at the page in the current locale" do
+      RevixWeb.Locale.put("fr")
+      links = [%{rel: "canonical", href: @base <> "/posts/abc"}, %{rel: "x", href: "/feed"}]
+
+      assert [
+               %{rel: "canonical", href: canonical},
+               %{rel: "x", href: "/feed"} | _alternates
+             ] = RevixWeb.Layouts.head_links(links, "/fr/posts/abc")
+
+      assert canonical == @base <> "/fr/posts/abc"
+    end
+
+    test "adds an alternate per locale and the default as x-default" do
+      assert RevixWeb.Layouts.head_links([], "/fr/posts/abc") == [
+               %{rel: "alternate", hreflang: "en", href: @base <> "/posts/abc"},
+               %{rel: "alternate", hreflang: "fr", href: @base <> "/fr/posts/abc"},
+               %{rel: "alternate", hreflang: "x-default", href: @base <> "/posts/abc"}
+             ]
+    end
+
+    test "builds the alternates from the canonical page, keeping its query" do
+      RevixWeb.Locale.put("fr")
+      links = [%{rel: "canonical", href: @base <> "/@curt?page=2"}]
+
+      assert [_canonical | alternates] = RevixWeb.Layouts.head_links(links, "/fr/people/abc")
+
+      assert alternates == [
+               %{rel: "alternate", hreflang: "en", href: @base <> "/@curt?page=2"},
+               %{rel: "alternate", hreflang: "fr", href: @base <> "/fr/@curt?page=2"},
+               %{rel: "alternate", hreflang: "x-default", href: @base <> "/@curt?page=2"}
+             ]
+    end
+
+    test "treats a canonical URL without a path as the home page" do
+      links = [%{rel: "canonical", href: @base}]
+
+      assert [_canonical, %{hreflang: "en", href: en}, %{hreflang: "fr", href: fr} | _] =
+               RevixWeb.Layouts.head_links(links, "/posts")
+
+      assert {en, fr} == {@base <> "/", @base <> "/fr"}
+    end
+
+    test "adds no alternates without a current path" do
+      assert RevixWeb.Layouts.head_links([%{rel: "x", href: "/y"}], nil) == [
+               %{rel: "x", href: "/y"}
+             ]
+    end
+  end
+
+  describe "head_meta/1 and json_ld/1" do
+    @base RevixWeb.Endpoint.url()
+
+    test "move og:url to the current locale, like the canonical link" do
+      RevixWeb.Locale.put("fr")
+      meta = [{"og:url", @base <> "/posts/abc"}, {"og:title", "/posts/abc"}]
+
+      assert RevixWeb.Layouts.head_meta(meta) == [
+               {"og:url", @base <> "/fr/posts/abc"},
+               {"og:title", "/posts/abc"}
+             ]
+    end
+
+    test "move the JSON-LD's local page URLs to the current locale" do
+      RevixWeb.Locale.put("fr")
+
+      data = %{
+        "url" => @base <> "/posts/abc",
+        "mainEntityOfPage" => @base <> "/posts/abc",
+        "image" => [@base <> "/uploads/a.jpg"],
+        "author" => %{"url" => @base <> "/@ada"},
+        "contentLocation" => [
+          %{"url" => @base <> "/places/pl", "sameAs" => "https://www.openstreetmap.org/node/1"}
+        ],
+        "mainEntity" => %{"url" => "https://elsewhere.example/@bob"}
+      }
+
+      assert RevixWeb.Layouts.json_ld(data) == %{
+               data
+               | "url" => @base <> "/fr/posts/abc",
+                 "mainEntityOfPage" => @base <> "/fr/posts/abc",
+                 "author" => %{"url" => @base <> "/fr/@ada"},
+                 "contentLocation" => [
+                   %{
+                     "url" => @base <> "/fr/places/pl",
+                     "sameAs" => "https://www.openstreetmap.org/node/1"
+                   }
+                 ]
+             }
+    end
+
+    test "leave pages in the default locale and missing data alone" do
+      RevixWeb.Locale.put("en")
+
+      assert RevixWeb.Layouts.head_meta([{"og:url", @base <> "/posts"}]) == [
+               {"og:url", @base <> "/posts"}
+             ]
+
+      assert RevixWeb.Layouts.json_ld(%{"url" => @base <> "/posts"}) == %{
+               "url" => @base <> "/posts"
+             }
+
+      assert RevixWeb.Layouts.head_meta(nil) == []
+      assert RevixWeb.Layouts.json_ld(nil) == nil
+    end
   end
 end

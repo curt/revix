@@ -178,7 +178,7 @@ defmodule RevixWeb.HomeFeedLiveTest do
       like_fixture(%{object_uri: "https://example.com/entries/nonexistent"})
 
       conn = get(conn, ~p"/")
-      assert html_response(conn, 200) =~ "a checkin"
+      assert html_response(conn, 200) =~ "a check-in"
     end
 
     test "shows two likes on the same checkin as two separate rows", %{

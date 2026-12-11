@@ -2,8 +2,6 @@ defmodule RevixWeb.TagComponents do
   @moduledoc "Tag chips on entry and trace pages and feed items."
   use RevixWeb, :html
 
-  alias RevixWeb.CanonicalRoutes
-
   @doc """
   Links each tag to its page. They're plain `p-category` links: companions
   are also categories, but as nested h-cards.
@@ -23,9 +21,9 @@ defmodule RevixWeb.TagComponents do
 
     ~H"""
     <data :for={tag <- @excluded} class="p-category" value={tag.name}></data>
-    <ul :if={@visible != []} class={["flex flex-wrap gap-1", @class]} aria-label="Tags">
+    <ul :if={@visible != []} class={["flex flex-wrap gap-1", @class]} aria-label={gettext("Tags")}>
       <li :for={tag <- @visible}>
-        <a href={CanonicalRoutes.tag_path(tag)} class="p-category badge badge-outline badge-sm">
+        <a href={tag_path(tag)} class="p-category badge badge-outline badge-sm">
           {tag.name}
         </a>
       </li>

@@ -166,6 +166,23 @@ defmodule RevixWeb.PersonSessionControllerTest do
       assert return_to_after(conn) == nil
     end
 
+    for page <- ["/fr/people/signin", "/fr/people/signin/sometoken", "/fr/people/signin?x=1"] do
+      test "ignores a sign-in page in another locale as the return path: #{page}", %{conn: conn} do
+        conn = put_req_header(conn, "referer", RevixWeb.Endpoint.url() <> unquote(page))
+        assert return_to_after(conn) == nil
+
+        assert get_session(
+                 get(build_conn(), ~p"/people/signin?#{[return_to: unquote(page)]}"),
+                 :person_return_to
+               ) == nil
+      end
+    end
+
+    test "keeps a localized page as the return path", %{conn: conn} do
+      conn = put_req_header(conn, "referer", RevixWeb.Endpoint.url() <> "/fr/checkins/abc")
+      assert return_to_after(conn) == "/fr/checkins/abc"
+    end
+
     test "a Referer does not replace a return path already in the session", %{conn: conn} do
       # A protected page bounced here: the browser keeps the earlier page's Referer.
       conn =

@@ -102,3 +102,14 @@ it("stops handling clicks once uninstalled", () => {
 
   expect(input.type).toBe("password")
 })
+
+it("labels the toggle in the page's language", () => {
+  document.body.dataset.i18n = JSON.stringify({ "Hide password": "Masquer le mot de passe", "Show password": "Afficher le mot de passe" })
+  const { button } = page()
+
+  button.click()
+  expect(label()).toBe("Masquer le mot de passe")
+  button.click()
+  expect(label()).toBe("Afficher le mot de passe")
+  delete document.body.dataset.i18n
+})

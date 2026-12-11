@@ -67,13 +67,13 @@ defmodule RevixWeb.CheckinControllerTest do
 
     test "sets the page title", %{conn: conn} do
       conn = get(conn, ~p"/checkins")
-      assert html_response(conn, 200) =~ "Checkins · Revix"
+      assert html_response(conn, 200) =~ "Check-ins · Revix"
     end
 
     test "uses the configured site title instead of Revix", %{conn: conn} do
       Revix.Sites.update_site(RevixWeb.CanonicalRoutes.home_url(), %{title: "My Site"})
       conn = get(conn, ~p"/checkins")
-      assert html_response(conn, 200) =~ "Checkins · My Site"
+      assert html_response(conn, 200) =~ "Check-ins · My Site"
     end
 
     test "sets the meta description", %{conn: conn} do
@@ -113,7 +113,7 @@ defmodule RevixWeb.CheckinControllerTest do
 
       assert response =~ ~s(property="og:type")
       assert response =~ ~s(property="og:title")
-      assert response =~ ~s(content="Checkins")
+      assert response =~ ~s(content="Check-ins")
       assert response =~ ~s(property="og:description")
       assert response =~ ~s(content="Recent check-ins on Revix.")
       assert response =~ ~s(property="og:url")
@@ -129,7 +129,7 @@ defmodule RevixWeb.CheckinControllerTest do
       assert response =~ ~s(name="twitter:card")
       assert response =~ ~s(content="summary")
       assert response =~ ~s(name="twitter:title")
-      assert response =~ ~s(content="Checkins")
+      assert response =~ ~s(content="Check-ins")
       assert response =~ ~s(name="twitter:description")
       assert response =~ ~s(content="Recent check-ins on Revix.")
     end
@@ -331,7 +331,7 @@ defmodule RevixWeb.CheckinControllerTest do
       conn = get(conn, ~p"/checkins/#{checkin.id}/test-cafe")
       response = html_response(conn, 200)
       assert response =~ ~s(id="checkins")
-      assert response =~ "Other Checkins"
+      assert response =~ "Other Check-ins"
       assert response =~ "2026-01-20"
     end
 
@@ -592,7 +592,7 @@ defmodule RevixWeb.CheckinControllerTest do
 
       assert response =~ ~s(type="application/ld+json")
       assert response =~ ~s("@type":"SocialMediaPosting")
-      assert response =~ ~s("headline":"Checkin at Test Cafe")
+      assert response =~ ~s("headline":"Check-in at Test Cafe")
       assert response =~ "2026-02-14"
     end
 
@@ -666,7 +666,7 @@ defmodule RevixWeb.CheckinControllerTest do
 
       assert response =~ ~s(property="og:type")
       assert response =~ ~s(property="og:title")
-      assert response =~ ~s(content="Checkin at Test Cafe")
+      assert response =~ ~s(content="Check-in at Test Cafe")
       assert response =~ ~s(property="og:url")
     end
 
@@ -724,7 +724,7 @@ defmodule RevixWeb.CheckinControllerTest do
       checkin = checkin_fixture(%{place_uri: place.uri})
 
       conn = get(conn, ~p"/checkins/#{checkin.id}/test-cafe")
-      assert html_response(conn, 200) =~ "Checkin at Test Cafe · Revix"
+      assert html_response(conn, 200) =~ "Check-in at Test Cafe · Revix"
     end
 
     test "uses the configured site title instead of Revix", %{conn: conn} do
@@ -733,7 +733,7 @@ defmodule RevixWeb.CheckinControllerTest do
       checkin = checkin_fixture(%{place_uri: place.uri})
 
       conn = get(conn, ~p"/checkins/#{checkin.id}/test-cafe")
-      assert html_response(conn, 200) =~ "Checkin at Test Cafe · My Site"
+      assert html_response(conn, 200) =~ "Check-in at Test Cafe · My Site"
     end
   end
 
@@ -1002,7 +1002,7 @@ defmodule RevixWeb.CheckinControllerTest do
       {:ok, _} = Revix.People.set_person_role(person, :owner)
       conn = post(conn, ~p"/checkins/11111111111/retransform_images")
       assert redirected_to(conn) == ~p"/checkins"
-      assert conn.assigns.flash["error"] == "Checkin not found."
+      assert conn.assigns.flash["error"] == "Check-in not found."
     end
 
     test "owner gets error flash for tombstoned checkin", %{conn: conn, person: person} do
@@ -1013,7 +1013,7 @@ defmodule RevixWeb.CheckinControllerTest do
 
       conn = post(conn, ~p"/checkins/#{checkin.id}/retransform_images")
       assert redirected_to(conn) == ~p"/checkins"
-      assert conn.assigns.flash["error"] == "Checkin has been deleted."
+      assert conn.assigns.flash["error"] == "Check-in has been deleted."
     end
   end
 

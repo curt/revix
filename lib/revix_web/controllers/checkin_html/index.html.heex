@@ -1,19 +1,26 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-7xl">
     <.header>
-      Checkins
+      {gettext("Check-ins")}
       <:actions :if={@current_scope}>
-        <.collection_action href={~p"/checkins/new"}>New check-in</.collection_action>
+        <.collection_action href={~p"/checkins/new"}>
+          {gettext("New check-in")}
+        </.collection_action>
       </:actions>
     </.header>
     <.collection_empty :if={@checkins == [] and @draft_checkins == []}>
-      No checkins yet.
+      {gettext("No check-ins yet.")}
     </.collection_empty>
     <.map :if={@checkins != []} />
-    <.inline_list :let={checkin} title="Drafts" entries={@draft_checkins}>
+    <.inline_list :let={checkin} title={gettext("Drafts")} entries={@draft_checkins}>
       <a href={checkin_path(checkin)} class="inline-block py-1 -my-1 align-middle">
-        {(checkin.place && checkin.place.name) || checkin.name || "Untitled Draft"}
-        <span class="badge badge-warning badge-sm ml-1">Draft</span>
+        {(checkin.place && checkin.place.name) || checkin.name || gettext("Untitled Draft")}
+        <span class="badge badge-warning badge-sm ml-1">{gettext("Draft")}</span>
         <span class="text-base-content/60">
           <.draft_updated entry={checkin} />
         </span>
@@ -25,7 +32,8 @@
           :if={checkin.author}
           person={checkin.author}
           class="inline-block w-5 h-5 rounded-full align-middle mr-1"
-        /><span class="p-name">{(checkin.place && checkin.place.name) || checkin.name || "Checkin"}</span>
+        /><span class="p-name">{(checkin.place && checkin.place.name) || checkin.name ||
+          gettext("Check-in")}</span>
         <.visibility_badge
           icon_only
           visibility={checkin.visibility}

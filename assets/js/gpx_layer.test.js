@@ -366,3 +366,25 @@ describe("combinedBounds", () => {
     expect(combinedBounds(fakeLeaflet(), []).isValid()).toBe(false)
   })
 })
+
+describe("buildWaypointPopup in another language", () => {
+  afterEach(() => {
+    delete document.body.dataset.i18n
+  })
+
+  it("translates the labels, the kind, and the link text", () => {
+    document.body.dataset.i18n = JSON.stringify({ "Recording gap": "Interruption", Time: "Heure", Until: "Jusqu’à", Elevation: "Altitude", Details: "Détails" })
+    const el = buildWaypointPopup(
+      { name: null, kind: "gap", lat: 40, lon: -105, ele: 5, time: 0, endTime: 1000 },
+      { placeUrl: "/places/1" },
+    )
+    expect(el.querySelector("strong").textContent).toBe("Interruption")
+    expect(Array.from(el.querySelectorAll("dt")).map((dt) => dt.textContent)).toEqual([
+      "Heure",
+      "Jusqu’à",
+      "Altitude",
+      "Position",
+    ])
+    expect(el.querySelector("a").textContent).toBe("Détails")
+  })
+})

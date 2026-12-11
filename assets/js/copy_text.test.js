@@ -94,3 +94,14 @@ it("stops listening once uninstalled", () => {
   document.querySelector("[data-copy-text]").click()
   expect(writeText).not.toHaveBeenCalled()
 })
+
+it("reports in the page's language", async () => {
+  document.body.dataset.i18n = JSON.stringify({ Copied: "Copié", "Copy failed": "Échec de la copie" })
+  document.querySelector("[data-copy-text]").click()
+  await vi.waitFor(() => expect(status()).toBe("Copié"))
+
+  writeText.mockImplementation(() => Promise.reject(new Error("denied")))
+  document.querySelector("[data-copy-text]").click()
+  await vi.waitFor(() => expect(status()).toBe("Échec de la copie"))
+  delete document.body.dataset.i18n
+})

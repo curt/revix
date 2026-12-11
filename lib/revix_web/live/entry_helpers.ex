@@ -4,6 +4,8 @@ defmodule RevixWeb.Live.EntryHelpers do
   and pending edits.
   """
 
+  use Gettext, backend: RevixWeb.Gettext
+
   import Phoenix.Component, only: [assign: 3]
   import Phoenix.LiveView, only: [cancel_upload: 3]
 
@@ -27,10 +29,10 @@ defmodule RevixWeb.Live.EntryHelpers do
   """
   def visibility_options do
     [
-      {"Public", "public", "hero-globe-alt"},
-      {"Instance", "instance", "hero-server"},
-      {"Followers", "followers", "hero-user-group"},
-      {"Private", "private", "hero-lock-closed"}
+      {gettext("Public"), "public", "hero-globe-alt"},
+      {gettext("Instance"), "instance", "hero-server"},
+      {gettext("Followers"), "followers", "hero-user-group"},
+      {gettext("Private"), "private", "hero-lock-closed"}
     ]
   end
 

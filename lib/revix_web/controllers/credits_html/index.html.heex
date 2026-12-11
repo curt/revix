@@ -1,13 +1,18 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <.header>
-    Credits
-    <:subtitle>Version information and system diagnostics</:subtitle>
+    {gettext("Credits")}
+    <:subtitle>{gettext("Version information and system diagnostics")}</:subtitle>
   </.header>
 
   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
     <div class="card bg-base-200 shadow-sm">
       <div class="card-body">
-        <h2 class="card-title text-base">Versions</h2>
+        <h2 class="card-title text-base">{gettext("Versions")}</h2>
         <table class="table table-sm">
           <tbody>
             <tr>
@@ -33,19 +38,19 @@
 
     <div class="card bg-base-200 shadow-sm">
       <div class="card-body">
-        <h2 class="card-title text-base">System</h2>
+        <h2 class="card-title text-base">{gettext("System")}</h2>
         <table class="table table-sm">
           <tbody>
             <tr>
-              <td class="font-medium">Architecture</td>
+              <td class="font-medium">{gettext("Architecture")}</td>
               <td>{@diagnostics.system_architecture}</td>
             </tr>
             <tr>
-              <td class="font-medium">Schedulers</td>
+              <td class="font-medium">{gettext("Schedulers")}</td>
               <td>{@diagnostics.schedulers}</td>
             </tr>
             <tr>
-              <td class="font-medium">Uptime</td>
+              <td class="font-medium">{gettext("Uptime")}</td>
               <td>{format_uptime(@diagnostics.uptime_seconds)}</td>
             </tr>
           </tbody>
@@ -55,19 +60,19 @@
 
     <div class="card bg-base-200 shadow-sm">
       <div class="card-body">
-        <h2 class="card-title text-base">Memory</h2>
+        <h2 class="card-title text-base">{gettext("Memory")}</h2>
         <table class="table table-sm">
           <tbody>
             <tr>
-              <td class="font-medium">Total</td>
+              <td class="font-medium">{gettext("Total")}</td>
               <td>{format_bytes(@diagnostics.memory_total)}</td>
             </tr>
             <tr>
-              <td class="font-medium">Processes</td>
+              <td class="font-medium">{gettext("Processes")}</td>
               <td>{format_bytes(@diagnostics.memory_processes)}</td>
             </tr>
             <tr>
-              <td class="font-medium">Atoms</td>
+              <td class="font-medium">{gettext("Atoms")}</td>
               <td>{format_bytes(@diagnostics.memory_atoms)}</td>
             </tr>
             <tr>
@@ -83,23 +88,48 @@
       <div class="card-body">
         <h2 class="card-title text-base">OpenStreetMap</h2>
         <p class="text-sm">
-          Place search and location data are provided by
-          <a href="https://www.openstreetmap.org" class="link" target="_blank" rel="noopener">
-            OpenStreetMap
-          </a>
-          via the <a href="https://overpass-api.de" class="link" target="_blank" rel="noopener">Overpass API</a>.
-          Map tiles are served by the <a
-            href="https://operations.osmfoundation.org/policies/tiles/"
-            class="link"
-            target="_blank"
-            rel="noopener"
-          >OpenStreetMap tile server</a>.
-          OpenStreetMap data is © OpenStreetMap contributors, available under the <a
-            href="https://opendatacommons.org/licenses/odbl/"
-            class="link"
-            target="_blank"
-            rel="noopener"
-          >Open Database License</a>.
+          <.sentence text={
+            gettext(
+              "Place search and location data are provided by %{osm} via the %{overpass}. Map tiles are served by the %{tiles}. OpenStreetMap data is © OpenStreetMap contributors, available under the %{license}.",
+              osm: "%{osm}",
+              overpass: "%{overpass}",
+              tiles: "%{tiles}",
+              license: "%{license}"
+            )
+          }>
+            <:part name="osm">
+              <a
+                href="https://www.openstreetmap.org"
+                class="link"
+                target="_blank"
+                rel="noopener"
+              >OpenStreetMap</a>
+            </:part>
+            <:part name="overpass">
+              <a
+                href="https://overpass-api.de"
+                class="link"
+                target="_blank"
+                rel="noopener"
+              >Overpass API</a>
+            </:part>
+            <:part name="tiles">
+              <a
+                href="https://operations.osmfoundation.org/policies/tiles/"
+                class="link"
+                target="_blank"
+                rel="noopener"
+              >{gettext("OpenStreetMap tile server")}</a>
+            </:part>
+            <:part name="license">
+              <a
+                href="https://opendatacommons.org/licenses/odbl/"
+                class="link"
+                target="_blank"
+                rel="noopener"
+              >Open Database License</a>
+            </:part>
+          </.sentence>
         </p>
       </div>
     </div>

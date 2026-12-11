@@ -1,8 +1,13 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-xl">
     <.header>
-      Upload a trace
-      <:subtitle>A GPX file recorded by a GPS device or app.</:subtitle>
+      {gettext("Upload a trace")}
+      <:subtitle>{gettext("A GPX file recorded by a GPS device or app.")}</:subtitle>
     </.header>
 
     <.form
@@ -13,20 +18,20 @@
       phx-hook="Timezone"
       class="space-y-4"
     >
-      <.input field={@form[:name]} type="text" label="Name (optional)" />
+      <.input field={@form[:name]} type="text" label={gettext("Name (optional)")} />
       <.input
         field={@form[:timezone]}
         type="select"
-        label="Time Zone"
+        label={gettext("Time Zone")}
         options={@timezones}
         value={@form[:timezone].value || "Etc/UTC"}
       />
       <p class="-mt-3 text-sm text-base-content/70">
-        Where the trace was recorded, for its local times.
+        {gettext("Where the trace was recorded, for its local times.")}
       </p>
 
       <div>
-        <label for={@uploads.gpx.ref} class="label mb-1">GPX file</label>
+        <label for={@uploads.gpx.ref} class="label mb-1">{gettext("GPX file")}</label>
         <.live_file_input upload={@uploads.gpx} class="file-input file-input-bordered w-full" />
         <ul id="gpx-entries" class="mt-2 space-y-1">
           <li :for={entry <- @uploads.gpx.entries} class="flex items-center gap-2 text-sm">
@@ -39,7 +44,7 @@
               phx-click="cancel_upload"
               phx-value-ref={entry.ref}
               class="btn btn-xs btn-ghost"
-              aria-label={"Remove #{entry.client_name}"}
+              aria-label={gettext("Remove %{name}", name: entry.client_name)}
             >
               <.icon name="hero-x-mark" class="w-3 h-3" />
             </button>
@@ -51,8 +56,8 @@
         <p :if={@upload_error} class="mt-2 text-sm text-error">{@upload_error}</p>
       </div>
 
-      <.button type="submit" class="btn btn-primary" phx-disable-with="Processing…">
-        Upload
+      <.button type="submit" class="btn btn-primary" phx-disable-with={gettext("Processing…")}>
+        {gettext("Upload")}
       </.button>
     </.form>
   </div>

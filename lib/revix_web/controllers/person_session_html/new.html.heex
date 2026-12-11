@@ -1,17 +1,27 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-sm space-y-4">
     <div class="text-center">
       <.header>
-        <p>Sign in</p>
+        <p>{gettext("Sign in")}</p>
         <:subtitle>
           <%= if @current_scope do %>
-            You need to reauthenticate to perform sensitive actions on your account.
+            {gettext("You need to reauthenticate to perform sensitive actions on your account.")}
           <% else %>
-            Don't have an account? <.link
-              navigate={~p"/people/register"}
-              class="font-semibold text-brand hover:underline"
-              phx-no-format
-            >Sign up</.link> for an account now.
+            <.sentence text={
+              gettext("Don't have an account? %{register}", register: "%{register}")
+            }>
+              <:part name="register">
+                <.link
+                  navigate={~p"/people/register"}
+                  class="font-semibold text-brand hover:underline"
+                >{gettext("Sign up for an account now.")}</.link>
+              </:part>
+            </.sentence>
           <% end %>
         </:subtitle>
       </.header>
@@ -26,24 +36,42 @@
       <%= case @link_sent do %>
         <% {:sign_in, email} -> %>
           <p>
-            If <strong>{email}</strong> has an account here, a sign-in link is on its way.
-            It works once and expires soon.
+            <.sentence text={
+              gettext(
+                "If %{email} has an account here, a sign-in link is on its way. It works once and expires soon.",
+                email: "%{email}"
+              )
+            }>
+              <:part name="email"><strong>{email}</strong></:part>
+            </.sentence>
           </p>
         <% {:sign_up, email} -> %>
           <p>
-            A link is on its way to <strong>{email}</strong>.
-            Use it to confirm your account or sign in.
+            <.sentence text={
+              gettext(
+                "A link is on its way to %{email}. Use it to confirm your account or sign in.",
+                email: "%{email}"
+              )
+            }>
+              <:part name="email"><strong>{email}</strong></:part>
+            </.sentence>
           </p>
       <% end %>
-      <.link href={~p"/people/signin"} class="link">Use a different email</.link>
+      <.link href={~p"/people/signin"} class="link">{gettext("Use a different email")}</.link>
     </div>
 
     <div :if={local_mail_adapter?()} class="alert alert-info">
       <.icon name="hero-information-circle" class="size-6 shrink-0" />
       <div>
-        <p>You are running the local mail adapter.</p>
+        <p>{gettext("You are running the local mail adapter.")}</p>
         <p>
-          To see sent emails, visit <.link href="/dev/mailbox" class="underline">the mailbox page</.link>.
+          <.sentence text={
+            gettext("To see sent emails, visit %{mailbox}.", mailbox: "%{mailbox}")
+          }>
+            <:part name="mailbox">
+              <.link href="/dev/mailbox" class="underline">{gettext("the mailbox page")}</.link>
+            </:part>
+          </.sentence>
         </p>
       </div>
     </div>
@@ -56,7 +84,7 @@
         readonly={!!@current_scope}
         field={f[:email]}
         type="email"
-        label="Email"
+        label={gettext("Email")}
         autocomplete="username"
         required
         phx-mounted={JS.focus()}
@@ -64,25 +92,25 @@
       <.input
         field={f[:password]}
         type="password"
-        label="Password (optional)"
+        label={gettext("Password (optional)")}
         autocomplete="current-password"
         aria-describedby="login_form_password_help"
       />
       <.password_reveal for={f[:password].id} />
       <p id="login_form_password_help" class="-mt-1 mb-3 text-sm text-base-content/70">
-        Leave it blank to get a sign-in link by email.
+        {gettext("Leave it blank to get a sign-in link by email.")}
       </p>
       <.button class="btn btn-primary w-full" name={@form[:remember_me].name} value="true">
-        Sign in and stay logged in <span aria-hidden="true">→</span>
+        {gettext("Sign in and stay logged in")} <span aria-hidden="true">→</span>
       </.button>
       <.button class="btn btn-primary btn-soft w-full mt-2">
-        Sign in only this time
+        {gettext("Sign in only this time")}
       </.button>
 
-      <div class="divider">or</div>
+      <div class="divider">{gettext("or")}</div>
 
       <.button class="btn btn-outline w-full" name="person[via]" value="magic_link">
-        Email me a sign-in link
+        {gettext("Email me a sign-in link")}
       </.button>
     </.form>
   </div>

@@ -169,3 +169,22 @@ describe("UnsavedChanges hook", () => {
     hook = null
   })
 })
+
+describe("UnsavedChanges hook in another language", () => {
+  afterEach(() => {
+    delete document.body.dataset.i18n
+    vi.restoreAllMocks()
+    document.body.innerHTML = ""
+  })
+
+  it("asks in the page's language", () => {
+    document.body.dataset.i18n = JSON.stringify({ "You have unsaved changes. Leave this page?": "Quitter ?" })
+    const hook = mountHook(buildForm())
+    type()
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
+
+    navigate()
+    expect(confirm).toHaveBeenCalledWith("Quitter ?")
+    hook.destroyed()
+  })
+})

@@ -6,6 +6,7 @@
 // passes.
 
 import { waypointName } from "./waypoint_kind.js"
+import { t } from "./i18n.js"
 
 // The sphere the server's Haversine package uses, so the slider's distance at
 // the end matches the distance on the page.
@@ -109,13 +110,13 @@ export function describePosition(point, profile, timeZone, waypoints = []) {
   const details = []
   const near = nearbyWaypoint(point, waypoints)
 
-  if (near) details.push(["Near", waypointName(near)])
+  if (near) details.push([t("Near"), waypointName(near)])
 
-  if (point.time !== null) details.push(["Time", formatTime(point.time, timeZone)])
-  if (point.time !== null && start.time !== null) details.push(["Elapsed", formatElapsed(point.time - start.time)])
-  if (point.ele !== null) details.push(["Elevation", `${point.ele.toFixed(0)} m`])
-  details.push(["Distance", `${(point.distance / 1000).toFixed(2)} km`])
-  details.push(["Position", `${point.lat.toFixed(6)}, ${point.lon.toFixed(6)}`])
+  if (point.time !== null) details.push([t("Time"), formatTime(point.time, timeZone)])
+  if (point.time !== null && start.time !== null) details.push([t("Elapsed"), formatElapsed(point.time - start.time)])
+  if (point.ele !== null) details.push([t("Elevation"), `${point.ele.toFixed(0)} m`])
+  details.push([t("Distance"), `${(point.distance / 1000).toFixed(2)} km`])
+  details.push([t("Position"), `${point.lat.toFixed(6)}, ${point.lon.toFixed(6)}`])
 
   return details
 }

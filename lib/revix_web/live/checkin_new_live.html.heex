@@ -1,7 +1,12 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-xl">
     <.header>
-      New Checkin
+      {gettext("New Check-in")}
     </.header>
 
     <.form
@@ -16,7 +21,7 @@
       <div class="space-y-6">
         <%!-- Place Section --%>
         <div id="place-search-hook" phx-hook="PlaceSearch">
-          <h2 class="text-lg font-semibold mb-3">Place</h2>
+          <h2 class="text-lg font-semibold mb-3">{gettext("Place")}</h2>
 
           <div class="mb-4 flex items-center gap-3">
             <button
@@ -24,13 +29,20 @@
               id="locate-btn"
               class="btn btn-outline"
             >
-              <.icon name="hero-map-pin" class="w-4 h-4" /> Locate me
+              <.icon name="hero-map-pin" class="w-4 h-4" /> {gettext("Locate me")}
             </button>
             <span id="locate-status" class="text-sm text-base-content/70" aria-live="polite"></span>
           </div>
           <p id="locate-fallback" class="text-sm mb-4" hidden>
-            You can also find the place in <.link href={~p"/places"} class="link">Places</.link>
-            and check in from its page.
+            <.sentence text={
+              gettext("You can also find the place in %{places} and check in from its page.",
+                places: "%{places}"
+              )
+            }>
+              <:part name="places">
+                <.link href={~p"/places"} class="link">{gettext("Places")}</.link>
+              </:part>
+            </.sentence>
           </p>
 
           <%!-- Loading spinner while OSM results are being fetched --%>
@@ -38,7 +50,9 @@
             :if={@place_loading}
             class="mb-4 flex items-center gap-2 text-sm text-base-content/70"
           >
-            <span class="loading loading-spinner loading-sm"></span> Searching for nearby places…
+            <span class="loading loading-spinner loading-sm"></span> {gettext(
+              "Searching for nearby places…"
+            )}
           </div>
 
           <%!-- OSM search failed — distinct from a successful empty search --%>
@@ -48,9 +62,11 @@
             class="mb-4 text-sm text-error"
           >
             <%= if @can_create_place do %>
-              Couldn't reach OpenStreetMap. Try Locate me again or enter the place manually.
+              {gettext(
+                "Couldn't reach OpenStreetMap. Try Locate me again or enter the place manually."
+              )}
             <% else %>
-              Couldn't reach OpenStreetMap. Try Locate me again. <.places_fallback />
+              {gettext("Couldn't reach OpenStreetMap. Try Locate me again.")} <.places_fallback />
             <% end %>
           </div>
 
@@ -63,24 +79,26 @@
             id="place-search-empty"
             class="mb-4 text-sm text-base-content/70"
           >
-            No places found nearby.
+            {gettext("No places found nearby.")}
             <%= if @can_create_place do %>
-              Add it below.
+              {gettext("Add it below.")}
             <% else %>
-              Only contributors can add new places. <.places_fallback />
+              {gettext("Only contributors can add new places.")} <.places_fallback />
             <% end %>
           </div>
 
           <%!-- Place search results --%>
           <div :if={@place_results != []} class="mb-4">
             <div class="flex items-center gap-2 mb-1">
-              <h3 class="text-sm font-medium">Nearby Places</h3>
+              <h3 class="text-sm font-medium">{gettext("Nearby Places")}</h3>
               <button
                 type="button"
                 class="text-base-content/50 hover:text-base-content transition-colors"
                 phx-click="toggle_place_list"
                 aria-label={
-                  if @place_list_open, do: "Collapse place list", else: "Expand place list"
+                  if @place_list_open,
+                    do: gettext("Collapse place list"),
+                    else: gettext("Expand place list")
                 }
               >
                 <.icon
@@ -123,7 +141,7 @@
                 ]}
                 phx-click="select_manual"
               >
-                Enter manually...
+                {gettext("Enter manually...")}
               </button>
             </div>
           </div>
@@ -142,32 +160,34 @@
             :if={@selected_place}
             class="mt-2 p-3 bg-success/10 border border-success/30 rounded text-sm"
           >
-            <.icon name="hero-check-circle" class="w-4 h-4 text-success inline mr-1" /> Selected:
+            <.icon name="hero-check-circle" class="w-4 h-4 text-success inline mr-1" /> {gettext(
+              "Selected:"
+            )}
             <strong><.place_result_name place={@selected_place} /></strong>
           </div>
         </div>
 
         <%!-- Checkin Details Section --%>
         <div>
-          <h2 class="text-lg font-semibold mb-3">Checkin Details</h2>
+          <h2 class="text-lg font-semibold mb-3">{gettext("Check-in Details")}</h2>
 
           <.input
             field={@checkin_form[:content]}
             type="textarea"
-            label="Content"
+            label={gettext("Content")}
             rows="4"
           />
 
           <.input
             field={@checkin_form[:starts_at_local]}
             type="datetime-local"
-            label="Date and Time"
+            label={gettext("Date and Time")}
           />
 
           <.input
             field={@checkin_form[:starts_tz]}
             type="select"
-            label="Time Zone"
+            label={gettext("Time Zone")}
             options={@timezones}
           />
 
@@ -207,14 +227,16 @@
     <.confirm_dialog
       id="publish-checkin-modal"
       show={@show_publish_modal}
-      title="Publish this checkin?"
+      title={gettext("Publish this check-in?")}
       on_cancel="cancel_publish"
       on_confirm="confirm_publish"
-      confirm_label="Publish"
+      confirm_label={gettext("Publish")}
       trigger_form="checkin-form"
     >
       <p class="py-4">
-        Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft.
+        {gettext(
+          "Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft."
+        )}
       </p>
     </.confirm_dialog>
   </div>

@@ -5,6 +5,7 @@
 import { SAFE_URL } from "./map_popup.js"
 import { buildPositionContent, formatTime } from "./trace_slider.js"
 import { kindLabel, waypointName } from "./waypoint_kind.js"
+import { t } from "./i18n.js"
 
 // Revix writes each waypoint's stored id as <extensions><revix:id>, and a
 // recording gap's end time as <revix:end>.
@@ -131,10 +132,10 @@ function placeFinder(waypoints) {
 
 function waypointDetails(waypoint, timezone) {
   const details = []
-  if (waypoint.time != null) details.push(["Time", formatTime(waypoint.time, timezone)])
-  if (waypoint.endTime != null) details.push(["Until", formatTime(waypoint.endTime, timezone)])
-  if (waypoint.ele != null) details.push(["Elevation", `${waypoint.ele.toFixed(0)} m`])
-  details.push(["Position", `${waypoint.lat.toFixed(6)}, ${waypoint.lon.toFixed(6)}`])
+  if (waypoint.time != null) details.push([t("Time"), formatTime(waypoint.time, timezone)])
+  if (waypoint.endTime != null) details.push([t("Until"), formatTime(waypoint.endTime, timezone)])
+  if (waypoint.ele != null) details.push([t("Elevation"), `${waypoint.ele.toFixed(0)} m`])
+  details.push([t("Position"), `${waypoint.lat.toFixed(6)}, ${waypoint.lon.toFixed(6)}`])
   return details
 }
 
@@ -162,7 +163,7 @@ export function buildWaypointPopup(waypoint, { timezone = null, placeUrl = null 
     const linkRow = document.createElement("div")
     const link = document.createElement("a")
     link.href = placeUrl
-    link.textContent = "Details"
+    link.textContent = t("Details")
     linkRow.appendChild(link)
     container.appendChild(linkRow)
   }

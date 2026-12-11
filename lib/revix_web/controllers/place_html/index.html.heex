@@ -1,15 +1,20 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-7xl">
     <.header>
-      Places
+      {gettext("Places")}
       <:actions :if={Revix.People.Scope.owner?(@current_scope)}>
-        <.collection_action href={~p"/places/new"}>New place</.collection_action>
+        <.collection_action href={~p"/places/new"}>{gettext("New place")}</.collection_action>
       </:actions>
     </.header>
-    <.collection_empty :if={@places == []}>No places yet.</.collection_empty>
+    <.collection_empty :if={@places == []}>{gettext("No places yet.")}</.collection_empty>
     <.map :if={@places != []} />
     <.inline_list :let={place} entries={@places} item_class="h-card">
-      <a href={place.url} class="inline-block py-1 -my-1 align-middle u-url p-name">{place.name}</a>
+      <a href={localized_url(place.url)} class="inline-block py-1 -my-1 align-middle u-url p-name">{place.name}</a>
     </.inline_list>
   </div>
 </Layouts.app>

@@ -20,7 +20,7 @@ defmodule RevixWeb.PlaceEditLive do
         {:ok,
          socket
          |> assign(:place, place)
-         |> assign(:page_title, "Edit #{place.name}")
+         |> assign(:page_title, gettext("Edit %{name}", name: place.name))
          |> assign(:form, form)
          |> assign(:osm_form_type, place.osm_type && to_string(place.osm_type))
          |> assign(:osm_form_id, place.osm_id && to_string(place.osm_id))
@@ -37,7 +37,7 @@ defmodule RevixWeb.PlaceEditLive do
       {:error, :not_found} ->
         {:ok,
          socket
-         |> put_flash(:error, "Place not found.")
+         |> put_flash(:error, gettext("Place not found."))
          |> redirect(to: ~p"/places")}
     end
   end
@@ -71,8 +71,8 @@ defmodule RevixWeb.PlaceEditLive do
       {:ok, updated_place} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Place updated.")
-         |> redirect(to: CanonicalRoutes.place_path(updated_place))}
+         |> put_flash(:info, gettext("Place updated."))
+         |> redirect(to: place_path(updated_place))}
 
       {:error, changeset} ->
         {:noreply,
@@ -143,7 +143,7 @@ defmodule RevixWeb.PlaceEditLive do
          |> assign(:osm_sync_error, nil)}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to unlink OSM.")}
+        {:noreply, put_flash(socket, :error, gettext("Failed to unlink OSM."))}
     end
   end
 
@@ -209,14 +209,14 @@ defmodule RevixWeb.PlaceEditLive do
            socket
            |> assign(:osm_sync_loading, false)
            |> assign(:osm_sync_task_ref, nil)
-           |> assign(:osm_sync_error, "OSM element not found. Check the type and ID.")}
+           |> assign(:osm_sync_error, gettext("OSM element not found. Check the type and ID."))}
 
         {:error, _} ->
           {:noreply,
            socket
            |> assign(:osm_sync_loading, false)
            |> assign(:osm_sync_task_ref, nil)
-           |> assign(:osm_sync_error, "Failed to fetch from OSM. Try again later.")}
+           |> assign(:osm_sync_error, gettext("Failed to fetch from OSM. Try again later."))}
       end
     else
       {:noreply, socket}

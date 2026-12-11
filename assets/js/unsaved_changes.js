@@ -1,3 +1,5 @@
+import { t } from "./i18n.js"
+
 /**
  * UnsavedChanges LiveView hook — warns before leaving a form whose changes
  * haven't been saved.
@@ -30,7 +32,7 @@ export function createUnsavedChangesHook() {
       }
       this.onBeforeNavigate = event => {
         if (event.detail?.patch || !this.dirty()) return
-        if (window.confirm("You have unsaved changes. Leave this page?")) {
+        if (window.confirm(t("You have unsaved changes. Leave this page?"))) {
           // The navigation may end in a full page load; don't ask twice.
           this.leaving = true
         } else {

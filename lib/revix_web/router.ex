@@ -1,4 +1,5 @@
 defmodule RevixWeb.Router do
+  use Routex.Router
   use RevixWeb, :router
 
   import RevixWeb.PersonAuth
@@ -6,6 +7,7 @@ defmodule RevixWeb.Router do
   pipeline :browser do
     plug RevixWeb.Plugs.ForwardedProto
     plug :accepts, ["html", "json", "activity", "geo"]
+    plug RevixWeb.Plugs.PutLocale
     plug :fetch_session
     plug :fetch_live_flash
     plug :put_root_layout, html: {RevixWeb.Layouts, :root}
@@ -53,16 +55,18 @@ defmodule RevixWeb.Router do
     put "/entries/:id", ImportController, :entry
   end
 
-  scope "/", RevixWeb do
-    pipe_through [:browser, :robots_index]
+  preprocess_using RevixWeb.RoutexBackend do
+    scope "/", RevixWeb do
+      pipe_through [:browser, :robots_index]
 
-    get "/", PageController, :index
-  end
+      get "/", PageController, :index
+    end
 
-  scope "/", RevixWeb do
-    pipe_through [:browser, :robots_noindex]
+    scope "/", RevixWeb do
+      pipe_through [:browser, :robots_noindex]
 
-    get "/credits", CreditsController, :index
+      get "/credits", CreditsController, :index
+    end
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
@@ -90,64 +94,72 @@ defmodule RevixWeb.Router do
 
   ## Authentication routes
 
-  scope "/", RevixWeb do
-    pipe_through [:browser, :redirect_if_person_is_authenticated, :robots_noindex]
+  preprocess_using RevixWeb.RoutexBackend do
+    scope "/", RevixWeb do
+      pipe_through [:browser, :redirect_if_person_is_authenticated, :robots_noindex]
 
-    get "/people/register", PersonRegistrationController, :new
-    post "/people/register", PersonRegistrationController, :create
-  end
-
-  scope "/", RevixWeb do
-    pipe_through [:browser, :require_authenticated_person, :robots_noindex]
-
-    get "/people/settings", PersonSettingsController, :edit
-    put "/people/settings", PersonSettingsController, :update
-    # Only a trace's author; Traces.reprocess_trace/2 checks.
-    post "/traces/:id/reprocess", TraceController, :reprocess
-    get "/people/settings/confirm/:token", PersonSettingsController, :confirm_email
-
-    live_session :authenticated,
-      on_mount: [{RevixWeb.Live.PersonAuth, :require_authenticated_person}] do
-      live "/checkins/new", CheckinNewLive, :new
-      live "/checkins/:id/edit", CheckinEditLive, :edit
-      # Open to every signed-in person: the fallback when /checkins/new can't
-      # get a location. Editing and merging places stay owner-only.
-      live "/places/:id/checkins/new", CheckinFromPlaceLive, :new
-      live "/following", FollowingLive, :index
-      live "/posts/:id/edit", PostEditLive, :edit
-      # Contributors and owners only; TraceNewLive and TraceEditLive check the
-      # role, and TraceEditLive the authorship, when they mount.
-      live "/traces/new", TraceNewLive, :new
-      live "/traces/:id/edit", TraceEditLive, :edit
-      # Only a tag's author; TagEditLive checks when it mounts.
-      live "/tags/:id/edit", TagEditLive, :edit
-      live "/settings/notifications", NotificationSettingsLive, :edit
+      get "/people/register", PersonRegistrationController, :new
+      post "/people/register", PersonRegistrationController, :create
     end
-  end
 
-  # Owner-only: the plug guards the first page load and form posts, the
-  # on_mount hooks guard the live connection.
-  scope "/", RevixWeb do
-    pipe_through [:browser, :require_authenticated_person, :require_owner, :robots_noindex]
+    scope "/", RevixWeb do
+      pipe_through [:browser, :require_authenticated_person, :robots_noindex]
 
-    post "/checkins/:id/retransform_images", CheckinController, :retransform_images
-    post "/posts/:id/retransform_images", PostController, :retransform_images
-    post "/notes/:id/refetch", NoteController, :refetch
+      get "/people/settings", PersonSettingsController, :edit
+      put "/people/settings", PersonSettingsController, :update
+      # Only a trace's author; Traces.reprocess_trace/2 checks.
+      post "/traces/:id/reprocess", TraceController, :reprocess
+      get "/people/settings/confirm/:token", PersonSettingsController, :confirm_email
 
-    live_session :owner,
-      on_mount: [
-        {RevixWeb.Live.PersonAuth, :require_authenticated_person},
-        {RevixWeb.Live.PersonAuth, :require_owner}
-      ] do
-      live "/places/new", PlaceNewLive, :new
-      live "/places/:id/edit", PlaceEditLive, :edit
-      live "/places/:id/merge", PlaceMergeLive, :merge
-      live "/pings", PingsLive, :index
-      live "/posts/new", PostNewLive, :new
-      live "/settings/site", SiteSettingsLive, :edit
-      live "/settings/blocks", BlocksLive, :index
-      live "/settings/tokens", ApiTokensLive, :index
-      live "/fetch", RemoteFetchLive, :new
+      live_session :authenticated,
+        session: {RevixWeb.Live.Locale, :session, []},
+        on_mount: [
+          RevixWeb.Live.Locale,
+          {RevixWeb.Live.PersonAuth, :require_authenticated_person}
+        ] do
+        live "/checkins/new", CheckinNewLive, :new
+        live "/checkins/:id/edit", CheckinEditLive, :edit
+        # Open to every signed-in person: the fallback when /checkins/new can't
+        # get a location. Editing and merging places stay owner-only.
+        live "/places/:id/checkins/new", CheckinFromPlaceLive, :new
+        live "/following", FollowingLive, :index
+        live "/posts/:id/edit", PostEditLive, :edit
+        # Contributors and owners only; TraceNewLive and TraceEditLive check the
+        # role, and TraceEditLive the authorship, when they mount.
+        live "/traces/new", TraceNewLive, :new
+        live "/traces/:id/edit", TraceEditLive, :edit
+        # Only a tag's author; TagEditLive checks when it mounts.
+        live "/tags/:id/edit", TagEditLive, :edit
+        live "/settings/notifications", NotificationSettingsLive, :edit
+      end
+    end
+
+    # Owner-only: the plug guards the first page load and form posts, the
+    # on_mount hooks guard the live connection.
+    scope "/", RevixWeb do
+      pipe_through [:browser, :require_authenticated_person, :require_owner, :robots_noindex]
+
+      post "/checkins/:id/retransform_images", CheckinController, :retransform_images
+      post "/posts/:id/retransform_images", PostController, :retransform_images
+      post "/notes/:id/refetch", NoteController, :refetch
+
+      live_session :owner,
+        session: {RevixWeb.Live.Locale, :session, []},
+        on_mount: [
+          RevixWeb.Live.Locale,
+          {RevixWeb.Live.PersonAuth, :require_authenticated_person},
+          {RevixWeb.Live.PersonAuth, :require_owner}
+        ] do
+        live "/places/new", PlaceNewLive, :new
+        live "/places/:id/edit", PlaceEditLive, :edit
+        live "/places/:id/merge", PlaceMergeLive, :merge
+        live "/pings", PingsLive, :index
+        live "/posts/new", PostNewLive, :new
+        live "/settings/site", SiteSettingsLive, :edit
+        live "/settings/blocks", BlocksLive, :index
+        live "/settings/tokens", ApiTokensLive, :index
+        live "/fetch", RemoteFetchLive, :new
+      end
     end
   end
 
@@ -166,19 +178,21 @@ defmodule RevixWeb.Router do
     get "/accepts/:id", AcceptController, :show
   end
 
-  scope "/", RevixWeb do
-    pipe_through [:browser, :robots_noindex]
+  preprocess_using RevixWeb.RoutexBackend do
+    scope "/", RevixWeb do
+      pipe_through [:browser, :robots_noindex]
 
-    get "/people/signin", PersonSessionController, :new
-    get "/people/signin/:token", PersonSessionController, :confirm
-    post "/people/signin", PersonSessionController, :create
-    delete "/people/signout", PersonSessionController, :delete
-  end
+      get "/people/signin", PersonSessionController, :new
+      get "/people/signin/:token", PersonSessionController, :confirm
+      post "/people/signin", PersonSessionController, :create
+      delete "/people/signout", PersonSessionController, :delete
+    end
 
-  scope "/", RevixWeb do
-    pipe_through [:browser, :robots_noindex]
+    scope "/", RevixWeb do
+      pipe_through [:browser, :robots_noindex]
 
-    get "/notes/:id", NoteController, :show
+      get "/notes/:id", NoteController, :show
+    end
   end
 
   # Before the public pages, where "/tags/:id/:slug" would match these.
@@ -187,31 +201,33 @@ defmodule RevixWeb.Router do
     get "/tags/:id/feed.rss", TagFeedController, :rss
   end
 
-  scope "/", RevixWeb do
-    pipe_through [:browser, :robots_index]
+  preprocess_using RevixWeb.RoutexBackend do
+    scope "/", RevixWeb do
+      pipe_through [:browser, :robots_index]
 
-    get "/people/:id", PersonController, :show
-    get "/@:username", PersonController, :show
-    get "/places", PlaceController, :index
-    get "/checkins", CheckinController, :index
-    get "/posts", PostController, :index
-    get "/traces", TraceController, :index
+      get "/people/:id", PersonController, :show
+      get "/@:username", PersonController, :show
+      get "/places", PlaceController, :index
+      get "/checkins", CheckinController, :index
+      get "/posts", PostController, :index
+      get "/traces", TraceController, :index
 
-    get "/places/:id", PlaceController, :show
-    get "/places/:id/:slug", PlaceController, :show
-    get "/places/:id/:country/:slug", PlaceController, :show
-    get "/places/:id/:country/:city/:slug", PlaceController, :show
-    get "/places/:id/:country/:secondary/:city/:slug", PlaceController, :show
-    get "/checkins/:id", CheckinController, :show
-    get "/checkins/:id/:slug", CheckinController, :show
-    get "/checkins/:id/:country/:slug", CheckinController, :show
-    get "/checkins/:id/:country/:city/:slug", CheckinController, :show
-    get "/checkins/:id/:country/:secondary/:city/:slug", CheckinController, :show
-    get "/posts/:id", PostController, :show
-    get "/posts/:id/:year/:month/:day/:slug", PostController, :show
-    get "/traces/:id", TraceController, :show
-    get "/tags/:id", TagController, :show
-    get "/tags/:id/:slug", TagController, :show
+      get "/places/:id", PlaceController, :show
+      get "/places/:id/:slug", PlaceController, :show
+      get "/places/:id/:country/:slug", PlaceController, :show
+      get "/places/:id/:country/:city/:slug", PlaceController, :show
+      get "/places/:id/:country/:secondary/:city/:slug", PlaceController, :show
+      get "/checkins/:id", CheckinController, :show
+      get "/checkins/:id/:slug", CheckinController, :show
+      get "/checkins/:id/:country/:slug", CheckinController, :show
+      get "/checkins/:id/:country/:city/:slug", CheckinController, :show
+      get "/checkins/:id/:country/:secondary/:city/:slug", CheckinController, :show
+      get "/posts/:id", PostController, :show
+      get "/posts/:id/:year/:month/:day/:slug", PostController, :show
+      get "/traces/:id", TraceController, :show
+      get "/tags/:id", TagController, :show
+      get "/tags/:id/:slug", TagController, :show
+    end
   end
 
   scope "/", RevixWeb do

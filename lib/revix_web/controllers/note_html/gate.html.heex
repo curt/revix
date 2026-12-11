@@ -1,9 +1,14 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <section id="note-gate" class="mx-auto max-w-2xl my-8">
     <a
       :if={@root}
       id="note-gate-root"
-      href={@root.url}
+      href={localized_url(@root.url)}
       class="flex items-center gap-2 px-4 py-2 mb-6 text-sm text-base-content/80 hover:no-underline hover:bg-base-200 rounded-box"
     >
       <span class="grow">
@@ -11,14 +16,14 @@
         <ConversationLive.root_summary root={@root} />
       </span>
       <span class="text-accent whitespace-nowrap">
-        View entry <.icon name="hero-chevron-right" class="w-4 h-4" />
+        {gettext("View entry")} <.icon name="hero-chevron-right" class="w-4 h-4" />
       </span>
     </a>
     <div class="flex flex-col items-center gap-4 px-4 py-10 text-center border-t border-base-300">
       <.icon name="hero-lock-closed" class="w-10 h-10 text-base-content/50" />
-      <p class="text-lg">Sign in to read this conversation</p>
+      <p class="text-lg">{gettext("Sign in to read this conversation")}</p>
       <.link id="note-gate-sign-in" href={@sign_in_path} class="btn btn-primary">
-        Sign in
+        {gettext("Sign in")}
       </.link>
     </div>
   </section>

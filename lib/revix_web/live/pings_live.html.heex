@@ -1,6 +1,11 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-7xl">
-    <.header>ActivityPub Pings</.header>
+    <.header>{gettext("ActivityPub Pings")}</.header>
 
     <div class="mt-6 mb-8">
       <form
@@ -14,12 +19,12 @@
             type="text"
             name="target_uri"
             value={@target_uri}
-            label="Target Actor URI"
+            label={gettext("Target Actor URI")}
             placeholder="https://example.com/users/alice"
           />
         </div>
         <div class="flex items-end pb-1">
-          <.button type="submit" phx-disable-with="Sending…">Send Ping</.button>
+          <.button type="submit" phx-disable-with={gettext("Sending…")}>{gettext("Send Ping")}</.button>
         </div>
       </form>
     </div>
@@ -37,7 +42,7 @@
           <dl class="grow space-y-3 text-sm">
             <div>
               <dt class="mb-1 text-xs font-medium uppercase tracking-wide text-base-content/70">
-                Actor
+                {gettext("Actor")}
               </dt>
               <dd class="text-base-content">
                 <.person_link person={Map.get(@people, ping.actor_uri)} uri={ping.actor_uri} />
@@ -46,7 +51,7 @@
 
             <div>
               <dt class="mb-1 text-xs font-medium uppercase tracking-wide text-base-content/70">
-                Target
+                {gettext("Target")}
               </dt>
               <dd class="text-base-content">
                 <.person_link person={Map.get(@people, ping.target_uri)} uri={ping.target_uri} />
@@ -55,7 +60,7 @@
 
             <div>
               <dt class="mb-1 text-xs font-medium uppercase tracking-wide text-base-content/70">
-                Status
+                {gettext("Status")}
               </dt>
               <dd class={"font-medium capitalize #{status_class(ping.status)}"}>
                 {ping.status}
@@ -71,7 +76,7 @@
 
     <%= if @pings == [] do %>
       <div class="rounded-xl border border-dashed border-base-300 bg-base-200/40 p-8 text-center text-base-content/70">
-        No pings yet.
+        {gettext("No pings yet.")}
       </div>
     <% end %>
   </div>

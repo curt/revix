@@ -45,9 +45,10 @@ defmodule RevixWeb do
       import Plug.Conn
       import RevixWeb.Controller.Helpers
       import Revix.ActivityPub
-      import RevixWeb.CanonicalRoutes
+      import RevixWeb.CanonicalRoutes, unquote(canonical_import_opts())
+      import RevixWeb.LocalizedPaths
 
-      unquote(verified_routes())
+      unquote(localized_routes())
     end
   end
 
@@ -97,15 +98,32 @@ defmodule RevixWeb do
       import RevixWeb.View.Helpers
       # Trace lists and formatting
       import RevixWeb.TraceComponents
-      # Canonical routes
-      import RevixWeb.CanonicalRoutes
+      # Canonical URIs and URLs; page paths in the current locale
+      import RevixWeb.CanonicalRoutes, unquote(canonical_import_opts())
+      import RevixWeb.LocalizedPaths
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS
       alias RevixWeb.Layouts
 
       # Routes generation with the ~p sigil
+      unquote(localized_routes())
+    end
+  end
+
+  defp canonical_import_opts, do: [except: RevixWeb.LocalizedPaths.paths()]
+
+  # `~p` builds links in the current locale's branch; `~o` and
+  # `verified_routes/0` build unlocalized paths, as canonical URIs need.
+  def localized_routes do
+    quote do
       unquote(verified_routes())
+
+      import Phoenix.VerifiedRoutes,
+        except: [sigil_p: 2, url: 1, url: 2, url: 3, path: 2, path: 3]
+
+      import RevixWeb.Router.RoutexHelpers, only: :macros
+      alias RevixWeb.Router.RoutexHelpers, as: Routes
     end
   end
 

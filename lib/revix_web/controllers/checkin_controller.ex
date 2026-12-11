@@ -37,7 +37,7 @@ defmodule RevixWeb.CheckinController do
       checkins: unique,
       draft_checkins: drafts,
       like_counts: like_counts,
-      page_title: "Checkins · #{site_title}",
+      page_title: page_title(gettext("Check-ins"), site_title),
       meta_description: StructuredData.index_description(:checkins, site_title)
     )
   end
@@ -46,7 +46,7 @@ defmodule RevixWeb.CheckinController do
     index_unique_checkins(checkins)
     |> Enum.map(fn c ->
       Map.merge(c.place.coordinates, %{
-        properties: %{name: c.place.name, url: c.place.url}
+        properties: %{name: c.place.name, url: localized_url(c.place.url)}
       })
     end)
   end
@@ -118,7 +118,7 @@ defmodule RevixWeb.CheckinController do
         nearby: nearby,
         companions: companions,
         person_token: get_session(conn, :person_token),
-        page_title: "#{StructuredData.checkin_name(place)} · #{conn.assigns.site.title}"
+        page_title: page_title(StructuredData.checkin_name(place), conn.assigns.site.title)
       )
     end
   end
@@ -130,10 +130,12 @@ defmodule RevixWeb.CheckinController do
   defp show_geo_features(place, nearby) do
     [
       Map.merge(place.coordinates, %{
-        properties: %{name: place.name, url: place.url, focus: true}
+        properties: %{name: place.name, url: localized_url(place.url), focus: true}
       })
       | Enum.map(nearby, fn n ->
-          Map.merge(n.place.coordinates, %{properties: %{name: n.place.name, url: n.place.url}})
+          Map.merge(n.place.coordinates, %{
+            properties: %{name: n.place.name, url: localized_url(n.place.url)}
+          })
         end)
     ]
   end

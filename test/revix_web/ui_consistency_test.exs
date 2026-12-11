@@ -9,7 +9,7 @@ defmodule RevixWeb.UIConsistencyTest do
 
   @indexes [
     {"/posts", "/posts/new", "New post", "No posts yet.", [:owner]},
-    {"/checkins", "/checkins/new", "New check-in", "No checkins yet.",
+    {"/checkins", "/checkins/new", "New check-in", "No check-ins yet.",
      [:user, :contributor, :owner]},
     {"/places", "/places/new", "New place", "No places yet.", [:owner]},
     {"/traces", "/traces/new", "Upload trace", "No traces yet.", [:contributor, :owner]}
@@ -38,7 +38,9 @@ defmodule RevixWeb.UIConsistencyTest do
         menu = LazyHTML.query(doc, "nav a[href='#{href}']")
 
         if role in roles do
-          assert LazyHTML.text(action) == label, "#{role} missing #{href} action on #{path}"
+          assert String.trim(LazyHTML.text(action)) == label,
+                 "#{role} missing #{href} action on #{path}"
+
           assert LazyHTML.attribute(menu, "aria-label") == [label]
         else
           assert Enum.empty?(action)

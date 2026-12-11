@@ -1,4 +1,9 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-7xl h-entry">
     <data class="u-url" value={RevixWeb.CanonicalRoutes.trace_url(@trace)}></data>
     <data class="dt-start" value={DateTime.to_iso8601(@trace.starts_at_utc)}></data>
@@ -20,16 +25,20 @@
           GPX
         </.icon_link>
         <.icon_link :if={@can_edit} navigate={~p"/traces/#{@trace.id}/edit"} icon="hero-pencil">
-          Edit
+          {gettext("Edit")}
         </.icon_link>
         <.link
           :if={@can_edit}
           href={~p"/traces/#{@trace.id}/reprocess"}
           method="post"
-          data-confirm="Reprocess the original GPX? Stops and recording gaps are detected again; waypoint names and place links are kept."
+          data-confirm={
+            gettext(
+              "Reprocess the original GPX? Stops and recording gaps are detected again; waypoint names and place links are kept."
+            )
+          }
           class="btn btn-soft p-2 no-underline"
         >
-          Reprocess GPX <.icon name="hero-arrow-path" class="w-4 h-4" />
+          {gettext("Reprocess GPX")} <.icon name="hero-arrow-path" class="w-4 h-4" />
         </.link>
       </:actions>
     </.detail_header>
@@ -41,11 +50,11 @@
       <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline gap-1 sm:gap-x-1">
         <span>
           <span :if={@trace.author} class="p-author h-card">
-            <a class="u-url p-name" href={@trace.author.url}>
+            <a class="u-url p-name" href={localized_url(@trace.author.url)}>
               {@trace.author.display_name || @trace.author.username}
             </a>
           </span>
-          recorded
+          {gettext("recorded")}
         </span>
         <time class="dt-end" datetime={DateTime.to_iso8601(@trace.ends_at_utc)}>
           {Calendar.strftime(@trace.ends_at_local, "%Y-%m-%d")} {format_local_datetime(
@@ -62,7 +71,7 @@
     <.map traces={map_traces([@trace])} />
 
     <div id="trace-scrubber" class="my-2">
-      <label for="trace-slider" class="label text-sm">Position along the trace</label>
+      <label for="trace-slider" class="label text-sm">{gettext("Position along the trace")}</label>
       <input
         id="trace-slider"
         type="range"
@@ -78,7 +87,7 @@
     </div>
 
     <div :if={@trace.waypoints != []} id="waypoints" class="my-4 text-sm">
-      <h2 class="mt-0 mb-1 text-sm font-semibold text-base-content">Waypoints</h2>
+      <h2 class="mt-0 mb-1 text-sm font-semibold text-base-content">{gettext("Waypoints")}</h2>
       <ul class="space-y-1">
         <li :for={waypoint <- waypoints_by_time(@trace.waypoints)} id={"waypoint-#{waypoint.id}"}>
           <span class="font-medium">{waypoint.name || kind_label(waypoint.kind)}</span>
@@ -93,7 +102,7 @@
               @trace.starts_tz
             )}</span>
           </span>
-          <a :if={waypoint.place} href={waypoint.place.url} class="ml-1">
+          <a :if={waypoint.place} href={localized_url(waypoint.place.url)} class="ml-1">
             {waypoint.place.name}
           </a>
         </li>
@@ -101,8 +110,9 @@
     </div>
 
     <div :if={@entries != []} id="entries">
-      <.inline_list :let={entry} title="Posts" entries={@entries}>
-        <a href={entry.url} class="inline-block py-1 -my-1">{entry.name || "Post"}</a>
+      <.inline_list :let={entry} title={gettext("Posts")} entries={@entries}>
+        <a href={localized_url(entry.url)} class="inline-block py-1 -my-1">{entry.name ||
+          gettext("Post")}</a>
       </.inline_list>
     </div>
   </div>

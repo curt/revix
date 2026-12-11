@@ -97,6 +97,7 @@ defmodule Revix.MixProject do
       {:haversine, "~> 0.1.0"},
       {:geo_postgis, "~> 3.7"},
       {:timex, "~> 3.7"},
+      {:routex, "~> 1.3"},
       {:earmark, "~> 1.4"},
       {:html_sanitize_ex, "~> 1.5"},
       {:slugify, "~> 1.3"},

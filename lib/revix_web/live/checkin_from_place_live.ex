@@ -27,7 +27,7 @@ defmodule RevixWeb.CheckinFromPlaceLive do
     socket =
       socket
       |> assign(:place, place)
-      |> assign(:page_title, "Check in at #{place.name}")
+      |> assign(:page_title, gettext("Check in at %{place}", place: place.name))
       |> assign(:checkin_form, Entries.change_checkin(scope.role) |> to_form(as: :checkin))
       |> assign(:companions, [])
       |> assign(:companion_query, "")
@@ -55,7 +55,7 @@ defmodule RevixWeb.CheckinFromPlaceLive do
   defp mount_for_place({:error, :not_found}, socket) do
     {:ok,
      socket
-     |> put_flash(:error, "Place not found.")
+     |> put_flash(:error, gettext("Place not found."))
      |> redirect(to: ~p"/places")}
   end
 
@@ -142,7 +142,8 @@ defmodule RevixWeb.CheckinFromPlaceLive do
         TagForm.save_tags(socket, checkin)
         if mode == :publish, do: Entries.enqueue_delivery(checkin, "Create")
 
-        flash = if mode == :publish, do: "Checkin published.", else: "Draft saved."
+        flash =
+          if mode == :publish, do: gettext("Check-in published."), else: gettext("Draft saved.")
 
         {:noreply,
          socket
@@ -158,7 +159,7 @@ defmodule RevixWeb.CheckinFromPlaceLive do
   end
 
   defp save_destination(:draft, checkin), do: ~p"/checkins/#{checkin.id}/edit"
-  defp save_destination(_mode, checkin), do: CanonicalRoutes.checkin_path(checkin)
+  defp save_destination(_mode, checkin), do: checkin_path(checkin)
 
   # View saves a draft, then shows it.
   defp entries_mode(:view), do: :draft

@@ -1,9 +1,16 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-3xl">
     <.header>
-      Blocks
+      {gettext("Blocks")}
       <:subtitle>
-        Activity from blocked people and servers is dropped. A domain block also covers its subdomains.
+        {gettext(
+          "Activity from blocked people and servers is dropped. A domain block also covers its subdomains."
+        )}
       </:subtitle>
     </.header>
 
@@ -18,8 +25,8 @@
         <.input
           field={@form[:kind]}
           type="select"
-          label="Block"
-          options={[{"User", "user"}, {"Domain", "domain"}]}
+          label={gettext("Block")}
+          options={[{gettext("User"), "user"}, {gettext("Domain"), "domain"}]}
         />
         <%!-- Shows what was typed: the changeset holds the normalized value, and
              swapping a pasted URL for its host would hide what's being blocked. --%>
@@ -28,23 +35,26 @@
             field={@form[:value]}
             value={@typed_value}
             type="text"
-            label="Domain, or a person's account URI"
-            placeholder="example.com or https://example.com/users/alice"
+            label={gettext("Domain, or a person's account URI")}
+            placeholder={gettext("example.com or https://example.com/users/alice")}
             autocomplete="off"
             phx-debounce="blur"
           />
           <p :if={@domain_hint} id="block-domain-hint" class="-mt-1 mb-2 text-sm text-warning">
             <.icon name="hero-exclamation-triangle" class="size-4" />
-            This blocks everyone on <span class="font-mono">{@domain_hint}</span>.
-            To block only this person, choose User.
+            <.sentence text={gettext("This blocks everyone on %{domain}.", domain: "%{domain}")}>
+              <:part name="domain"><span class="font-mono">{@domain_hint}</span></:part>
+            </.sentence>
+            {gettext("To block only this person, choose User.")}
           </p>
           <p
             :if={@unknown_person?}
             id="block-unknown-person"
             class="-mt-1 mb-2 text-sm text-base-content/70"
           >
-            No known account has this exact address. A user block matches the account's
-            URI, which can differ from its profile page.
+            {gettext(
+              "No known account has this exact address. A user block matches the account's URI, which can differ from its profile page."
+            )}
           </p>
         </div>
       </div>
@@ -53,18 +63,18 @@
         type="checkbox"
         name="purge"
         value={@purge}
-        label="Also delete content already stored from them"
+        label={gettext("Also delete content already stored from them")}
       />
       <p :if={@purge} id="block-purge-warning" class="-mt-1 mb-2 text-sm text-error">
-        Deleted content can't be restored.
+        {gettext("Deleted content can't be restored.")}
       </p>
       <div class="flex justify-end">
         <.button
           type="submit"
           class={["btn", if(@purge, do: "btn-error", else: "btn-primary btn-soft")]}
-          phx-disable-with="Blocking…"
+          phx-disable-with={gettext("Blocking…")}
         >
-          {if @purge, do: "Add block and delete content", else: "Add block"}
+          {if @purge, do: gettext("Add block and delete content"), else: gettext("Add block")}
         </.button>
       </div>
     </.form>
@@ -72,7 +82,7 @@
     <ul
       id="blocks"
       tabindex="-1"
-      aria-label="Blocks"
+      aria-label={gettext("Blocks")}
       class="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-100"
     >
       <li
@@ -89,9 +99,9 @@
         <div class="min-w-0 grow">
           <p class="truncate font-mono text-sm" title={block.value}>{block.value}</p>
           <p class="text-xs text-base-content/60">
-            Added {Calendar.strftime(block.inserted_at, "%b %-d, %Y")}
+            {gettext("Added %{date}", date: format_date(block.inserted_at))}
             <span :if={block.purged_at} data-purged>
-              · stored content deleted {Calendar.strftime(block.purged_at, "%b %-d, %Y")}
+              · {gettext("stored content deleted %{date}", date: format_date(block.purged_at))}
             </span>
           </p>
         </div>
@@ -101,9 +111,9 @@
           class="btn btn-ghost btn-sm"
           phx-click="request_remove"
           phx-value-id={block.id}
-          aria-label={"Remove block on #{block.value}"}
+          aria-label={gettext("Remove block on %{value}", value: block.value)}
         >
-          <.icon name="hero-trash" class="size-4" /> Remove
+          <.icon name="hero-trash" class="size-4" /> {gettext("Remove")}
         </button>
       </li>
     </ul>
@@ -113,22 +123,28 @@
       id="blocks-empty"
       class="rounded-xl border border-dashed border-base-300 bg-base-200/40 p-8 text-center text-base-content/70"
     >
-      Nothing is blocked.
+      {gettext("Nothing is blocked.")}
     </div>
 
     <.confirm_dialog
       id="remove-block-modal"
       show={@pending_remove != nil}
-      title="Remove this block?"
+      title={gettext("Remove this block?")}
       on_cancel="cancel_remove"
       on_confirm="confirm_remove"
-      confirm_label="Remove"
+      confirm_label={gettext("Remove")}
       confirm_class="btn-error"
       return_focus="#blocks"
     >
       <p :if={@pending_remove} class="py-4">
-        Activity from <span class="font-mono">{@pending_remove.value}</span>
-        will be accepted again. Content that was already deleted won't come back.
+        <.sentence text={
+          gettext(
+            "Activity from %{value} will be accepted again. Content that was already deleted won't come back.",
+            value: "%{value}"
+          )
+        }>
+          <:part name="value"><span class="font-mono">{@pending_remove.value}</span></:part>
+        </.sentence>
       </p>
     </.confirm_dialog>
   </div>

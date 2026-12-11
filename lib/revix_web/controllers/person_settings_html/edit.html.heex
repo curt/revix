@@ -1,8 +1,13 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="text-center">
     <.header>
-      Account Settings
-      <:subtitle>Your profile and sign-in details</:subtitle>
+      {gettext("Account Settings")}
+      <:subtitle>{gettext("Your profile and sign-in details")}</:subtitle>
     </.header>
   </div>
 
@@ -17,11 +22,13 @@
     <.input
       field={f[:display_name]}
       type="text"
-      label="Display name"
+      label={gettext("Display name")}
       maxlength={Person.display_name_max_length()}
     />
 
-    <.button variant="primary" phx-disable-with="Saving...">Save Display Name</.button>
+    <.button variant="primary" phx-disable-with={gettext("Saving...")}>{gettext(
+      "Save Display Name"
+    )}</.button>
   </.form>
 
   <div class="divider" />
@@ -37,15 +44,15 @@
     <.input
       field={f[:summary]}
       type="text"
-      label="Tagline"
+      label={gettext("Tagline")}
       maxlength={Person.summary_max_length()}
       aria-describedby="summary-help"
     />
     <p id="summary-help" class="-mt-1 mb-3 text-sm text-base-content/70">
-      A short line about you, shown on your profile and feed. Markdown is allowed.
+      {gettext("A short line about you, shown on your profile and feed. Markdown is allowed.")}
     </p>
 
-    <.button variant="primary" phx-disable-with="Saving...">Save Tagline</.button>
+    <.button variant="primary" phx-disable-with={gettext("Saving...")}>{gettext("Save Tagline")}</.button>
   </.form>
 
   <div class="divider" />
@@ -54,9 +61,17 @@
     <.form :let={f} for={@email_changeset} action={~p"/people/settings"} id="update_email">
       <input type="hidden" name="action" value="update_email" />
 
-      <.input field={f[:email]} type="email" label="Email" autocomplete="email" required />
+      <.input
+        field={f[:email]}
+        type="email"
+        label={gettext("Email")}
+        autocomplete="email"
+        required
+      />
 
-      <.button variant="primary" phx-disable-with="Changing...">Change Email</.button>
+      <.button variant="primary" phx-disable-with={gettext("Changing...")}>{gettext(
+        "Change Email"
+      )}</.button>
     </.form>
 
     <div class="divider" />
@@ -67,7 +82,7 @@
       <.input
         field={f[:password]}
         type="password"
-        label="New password"
+        label={gettext("New password")}
         autocomplete="new-password"
         required
       />
@@ -75,27 +90,29 @@
       <.input
         field={f[:password_confirmation]}
         type="password"
-        label="Confirm new password"
+        label={gettext("Confirm new password")}
         autocomplete="new-password"
         required
       />
       <.password_reveal for={f[:password_confirmation].id} />
-      <.button variant="primary" phx-disable-with="Changing...">
-        Save Password
+      <.button variant="primary" phx-disable-with={gettext("Changing...")}>
+        {gettext("Save Password")}
       </.button>
     </.form>
   <% else %>
     <section id="reconfirm_credentials" class="space-y-2">
-      <h2 class="font-semibold">Email and password</h2>
+      <h2 class="font-semibold">{gettext("Email and password")}</h2>
       <p class="text-sm text-base-content/70">
-        Your email is {@current_scope.person.email}. To change it or your password,
-        confirm it's you by signing in again.
+        {gettext(
+          "Your email is %{email}. To change it or your password, confirm it's you by signing in again.",
+          email: @current_scope.person.email
+        )}
       </p>
       <.link
         href={~p"/people/signin?#{[return_to: ~p"/people/settings"]}"}
         class="btn btn-soft"
       >
-        Re-confirm to change
+        {gettext("Re-confirm to change")}
       </.link>
     </section>
   <% end %>
@@ -114,21 +131,21 @@
     <div id="current-avatar" class="mb-2 flex items-center gap-3">
       <div class="avatar">
         <div class="w-16 rounded-full">
-          <.avatar_image person={@current_scope.person} alt="Your current avatar" />
+          <.avatar_image person={@current_scope.person} alt={gettext("Your current avatar")} />
         </div>
       </div>
-      <span class="text-sm text-base-content/70">Current avatar</span>
+      <span class="text-sm text-base-content/70">{gettext("Current avatar")}</span>
     </div>
 
     <.input
       field={f[:avatar]}
       type="file"
-      label="New avatar"
+      label={gettext("New avatar")}
       accept="image/png, image/jpeg, image/gif"
       required
     />
-    <.button variant="primary" phx-disable-with="Changing...">
-      Save Avatar
+    <.button variant="primary" phx-disable-with={gettext("Changing...")}>
+      {gettext("Save Avatar")}
     </.button>
   </.form>
 </Layouts.app>

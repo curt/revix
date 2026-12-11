@@ -19,7 +19,6 @@ defmodule Revix.Notifications do
 
   require Logger
 
-  alias Revix.Ecto.NotificationSchedule
   alias Revix.Entries.Entry
   alias Revix.EntryPeople
   alias Revix.EntryPeople.EntryPerson
@@ -51,21 +50,6 @@ defmodule Revix.Notifications do
     person
     |> Person.notification_changeset(%{notification_schedule: schedule})
     |> Repo.update()
-  end
-
-  @doc """
-  Options for a cadence `<select>`, kept in sync with the Ecto type.
-  """
-  def schedule_options do
-    labels = %{
-      hourly: "Hourly",
-      daily: "Daily",
-      weekly: "Weekly",
-      monthly: "Monthly",
-      none: "Off"
-    }
-
-    Enum.map(NotificationSchedule.values(), &{Map.fetch!(labels, &1), &1})
   end
 
   ## Emit
@@ -474,7 +458,7 @@ defmodule Revix.Notifications do
     do: "#{entry_author_name(entry)} tagged you on a #{entry_noun(entry)}#{entry_snippet(entry)}"
 
   # notify_new_entry only fires for :post and :checkin.
-  defp entry_noun(%Entry{type: :checkin}), do: "checkin"
+  defp entry_noun(%Entry{type: :checkin}), do: "check-in"
   defp entry_noun(%Entry{type: :post}), do: "post"
 
   # ": <place> — <title> — <body excerpt>" — each part included only when present.

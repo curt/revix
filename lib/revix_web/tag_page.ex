@@ -13,6 +13,7 @@ defmodule RevixWeb.TagPage do
   alias Revix.Repo
   alias Revix.Tags
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Controller.Helpers, as: ControllerHelpers
 
   @doc "Everything the page shows except its entries."
   def page_assigns(tag, scope) do
@@ -31,7 +32,7 @@ defmodule RevixWeb.TagPage do
     }
   end
 
-  def page_title(tag, site), do: "#{tag.name} · #{site.title}"
+  def page_title(tag, site), do: ControllerHelpers.page_title(tag.name, site.title)
 
   def head_links(tag) do
     [
@@ -60,7 +61,9 @@ defmodule RevixWeb.TagPage do
 
   defp place_features(places) do
     Enum.map(places, fn place ->
-      Map.merge(place.coordinates, %{properties: %{name: place.name, url: place.url}})
+      Map.merge(place.coordinates, %{
+        properties: %{name: place.name, url: localized_url(place.url)}
+      })
     end)
   end
 
@@ -92,14 +95,16 @@ defmodule RevixWeb.TagPage do
       <.detail_header title_class="p-name">
         {@tag.name}
         <:subtitle :if={@tag.author}>
-          A tag by <.author_hcard author={@tag.author} />
+          <.sentence text={gettext("A tag by %{author}", author: "%{author}")}>
+            <:part name="author"><.author_hcard author={@tag.author} /></:part>
+          </.sentence>
         </:subtitle>
         <:actions>
           <.icon_link href={CanonicalRoutes.tag_feed_rss_url(@tag.id)} icon="hero-rss">
             RSS
           </.icon_link>
           <.icon_link :if={@can_edit} navigate={~p"/tags/#{@tag.id}/edit"} icon="hero-pencil">
-            Edit
+            {gettext("Edit")}
           </.icon_link>
         </:actions>
       </.detail_header>
@@ -113,7 +118,7 @@ defmodule RevixWeb.TagPage do
           :if={@activities == [] and @traces == []}
           class="my-6 text-base-content/70"
         >
-          Nothing has this tag yet.
+          {gettext("Nothing has this tag yet.")}
         </p>
         <.activity_feed
           :if={@activities != []}
@@ -129,26 +134,26 @@ defmodule RevixWeb.TagPage do
       </section>
 
       <section id="tag-traces">
-        <.trace_list traces={@traces} title="Traces" />
+        <.trace_list traces={@traces} title={gettext("Traces")} />
       </section>
 
       <section :if={@places != []} id="tag-places" class="my-4 text-sm">
-        <h2 class="mt-0 mb-1 text-sm font-semibold text-base-content">Places</h2>
+        <h2 class="mt-0 mb-1 text-sm font-semibold text-base-content">{gettext("Places")}</h2>
         <ul class="flex flex-wrap gap-x-4 gap-y-1">
-          <li :for={place <- @places}><a href={place.url}>{place.name}</a></li>
+          <li :for={place <- @places}><a href={localized_url(place.url)}>{place.name}</a></li>
         </ul>
       </section>
 
       <section :if={@others != []} id="tag-others" class="my-4 text-sm">
         <h2 class="mt-0 mb-1 text-sm font-semibold text-base-content">
-          Other people's “{@tag.name}”
+          {gettext("Other people's “%{tag}”", tag: @tag.name)}
         </h2>
         <ul class="flex flex-wrap gap-x-4 gap-y-1">
           <li :for={other <- @others}>
-            <a href={CanonicalRoutes.tag_path(other)}>
+            <a href={tag_path(other)}>
               {other.name}
               <span :if={other.author} class="text-base-content/60">
-                by {other.author.display_name || other.author.username}
+                {gettext("by %{author}", author: other.author.display_name || other.author.username)}
               </span>
             </a>
           </li>

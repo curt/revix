@@ -29,8 +29,8 @@ defmodule RevixWeb.CreditsController do
     |> assign_social_meta(og)
     |> render(:index,
       diagnostics: diagnostics,
-      page_title: "Credits · #{conn.assigns.site.title}",
-      meta_description: "Version and system diagnostics for Revix."
+      page_title: page_title(gettext("Credits"), conn.assigns.site.title),
+      meta_description: gettext("Version and system diagnostics for Revix.")
     )
   end
 end

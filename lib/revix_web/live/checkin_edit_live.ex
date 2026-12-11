@@ -11,7 +11,6 @@ defmodule RevixWeb.CheckinEditLive do
   alias Revix.Entries
   alias Revix.EntryPeople
   alias Revix.Media
-  alias RevixWeb.CanonicalRoutes
 
   @editable_fields [:content, :starts_at_local, :starts_tz]
 
@@ -25,13 +24,13 @@ defmodule RevixWeb.CheckinEditLive do
           checkin.author_uri != scope.person.uri ->
             {:ok,
              socket
-             |> put_flash(:error, "You are not authorized to edit this checkin.")
+             |> put_flash(:error, gettext("You are not authorized to edit this check-in."))
              |> redirect(to: ~p"/checkins")}
 
           not is_nil(checkin.tombstoned_at) ->
             {:ok,
              socket
-             |> put_flash(:error, "This checkin has been deleted.")
+             |> put_flash(:error, gettext("This check-in has been deleted."))
              |> redirect(to: ~p"/checkins")}
 
           true ->
@@ -45,7 +44,10 @@ defmodule RevixWeb.CheckinEditLive do
             socket =
               socket
               |> assign(:checkin, checkin)
-              |> assign(:page_title, "Edit checkin at #{checkin.place.name}")
+              |> assign(
+                :page_title,
+                gettext("Edit check-in at %{place}", place: checkin.place.name)
+              )
               |> assign(:checkin_published, not is_nil(checkin.published_at_utc))
               |> assign(:can_edit_datetime, Scope.owner?(scope))
               |> assign(:timezones, Tzdata.zone_list() |> Enum.sort())
@@ -83,7 +85,7 @@ defmodule RevixWeb.CheckinEditLive do
       {:error, :not_found} ->
         {:ok,
          socket
-         |> put_flash(:error, "Checkin not found.")
+         |> put_flash(:error, gettext("Check-in not found."))
          |> redirect(to: ~p"/checkins")}
     end
   end
@@ -156,11 +158,11 @@ defmodule RevixWeb.CheckinEditLive do
   end
 
   def handle_event("view", _params, %{assigns: %{pending_edits: true}} = socket) do
-    {:noreply, put_flash(socket, :error, "Save or discard your changes first.")}
+    {:noreply, put_flash(socket, :error, gettext("Save or discard your changes first."))}
   end
 
   def handle_event("view", _params, socket) do
-    {:noreply, redirect(socket, to: CanonicalRoutes.checkin_path(socket.assigns.checkin))}
+    {:noreply, redirect(socket, to: checkin_path(socket.assigns.checkin))}
   end
 
   def handle_event("confirm_publish", _params, socket) do
@@ -181,8 +183,8 @@ defmodule RevixWeb.CheckinEditLive do
           {:ok, published} ->
             {:noreply,
              socket
-             |> put_flash(:info, "Checkin published.")
-             |> redirect(to: CanonicalRoutes.checkin_path(published))}
+             |> put_flash(:info, gettext("Check-in published."))
+             |> redirect(to: checkin_path(published))}
 
           {:error, changeset} ->
             {:noreply,
@@ -207,14 +209,14 @@ defmodule RevixWeb.CheckinEditLive do
       {:ok, _tombstoned} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Checkin deleted.")
-         |> redirect(to: CanonicalRoutes.person_path(person))}
+         |> put_flash(:info, gettext("Check-in deleted."))
+         |> redirect(to: person_path(person))}
 
       {:error, _} ->
         {:noreply,
          socket
          |> assign(:pending_delete, false)
-         |> put_flash(:error, "Could not delete checkin.")}
+         |> put_flash(:error, gettext("Could not delete check-in."))}
     end
   end
 
@@ -226,14 +228,14 @@ defmodule RevixWeb.CheckinEditLive do
       {:ok, _deleted} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Checkin deleted.")
-         |> redirect(to: CanonicalRoutes.person_path(person))}
+         |> put_flash(:info, gettext("Check-in deleted."))
+         |> redirect(to: person_path(person))}
 
       {:error, _} ->
         {:noreply,
          socket
          |> assign(:pending_delete, false)
-         |> put_flash(:error, "Could not delete checkin.")}
+         |> put_flash(:error, gettext("Could not delete check-in."))}
     end
   end
 
@@ -252,7 +254,10 @@ defmodule RevixWeb.CheckinEditLive do
         consume_uploads(socket, updated.id, scope.person.uri, next_position)
         if socket.assigns.checkin_published, do: Entries.enqueue_delivery(updated, "Update")
 
-        flash = if socket.assigns.checkin_published, do: "Checkin updated.", else: "Draft saved."
+        flash =
+          if socket.assigns.checkin_published,
+            do: gettext("Check-in updated."),
+            else: gettext("Draft saved.")
 
         {:noreply,
          socket
@@ -268,7 +273,7 @@ defmodule RevixWeb.CheckinEditLive do
   defp save_destination(false, :draft, checkin), do: ~p"/checkins/#{checkin.id}/edit"
 
   defp save_destination(_published, _after_save, checkin),
-    do: CanonicalRoutes.checkin_path(checkin)
+    do: checkin_path(checkin)
 
   defp track_pending_edits(socket) do
     assign_pending_edits(socket, socket.assigns.checkin, @editable_fields)

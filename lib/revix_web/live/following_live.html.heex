@@ -1,6 +1,11 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-7xl">
-    <.header>Following</.header>
+    <.header>{gettext("Following")}</.header>
 
     <div class="mt-6 mb-8">
       <.form
@@ -16,7 +21,7 @@
             field={@follow_form[:target_uri]}
             type="text"
             inputmode="url"
-            label="Follow someone (Actor URI)"
+            label={gettext("Follow someone (Actor URI)")}
             placeholder="https://example.com/users/alice"
             aria-invalid={@target_error && "true"}
             aria-describedby={@target_error && "follow-target-error"}
@@ -29,20 +34,20 @@
         </div>
         <div class="flex items-start pt-8">
           <.button type="submit" disabled={@follow_loading}>
-            {if(@follow_loading, do: "Following…", else: "Follow")}
+            {if(@follow_loading, do: gettext("Following…"), else: gettext("Follow"))}
           </.button>
         </div>
       </.form>
     </div>
 
-    <nav class="tabs tabs-bordered mb-6" aria-label="Follow lists">
+    <nav class="tabs tabs-bordered mb-6" aria-label={gettext("Follow lists")}>
       <.link
         id="following-tab"
         patch={~p"/following?tab=following"}
         class={["tab", @tab == :following && "tab-active"]}
         aria-current={@tab == :following && "page"}
       >
-        Following ({length(@following)})
+        {gettext("Following (%{count})", count: length(@following))}
       </.link>
       <.link
         id="followers-tab"
@@ -50,21 +55,21 @@
         class={["tab", @tab == :followers && "tab-active"]}
         aria-current={@tab == :followers && "page"}
       >
-        Followers ({length(@followers)}){requests_label(@pending_followers)}
+        {followers_label(@followers, @pending_followers)}
       </.link>
     </nav>
 
     <%= if @tab == :following do %>
       <%= if @following == [] do %>
         <div class="rounded-xl border border-dashed border-base-300 bg-base-200/40 p-8 text-center text-base-content/70">
-          Not following anyone yet.
+          {gettext("Not following anyone yet.")}
         </div>
       <% else %>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <%= for follow <- @following do %>
             <article class="flex h-full flex-col rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
               <div class="mb-4 text-xs font-semibold uppercase tracking-wide text-base-content/70">
-                Following
+                {gettext("Following")}
               </div>
               <div class="grow text-sm text-base-content">
                 <.person_link
@@ -77,7 +82,7 @@
                 phx-click="unfollow"
                 phx-value-following_uri={follow.following_uri}
               >
-                Unfollow
+                {gettext("Unfollow")}
               </button>
             </article>
           <% end %>
@@ -89,12 +94,12 @@
       <div class="space-y-6">
         <%= if @pending_followers != [] do %>
           <section>
-            <h3 class="mb-3 text-sm font-medium text-base-content/70">Pending</h3>
+            <h3 class="mb-3 text-sm font-medium text-base-content/70">{gettext("Pending")}</h3>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <%= for follow <- @pending_followers do %>
                 <article class="flex h-full flex-col rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                   <div class="mb-4 text-xs font-semibold uppercase tracking-wide text-base-content/70">
-                    Follow Request
+                    {gettext("Follow Request")}
                   </div>
                   <div class="grow text-sm text-base-content">
                     <.person_link
@@ -107,7 +112,7 @@
                     phx-click="accept"
                     phx-value-follow_id={follow.id}
                   >
-                    Accept
+                    {gettext("Accept")}
                   </button>
                 </article>
               <% end %>
@@ -117,12 +122,12 @@
 
         <%= if @followers != [] do %>
           <section>
-            <h3 class="mb-3 text-sm font-medium text-base-content/70">Accepted</h3>
+            <h3 class="mb-3 text-sm font-medium text-base-content/70">{gettext("Accepted")}</h3>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <%= for follow <- @followers do %>
                 <article class="flex h-full flex-col rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                   <div class="mb-4 text-xs font-semibold uppercase tracking-wide text-base-content/70">
-                    Follower
+                    {gettext("Follower")}
                   </div>
                   <div class="grow text-sm text-base-content">
                     <.person_link
@@ -138,7 +143,7 @@
 
         <%= if @followers == [] and @pending_followers == [] do %>
           <div class="rounded-xl border border-dashed border-base-300 bg-base-200/40 p-8 text-center text-base-content/70">
-            No followers yet.
+            {gettext("No followers yet.")}
           </div>
         <% end %>
       </div>

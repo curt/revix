@@ -52,7 +52,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
         live(conn, ~p"/checkins/#{checkin.id}/edit")
 
       assert path =~ "/checkins"
-      assert flash["error"] == "This checkin has been deleted."
+      assert flash["error"] == "This check-in has been deleted."
     end
   end
 
@@ -80,7 +80,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
       place: place
     } do
       {:ok, _view, html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
-      assert html =~ "Edit Checkin"
+      assert html =~ "Edit Check-in"
       assert html =~ place.name
       assert html =~ "Original content"
     end
@@ -411,6 +411,28 @@ defmodule RevixWeb.CheckinEditLiveTest do
 
       refute has_element?(view, "#upload-entry-#{ref} [data-copy-text]")
       assert has_element?(view, "#upload-entry-#{ref}", "Save to get an inline link")
+    end
+
+    test "photo copy text is translated", %{conn: conn, checkin: checkin} do
+      image = image_fixture()
+      Revix.Media.attach_image_to_entry(checkin.id, image.id, 0)
+
+      {:ok, view, _html} = live(conn, "/fr/checkins/#{checkin.id}/edit")
+      assert has_element?(view, "[data-image-id='#{image.id}'] button", "Copier le lien intégré")
+
+      upload =
+        file_input(view, "#edit-checkin-form", :images, [
+          %{name: "one.jpg", content: :binary.copy(<<0>>, 100), size: 100, type: "image/jpeg"}
+        ])
+
+      render_upload(upload, "one.jpg")
+      [ref] = Enum.map(upload.entries, & &1["ref"])
+
+      assert has_element?(
+               view,
+               "#upload-entry-#{ref}",
+               "Enregistrez pour obtenir un lien intégré."
+             )
     end
 
     test "each photo has keyboard Move earlier / Move later buttons", %{
@@ -751,7 +773,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
       |> render_submit(%{action: "publish"})
 
       html = render(view)
-      assert html =~ "Publish this checkin?"
+      assert html =~ "Publish this check-in?"
       assert html =~ "You can edit or delete it later, but you can"
       refute html =~ "cannot be undone"
     end
@@ -778,7 +800,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
 
       render_click(view, "cancel_publish", %{})
       html = render(view)
-      refute html =~ "Publish this checkin?"
+      refute html =~ "Publish this check-in?"
     end
   end
 
@@ -806,19 +828,19 @@ defmodule RevixWeb.CheckinEditLiveTest do
 
     test "shows Delete button for draft checkin", %{conn: conn, draft: draft} do
       {:ok, _view, html} = live(conn, ~p"/checkins/#{draft.id}/edit")
-      assert html =~ "Delete checkin"
+      assert html =~ "Delete check-in"
     end
 
     test "shows Delete button for published checkin", %{conn: conn, published: published} do
       {:ok, _view, html} = live(conn, ~p"/checkins/#{published.id}/edit")
-      assert html =~ "Delete checkin"
+      assert html =~ "Delete check-in"
     end
 
     test "request_delete shows confirmation modal", %{conn: conn, draft: draft} do
       {:ok, view, _html} = live(conn, ~p"/checkins/#{draft.id}/edit")
       render_click(view, "request_delete", %{})
       html = render(view)
-      assert html =~ "Delete this checkin?"
+      assert html =~ "Delete this check-in?"
     end
 
     test "cancel_delete hides modal", %{conn: conn, draft: draft} do
@@ -826,7 +848,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
       render_click(view, "request_delete", %{})
       render_click(view, "cancel_delete", %{})
       html = render(view)
-      refute html =~ "Delete this checkin?"
+      refute html =~ "Delete this check-in?"
     end
 
     test "confirm_delete hard-deletes draft checkin and redirects", %{conn: conn, draft: draft} do
@@ -845,7 +867,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
       {:ok, view, _html} = live(conn, ~p"/checkins/#{published.id}/edit")
       render_click(view, "request_delete", %{})
       html = render(view)
-      assert html =~ "Delete this checkin?"
+      assert html =~ "Delete this check-in?"
     end
 
     test "published checkin: confirm_delete tombstones and redirects", %{

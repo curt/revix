@@ -140,6 +140,15 @@ describe("InfiniteScroll hook", () => {
       expect(status()).toBe("")
     })
 
+    it("says it's loading in the page's language", () => {
+      document.body.dataset.i18n = JSON.stringify({ "Loading more…": "Chargement…" })
+      mountHook(sentinel())
+
+      lastCallback([{ isIntersecting: true }])
+      expect(status()).toBe("Chargement…")
+      delete document.body.dataset.i18n
+    })
+
     it("shares the in-flight guard between scrolling and clicking", () => {
       const hook = mountHook(sentinel())
 

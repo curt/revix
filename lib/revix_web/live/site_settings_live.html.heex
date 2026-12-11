@@ -1,6 +1,11 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
   <div class="mx-auto max-w-xl">
-    <.header>Site Settings</.header>
+    <.header>{gettext("Site Settings")}</.header>
 
     <.form
       for={@form}
@@ -11,20 +16,20 @@
       phx-submit="save"
     >
       <div class="space-y-6">
-        <.input field={@form[:title]} type="text" label="Title" />
+        <.input field={@form[:title]} type="text" label={gettext("Title")} />
         <.input
           field={@form[:description]}
           type="textarea"
-          label="Description (Markdown)"
+          label={gettext("Description (Markdown)")}
           rows="6"
         />
 
         <div :if={@description_html}>
-          <h2 class="text-sm font-semibold mb-2">Preview</h2>
+          <h2 class="text-sm font-semibold mb-2">{gettext("Preview")}</h2>
           <div class="prose">{raw(@description_html)}</div>
         </div>
 
-        <.button type="submit" phx-disable-with="Saving...">Save</.button>
+        <.button type="submit" phx-disable-with={gettext("Saving...")}>{gettext("Save")}</.button>
       </div>
     </.form>
   </div>

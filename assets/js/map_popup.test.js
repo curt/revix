@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { afterEach, describe, it, expect } from "vitest"
 import { buildPopupContent } from "./map_popup.js"
 
 function feature(properties, coordinates = [-105.12345, 40.98765]) {
@@ -53,5 +53,16 @@ describe("buildPopupContent", () => {
     const el = buildPopupContent(feature({ name: "Local", url: "/places/1" }))
 
     expect(el.querySelector("a").getAttribute("href")).toBe("/places/1")
+  })
+})
+
+describe("buildPopupContent in another language", () => {
+  afterEach(() => {
+    delete document.body.dataset.i18n
+  })
+
+  it("translates the default link text", () => {
+    document.body.dataset.i18n = JSON.stringify({ Details: "Détails" })
+    expect(buildPopupContent(feature({ name: "X", url: "/p" })).querySelector("a").textContent).toBe("Détails")
   })
 })

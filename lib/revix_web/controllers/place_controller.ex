@@ -29,14 +29,14 @@ defmodule RevixWeb.PlaceController do
     |> assign_social_meta(og)
     |> render(
       places: places,
-      page_title: "Places · #{site_title}",
+      page_title: page_title(gettext("Places"), site_title),
       meta_description: StructuredData.index_description(:places, site_title)
     )
   end
 
   defp index_geo_features(places) do
     Enum.map(places, fn p ->
-      Map.merge(p.coordinates, %{properties: %{name: p.name, url: p.url}})
+      Map.merge(p.coordinates, %{properties: %{name: p.name, url: localized_url(p.url)}})
     end)
   end
 
@@ -85,16 +85,20 @@ defmodule RevixWeb.PlaceController do
         traces: Traces.list_traces_for_place(place),
         map_trace_limit: @map_trace_limit,
         like_counts: like_counts,
-        page_title: "#{place.name} · #{conn.assigns.site.title}"
+        page_title: page_title(place.name, conn.assigns.site.title)
       )
     end
   end
 
   defp show_geo_features(place, nearby) do
     [
-      Map.merge(place.coordinates, %{properties: %{name: place.name, url: place.url, focus: true}})
+      Map.merge(place.coordinates, %{
+        properties: %{name: place.name, url: localized_url(place.url), focus: true}
+      })
       | Enum.map(nearby, fn n ->
-          Map.merge(n.place.coordinates, %{properties: %{name: n.place.name, url: n.place.url}})
+          Map.merge(n.place.coordinates, %{
+            properties: %{name: n.place.name, url: localized_url(n.place.url)}
+          })
         end)
     ]
   end

@@ -4,6 +4,8 @@ defmodule RevixWeb.StructuredData do
   JSON-LD.
   """
 
+  use Gettext, backend: RevixWeb.Gettext
+
   alias Revix.Places.Place
   alias Revix.Snippet
   alias Revix.Uploaders.Image
@@ -49,26 +51,33 @@ defmodule RevixWeb.StructuredData do
   The description of an index page, naming the site by its configured title.
   Used for both the meta description and `og:description`.
   """
-  def index_description(:places, site_title), do: "Browse places on #{site_title}."
-  def index_description(:checkins, site_title), do: "Recent check-ins on #{site_title}."
-  def index_description(:posts, site_title), do: "Posts from the #{site_title} community."
-  def index_description(:traces, site_title), do: "GPS traces recorded on #{site_title}."
+  def index_description(:places, site_title),
+    do: gettext("Browse places on %{site}.", site: site_title)
+
+  def index_description(:checkins, site_title),
+    do: gettext("Recent check-ins on %{site}.", site: site_title)
+
+  def index_description(:posts, site_title),
+    do: gettext("Posts from the %{site} community.", site: site_title)
+
+  def index_description(:traces, site_title),
+    do: gettext("GPS traces recorded on %{site}.", site: site_title)
 
   def places_index_og(site_title) do
     [{"og:type", "website"}, {"og:url", CanonicalRoutes.places_index_url()}]
-    |> maybe_append_og_title("Places")
+    |> maybe_append_og_title(gettext("Places"))
     |> maybe_append_og_description(index_description(:places, site_title))
   end
 
   def checkins_index_og(site_title) do
     [{"og:type", "website"}, {"og:url", CanonicalRoutes.checkins_index_url()}]
-    |> maybe_append_og_title("Checkins")
+    |> maybe_append_og_title(gettext("Check-ins"))
     |> maybe_append_og_description(index_description(:checkins, site_title))
   end
 
   def posts_index_og(site_title) do
     [{"og:type", "website"}, {"og:url", CanonicalRoutes.posts_index_url()}]
-    |> maybe_append_og_title("Posts")
+    |> maybe_append_og_title(gettext("Posts"))
     |> maybe_append_og_description(index_description(:posts, site_title))
   end
 
@@ -81,27 +90,38 @@ defmodule RevixWeb.StructuredData do
   def trace_description(%Revix.Traces.Trace{} = trace) do
     day = Calendar.strftime(trace.starts_at_local, "%Y-%m-%d")
 
-    "A #{distance_phrase(trace.distance_meters)}trace recorded#{recorded_by(trace.author)} on #{day}."
+    trace_sentence(distance(trace.distance_meters), author_name(trace.author), day)
   end
 
-  defp distance_phrase(meters) when meters == 0, do: ""
-  defp distance_phrase(meters), do: "#{TraceComponents.format_distance(meters)} "
+  defp distance(meters) when meters == 0, do: nil
+  defp distance(meters), do: TraceComponents.format_distance(meters)
 
-  defp recorded_by(author), do: author |> author_name() |> by_name()
+  defp trace_sentence(nil, nil, day), do: gettext("A trace recorded on %{day}.", day: day)
 
-  defp by_name(nil), do: ""
-  defp by_name(name), do: " by #{name}"
+  defp trace_sentence(distance, nil, day),
+    do: gettext("A %{distance} trace recorded on %{day}.", distance: distance, day: day)
+
+  defp trace_sentence(nil, name, day),
+    do: gettext("A trace recorded by %{name} on %{day}.", name: name, day: day)
+
+  defp trace_sentence(distance, name, day),
+    do:
+      gettext("A %{distance} trace recorded by %{name} on %{day}.",
+        distance: distance,
+        name: name,
+        day: day
+      )
 
   def traces_index_og(site_title) do
     [{"og:type", "website"}, {"og:url", CanonicalRoutes.traces_index_url()}]
-    |> maybe_append_og_title("Traces")
+    |> maybe_append_og_title(gettext("Traces"))
     |> maybe_append_og_description(index_description(:traces, site_title))
   end
 
   def credits_og do
     [{"og:type", "website"}, {"og:url", CanonicalRoutes.credits_url()}]
-    |> maybe_append_og_title("Credits")
-    |> maybe_append_og_description("Version and system diagnostics for Revix.")
+    |> maybe_append_og_title(gettext("Credits"))
+    |> maybe_append_og_description(gettext("Version and system diagnostics for Revix."))
   end
 
   def person_og(%Revix.People.Person{} = person) do
@@ -157,7 +177,7 @@ defmodule RevixWeb.StructuredData do
     %{
       "@type" => "BreadcrumbList",
       "itemListElement" => [
-        list_item(1, "Places", CanonicalRoutes.places_index_url()),
+        list_item(1, gettext("Places"), CanonicalRoutes.places_index_url()),
         list_item(2, name, url)
       ]
     }
@@ -301,8 +321,8 @@ defmodule RevixWeb.StructuredData do
     Enum.map(entry_places, fn ep -> place_location(ep.place) end)
   end
 
-  def checkin_name(%Place{name: name}), do: "Checkin at #{name}"
-  def checkin_name(nil), do: "Checkin"
+  def checkin_name(%Place{name: name}), do: gettext("Check-in at %{name}", name: name)
+  def checkin_name(nil), do: gettext("Check-in")
 
   def place_description(%Place{} = place),
     do: blank_to_nil(truncate_og_value(place.content, @og_description_max))

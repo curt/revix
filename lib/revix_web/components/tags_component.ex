@@ -24,19 +24,19 @@ defmodule RevixWeb.TagsComponent do
 
     ~H"""
     <div id="tags-section">
-      <h2 class="text-lg font-semibold mb-3">Tags</h2>
+      <h2 class="text-lg font-semibold mb-3">{gettext("Tags")}</h2>
       <p :if={@saves_immediately} class="text-sm text-base-content/70 mb-3" data-tags-save-now>
-        Tag changes save right away. You don't need to press Save.
+        {gettext("Tag changes save right away. You don't need to press Save.")}
       </p>
 
       <div id="tag-picker" class="relative" phx-hook="TagPicker">
-        <label for="tag-search" class="label text-sm mb-1">Find or create a tag</label>
+        <label for="tag-search" class="label text-sm mb-1">{gettext("Find or create a tag")}</label>
         <input
           type="text"
           id="tag-search"
           name="tag_query"
           value={@tag_query}
-          placeholder="Tag name..."
+          placeholder={gettext("Tag name...")}
           phx-change="search_tags"
           phx-debounce="300"
           autocomplete="off"
@@ -50,7 +50,7 @@ defmodule RevixWeb.TagsComponent do
           :if={@tag_results != [] or @create_name}
           id="tag-results"
           data-tag-query={@tag_query}
-          aria-label="Matching tags"
+          aria-label={gettext("Matching tags")}
           class="absolute z-10 w-full bg-base-100 border border-base-300 rounded shadow-lg mt-1"
         >
           <li :for={tag <- @tag_results}>
@@ -75,13 +75,13 @@ defmodule RevixWeb.TagsComponent do
               class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-base-200 focus:bg-base-200 focus:outline-none"
             >
               <.icon name="hero-plus" class="w-4 h-4 text-base-content/60" />
-              <span>Create “{@create_name}”</span>
+              <span>{gettext("Create “%{name}”", name: @create_name)}</span>
             </button>
           </li>
         </ul>
         <p id="tag-search-status" role="status" class="mt-1 text-sm text-base-content/70">
           <%= if no_matches?(@tag_query, @tag_results, @create_name) do %>
-            No more tags match “{String.trim(@tag_query)}”.
+            {gettext("No more tags match “%{query}”.", query: String.trim(@tag_query))}
           <% end %>
         </p>
       </div>
@@ -93,7 +93,7 @@ defmodule RevixWeb.TagsComponent do
             type="button"
             phx-click="remove_tag"
             phx-value-id={tag.id}
-            aria-label={"Remove tag #{tag.name}"}
+            aria-label={gettext("Remove tag %{name}", name: tag.name)}
             class="ml-1 hover:text-error"
           >
             &times;
