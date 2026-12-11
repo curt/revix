@@ -48,8 +48,8 @@ defmodule RevixWeb.Layouts do
   def app(assigns) do
     ~H"""
     <header class="navbar px-4 sm:px-6 lg:px-8 bg-base-100 shadow-sm">
-      <nav class="navbar-start">
-        <div class="relative">
+      <nav class="navbar-start w-auto min-w-0 flex-1">
+        <div class="relative shrink-0">
           <button
             type="button"
             aria-label={gettext("Menu")}
@@ -129,10 +129,10 @@ defmodule RevixWeb.Layouts do
             <% end %>
           </ul>
         </div>
-        <.link href={~p"/"} class="font-semibold pl-2">{@site.title}</.link>
+        <.link href={~p"/"} class="font-semibold pl-2 truncate">{@site.title}</.link>
       </nav>
-      <div class="navbar-end">
-        <ul class="flex flex-column px-1 space-x-4 items-center">
+      <div class="navbar-end w-auto shrink-0">
+        <ul class="flex px-1 space-x-2 sm:space-x-4 items-center">
           <%= if @current_scope do %>
             <li :if={header_name(@current_scope.person)} class="hidden sm:block">
               {header_name(@current_scope.person)}
@@ -304,7 +304,7 @@ defmodule RevixWeb.Layouts do
 
     ~H"""
     <details id="language-menu" class="dropdown dropdown-end">
-      <summary class="btn btn-ghost btn-sm" aria-label={gettext("Language")}>
+      <summary class="btn btn-ghost btn-sm gap-0.5 px-1.5" aria-label={gettext("Language")}>
         <.icon name="hero-language" class="size-5" />
         <span class="uppercase">{@current}</span>
       </summary>
