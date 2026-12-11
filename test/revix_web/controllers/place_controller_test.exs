@@ -366,6 +366,7 @@ defmodule RevixWeb.PlaceControllerTest do
 
       assert response =~ ~s(type="application/ld+json")
       assert response =~ ~s("@type":"Place")
+      assert response =~ ~s("@type":"BreadcrumbList")
       assert response =~ ~s("name":"Test Cafe")
     end
 
