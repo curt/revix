@@ -605,7 +605,7 @@ msgstr ""
 msgid "Current avatar"
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:371
+#: lib/revix_web/components/layouts.ex:355
 #, elixir-autogen, elixir-format
 msgid "Dark theme"
 msgstr ""
@@ -1100,7 +1100,7 @@ msgstr ""
 msgid "Leave it blank to get a sign-in link by email."
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:360
+#: lib/revix_web/components/layouts.ex:354
 #, elixir-autogen, elixir-format
 msgid "Light theme"
 msgstr ""
@@ -2171,7 +2171,7 @@ msgstr ""
 msgid "System"
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:349
+#: lib/revix_web/components/layouts.ex:352
 #, elixir-autogen, elixir-format
 msgid "System theme"
 msgstr ""
@@ -3514,4 +3514,9 @@ msgstr ""
 #: lib/revix_web/components/activity_components.ex:325
 #, elixir-autogen, elixir-format
 msgid "Visibility"
+msgstr ""
+
+#: lib/revix_web/components/layouts.ex:345
+#, elixir-autogen, elixir-format
+msgid "Theme"
 msgstr ""
