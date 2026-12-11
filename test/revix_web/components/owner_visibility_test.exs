@@ -78,6 +78,66 @@ defmodule RevixWeb.OwnerVisibilityTest do
     end
   end
 
+  describe "visibility_badge/1" do
+    @me "https://example.com/people/me"
+
+    defp badge(scope, visibility, opts \\ []) do
+      assigns = %{
+        scope: scope,
+        visibility: visibility,
+        author_uri: Keyword.get(opts, :author_uri, @me),
+        icon_only: Keyword.get(opts, :icon_only, false)
+      }
+
+      ~H"""
+      <RevixWeb.ActivityComponents.visibility_badge
+        visibility={@visibility}
+        author_uri={@author_uri}
+        current_scope={@scope}
+        icon_only={@icon_only}
+      />
+      """
+      |> rendered_to_string()
+    end
+
+    test "renders every visibility for the author's own entry" do
+      for {visibility, icon, label} <- [
+            {:public, "hero-globe-alt", "Public"},
+            {:instance, "hero-server", "Instance"},
+            {:followers, "hero-user-group", "Followers"},
+            {:private, "hero-lock-closed", "Private"}
+          ] do
+        html = badge(scope(:user), visibility)
+        # non-public visibilities show the full badge; public only shows with icon_only
+        if visibility == :public do
+          assert html =~ ~r/\A\s*\z/
+        else
+          assert html =~ icon
+          assert html =~ label
+          assert html =~ ~s(title="#{label}")
+        end
+      end
+    end
+
+    test "icon_only shows the icon for any own visibility, label only in the tooltip" do
+      html = badge(scope(:user), :instance, icon_only: true)
+      assert html =~ "hero-server"
+      assert html =~ ~s(title="Instance")
+      refute html =~ ~s(>Instance</span>)
+
+      assert badge(scope(:user), :public, icon_only: true) =~ "hero-globe-alt"
+    end
+
+    test "renders nothing for someone else's entry, even non-public" do
+      html = badge(scope(:user), :private, author_uri: "https://example.com/people/other")
+      assert html =~ ~r/\A\s*\z/
+    end
+
+    test "renders nothing when signed out" do
+      assert badge(nil, :private) =~ ~r/\A\s*\z/
+    end
+  end
+
   describe "entry_owner_actions?/3" do
     import RevixWeb.ActivityComponents, only: [entry_owner_actions?: 3]
 

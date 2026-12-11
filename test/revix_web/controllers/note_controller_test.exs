@@ -502,6 +502,14 @@ defmodule RevixWeb.NoteControllerTest do
       assert conn |> get(~p"/notes/#{leaf.id}") |> html_response(200) =~ ~s(id="note-#{leaf.id}")
     end
 
+    test "still shows a note whose parent entry is missing (root walk hits an error)", %{
+      conn: conn
+    } do
+      note = remote_note("orphan", "https://remote.example.com/notes/does-not-exist")
+
+      assert get(conn, ~p"/notes/#{note.id}").status == 200
+    end
+
     test "gives up on a chain longer than 50 replies", %{conn: conn} do
       checkin = checkin_fixture(%{place_uri: place_fixture(%{slug: "deeper"}).uri})
       leaf = reply_chain(checkin.uri, 51)

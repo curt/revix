@@ -824,5 +824,20 @@ defmodule Revix.ActivityFeedTest do
       refute ActivityFeed.comment_visible?(comment, nil)
       assert ActivityFeed.comment_visible?(comment, author_scope)
     end
+
+    test "like_visible?/2 on a top-level note (no root) falls back to the note's own visibility" do
+      author = person_fixture()
+      author_scope = Scope.for_person(author)
+
+      note = %Revix.Entries.Entry{
+        type: :note,
+        in_reply_to_uri: nil,
+        visibility: :followers,
+        author_uri: author.uri
+      }
+
+      refute ActivityFeed.like_visible?(%{object: note}, nil)
+      assert ActivityFeed.like_visible?(%{object: note}, author_scope)
+    end
   end
 end
