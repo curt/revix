@@ -166,15 +166,12 @@ defmodule Revix.ActivityPubTest do
       assert activity_audience(entry(:public)) == {[@public], [followers]}
     end
 
-    test "followers entries go to the followers collection, cc Public (Mastodon-style)" do
+    test "non-public entries are addressed to followers only, never Public" do
       followers = Revix.URLs.person_followers_url("abc12345678")
-      assert activity_audience(entry(:followers)) == {[followers], [@public]}
-    end
 
-    test "instance and private entries are addressed to followers only, never Public" do
-      followers = Revix.URLs.person_followers_url("abc12345678")
-      assert activity_audience(entry(:instance)) == {[followers], []}
-      assert activity_audience(entry(:private)) == {[followers], []}
+      for visibility <- [:followers, :instance, :private] do
+        assert activity_audience(entry(visibility)) == {[followers], []}
+      end
     end
   end
 

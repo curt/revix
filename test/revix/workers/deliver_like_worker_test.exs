@@ -342,6 +342,56 @@ defmodule Revix.Workers.DeliverLikeWorkerTest do
       end
     end
 
+    test "sends nothing for an instance or private entry, or a reply under one" do
+      inboxes = capture_inbox_posts()
+
+      author = person_fixture()
+      liker = person_fixture()
+      set_private_key(liker)
+      insert_accepted_follow(remote_actor_uri(), author.uri)
+      private = checkin_fixture(%{author_uri: author.uri, visibility: :private})
+      instance = post_fixture(%{author_uri: author.uri, visibility: :instance})
+      reply = comment_fixture(Revix.People.Scope.for_person(author), instance)
+
+      for object <- [private, instance, reply] do
+        like = insert_like(liker.uri, object.uri)
+        assert :ok = perform_job(DeliverLikeWorker, %{"like_id" => like.id})
+      end
+
+      assert Agent.get(inboxes, & &1) == %{}
+    end
+
+    test "delivers the Like of a followers-only entry to the author's followers" do
+      inboxes = capture_inbox_posts()
+
+      author = person_fixture()
+      liker = person_fixture()
+      set_private_key(liker)
+      insert_accepted_follow(remote_actor_uri(), author.uri)
+      post = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      like = insert_like(liker.uri, post.uri)
+
+      assert :ok = perform_job(DeliverLikeWorker, %{"like_id" => like.id})
+      assert Agent.get(inboxes, &Map.keys/1) == ["/users/alice/inbox"]
+    end
+
+    test "a like of a reply under a followers-only post goes to the root author's followers" do
+      inboxes = capture_inbox_posts()
+
+      author = person_fixture()
+      commenter = person_fixture()
+      liker = person_fixture()
+      set_private_key(liker)
+      insert_accepted_follow(remote_actor_uri(), author.uri)
+      insert_accepted_follow(@bob_uri, commenter.uri)
+      post = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      reply = comment_fixture(Revix.People.Scope.for_person(commenter), post)
+      like = insert_like(liker.uri, reply.uri)
+
+      assert :ok = perform_job(DeliverLikeWorker, %{"like_id" => like.id})
+      assert Agent.get(inboxes, &Map.keys/1) == ["/users/alice/inbox"]
+    end
+
     test "skips a blocked follower of the entry's author" do
       inboxes = capture_inbox_posts()
 

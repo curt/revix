@@ -3912,6 +3912,16 @@ defmodule Revix.EntriesTest do
                instance.id
              ]
     end
+
+    test "a reply whose conversation root is lost keeps its own visibility" do
+      author = person_scope_fixture()
+      post = post_fixture(%{author_uri: author.person.uri})
+      reply = comment_fixture(author, post)
+      Repo.delete!(post)
+
+      reply = reply |> Ecto.Changeset.change(visibility: :followers) |> Repo.update!()
+      assert Entries.Notes.conversation_visibility(reply) == :followers
+    end
   end
 
   describe "checkin visibility" do

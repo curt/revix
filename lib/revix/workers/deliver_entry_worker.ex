@@ -1,7 +1,8 @@
 defmodule Revix.Workers.DeliverEntryWorker do
   @moduledoc """
-  Sends a local entry's Create, Update, or Delete to its author's followers and
-  to the author of a remote parent.
+  Sends a local entry's Create, Update, or Delete to its author's followers (for
+  a reply under a non-public root, the root author's) and to the author of a
+  remote parent.
   """
 
   use Oban.Worker, queue: :federation, max_attempts: 1
@@ -20,6 +21,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
     |> preload(^entry_preloads())
     |> Repo.one()
     |> entry_or_deleted(args)
+    |> inherit_root_visibility()
     |> deliver(type)
   end
 
@@ -44,23 +46,32 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
   defp entry_or_deleted(nil, _args), do: {:cancel, :not_found}
 
-  defp deliver({:ok, entry}, type) do
-    # Private and instance-only entries are never delivered to remote inboxes:
-    # their audience is the author / local signed-in users, who see them in-app.
-    if federated?(entry) do
-      with {:ok, actor} <- People.get_local_person_by_uri(entry.author_uri) do
-        remote_parent = remote_parent(entry)
-        activity = build_activity(type, entry, remote_parent)
+  # A reply is only as visible as the checkin or post its conversation hangs
+  # off, and reaches that root's audience.
+  defp inherit_root_visibility({:ok, %Entry{} = entry}),
+    do: {:ok, Notes.addressed_as_conversation(entry)}
 
-        entry.author_uri
-        |> Follows.get_deliverable_followers()
-        |> Enum.map(& &1.follower_uri)
-        |> Enum.concat(parent_author_uris(remote_parent))
-        |> Enum.map(&Federation.resolve_inbox/1)
-        |> Enum.flat_map(&resolved_inbox/1)
-        |> Enum.uniq()
-        |> Enum.each(&Federation.deliver(activity, &1, actor))
-      end
+  defp inherit_root_visibility(found), do: found
+
+  # Private and instance-only entries never leave: their audience is here.
+  defp deliver({:ok, %Entry{visibility: visibility}}, _type)
+       when visibility in [:private, :instance],
+       do: :ok
+
+  defp deliver({:ok, entry}, type) do
+    with {:ok, actor} <- People.get_local_person_by_uri(entry.author_uri) do
+      remote_parent = remote_parent(entry)
+      activity = build_activity(type, entry, remote_parent)
+
+      entry
+      |> audience_owner_uri()
+      |> Follows.get_deliverable_followers()
+      |> Enum.map(& &1.follower_uri)
+      |> Enum.concat(parent_author_uris(remote_parent))
+      |> Enum.map(&Federation.resolve_inbox/1)
+      |> Enum.flat_map(&resolved_inbox/1)
+      |> Enum.uniq()
+      |> Enum.each(&Federation.deliver(activity, &1, actor))
     end
 
     :ok
@@ -68,11 +79,8 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
   defp deliver(cancel, _type), do: cancel
 
-  defp federated?(%Entry{visibility: visibility})
-       when visibility in [:private, :instance],
-       do: false
-
-  defp federated?(_entry), do: true
+  defp audience_owner_uri(%Entry{audience_author: %{uri: uri}}), do: uri
+  defp audience_owner_uri(%Entry{author_uri: uri}), do: uri
 
   defp build_activity("Create", entry, remote_parent), do: wrap_create(entry, remote_parent)
   defp build_activity("Update", entry, remote_parent), do: wrap_update(entry, remote_parent)

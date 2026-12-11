@@ -2,7 +2,9 @@ defmodule Revix.Workers.LikeDelivery do
   @moduledoc """
   Routes a local person's Like or Undo{Like} activity.
 
-  A like of a local entry goes to every follower of the entry's author; a like
+  A like of a local entry goes to every follower of the entry's author (of the
+  root's author, for a reply under a followers-only root), unless its
+  conversation is instance-only or private; a like
   of a remote entry goes to the remote author's inbox, whether or not a copy
   of the entry is stored here. Nothing goes to a blocked author or to an
   object on a blocked host, and a remote author whose inbox can't be found
@@ -21,9 +23,9 @@ defmodule Revix.Workers.LikeDelivery do
   end
 
   defp deliver_for_object({:ok, %Entry{origin: :local} = entry}, _like, activity, actor) do
-    entry.author_uri
-    |> Follows.get_deliverable_followers()
-    |> Enum.each(&deliver_to_follower(&1, activity, actor))
+    entry
+    |> Entries.Notes.addressed_as_conversation()
+    |> deliver_to_followers(activity, actor)
   end
 
   defp deliver_for_object({:ok, %Entry{origin: :remote} = entry}, _like, activity, actor),
@@ -47,6 +49,21 @@ defmodule Revix.Workers.LikeDelivery do
       Federation.deliver(activity, inbox_url, actor)
     end
   end
+
+  # Instance and private conversations stay here; their likes go nowhere.
+  defp deliver_to_followers(%Entry{visibility: visibility}, _activity, _actor)
+       when visibility in [:instance, :private],
+       do: :ok
+
+  defp deliver_to_followers(entry, activity, actor) do
+    entry
+    |> audience_owner_uri()
+    |> Follows.get_deliverable_followers()
+    |> Enum.each(&deliver_to_follower(&1, activity, actor))
+  end
+
+  defp audience_owner_uri(%Entry{audience_author: %{uri: uri}}), do: uri
+  defp audience_owner_uri(%Entry{author_uri: uri}), do: uri
 
   defp deliver_to_follower(follow, activity, actor) do
     follow.follower_uri

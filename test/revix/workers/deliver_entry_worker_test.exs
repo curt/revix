@@ -749,7 +749,7 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
       assert activity["object"]["to"] == ["https://www.w3.org/ns/activitystreams#Public"]
     end
 
-    test "followers post is addressed to the followers collection, Mastodon-style" do
+    test "followers post is addressed to the followers collection without Public" do
       delivered = capture_deliveries()
       person = person_with_key()
       post = post_fixture(%{author_uri: person.uri, visibility: :followers})
@@ -763,11 +763,13 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
                RevixWeb.CanonicalRoutes.person_followers_url(person.id)
              ]
 
-      assert activity["cc"] == ["https://www.w3.org/ns/activitystreams#Public"]
+      assert activity["cc"] == []
 
       assert activity["object"]["to"] == [
                RevixWeb.CanonicalRoutes.person_followers_url(person.id)
              ]
+
+      assert activity["object"]["cc"] == []
     end
 
     test "private post is not delivered at all" do
@@ -791,7 +793,7 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
       assert Agent.get(delivered, & &1) == []
     end
 
-    test "followers checkin is addressed to the followers collection, Mastodon-style" do
+    test "followers checkin is addressed to the followers collection without Public" do
       delivered = capture_deliveries()
       person = person_with_key()
       checkin = checkin_fixture(%{author_uri: person.uri, visibility: :followers})
@@ -805,11 +807,80 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
                RevixWeb.CanonicalRoutes.person_followers_url(person.id)
              ]
 
-      assert activity["cc"] == ["https://www.w3.org/ns/activitystreams#Public"]
+      assert activity["cc"] == []
 
       assert activity["object"]["to"] == [
                RevixWeb.CanonicalRoutes.person_followers_url(person.id)
              ]
+
+      assert activity["object"]["cc"] == []
+    end
+
+    test "a comment on a private post is not delivered" do
+      delivered = capture_deliveries()
+      commenter = person_with_key()
+      insert_accepted_follow(remote_actor_uri(), commenter.uri)
+      post = post_fixture(%{visibility: :private})
+      comment = comment_fixture(Revix.People.Scope.for_person(commenter), post)
+
+      assert :ok = perform(comment.id, "Create")
+      assert Agent.get(delivered, & &1) == []
+    end
+
+    test "a reply under an instance checkin is not delivered" do
+      delivered = capture_deliveries()
+      commenter = person_with_key()
+      insert_accepted_follow(remote_actor_uri(), commenter.uri)
+      scope = Revix.People.Scope.for_person(commenter)
+      checkin = checkin_fixture(%{visibility: :instance})
+      reply = reply_fixture(scope, comment_fixture(scope, checkin))
+
+      assert :ok = perform(reply.id, "Create")
+      assert Agent.get(delivered, & &1) == []
+    end
+
+    test "a reply under a followers post goes to the root author's followers only" do
+      {:ok, inboxes} = Agent.start_link(fn -> %{} end)
+
+      Req.Test.stub(:federation, fn conn ->
+        case {conn.method, conn.request_path} do
+          {"GET", "/users/" <> name} ->
+            Req.Test.json(conn, remote_actor_map("https://remote.example.com/users/#{name}"))
+
+          {"POST", path} ->
+            {:ok, body, conn} = Plug.Conn.read_body(conn)
+            Agent.update(inboxes, &Map.put(&1, path, Jason.decode!(body)))
+            Plug.Conn.send_resp(conn, 202, "")
+        end
+      end)
+
+      author = person_fixture()
+      commenter = person_with_key()
+      insert_accepted_follow("https://remote.example.com/users/alice", author.uri)
+      insert_accepted_follow("https://remote.example.com/users/bob", commenter.uri)
+      post = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      scope = Revix.People.Scope.for_person(commenter)
+      reply = reply_fixture(scope, comment_fixture(scope, post))
+      followers = RevixWeb.CanonicalRoutes.person_followers_url(author.id)
+
+      assert :ok = perform(reply.id, "Create")
+
+      assert [{"/users/alice/inbox", activity}] = Agent.get(inboxes, &Map.to_list/1)
+      assert {activity["to"], activity["cc"]} == {[followers], []}
+      assert {activity["object"]["to"], activity["object"]["cc"]} == {[followers], []}
+    end
+
+    test "a comment on a public post goes to Public" do
+      delivered = capture_deliveries()
+      commenter = person_with_key()
+      insert_accepted_follow(remote_actor_uri(), commenter.uri)
+      post = post_fixture(%{visibility: :public})
+      comment = comment_fixture(Revix.People.Scope.for_person(commenter), post)
+
+      assert :ok = perform(comment.id, "Create")
+
+      [activity] = Agent.get(delivered, & &1)
+      assert activity["to"] == ["https://www.w3.org/ns/activitystreams#Public"]
     end
 
     test "private checkin is not delivered at all" do

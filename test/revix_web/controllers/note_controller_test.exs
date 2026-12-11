@@ -681,6 +681,10 @@ defmodule RevixWeb.NoteControllerTest do
 
       assert conn.status == 200
       assert get_resp_header(conn, "content-type") |> hd() =~ "application/activity+json"
+
+      followers = RevixWeb.CanonicalRoutes.person_followers_url(author.id)
+      body = Jason.decode!(conn.resp_body)
+      assert {body["to"], body["cc"]} == {[followers], []}
     end
   end
 end

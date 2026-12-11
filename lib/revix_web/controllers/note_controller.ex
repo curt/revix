@@ -69,7 +69,10 @@ defmodule RevixWeb.NoteController do
   defp show_by_format(_conn, %{origin: :remote}, "activity"), do: {:error, :not_found}
 
   defp show_by_format(conn, note, "activity") do
-    activity(conn, to_note_activity(note, Entries.Notes.remote_parent(note)))
+    note
+    |> Entries.Notes.addressed_as_conversation()
+    |> to_note_activity(Entries.Notes.remote_parent(note))
+    |> then(&activity(conn, &1))
   end
 
   defp show_by_format(conn, note, _format) do

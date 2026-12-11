@@ -62,27 +62,19 @@ defmodule Revix.ActivityPub do
   end
 
   @doc """
-  Returns `{to, cc}` addressing lists for an entry, based on its visibility.
-
-  - `:public` — `to` Public, `cc` followers (the default)
-  - `:followers` — `to` the followers collection, `cc` Public (Mastodon-style)
-  - `:instance` / `:private` — addressed to the followers collection only;
-    these are never delivered to remote inboxes (see `DeliverEntryWorker`)
-
-  Expects `:author` to be preloaded.
+  `{to, cc}` addressing for an entry. Public entries go `to` Public with
+  followers in `cc`; any other visibility goes to followers only, never Public:
+  the `:audience_author`'s when set (a reply under a non-public root), else the
+  author's. Expects `:author` to be preloaded.
   """
-  def activity_audience(%{visibility: :followers, author: %Person{id: id}}) do
-    {[Revix.URLs.person_followers_url(id)], [@public]}
-  end
+  def activity_audience(%{visibility: :public, author: %Person{id: id}}),
+    do: {[@public], [Revix.URLs.person_followers_url(id)]}
 
-  def activity_audience(%{visibility: visibility, author: %Person{id: id}})
-      when visibility in [:instance, :private] do
-    {[Revix.URLs.person_followers_url(id)], []}
-  end
+  def activity_audience(%{audience_author: %Person{id: id}}),
+    do: {[Revix.URLs.person_followers_url(id)], []}
 
-  def activity_audience(%{author: %Person{id: id}}) do
-    {[@public], [Revix.URLs.person_followers_url(id)]}
-  end
+  def activity_audience(%{author: %Person{id: id}}),
+    do: {[Revix.URLs.person_followers_url(id)], []}
 
   def to_person_activity(%Person{} = person) do
     %{

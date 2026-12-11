@@ -34,6 +34,10 @@ defmodule Revix.Entries.Entry do
     # :public so historical entries remain public.
     field :visibility, Visibility, default: :public
 
+    # Set on a reply under a non-public root: that root's author, whose
+    # followers the reply is addressed to. See `Notes.addressed_as_conversation/1`.
+    field :audience_author, :any, virtual: true
+
     # Published datetime - all three components
     field :published_at_utc, :utc_datetime
     field :published_at_local, :naive_datetime
