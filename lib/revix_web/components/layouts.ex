@@ -306,7 +306,7 @@ defmodule RevixWeb.Layouts do
     <details id="language-menu" class="dropdown dropdown-end">
       <summary class="btn btn-ghost btn-sm gap-0.5 px-1.5" aria-label={gettext("Language")}>
         <.icon name="hero-language" class="size-5" />
-        <span class="uppercase">{@current}</span>
+        <span class="uppercase hidden sm:inline">{@current}</span>
       </summary>
       <ul class="menu dropdown-content z-[1100] mt-2 w-36 rounded-box bg-base-200 p-2 shadow">
         <li :for={{locale, path} <- @alternates}>
