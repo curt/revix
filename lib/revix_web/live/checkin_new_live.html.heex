@@ -190,6 +190,11 @@
             label={gettext("Time Zone")}
             options={@timezones}
           />
+
+          <.visibility_toggle
+            field={@checkin_form[:visibility]}
+            options={@visibility_options}
+          />
         </div>
 
         <%!-- Companions Section --%>

@@ -32,7 +32,7 @@ msgstr ""
 msgid "%{count}m ago"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:669
+#: lib/revix_web/live/conversation_live.ex:670
 #, elixir-autogen, elixir-format
 msgid "%{label}, %{count}"
 msgstr ""
@@ -43,20 +43,20 @@ msgstr ""
 msgid "(none)"
 msgstr ""
 
-#: lib/revix_web/controllers/checkin_html/show.html.heex:54
-#: lib/revix_web/controllers/post_html/show.html.heex:64
+#: lib/revix_web/controllers/checkin_html/show.html.heex:59
+#: lib/revix_web/controllers/post_html/show.html.heex:70
 #, elixir-autogen, elixir-format
 msgid "+%{count} more"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:667
+#: lib/revix_web/live/conversation_live.ex:668
 #, elixir-autogen, elixir-format
 msgid "1 like"
 msgid_plural "%{count} likes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/revix_web/live/conversation_live.ex:664
+#: lib/revix_web/live/conversation_live.ex:665
 #, elixir-autogen, elixir-format
 msgid "1 reply"
 msgid_plural "%{count} replies"
@@ -155,7 +155,7 @@ msgstr ""
 msgid "Add it below."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1083
+#: lib/revix_web/live/conversation_live.ex:1084
 #, elixir-autogen, elixir-format
 msgid "Add photos"
 msgstr ""
@@ -210,7 +210,7 @@ msgstr ""
 msgid "Aug"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:870
+#: lib/revix_web/live/conversation_live.ex:871
 #, elixir-autogen, elixir-format
 msgid "Author"
 msgstr ""
@@ -227,7 +227,7 @@ msgstr ""
 msgid "Block"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1020
+#: lib/revix_web/live/conversation_live.ex:1021
 #: lib/revix_web/live/entry_like_live.html.heex:41
 #, elixir-autogen, elixir-format
 msgid "Block %{name}…"
@@ -238,7 +238,7 @@ msgstr ""
 msgid "Block remote content"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1010
+#: lib/revix_web/live/conversation_live.ex:1011
 #, elixir-autogen, elixir-format
 msgid "Blocked"
 msgstr ""
@@ -262,7 +262,7 @@ msgstr ""
 msgid "Blocks"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1021
+#: lib/revix_web/live/conversation_live.ex:1022
 #: lib/revix_web/live/entry_like_live.html.heex:45
 #, elixir-autogen, elixir-format
 msgid "Block…"
@@ -285,7 +285,7 @@ msgstr ""
 msgid "Cancel upload"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1099
+#: lib/revix_web/live/conversation_live.ex:1100
 #, elixir-autogen, elixir-format
 msgid "Cancel upload of %{name}"
 msgstr ""
@@ -318,7 +318,7 @@ msgid "Check in at %{place}"
 msgstr ""
 
 #: lib/revix_web/controllers/checkin_html/index.html.heex:36
-#: lib/revix_web/structured_data.ex:307
+#: lib/revix_web/structured_data.ex:325
 #, elixir-autogen, elixir-format
 msgid "Check-in"
 msgstr ""
@@ -329,18 +329,18 @@ msgstr ""
 msgid "Check-in Details"
 msgstr ""
 
-#: lib/revix_web/structured_data.ex:306
+#: lib/revix_web/structured_data.ex:324
 #, elixir-autogen, elixir-format
 msgid "Check-in at %{name}"
 msgstr ""
 
-#: lib/revix_web/controllers/note_controller.ex:90
+#: lib/revix_web/controllers/note_controller.ex:107
 #, elixir-autogen, elixir-format
 msgid "Check-in by %{author}"
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.ex:211
-#: lib/revix_web/live/checkin_edit_live.ex:230
+#: lib/revix_web/live/checkin_edit_live.ex:212
+#: lib/revix_web/live/checkin_edit_live.ex:231
 #, elixir-autogen, elixir-format
 msgid "Check-in deleted."
 msgstr ""
@@ -351,19 +351,19 @@ msgid "Check-in has been deleted."
 msgstr ""
 
 #: lib/revix_web/controller_helpers.ex:77
-#: lib/revix_web/live/checkin_edit_live.ex:87
+#: lib/revix_web/live/checkin_edit_live.ex:88
 #, elixir-autogen, elixir-format
 msgid "Check-in not found."
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.ex:185
-#: lib/revix_web/live/checkin_from_place_live.ex:145
-#: lib/revix_web/live/checkin_new_live.ex:247
+#: lib/revix_web/live/checkin_edit_live.ex:186
+#: lib/revix_web/live/checkin_from_place_live.ex:146
+#: lib/revix_web/live/checkin_new_live.ex:248
 #, elixir-autogen, elixir-format
 msgid "Check-in published."
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.ex:258
+#: lib/revix_web/live/checkin_edit_live.ex:259
 #, elixir-autogen, elixir-format
 msgid "Check-in updated."
 msgstr ""
@@ -440,7 +440,7 @@ msgstr ""
 #: lib/revix_web/live/checkin_edit_live.html.heex:57
 #: lib/revix_web/live/checkin_from_place_live.html.heex:30
 #: lib/revix_web/live/checkin_new_live.html.heex:177
-#: lib/revix_web/live/conversation_live.ex:556
+#: lib/revix_web/live/conversation_live.ex:557
 #: lib/revix_web/live/post_edit_live.html.heex:35
 #: lib/revix_web/live/post_new_live.html.heex:34
 #, elixir-autogen, elixir-format
@@ -457,14 +457,14 @@ msgstr ""
 msgid "Copy it now. It won't be shown again."
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.ex:218
-#: lib/revix_web/live/checkin_edit_live.ex:237
+#: lib/revix_web/live/checkin_edit_live.ex:219
+#: lib/revix_web/live/checkin_edit_live.ex:238
 #, elixir-autogen, elixir-format
 msgid "Could not delete check-in."
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.ex:257
-#: lib/revix_web/live/post_edit_live.ex:276
+#: lib/revix_web/live/post_edit_live.ex:258
+#: lib/revix_web/live/post_edit_live.ex:277
 #, elixir-autogen, elixir-format
 msgid "Could not delete post."
 msgstr ""
@@ -484,7 +484,7 @@ msgstr ""
 msgid "Could not like entry."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:228
+#: lib/revix_web/live/conversation_live.ex:229
 #, elixir-autogen, elixir-format
 msgid "Could not like that reply."
 msgstr ""
@@ -509,7 +509,7 @@ msgstr ""
 msgid "Couldn't find your location. Try again in a moment."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:336
+#: lib/revix_web/live/conversation_live.ex:337
 #, elixir-autogen, elixir-format
 msgid "Couldn't post your reply."
 msgstr ""
@@ -540,7 +540,7 @@ msgstr ""
 msgid "Couldn't reprocess the GPX."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:525
+#: lib/revix_web/live/conversation_live.ex:526
 #, elixir-autogen, elixir-format
 msgid "Couldn't save your edit."
 msgstr ""
@@ -623,8 +623,8 @@ msgstr ""
 msgid "Dec"
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.html.heex:145
-#: lib/revix_web/live/post_edit_live.html.heex:188
+#: lib/revix_web/live/checkin_edit_live.html.heex:157
+#: lib/revix_web/live/post_edit_live.html.heex:200
 #: lib/revix_web/live/tag_edit_live.ex:136
 #: lib/revix_web/live/trace_edit_live.html.heex:113
 #: lib/revix_web/live/trace_edit_live.html.heex:188
@@ -633,12 +633,12 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.html.heex:116
+#: lib/revix_web/live/checkin_edit_live.html.heex:128
 #, elixir-autogen, elixir-format
 msgid "Delete check-in…"
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.html.heex:160
+#: lib/revix_web/live/post_edit_live.html.heex:172
 #, elixir-autogen, elixir-format
 msgid "Delete post…"
 msgstr ""
@@ -648,17 +648,17 @@ msgstr ""
 msgid "Delete tag"
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.html.heex:142
+#: lib/revix_web/live/checkin_edit_live.html.heex:154
 #, elixir-autogen, elixir-format
 msgid "Delete this check-in?"
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.html.heex:185
+#: lib/revix_web/live/post_edit_live.html.heex:197
 #, elixir-autogen, elixir-format
 msgid "Delete this post?"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1000
+#: lib/revix_web/live/conversation_live.ex:1001
 #, elixir-autogen, elixir-format
 msgid "Delete this reply?"
 msgstr ""
@@ -683,7 +683,7 @@ msgstr ""
 msgid "Delete trace"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:999
+#: lib/revix_web/live/conversation_live.ex:1000
 #, elixir-autogen, elixir-format
 msgid "Delete your reply from %{time}"
 msgstr ""
@@ -740,18 +740,18 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:158
+#: lib/revix_web/components/activity_components.ex:167
 #: lib/revix_web/controllers/checkin_html/index.html.heex:23
 #: lib/revix_web/controllers/post_html/index.html.heex:21
 #, elixir-autogen, elixir-format
 msgid "Draft"
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.ex:259
-#: lib/revix_web/live/checkin_from_place_live.ex:145
-#: lib/revix_web/live/checkin_new_live.ex:248
-#: lib/revix_web/live/post_edit_live.ex:349
-#: lib/revix_web/live/post_new_live.ex:156
+#: lib/revix_web/live/checkin_edit_live.ex:260
+#: lib/revix_web/live/checkin_from_place_live.ex:146
+#: lib/revix_web/live/checkin_new_live.ex:249
+#: lib/revix_web/live/post_edit_live.ex:350
+#: lib/revix_web/live/post_new_live.ex:157
 #, elixir-autogen, elixir-format
 msgid "Draft saved."
 msgstr ""
@@ -762,7 +762,7 @@ msgstr ""
 msgid "Drafts"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:830
+#: lib/revix_web/components/activity_components.ex:933
 #: lib/revix_web/controllers/place_html/show.html.heex:22
 #: lib/revix_web/controllers/trace_html/show.html.heex:28
 #: lib/revix_web/tag_page.ex:107
@@ -771,7 +771,7 @@ msgid "Edit"
 msgstr ""
 
 #: lib/revix_web/live/place_edit_live.ex:23
-#: lib/revix_web/live/post_edit_live.ex:397
+#: lib/revix_web/live/post_edit_live.ex:398
 #: lib/revix_web/live/tag_edit_live.ex:38
 #: lib/revix_web/live/trace_edit_live.ex:49
 #, elixir-autogen, elixir-format
@@ -798,7 +798,7 @@ msgstr ""
 msgid "Edit check-in at %{place}"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:685
+#: lib/revix_web/live/conversation_live.ex:686
 #, elixir-autogen, elixir-format
 msgid "Edit reply"
 msgstr ""
@@ -808,7 +808,7 @@ msgstr ""
 msgid "Edit tag"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:989
+#: lib/revix_web/live/conversation_live.ex:990
 #, elixir-autogen, elixir-format
 msgid "Edit your reply from %{time}"
 msgstr ""
@@ -939,15 +939,15 @@ msgstr ""
 msgid "Fetching…"
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:287
+#: lib/revix_web/components/photos_component.ex:286
 #: lib/revix_web/components/trace_components.ex:20
-#: lib/revix_web/live/conversation_live.ex:674
+#: lib/revix_web/live/conversation_live.ex:675
 #, elixir-autogen, elixir-format
 msgid "File is too large (max 20MB)"
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:289
-#: lib/revix_web/live/conversation_live.ex:676
+#: lib/revix_web/components/photos_component.ex:288
+#: lib/revix_web/live/conversation_live.ex:677
 #, elixir-autogen, elixir-format
 msgid "File type not accepted"
 msgstr ""
@@ -1073,7 +1073,7 @@ msgstr ""
 msgid "Keep me logged in on this device"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1201
+#: lib/revix_web/live/conversation_live.ex:1202
 #, elixir-autogen, elixir-format
 msgid "Keep photo %{index}"
 msgstr ""
@@ -1083,7 +1083,7 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:421
+#: lib/revix_web/live/checkin_new_live.ex:422
 #: lib/revix_web/live/place_edit_live.html.heex:28
 #: lib/revix_web/live/place_new_live.html.heex:36
 #, elixir-autogen, elixir-format
@@ -1110,7 +1110,7 @@ msgstr ""
 msgid "Like"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:683
+#: lib/revix_web/live/conversation_live.ex:684
 #, elixir-autogen, elixir-format
 msgid "Like reply by %{name}"
 msgstr ""
@@ -1120,7 +1120,7 @@ msgstr ""
 msgid "Link a waypoint to a place to show the trace on that place's page, or delete one that doesn't belong, such as a waypoint marked by mistake."
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:87
+#: lib/revix_web/components/activity_components.ex:96
 #, elixir-autogen, elixir-format
 msgid "Load more"
 msgstr ""
@@ -1168,7 +1168,7 @@ msgstr ""
 msgid "Logging in..."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:439
+#: lib/revix_web/live/checkin_new_live.ex:440
 #: lib/revix_web/live/place_edit_live.html.heex:36
 #: lib/revix_web/live/place_new_live.html.heex:44
 #, elixir-autogen, elixir-format
@@ -1230,14 +1230,14 @@ msgstr ""
 msgid "Merge selected into this place"
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:269
-#: lib/revix_web/components/photos_component.ex:272
+#: lib/revix_web/components/photos_component.ex:268
+#: lib/revix_web/components/photos_component.ex:271
 #, elixir-autogen, elixir-format
 msgid "Move earlier"
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:278
-#: lib/revix_web/components/photos_component.ex:281
+#: lib/revix_web/components/photos_component.ex:277
+#: lib/revix_web/components/photos_component.ex:280
 #, elixir-autogen, elixir-format
 msgid "Move later"
 msgstr ""
@@ -1261,7 +1261,7 @@ msgstr ""
 msgid "Near"
 msgstr ""
 
-#: lib/revix_web/controllers/checkin_html/show.html.heex:98
+#: lib/revix_web/controllers/checkin_html/show.html.heex:103
 #: lib/revix_web/controllers/place_html/show.html.heex:96
 #: lib/revix_web/live/checkin_new_live.html.heex:93
 #: lib/revix_web/live/place_edit_live.html.heex:192
@@ -1393,7 +1393,7 @@ msgstr ""
 msgid "No traces yet."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:249
+#: lib/revix_web/live/conversation_live.ex:250
 #: lib/revix_web/live/pings_live.ex:42
 #, elixir-autogen, elixir-format
 msgid "Not authorized."
@@ -1404,7 +1404,7 @@ msgstr ""
 msgid "Not following anyone yet."
 msgstr ""
 
-#: lib/revix_web/controllers/note_controller.ex:93
+#: lib/revix_web/controllers/note_controller.ex:110
 #, elixir-autogen, elixir-format
 msgid "Note by %{author}"
 msgstr ""
@@ -1499,17 +1499,17 @@ msgstr ""
 msgid "Optional. Shown on the place page; syncing a linked OpenStreetMap element fills it in."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1032
+#: lib/revix_web/live/conversation_live.ex:1033
 #, elixir-autogen, elixir-format
 msgid "Original"
 msgstr ""
 
-#: lib/revix_web/controllers/checkin_html/show.html.heex:78
+#: lib/revix_web/controllers/checkin_html/show.html.heex:83
 #, elixir-autogen, elixir-format
 msgid "Other Check-ins"
 msgstr ""
 
-#: lib/revix_web/tag_page.ex:148
+#: lib/revix_web/tag_page.ex:149
 #, elixir-autogen, elixir-format
 msgid "Other people's “%{tag}”"
 msgstr ""
@@ -1544,7 +1544,7 @@ msgstr ""
 msgid "Photos"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1178
+#: lib/revix_web/live/conversation_live.ex:1179
 #, elixir-autogen, elixir-format
 msgid "Photos on this reply"
 msgstr ""
@@ -1554,7 +1554,7 @@ msgstr ""
 msgid "Photos re-transformed."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1072
+#: lib/revix_web/live/conversation_live.ex:1073
 #, elixir-autogen, elixir-format
 msgid "Photos you added before closing weren't kept."
 msgstr ""
@@ -1581,12 +1581,12 @@ msgstr ""
 msgid "Place Details"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:405
+#: lib/revix_web/live/checkin_new_live.ex:406
 #, elixir-autogen, elixir-format
 msgid "Place Name"
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.html.heex:53
+#: lib/revix_web/live/post_edit_live.html.heex:65
 #, elixir-autogen, elixir-format
 msgid "Place changes save right away. You don't need to press Save."
 msgstr ""
@@ -1602,7 +1602,7 @@ msgstr ""
 msgid "Place link"
 msgstr ""
 
-#: lib/revix_web/live/checkin_from_place_live.ex:57
+#: lib/revix_web/live/checkin_from_place_live.ex:58
 #: lib/revix_web/live/place_edit_live.ex:40
 #: lib/revix_web/live/place_merge_live.ex:23
 #, elixir-autogen, elixir-format
@@ -1617,16 +1617,17 @@ msgstr ""
 #: lib/revix_web/components/layouts.ex:88
 #: lib/revix_web/controllers/place_controller.ex:32
 #: lib/revix_web/controllers/place_html/index.html.heex:9
-#: lib/revix_web/live/checkin_new_live.ex:465
+#: lib/revix_web/live/checkin_new_live.ex:466
 #: lib/revix_web/live/checkin_new_live.html.heex:43
 #: lib/revix_web/structured_data.ex:68
-#: lib/revix_web/tag_page.ex:140
+#: lib/revix_web/structured_data.ex:180
+#: lib/revix_web/tag_page.ex:141
 #, elixir-autogen, elixir-format
 msgid "Places"
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.html.heex:51
-#: lib/revix_web/live/post_new_live.html.heex:48
+#: lib/revix_web/live/post_edit_live.html.heex:63
+#: lib/revix_web/live/post_new_live.html.heex:53
 #, elixir-autogen, elixir-format
 msgid "Places (optional)"
 msgstr ""
@@ -1636,7 +1637,7 @@ msgstr ""
 msgid "Places merged successfully."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:301
+#: lib/revix_web/live/checkin_new_live.ex:302
 #, elixir-autogen, elixir-format
 msgid "Please select a place before submitting."
 msgstr ""
@@ -1657,8 +1658,8 @@ msgstr ""
 msgid "Post Details"
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.ex:250
-#: lib/revix_web/live/post_edit_live.ex:269
+#: lib/revix_web/live/post_edit_live.ex:251
+#: lib/revix_web/live/post_edit_live.ex:270
 #, elixir-autogen, elixir-format
 msgid "Post deleted."
 msgstr ""
@@ -1669,18 +1670,18 @@ msgid "Post has been deleted."
 msgstr ""
 
 #: lib/revix_web/controller_helpers.ex:78
-#: lib/revix_web/live/post_edit_live.ex:94
+#: lib/revix_web/live/post_edit_live.ex:95
 #, elixir-autogen, elixir-format
 msgid "Post not found."
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.ex:231
-#: lib/revix_web/live/post_new_live.ex:156
+#: lib/revix_web/live/post_edit_live.ex:232
+#: lib/revix_web/live/post_new_live.ex:157
 #, elixir-autogen, elixir-format
 msgid "Post published."
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.ex:380
+#: lib/revix_web/live/post_edit_live.ex:381
 #, elixir-autogen, elixir-format
 msgid "Post saved."
 msgstr ""
@@ -1726,33 +1727,33 @@ msgstr ""
 msgid "Profile"
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.html.heex:128
-#: lib/revix_web/live/checkin_from_place_live.html.heex:82
-#: lib/revix_web/live/checkin_new_live.html.heex:228
-#: lib/revix_web/live/post_edit_live.html.heex:171
-#: lib/revix_web/live/post_new_live.html.heex:129
+#: lib/revix_web/live/checkin_edit_live.html.heex:140
+#: lib/revix_web/live/checkin_from_place_live.html.heex:86
+#: lib/revix_web/live/checkin_new_live.html.heex:233
+#: lib/revix_web/live/post_edit_live.html.heex:183
+#: lib/revix_web/live/post_new_live.html.heex:134
 #, elixir-autogen, elixir-format
 msgid "Publish"
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.html.heex:125
-#: lib/revix_web/live/checkin_from_place_live.html.heex:79
-#: lib/revix_web/live/checkin_new_live.html.heex:225
+#: lib/revix_web/live/checkin_edit_live.html.heex:137
+#: lib/revix_web/live/checkin_from_place_live.html.heex:83
+#: lib/revix_web/live/checkin_new_live.html.heex:230
 #, elixir-autogen, elixir-format
 msgid "Publish this check-in?"
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.html.heex:168
-#: lib/revix_web/live/post_new_live.html.heex:126
+#: lib/revix_web/live/post_edit_live.html.heex:180
+#: lib/revix_web/live/post_new_live.html.heex:131
 #, elixir-autogen, elixir-format
 msgid "Publish this post?"
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.html.heex:132
-#: lib/revix_web/live/checkin_from_place_live.html.heex:86
-#: lib/revix_web/live/checkin_new_live.html.heex:232
-#: lib/revix_web/live/post_edit_live.html.heex:175
-#: lib/revix_web/live/post_new_live.html.heex:133
+#: lib/revix_web/live/checkin_edit_live.html.heex:144
+#: lib/revix_web/live/checkin_from_place_live.html.heex:90
+#: lib/revix_web/live/checkin_new_live.html.heex:237
+#: lib/revix_web/live/post_edit_live.html.heex:187
+#: lib/revix_web/live/post_new_live.html.heex:138
 #, elixir-autogen, elixir-format
 msgid "Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft."
 msgstr ""
@@ -1767,17 +1768,17 @@ msgstr ""
 msgid "Re-confirm to change"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:846
+#: lib/revix_web/components/activity_components.ex:949
 #, elixir-autogen, elixir-format
 msgid "Re-transform all photos in this check-in? This regenerates large, medium, and thumb versions from the originals."
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:852
+#: lib/revix_web/components/activity_components.ex:955
 #, elixir-autogen, elixir-format
 msgid "Re-transform all photos in this post? This regenerates large, medium, and thumb versions from the originals."
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:839
+#: lib/revix_web/components/activity_components.ex:942
 #, elixir-autogen, elixir-format
 msgid "Re-transform photos"
 msgstr ""
@@ -1813,25 +1814,25 @@ msgstr ""
 msgid "Register for an account"
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:224
+#: lib/revix_web/components/photos_component.ex:223
 #: lib/revix_web/live/blocks_live.html.heex:116
 #: lib/revix_web/live/blocks_live.html.heex:135
-#: lib/revix_web/live/conversation_live.ex:1207
+#: lib/revix_web/live/conversation_live.ex:1208
 #, elixir-autogen, elixir-format
 msgid "Remove"
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:205
+#: lib/revix_web/components/photos_component.ex:204
 #, elixir-autogen, elixir-format
 msgid "Remove photo"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1202
+#: lib/revix_web/live/conversation_live.ex:1203
 #, elixir-autogen, elixir-format
 msgid "Remove photo %{index}"
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:221
+#: lib/revix_web/components/photos_component.ex:220
 #, elixir-autogen, elixir-format
 msgid "Remove photo?"
 msgstr ""
@@ -1851,25 +1852,25 @@ msgstr ""
 msgid "Replies"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:659
-#: lib/revix_web/live/conversation_live.ex:686
+#: lib/revix_web/live/conversation_live.ex:660
+#: lib/revix_web/live/conversation_live.ex:687
 #: lib/revix_web/live/conversation_live.html.heex:6
 #: lib/revix_web/live/conversation_live.html.heex:159
 #, elixir-autogen, elixir-format
 msgid "Reply"
 msgstr ""
 
-#: lib/revix_web/controllers/note_controller.ex:95
+#: lib/revix_web/controllers/note_controller.ex:112
 #, elixir-autogen, elixir-format
 msgid "Reply by %{author}"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:250
+#: lib/revix_web/live/conversation_live.ex:251
 #, elixir-autogen, elixir-format
 msgid "Reply not found."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:960
+#: lib/revix_web/live/conversation_live.ex:961
 #, elixir-autogen, elixir-format
 msgid "Reply to %{name}"
 msgstr ""
@@ -1900,7 +1901,7 @@ msgstr ""
 msgid "Revoked"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:658
+#: lib/revix_web/live/conversation_live.ex:659
 #: lib/revix_web/live/notification_settings_live.html.heex:26
 #: lib/revix_web/live/site_settings_live.html.heex:32
 #: lib/revix_web/live/tag_edit_live.ex:113
@@ -1915,9 +1916,9 @@ msgstr ""
 msgid "Save Avatar"
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.html.heex:92
+#: lib/revix_web/live/checkin_edit_live.html.heex:104
 #: lib/revix_web/live/place_edit_live.html.heex:245
-#: lib/revix_web/live/post_edit_live.html.heex:133
+#: lib/revix_web/live/post_edit_live.html.heex:145
 #, elixir-autogen, elixir-format
 msgid "Save Changes"
 msgstr ""
@@ -1942,14 +1943,14 @@ msgstr ""
 msgid "Save as Draft"
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.html.heex:108
-#: lib/revix_web/live/post_edit_live.html.heex:149
+#: lib/revix_web/live/checkin_edit_live.html.heex:120
+#: lib/revix_web/live/post_edit_live.html.heex:161
 #, elixir-autogen, elixir-format
 msgid "Save or discard your changes before viewing."
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.ex:160
-#: lib/revix_web/live/post_edit_live.ex:201
+#: lib/revix_web/live/checkin_edit_live.ex:161
+#: lib/revix_web/live/post_edit_live.ex:202
 #, elixir-autogen, elixir-format
 msgid "Save or discard your changes first."
 msgstr ""
@@ -1983,8 +1984,8 @@ msgstr ""
 msgid "Search people"
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.html.heex:75
-#: lib/revix_web/live/post_new_live.html.heex:69
+#: lib/revix_web/live/post_edit_live.html.heex:87
+#: lib/revix_web/live/post_new_live.html.heex:74
 #, elixir-autogen, elixir-format
 msgid "Search places…"
 msgstr ""
@@ -2073,7 +2074,7 @@ msgstr ""
 msgid "Sign in to read this conversation"
 msgstr ""
 
-#: lib/revix_web/controllers/note_controller.ex:74
+#: lib/revix_web/controllers/note_controller.ex:91
 #, elixir-autogen, elixir-format
 msgid "Sign in · %{site}"
 msgstr ""
@@ -2109,8 +2110,8 @@ msgstr ""
 msgid "Slug"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:561
-#: lib/revix_web/live/conversation_live.ex:690
+#: lib/revix_web/components/activity_components.ex:664
+#: lib/revix_web/live/conversation_live.ex:691
 #, elixir-autogen, elixir-format
 msgid "Someone"
 msgstr ""
@@ -2142,7 +2143,7 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:288
+#: lib/revix_web/live/checkin_new_live.ex:289
 #, elixir-autogen, elixir-format
 msgid "Still searching for nearby places — pick one when the list appears."
 msgstr ""
@@ -2267,8 +2268,8 @@ msgstr ""
 msgid "That post now names a different author, so the copy here wasn't changed."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:311
-#: lib/revix_web/live/conversation_live.ex:535
+#: lib/revix_web/live/conversation_live.ex:312
+#: lib/revix_web/live/conversation_live.ex:536
 #, elixir-autogen, elixir-format
 msgid "That reply is no longer available."
 msgstr ""
@@ -2278,7 +2279,7 @@ msgstr ""
 msgid "That server only answers signed requests, which Revix doesn't send yet."
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:101
+#: lib/revix_web/components/activity_components.ex:110
 #, elixir-autogen, elixir-format
 msgid "That's everything."
 msgstr ""
@@ -2298,7 +2299,7 @@ msgstr ""
 msgid "The link is invalid or it has expired."
 msgstr ""
 
-#: lib/revix_web/controllers/note_controller.ex:97
+#: lib/revix_web/controllers/note_controller.ex:114
 #, elixir-autogen, elixir-format
 msgid "The original has moved; it's saved here under its new address."
 msgstr ""
@@ -2378,38 +2379,38 @@ msgstr ""
 msgid "This removes “%{tag}” from every entry and trace that has it. The entries and traces are kept. It cannot be undone."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:530
+#: lib/revix_web/live/conversation_live.ex:531
 #, elixir-autogen, elixir-format
 msgid "This reply has been deleted."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:793
+#: lib/revix_web/live/conversation_live.ex:794
 #: lib/revix_web/live/conversation_live.html.heex:96
 #, elixir-autogen, elixir-format
 msgid "This reply was deleted."
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.html.heex:154
+#: lib/revix_web/live/checkin_edit_live.html.heex:166
 #, elixir-autogen, elixir-format
 msgid "This will permanently delete the check-in and all its photos. This cannot be undone."
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:227
+#: lib/revix_web/components/photos_component.ex:226
 #, elixir-autogen, elixir-format
 msgid "This will permanently delete the photo from this check-in."
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.html.heex:197
+#: lib/revix_web/live/post_edit_live.html.heex:209
 #, elixir-autogen, elixir-format
 msgid "This will permanently delete the post and all its photos. This cannot be undone."
 msgstr ""
 
-#: lib/revix_web/live/checkin_edit_live.html.heex:149
+#: lib/revix_web/live/checkin_edit_live.html.heex:161
 #, elixir-autogen, elixir-format
 msgid "This will remove the check-in from public view and notify your followers. This cannot be undone."
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.html.heex:192
+#: lib/revix_web/live/post_edit_live.html.heex:204
 #, elixir-autogen, elixir-format
 msgid "This will remove the post from public view and notify your followers. This cannot be undone."
 msgstr ""
@@ -2466,7 +2467,7 @@ msgstr ""
 msgid "Too many attempts. Please wait a few minutes and try again."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:675
+#: lib/revix_web/live/conversation_live.ex:676
 #, elixir-autogen, elixir-format
 msgid "Too many files (max 4)"
 msgstr ""
@@ -2513,11 +2514,11 @@ msgstr ""
 
 #: lib/revix_web/components/layouts.ex:95
 #: lib/revix_web/controllers/place_html/show.html.heex:48
-#: lib/revix_web/controllers/post_html/show.html.heex:85
+#: lib/revix_web/controllers/post_html/show.html.heex:91
 #: lib/revix_web/controllers/trace_controller.ex:25
 #: lib/revix_web/controllers/trace_html/index.html.heex:9
 #: lib/revix_web/structured_data.ex:117
-#: lib/revix_web/tag_page.ex:136
+#: lib/revix_web/tag_page.ex:137
 #, elixir-autogen, elixir-format
 msgid "Traces"
 msgstr ""
@@ -2545,7 +2546,7 @@ msgstr ""
 msgid "URL region"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1206
+#: lib/revix_web/live/conversation_live.ex:1207
 #, elixir-autogen, elixir-format
 msgid "Undo"
 msgstr ""
@@ -2561,12 +2562,12 @@ msgstr ""
 msgid "Unfollowed."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:698
+#: lib/revix_web/live/conversation_live.ex:699
 #, elixir-autogen, elixir-format
 msgid "Unknown"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:682
+#: lib/revix_web/live/conversation_live.ex:683
 #, elixir-autogen, elixir-format
 msgid "Unlike reply by %{name}"
 msgstr ""
@@ -2582,12 +2583,12 @@ msgstr ""
 msgid "Until"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:735
+#: lib/revix_web/components/activity_components.ex:838
 #, elixir-autogen, elixir-format
 msgid "Updated"
 msgstr ""
 
-#: lib/revix_web/controllers/note_controller.ex:37
+#: lib/revix_web/controllers/note_controller.ex:38
 #: lib/revix_web/live/remote_fetch_live.ex:36
 #, elixir-autogen, elixir-format
 msgid "Updated from the original."
@@ -2609,14 +2610,14 @@ msgstr ""
 msgid "Upload a trace"
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:292
+#: lib/revix_web/components/photos_component.ex:291
 #: lib/revix_web/components/trace_components.ex:25
-#: lib/revix_web/live/conversation_live.ex:677
+#: lib/revix_web/live/conversation_live.ex:678
 #, elixir-autogen, elixir-format
 msgid "Upload error: %{error}"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:657
+#: lib/revix_web/live/conversation_live.ex:658
 #, elixir-autogen, elixir-format
 msgid "Uploading…"
 msgstr ""
@@ -2659,8 +2660,8 @@ msgid "Versions"
 msgstr ""
 
 #: lib/revix_web/components/core_components.ex:159
-#: lib/revix_web/live/checkin_edit_live.html.heex:100
-#: lib/revix_web/live/post_edit_live.html.heex:141
+#: lib/revix_web/live/checkin_edit_live.html.heex:112
+#: lib/revix_web/live/post_edit_live.html.heex:153
 #: lib/revix_web/live/tag_edit_live.ex:101
 #: lib/revix_web/live/trace_edit_live.html.heex:16
 #, elixir-autogen, elixir-format
@@ -2673,7 +2674,7 @@ msgstr ""
 msgid "View entry"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:336
+#: lib/revix_web/components/activity_components.ex:439
 #, elixir-autogen, elixir-format
 msgid "View reply"
 msgstr ""
@@ -2741,7 +2742,7 @@ msgstr ""
 msgid "Who was with you?"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1062
+#: lib/revix_web/live/conversation_live.ex:1063
 #, elixir-autogen, elixir-format
 msgid "Write a reply…"
 msgstr ""
@@ -2771,7 +2772,7 @@ msgstr ""
 msgid "You are running the local mail adapter."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:528
+#: lib/revix_web/live/conversation_live.ex:529
 #, elixir-autogen, elixir-format
 msgid "You can only edit your own replies."
 msgstr ""
@@ -2787,7 +2788,7 @@ msgstr ""
 msgid "You do not have permission to access this page."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:294
+#: lib/revix_web/live/checkin_new_live.ex:295
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to create places."
 msgstr ""
@@ -2808,7 +2809,7 @@ msgstr ""
 msgid "You must sign in to access this page."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:161
+#: lib/revix_web/live/conversation_live.ex:162
 #, elixir-autogen, elixir-format
 msgid "You must sign in to do that."
 msgstr ""
@@ -2833,12 +2834,12 @@ msgstr ""
 msgid "Your email is %{email}. To change it or your password, confirm it's you by signing in again."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:680
+#: lib/revix_web/live/conversation_live.ex:681
 #, elixir-autogen, elixir-format
 msgid "Your photo couldn't be used, and a reply needs words or a photo."
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:280
+#: lib/revix_web/live/conversation_live.ex:281
 #, elixir-autogen, elixir-format
 msgid "Your photos are still uploading. Try again once they finish."
 msgstr ""
@@ -2848,98 +2849,98 @@ msgstr ""
 msgid "Your profile and sign-in details"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:312
-#: lib/revix_web/components/activity_components.ex:698
-#: lib/revix_web/components/activity_components.ex:710
+#: lib/revix_web/components/activity_components.ex:415
+#: lib/revix_web/components/activity_components.ex:801
+#: lib/revix_web/components/activity_components.ex:813
 #, elixir-autogen, elixir-format
 msgid "a check-in"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:282
+#: lib/revix_web/components/activity_components.ex:385
 #, elixir-autogen, elixir-format
 msgid "a note"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:752
+#: lib/revix_web/live/conversation_live.ex:753
 #, elixir-autogen, elixir-format
 msgid "a place"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:239
-#: lib/revix_web/components/activity_components.ex:256
-#: lib/revix_web/components/activity_components.ex:697
-#: lib/revix_web/components/activity_components.ex:715
+#: lib/revix_web/components/activity_components.ex:255
+#: lib/revix_web/components/activity_components.ex:359
+#: lib/revix_web/components/activity_components.ex:800
+#: lib/revix_web/components/activity_components.ex:818
 #, elixir-autogen, elixir-format
 msgid "a post"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:689
+#: lib/revix_web/components/activity_components.ex:792
 #, elixir-autogen, elixir-format
 msgid "a remote check-in"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:690
+#: lib/revix_web/components/activity_components.ex:793
 #, elixir-autogen, elixir-format
 msgid "a remote check-in at %{name}"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:679
+#: lib/revix_web/components/activity_components.ex:782
 #, elixir-autogen, elixir-format
 msgid "a remote note"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:685
+#: lib/revix_web/components/activity_components.ex:788
 #, elixir-autogen, elixir-format
 msgid "a remote post"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:683
+#: lib/revix_web/components/activity_components.ex:786
 #, elixir-autogen, elixir-format
 msgid "a remote post, %{name}"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:680
+#: lib/revix_web/components/activity_components.ex:783
 #, elixir-autogen, elixir-format
 msgid "a remote reply"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:304
-#: lib/revix_web/components/activity_components.ex:352
+#: lib/revix_web/components/activity_components.ex:407
+#: lib/revix_web/components/activity_components.ex:455
 #, elixir-autogen, elixir-format
 msgid "a reply"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:393
+#: lib/revix_web/components/activity_components.ex:496
 #, elixir-autogen, elixir-format
 msgid "about"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:716
+#: lib/revix_web/components/activity_components.ex:819
 #, elixir-autogen, elixir-format
 msgid "an entry"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:541
+#: lib/revix_web/components/activity_components.ex:644
 #, elixir-autogen, elixir-format
 msgid "and %{count} more"
 msgstr ""
 
-#: lib/revix_web/controllers/post_html/show.html.heex:47
+#: lib/revix_web/controllers/post_html/show.html.heex:53
 #, elixir-autogen, elixir-format
 msgid "at"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:479
+#: lib/revix_web/components/activity_components.ex:582
 #, elixir-autogen, elixir-format
 msgid "author profile"
 msgstr ""
 
-#: lib/revix_web/tag_page.ex:155
+#: lib/revix_web/tag_page.ex:156
 #, elixir-autogen, elixir-format
 msgid "by %{author}"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1120
+#: lib/revix_web/live/conversation_live.ex:1121
 #, elixir-autogen, elixir-format
 msgid "characters left"
 msgstr ""
@@ -2949,12 +2950,12 @@ msgstr ""
 msgid "checked in"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:751
+#: lib/revix_web/live/conversation_live.ex:752
 #, elixir-autogen, elixir-format
 msgid "checked in at"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:198
+#: lib/revix_web/components/activity_components.ex:208
 #, elixir-autogen, elixir-format
 msgid "checked into"
 msgstr ""
@@ -2964,12 +2965,12 @@ msgstr ""
 msgid "close"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:254
+#: lib/revix_web/components/activity_components.ex:357
 #, elixir-autogen, elixir-format
 msgid "drafted"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:265
+#: lib/revix_web/components/activity_components.ex:368
 #, elixir-autogen, elixir-format
 msgid "drafted a check-in to"
 msgstr ""
@@ -2984,7 +2985,7 @@ msgstr ""
 msgid "expires %{date}"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:376
+#: lib/revix_web/components/activity_components.ex:479
 #, elixir-autogen, elixir-format
 msgid "from"
 msgstr ""
@@ -3004,7 +3005,7 @@ msgstr ""
 msgid "last used %{date}"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:298
+#: lib/revix_web/components/activity_components.ex:401
 #, elixir-autogen, elixir-format
 msgid "liked"
 msgstr ""
@@ -3014,10 +3015,10 @@ msgstr ""
 msgid "or"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:237
-#: lib/revix_web/components/activity_components.ex:281
-#: lib/revix_web/live/conversation_live.ex:758
-#: lib/revix_web/live/conversation_live.ex:764
+#: lib/revix_web/components/activity_components.ex:253
+#: lib/revix_web/components/activity_components.ex:384
+#: lib/revix_web/live/conversation_live.ex:759
+#: lib/revix_web/live/conversation_live.ex:765
 #, elixir-autogen, elixir-format
 msgid "posted"
 msgstr ""
@@ -3027,21 +3028,21 @@ msgstr ""
 msgid "recorded"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:330
-#: lib/revix_web/components/activity_components.ex:345
-#: lib/revix_web/components/activity_components.ex:387
-#: lib/revix_web/components/activity_components.ex:393
+#: lib/revix_web/components/activity_components.ex:433
+#: lib/revix_web/components/activity_components.ex:448
+#: lib/revix_web/components/activity_components.ex:490
+#: lib/revix_web/components/activity_components.ex:496
 #, elixir-autogen, elixir-format
 msgid "replied to"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:827
+#: lib/revix_web/live/conversation_live.ex:828
 #, elixir-autogen, elixir-format
 msgid "replying to"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:204
-#: lib/revix_web/components/activity_components.ex:268
+#: lib/revix_web/components/activity_components.ex:214
+#: lib/revix_web/components/activity_components.ex:371
 #, elixir-autogen, elixir-format
 msgid "somewhere"
 msgstr ""
@@ -3062,9 +3063,9 @@ msgstr ""
 msgid "this person"
 msgstr ""
 
-#: lib/revix_web/components/activity_components.ex:209
-#: lib/revix_web/controllers/checkin_html/show.html.heex:48
-#: lib/revix_web/controllers/post_html/show.html.heex:58
+#: lib/revix_web/components/activity_components.ex:219
+#: lib/revix_web/controllers/checkin_html/show.html.heex:53
+#: lib/revix_web/controllers/post_html/show.html.heex:64
 #, elixir-autogen, elixir-format
 msgid "with"
 msgstr ""
@@ -3075,7 +3076,7 @@ msgctxt "abbreviated month"
 msgid "May"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:550
+#: lib/revix_web/live/conversation_live.ex:551
 #, elixir-autogen, elixir-format
 msgid "%{field} %{error}."
 msgstr ""
@@ -3105,7 +3106,7 @@ msgstr ""
 msgid "%{size} MB"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:533
+#: lib/revix_web/live/conversation_live.ex:534
 #, elixir-autogen, elixir-format
 msgid "A reply can have at most %{count} photos."
 msgstr ""
@@ -3163,7 +3164,7 @@ msgstr ""
 msgid "Delete %{name}"
 msgstr ""
 
-#: lib/revix_web/live/post_edit_live.ex:399
+#: lib/revix_web/live/post_edit_live.ex:400
 #, elixir-autogen, elixir-format
 msgid "Edit post"
 msgstr ""
@@ -3239,7 +3240,7 @@ msgid "OpenStreetMap couldn't be reached, so only places already here are listed
 msgstr ""
 
 #: lib/revix_web/controllers/place_html/show.html.heex:58
-#: lib/revix_web/controllers/post_controller.ex:153
+#: lib/revix_web/controllers/post_controller.ex:155
 #: lib/revix_web/controllers/post_html/index.html.heex:33
 #: lib/revix_web/controllers/post_html/show.html.heex:13
 #: lib/revix_web/controllers/trace_html/show.html.heex:115
@@ -3247,7 +3248,7 @@ msgstr ""
 msgid "Post"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1128
+#: lib/revix_web/live/conversation_live.ex:1129
 #, elixir-autogen, elixir-format
 msgid "Posting…"
 msgstr ""
@@ -3255,8 +3256,8 @@ msgstr ""
 #: lib/revix_web/components/companions_component.ex:103
 #: lib/revix_web/components/trace_components.ex:150
 #: lib/revix_web/components/trace_components.ex:183
-#: lib/revix_web/live/post_edit_live.html.heex:64
-#: lib/revix_web/live/post_new_live.html.heex:58
+#: lib/revix_web/live/post_edit_live.html.heex:76
+#: lib/revix_web/live/post_new_live.html.heex:63
 #: lib/revix_web/live/trace_new_live.html.heex:47
 #, elixir-autogen, elixir-format
 msgid "Remove %{name}"
@@ -3277,7 +3278,7 @@ msgstr ""
 msgid "Rename %{name}"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.ex:1128
+#: lib/revix_web/live/conversation_live.ex:1129
 #, elixir-autogen, elixir-format
 msgid "Saving…"
 msgstr ""
@@ -3312,7 +3313,7 @@ msgstr ""
 msgid "Too many files"
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:288
+#: lib/revix_web/components/photos_component.ex:287
 #, elixir-autogen, elixir-format
 msgid "Too many files (max 10)"
 msgstr ""
@@ -3403,7 +3404,7 @@ msgstr ""
 msgid "Everyone on %{host}"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:462
+#: lib/revix_web/live/checkin_new_live.ex:463
 #, elixir-autogen, elixir-format
 msgid "Find the place in %{places} and check in from its page."
 msgstr ""
@@ -3465,7 +3466,7 @@ msgstr ""
 msgid "Copy failed"
 msgstr ""
 
-#: lib/revix_web/components/photos_component.ex:185
+#: lib/revix_web/components/photos_component.ex:186
 #, elixir-autogen, elixir-format
 msgid "Copy inline link"
 msgstr ""
@@ -3484,4 +3485,33 @@ msgstr ""
 #: lib/revix_web/controllers/trace_html/index.html.heex:11
 #, elixir-autogen, elixir-format
 msgid "Upload trace"
+msgstr ""
+
+#: lib/revix_web/components/activity_components.ex:298
+#: lib/revix_web/live/entry_helpers.ex:34
+#, elixir-autogen, elixir-format
+msgid "Followers"
+msgstr ""
+
+#: lib/revix_web/components/activity_components.ex:299
+#: lib/revix_web/live/entry_helpers.ex:33
+#, elixir-autogen, elixir-format
+msgid "Instance"
+msgstr ""
+
+#: lib/revix_web/components/activity_components.ex:297
+#: lib/revix_web/live/entry_helpers.ex:35
+#, elixir-autogen, elixir-format
+msgid "Private"
+msgstr ""
+
+#: lib/revix_web/components/activity_components.ex:300
+#: lib/revix_web/live/entry_helpers.ex:32
+#, elixir-autogen, elixir-format
+msgid "Public"
+msgstr ""
+
+#: lib/revix_web/components/activity_components.ex:325
+#, elixir-autogen, elixir-format
+msgid "Visibility"
 msgstr ""

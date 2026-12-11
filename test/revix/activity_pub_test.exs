@@ -155,6 +155,26 @@ defmodule Revix.ActivityPubTest do
     end
   end
 
+  describe "activity_audience/1" do
+    @public "https://www.w3.org/ns/activitystreams#Public"
+    @audience_person %Revix.People.Person{id: "abc12345678"}
+
+    defp entry(visibility), do: %{visibility: visibility, author: @audience_person}
+
+    test "public entries are addressed to Public with followers in cc" do
+      followers = Revix.URLs.person_followers_url("abc12345678")
+      assert activity_audience(entry(:public)) == {[@public], [followers]}
+    end
+
+    test "non-public entries are addressed to followers only, never Public" do
+      followers = Revix.URLs.person_followers_url("abc12345678")
+
+      for visibility <- [:followers, :instance, :private] do
+        assert activity_audience(entry(visibility)) == {[followers], []}
+      end
+    end
+  end
+
   describe "to_person_activity/1" do
     @base_person %Revix.People.Person{
       id: "abc12345678",

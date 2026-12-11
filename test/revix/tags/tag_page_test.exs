@@ -120,6 +120,55 @@ defmodule Revix.Tags.TagPageTest do
     end
   end
 
+  describe "entry visibility on a tag" do
+    test "lists only what the viewer may see", %{tag: tag, author: author} do
+      public = post_fixture(%{author_uri: author.uri, visibility: :public})
+      instance = checkin_fixture(%{author_uri: author.uri, visibility: :instance})
+      private = post_fixture(%{author_uri: author.uri, visibility: :private})
+      for e <- [public, instance, private], do: entry_tag_fixture(e, tag)
+
+      seen = fn scope ->
+        tag |> ActivityFeed.build_tag_activities(scope, 10) |> Enum.map(&elem(&1, 1).id)
+      end
+
+      assert seen.(nil) == [public.id]
+      assert Enum.sort(seen.(person_scope_fixture())) == Enum.sort([public.id, instance.id])
+
+      assert Enum.sort(seen.(Revix.People.Scope.for_person(author))) ==
+               Enum.sort([public.id, instance.id, private.id])
+
+      {page, false} = ActivityFeed.build_tag_activities(tag, nil, nil, 10)
+      assert Enum.map(page, &elem(&1, 1).id) == [public.id]
+    end
+
+    test "places come only from entries the viewer may see", %{tag: tag, author: author} do
+      place = place_fixture(%{name: "Secret Spot"})
+
+      checkin =
+        checkin_fixture(%{author_uri: author.uri, place_uri: place.uri, visibility: :private})
+
+      entry_tag_fixture(checkin, tag)
+
+      assert Tags.list_places_for_tag(tag) == []
+
+      author_scope = Revix.People.Scope.for_person(author)
+      opts = [viewer_uri: author.uri, scope: author_scope]
+      assert Enum.map(Tags.list_places_for_tag(tag, opts), & &1.name) == ["Secret Spot"]
+    end
+
+    test "places of non-public posts stay hidden", %{tag: tag, author: author} do
+      place = place_fixture(%{name: "Quiet Corner"})
+      post = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      Repo.insert!(%Revix.EntryPlaces.EntryPlace{entry_uri: post.uri, place_uri: place.uri})
+      entry_tag_fixture(post, tag)
+
+      assert Tags.list_places_for_tag(tag, scope: person_scope_fixture()) == []
+
+      opts = [viewer_uri: author.uri, scope: Revix.People.Scope.for_person(author)]
+      assert Enum.map(Tags.list_places_for_tag(tag, opts), & &1.name) == ["Quiet Corner"]
+    end
+  end
+
   describe "traces, places and waypoints for a tag" do
     test "list_traces_for_tag/1 lists tagged traces, newest first", %{tag: tag, author: author} do
       old = trace_fixture(%{author_uri: author.uri, starts_at_utc: ~U[2026-01-01 00:00:00Z]})

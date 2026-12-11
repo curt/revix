@@ -7,8 +7,7 @@ defmodule RevixWeb.EntryCollectionController do
   action_fallback RevixWeb.FallbackController
 
   def likes(conn, %{"id" => id}) do
-    with {:ok, entry} <- Entries.get_entry(id),
-         :ok <- Entries.authorize_view(entry, conn.assigns[:current_scope]) do
+    with {:ok, entry} <- get_visible_entry(conn, id) do
       likes = Likes.get_active_likes_for_entry(entry.uri)
       items = Enum.map(likes, & &1.like_uri)
 
@@ -22,8 +21,7 @@ defmodule RevixWeb.EntryCollectionController do
   end
 
   def replies(conn, %{"id" => id}) do
-    with {:ok, entry} <- Entries.get_entry(id),
-         :ok <- Entries.authorize_view(entry, conn.assigns[:current_scope]) do
+    with {:ok, entry} <- get_visible_entry(conn, id) do
       replies = Entries.Notes.get_replies_for_entry(entry.uri)
       items = Enum.map(replies, & &1.uri)
 
@@ -35,4 +33,24 @@ defmodule RevixWeb.EntryCollectionController do
       })
     end
   end
+
+  # Fetchers have no scope, so only collections under public entries show.
+  defp get_visible_entry(conn, id) do
+    scope = conn.assigns[:current_scope]
+
+    with {:ok, entry} <- Entries.get_entry(id),
+         :ok <- Entries.authorize_view(entry, scope) do
+      entry
+      |> Entries.Notes.ancestor_chain()
+      |> root_or(entry)
+      |> Entries.can_view?(scope)
+      |> found(entry)
+    end
+  end
+
+  defp root_or({:ok, root, _ancestors}, _entry), do: root
+  defp root_or(_no_root, entry), do: entry
+
+  defp found(true, entry), do: {:ok, entry}
+  defp found(false, _entry), do: {:error, :not_found}
 end

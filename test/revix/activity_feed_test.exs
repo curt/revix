@@ -6,6 +6,8 @@ defmodule Revix.ActivityFeedTest do
   import Revix.EntriesFixtures
   import Revix.LikesFixtures
 
+  import Ecto.Query, only: [from: 2]
+
   alias Revix.ActivityFeed
   alias Revix.Entries
   alias Revix.People.Scope
@@ -713,6 +715,119 @@ defmodule Revix.ActivityFeedTest do
       assert MapSet.new(page1_ids ++ page2_ids) == checkin_ids
     end
 
+    test "likes hidden from the viewer don't crowd out older visible ones" do
+      liker = person_scope_fixture()
+      now = DateTime.utc_now(:second)
+
+      like_at = fn entry, seconds_ago ->
+        like = like_fixture(%{author_uri: liker.person.uri, object_uri: entry.uri})
+
+        like
+        |> Ecto.Changeset.change(published_at_utc: DateTime.add(now, -seconds_ago, :second))
+        |> Revix.Repo.update!()
+      end
+
+      for i <- 1..4, do: like_at.(post_fixture(%{visibility: :private}), i)
+      public = post_fixture(%{visibility: :public})
+      like_at.(public, 10)
+
+      for scope <- [nil, person_scope_fixture()] do
+        {page, false} = ActivityFeed.build_person_activities(liker.person, scope, nil, 2)
+        assert [{:like, %{object_uri: uri}}] = page
+        assert uri == public.uri
+      end
+
+      {page, _} = ActivityFeed.build_feed_activities(person_scope_fixture(), nil, 2)
+      assert public.uri in for({:like, l} <- page, do: l.object_uri)
+    end
+
+    test "a like of a public reply is hidden when its conversation root is" do
+      author = person_scope_fixture()
+      liker = person_scope_fixture()
+      root = post_fixture(%{author_uri: author.person.uri, visibility: :followers})
+      reply = comment_fixture(author, root)
+      like_fixture(%{author_uri: liker.person.uri, object_uri: reply.uri})
+
+      {page, _} =
+        ActivityFeed.build_person_activities(liker.person, person_scope_fixture(), nil, 5)
+
+      assert for({:like, l} <- page, do: l) == []
+    end
+
+    test "refills past likes that share a timestamp across batches" do
+      liker = person_scope_fixture()
+      at = DateTime.add(DateTime.utc_now(:second), -60, :second)
+
+      # Ids fix the order within the shared second: hidden likes sort first.
+      like_with = fn entry, id ->
+        like = like_fixture(%{author_uri: liker.person.uri, object_uri: entry.uri})
+
+        Revix.Repo.update_all(
+          from(l in Revix.Likes.Like, where: l.id == ^like.id),
+          set: [id: id, published_at_utc: at]
+        )
+      end
+
+      for i <- 1..4, do: like_with.(post_fixture(%{visibility: :private}), "Zzzzzzzzzz#{i}")
+      public = for _ <- 1..2, do: post_fixture()
+      Enum.each(Enum.with_index(public, 1), fn {p, i} -> like_with.(p, "Aaaaaaaaaa#{i}") end)
+
+      {page, _} = ActivityFeed.build_person_activities(liker.person, nil, nil, 2)
+
+      assert Enum.sort(for({:like, l} <- page, do: l.object_uri)) ==
+               Enum.sort(Enum.map(public, & &1.uri))
+    end
+
+    test "refills past comments that share a timestamp across batches" do
+      commenter = person_scope_fixture()
+      at = DateTime.add(DateTime.utc_now(:second), -60, :second)
+
+      # Ids fix the order within the shared second: hidden comments sort first.
+      comment_with = fn root, id ->
+        comment = comment_fixture(commenter, root)
+
+        Revix.Repo.update_all(
+          from(e in Revix.Entries.Entry, where: e.id == ^comment.id),
+          set: [id: id, published_at_utc: at]
+        )
+
+        id
+      end
+
+      for i <- 1..4, do: comment_with.(post_fixture(%{visibility: :private}), "Zzzzzzzzzz#{i}")
+      shown = for i <- 1..2, do: comment_with.(post_fixture(), "Aaaaaaaaaa#{i}")
+
+      {page, _} =
+        ActivityFeed.build_person_activities(commenter.person, person_scope_fixture(), nil, 2)
+
+      assert for({:comment, c} <- page, do: c.id) == Enum.reverse(shown)
+    end
+
+    test "gives up after five batches of hidden likes" do
+      liker = person_scope_fixture()
+      now = DateTime.utc_now(:second)
+
+      like_at = fn entry, seconds_ago ->
+        like_fixture(%{author_uri: liker.person.uri, object_uri: entry.uri})
+        |> Ecto.Changeset.change(published_at_utc: DateTime.add(now, -seconds_ago, :second))
+        |> Revix.Repo.update!()
+      end
+
+      visible_after = fn hidden ->
+        for i <- 1..hidden, do: like_at.(post_fixture(%{visibility: :private}), i)
+        public = post_fixture()
+        like_at.(public, hidden + 1)
+        {page, _} = ActivityFeed.build_person_activities(liker.person, nil, nil, 1)
+        result = public.uri in for({:like, l} <- page, do: l.object_uri)
+        Revix.Repo.delete_all(Revix.Likes.Like)
+        result
+      end
+
+      # Page size 1 probes 2 rows per batch: five batches reach the 9th like, not the 11th.
+      assert visible_after.(8)
+      refute visible_after.(10)
+    end
+
     test "posts are included in paginated pages" do
       scope = person_scope_fixture()
       post = post_fixture(%{author_uri: scope.person.uri})
@@ -736,6 +851,108 @@ defmodule Revix.ActivityFeedTest do
       {page, has_more} = ActivityFeed.take_page([1, 2, 3], 3)
       assert page == [1, 2, 3]
       assert has_more == false
+    end
+  end
+
+  describe "visibility filtering of likes and comments" do
+    defp like_uris(activities) do
+      for {:like, like} <- activities, do: like.object_uri
+    end
+
+    defp comment_uris(activities) do
+      for {:comment, c} <- activities, do: c.uri
+    end
+
+    test "anonymous feed excludes likes on non-public entries but keeps public ones" do
+      place = place_fixture()
+      public_checkin = checkin_fixture(%{place_uri: place.uri, visibility: :public})
+      private_checkin = checkin_fixture(%{place_uri: place.uri, visibility: :private})
+      liker = person_fixture()
+
+      like_fixture(%{author_uri: liker.uri, object_uri: public_checkin.uri})
+      like_fixture(%{author_uri: liker.uri, object_uri: private_checkin.uri})
+
+      activities = ActivityFeed.build_feed_activities(nil, 50)
+      assert public_checkin.uri in like_uris(activities)
+      refute private_checkin.uri in like_uris(activities)
+    end
+
+    test "authenticated feed hides likes on followers-only entries from non-followers" do
+      place = place_fixture()
+      author = person_fixture()
+      follower = person_fixture()
+      other = person_fixture()
+      {:ok, _} = Revix.Follows.follow(Scope.for_person(follower), author.uri)
+
+      followers_checkin =
+        checkin_fixture(%{place_uri: place.uri, author_uri: author.uri, visibility: :followers})
+
+      liker = person_fixture()
+      like_fixture(%{author_uri: liker.uri, object_uri: followers_checkin.uri})
+
+      refute followers_checkin.uri in like_uris(
+               ActivityFeed.build_feed_activities(Scope.for_person(other), 50)
+             )
+
+      assert followers_checkin.uri in like_uris(
+               ActivityFeed.build_feed_activities(Scope.for_person(follower), 50)
+             )
+    end
+
+    test "authenticated feed excludes comments on non-public entries from non-author viewers" do
+      place = place_fixture()
+      author = person_fixture()
+
+      private_checkin =
+        checkin_fixture(%{place_uri: place.uri, author_uri: author.uri, visibility: :private})
+
+      author_scope = Scope.for_person(author)
+      comment = create_comment(author_scope, private_checkin, %{"content" => "hi"})
+      other = person_fixture()
+
+      refute comment.uri in comment_uris(
+               ActivityFeed.build_feed_activities(Scope.for_person(other), 50)
+             )
+
+      assert comment.uri in comment_uris(
+               ActivityFeed.build_feed_activities(Scope.for_person(author), 50)
+             )
+    end
+
+    test "like_visible?/2 and comment_visible?/2 follow the object/root visibility" do
+      author = person_fixture()
+      private_post = post_fixture(%{author_uri: author.uri, visibility: :private})
+      public_post = post_fixture(%{author_uri: author.uri, visibility: :public})
+      author_scope = Scope.for_person(author)
+      comment = create_comment(author_scope, private_post, %{"content" => "c"})
+
+      refute ActivityFeed.like_visible?(%{object: private_post}, nil)
+
+      refute ActivityFeed.like_visible?(
+               %{object: private_post},
+               Scope.for_person(person_fixture())
+             )
+
+      assert ActivityFeed.like_visible?(%{object: private_post}, author_scope)
+      assert ActivityFeed.like_visible?(%{object: public_post}, nil)
+      assert ActivityFeed.like_visible?(%{object: nil}, nil)
+      refute ActivityFeed.comment_visible?(comment, nil)
+      assert ActivityFeed.comment_visible?(comment, author_scope)
+    end
+
+    test "like_visible?/2 on a top-level note (no root) falls back to the note's own visibility" do
+      author = person_fixture()
+      author_scope = Scope.for_person(author)
+
+      note = %Revix.Entries.Entry{
+        type: :note,
+        in_reply_to_uri: nil,
+        visibility: :followers,
+        author_uri: author.uri
+      }
+
+      refute ActivityFeed.like_visible?(%{object: note}, nil)
+      assert ActivityFeed.like_visible?(%{object: note}, author_scope)
     end
   end
 end

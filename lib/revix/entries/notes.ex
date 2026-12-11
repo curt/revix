@@ -146,6 +146,32 @@ defmodule Revix.Entries.Notes do
   end
 
   @doc """
+  The visibility of the checkin or post `entry`'s conversation hangs off; an
+  entry whose root can't be found keeps its own.
+  """
+  def conversation_visibility(%Entry{} = entry),
+    do: addressed_as_conversation(entry).visibility
+
+  @doc """
+  `entry` as its conversation addresses it: a reply takes its root checkin or
+  post's visibility and, under a non-public root, goes to the root author's
+  followers (`:audience_author`). Other entries, and replies whose root can't
+  be found, come back as they are.
+  """
+  def addressed_as_conversation(%Entry{type: :note} = note),
+    do: note |> ancestor_chain() |> address_by_root(note)
+
+  def addressed_as_conversation(%Entry{} = entry), do: entry
+
+  # Replies are stored public, so a public root leaves them as they are.
+  defp address_by_root({:ok, %Entry{visibility: :public}, _ancestors}, note), do: note
+
+  defp address_by_root({:ok, %Entry{} = root, _ancestors}, note),
+    do: %{note | visibility: root.visibility, audience_author: Repo.preload(root, :author).author}
+
+  defp address_by_root(_no_root, note), do: note
+
+  @doc """
   Walks up from `note` to the checkin or post its conversation hangs off.
 
   Returns `{:ok, root, ancestors}`, where `ancestors` are the notes between the

@@ -266,7 +266,7 @@ defmodule RevixWeb.Layouts do
   defp localize_og_url({"og:url", url}), do: {"og:url", LocalizedPaths.localized_url(url)}
   defp localize_og_url(pair), do: pair
 
-  @page_url_keys ["url", "mainEntityOfPage"]
+  @page_url_keys ["url", "mainEntityOfPage", "item"]
 
   @doc "The page's JSON-LD, with this site's page URLs moved to the current locale."
   def json_ld(data) when is_map(data),

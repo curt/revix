@@ -4,6 +4,8 @@ defmodule RevixWeb.Live.EntryHelpers do
   and pending edits.
   """
 
+  use Gettext, backend: RevixWeb.Gettext
+
   import Phoenix.Component, only: [assign: 3]
   import Phoenix.LiveView, only: [cancel_upload: 3]
 
@@ -19,6 +21,19 @@ defmodule RevixWeb.Live.EntryHelpers do
       username: p.username,
       avatar_url: CanonicalRoutes.avatar_url(p)
     }
+  end
+
+  @doc """
+  Options for the visibility toggle, as `{label, value, icon}` triples.
+  Values are the string forms of `Revix.Ecto.Visibility`.
+  """
+  def visibility_options do
+    [
+      {gettext("Public"), "public", "hero-globe-alt"},
+      {gettext("Instance"), "instance", "hero-server"},
+      {gettext("Followers"), "followers", "hero-user-group"},
+      {gettext("Private"), "private", "hero-lock-closed"}
+    ]
   end
 
   def search_companions("", _exclude_uri), do: []

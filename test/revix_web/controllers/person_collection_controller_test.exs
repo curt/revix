@@ -206,6 +206,19 @@ defmodule RevixWeb.PersonCollectionControllerTest do
       assert conn.status == 404
       assert get_resp_header(conn, "content-type") |> hd() =~ "application/activity+json"
     end
+
+    test "lists only public entries", %{conn: conn, person: person} do
+      public = post_fixture(%{author_uri: person.uri})
+
+      for v <- [:instance, :followers, :private],
+          do: post_fixture(%{author_uri: person.uri, visibility: v})
+
+      response = conn |> get("/people/#{person.id}/outbox?_format=activity") |> json_response(200)
+
+      assert response["totalItems"] == 1
+      assert [%{"object" => %{"id" => id}}] = response["orderedItems"]
+      assert id == public.uri
+    end
   end
 
   describe "collection ids" do

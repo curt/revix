@@ -247,6 +247,13 @@ defmodule Revix.EntriesTest do
       assert Entries.Notes.count_local_notes() == 0
     end
 
+    test "counts only public checkins and posts" do
+      post_fixture()
+      for v <- [:instance, :followers, :private], do: post_fixture(%{visibility: v})
+
+      assert Entries.count_local_published_entries() == 1
+    end
+
     test "counts local non-tombstoned comments" do
       scope = person_scope_fixture()
       place = Revix.PlacesFixtures.place_fixture()
@@ -3619,6 +3626,478 @@ defmodule Revix.EntriesTest do
 
     test "returns {:error, :not_found} for a malformed id" do
       assert {:error, :not_found} = Entries.Notes.get_note_for_feed("not-valid-id")
+    end
+  end
+
+  describe "post visibility" do
+    defp accept_follow(follower, author) do
+      {:ok, _follow} = Revix.Follows.follow(Scope.for_person(follower), author.uri)
+    end
+
+    test "can_view?/2 access matrix" do
+      author = person_fixture()
+      follower = person_fixture()
+      other = person_fixture()
+      accept_follow(follower, author)
+
+      author_scope = Scope.for_person(author)
+      follower_scope = Scope.for_person(follower)
+      other_scope = Scope.for_person(other)
+
+      matrix = [
+        {:public, true, true, true, true},
+        {:instance, false, true, true, true},
+        {:followers, false, false, true, true},
+        {:private, false, false, false, true}
+      ]
+
+      for {visibility, anonymous, other?, follower?, author?} <- matrix do
+        post = post_fixture(%{author_uri: author.uri, visibility: visibility})
+
+        assert Entries.can_view?(post, nil) == anonymous,
+               "visibility #{visibility} anonymous"
+
+        assert Entries.can_view?(post, other_scope) == other?,
+               "visibility #{visibility} other user"
+
+        assert Entries.can_view?(post, follower_scope) == follower?,
+               "visibility #{visibility} follower"
+
+        assert Entries.can_view?(post, author_scope) == author?,
+               "visibility #{visibility} author"
+      end
+    end
+
+    test "can_view?/2 treats an unfollowed follower as a non-follower" do
+      author = person_fixture()
+      follower = person_fixture()
+      follower_scope = Scope.for_person(follower)
+      accept_follow(follower, author)
+      post = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      assert Entries.can_view?(post, follower_scope)
+
+      {:ok, _} = Revix.Follows.unfollow(follower_scope, author.uri)
+      refute Entries.can_view?(post, follower_scope)
+    end
+
+    test "get_recent_posts/2 filters by scope" do
+      author = person_fixture()
+      follower = person_fixture()
+      other = person_fixture()
+      accept_follow(follower, author)
+
+      public = post_fixture(%{author_uri: author.uri, visibility: :public})
+      instance = post_fixture(%{author_uri: author.uri, visibility: :instance})
+      followers = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      private = post_fixture(%{author_uri: author.uri, visibility: :private})
+
+      ids = fn scope ->
+        scope
+        |> then(&Entries.get_recent_posts(50, scope: &1))
+        |> Enum.map(& &1.id)
+        |> Enum.sort()
+      end
+
+      assert ids.(nil) == [public.id]
+      assert ids.(Scope.for_person(other)) == Enum.sort([public.id, instance.id])
+
+      assert ids.(Scope.for_person(follower)) ==
+               Enum.sort([public.id, instance.id, followers.id])
+
+      assert ids.(Scope.for_person(author)) ==
+               Enum.sort([public.id, instance.id, followers.id, private.id])
+    end
+
+    test "get_recent_posts_for_person/3 filters by scope" do
+      author = person_fixture()
+      follower = person_fixture()
+      accept_follow(follower, author)
+
+      public = post_fixture(%{author_uri: author.uri, visibility: :public})
+      private = post_fixture(%{author_uri: author.uri, visibility: :private})
+
+      public_id = public.id
+      private_id = private.id
+
+      assert [^public_id] =
+               Enum.map(Entries.get_recent_posts_for_person(author, 50, scope: nil), & &1.id)
+
+      assert [^public_id] =
+               Enum.map(
+                 Entries.get_recent_posts_for_person(author, 50,
+                   scope: Scope.for_person(follower)
+                 ),
+                 & &1.id
+               )
+
+      assert Enum.sort(
+               Enum.map(
+                 Entries.get_recent_posts_for_person(author, 50, scope: Scope.for_person(author)),
+                 & &1.id
+               )
+             ) == Enum.sort([public_id, private_id])
+    end
+
+    test "get_local_post/2 access matrix" do
+      author = person_fixture()
+      follower = person_fixture()
+      other = person_fixture()
+      accept_follow(follower, author)
+
+      public = post_fixture(%{author_uri: author.uri, visibility: :public})
+      instance = post_fixture(%{author_uri: author.uri, visibility: :instance})
+      followers = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      private = post_fixture(%{author_uri: author.uri, visibility: :private})
+
+      assert {:ok, _} = Entries.get_local_post(public.id)
+      assert {:error, :not_found} = Entries.get_local_post(instance.id)
+      assert {:ok, _} = Entries.get_local_post(instance.id, Scope.for_person(other))
+      assert {:error, :not_found} = Entries.get_local_post(followers.id)
+      assert {:error, :not_found} = Entries.get_local_post(followers.id, Scope.for_person(other))
+      assert {:ok, _} = Entries.get_local_post(followers.id, Scope.for_person(follower))
+      assert {:error, :not_found} = Entries.get_local_post(private.id)
+      assert {:error, :not_found} = Entries.get_local_post(private.id, Scope.for_person(follower))
+      assert {:ok, _} = Entries.get_local_post(private.id, Scope.for_person(author))
+    end
+
+    test "get_local_post/2 hides drafts from everyone but the author" do
+      author = person_fixture()
+      other = person_fixture()
+      draft = draft_post_fixture(%{author_uri: author.uri})
+
+      assert {:error, :not_found} = Entries.get_local_post(draft.id)
+      assert {:error, :not_found} = Entries.get_local_post(draft.id, Scope.for_person(other))
+
+      assert {:ok, found} = Entries.get_local_post(draft.id, Scope.for_person(author))
+      assert found.id == draft.id
+    end
+
+    test "get_local_posts_for_place/2 filters by scope" do
+      author = person_fixture()
+      other = person_fixture()
+      place = place_fixture()
+
+      public = post_fixture(%{author_uri: author.uri, visibility: :public})
+      private = post_fixture(%{author_uri: author.uri, visibility: :private})
+      {:ok, _} = Revix.EntryPlaces.add_place(public.uri, place.uri)
+      {:ok, _} = Revix.EntryPlaces.add_place(private.uri, place.uri)
+
+      public_id = public.id
+      private_id = private.id
+
+      assert [^public_id] =
+               place |> Entries.get_local_posts_for_place() |> Enum.map(& &1.id)
+
+      assert [^public_id] =
+               place
+               |> Entries.get_local_posts_for_place(scope: Scope.for_person(other))
+               |> Enum.map(& &1.id)
+
+      assert Enum.sort(
+               place
+               |> Entries.get_local_posts_for_place(scope: Scope.for_person(author))
+               |> Enum.map(& &1.id)
+             ) == Enum.sort([public_id, private_id])
+    end
+
+    test "create_local_post stores the requested visibility" do
+      scope = person_scope_fixture()
+
+      {:ok, post} =
+        Entries.create_local_post(
+          scope,
+          %{"content" => "hello", "published_tz" => "UTC", "visibility" => "followers"},
+          &post_uri_fn/1,
+          &post_url_fn/1,
+          mode: :publish,
+          enqueue_delivery: false
+        )
+
+      assert post.visibility == :followers
+    end
+
+    test "create_local_post defaults to public visibility" do
+      scope = person_scope_fixture()
+
+      {:ok, post} =
+        Entries.create_local_post(
+          scope,
+          %{"content" => "hello", "published_tz" => "UTC"},
+          &post_uri_fn/1,
+          &post_url_fn/1,
+          mode: :publish,
+          enqueue_delivery: false
+        )
+
+      assert post.visibility == :public
+    end
+
+    test "create_local_post rejects an invalid visibility" do
+      scope = person_scope_fixture()
+
+      {:error, changeset} =
+        Entries.create_local_post(
+          scope,
+          %{"content" => "hello", "published_tz" => "UTC", "visibility" => "everyone"},
+          &post_uri_fn/1,
+          &post_url_fn/1,
+          mode: :publish,
+          enqueue_delivery: false
+        )
+
+      assert %{visibility: [_ | _]} = errors_on(changeset)
+    end
+
+    test "enqueue_delivery is a no-op for private posts" do
+      post = post_fixture(%{visibility: :private})
+
+      assert :ok = Entries.enqueue_delivery(post, "Create")
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+
+    test "enqueue_delivery enqueues for non-private posts" do
+      post = post_fixture(%{visibility: :followers})
+
+      assert :ok = Entries.enqueue_delivery(post, "Create")
+      assert_enqueued(worker: Revix.Workers.DeliverEntryWorker, args: %{"entry_id" => post.id})
+    end
+
+    test "update_local_post keeps a published post's visibility" do
+      post = post_fixture(%{visibility: :public})
+
+      assert {:ok, updated} =
+               Entries.update_local_post(
+                 post,
+                 %{"content" => "edited", "visibility" => "private"},
+                 :user,
+                 &post_url_fn/1,
+                 enqueue_delivery: false
+               )
+
+      assert updated.visibility == :public
+      assert updated.content == "edited"
+    end
+
+    test "update_local_checkin keeps a published checkin's visibility" do
+      checkin = checkin_fixture(%{visibility: :public})
+
+      assert {:ok, updated} =
+               Entries.update_local_checkin(
+                 checkin,
+                 %{"content" => "edited", "visibility" => "private"},
+                 :user,
+                 enqueue_delivery: false
+               )
+
+      assert updated.visibility == :public
+      assert updated.content == "edited"
+    end
+
+    test "update_local_checkin changes a draft checkin's visibility" do
+      checkin =
+        checkin_fixture(%{published_at_utc: nil, published_at_local: nil, published_tz: nil})
+
+      assert {:ok, updated} =
+               Entries.update_local_checkin(checkin, %{"visibility" => "followers"}, :user,
+                 enqueue_delivery: false
+               )
+
+      assert updated.visibility == :followers
+    end
+
+    test "update_draft_post changes a draft post's visibility" do
+      post = draft_post_fixture()
+
+      assert {:ok, updated} = Entries.update_draft_post(post, %{"visibility" => "instance"})
+      assert updated.visibility == :instance
+    end
+
+    test "a companion sees a non-public checkin they're on" do
+      author = person_fixture()
+      companion = person_fixture()
+      checkin = checkin_fixture(%{author_uri: author.uri, visibility: :private})
+
+      Repo.insert!(%Revix.EntryPeople.EntryPerson{
+        entry_uri: checkin.uri,
+        person_uri: companion.uri
+      })
+
+      companion_scope = Scope.for_person(companion)
+      other_scope = person_scope_fixture()
+
+      assert Entries.can_view?(checkin, companion_scope)
+      refute Entries.can_view?(checkin, other_scope)
+
+      assert checkin.id in Enum.map(
+               Entries.get_recent_checkins(10, scope: companion_scope),
+               & &1.id
+             )
+
+      refute checkin.id in Enum.map(Entries.get_recent_checkins(10, scope: other_scope), & &1.id)
+    end
+
+    test "visible_entries/2 keeps what the scope may see, in order" do
+      author = person_fixture()
+      follower = person_fixture()
+      accept_follow(follower, author)
+
+      public = post_fixture(%{author_uri: author.uri, visibility: :public})
+      instance = post_fixture(%{author_uri: author.uri, visibility: :instance})
+      followers = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      private = post_fixture(%{author_uri: author.uri, visibility: :private})
+      all = [public, instance, followers, private]
+      ids = &Enum.map(&1, fn e -> e.id end)
+
+      assert ids.(Entries.visible_entries(all, nil)) == [public.id]
+
+      assert ids.(Entries.visible_entries(all, person_scope_fixture())) == [
+               public.id,
+               instance.id
+             ]
+
+      assert ids.(Entries.visible_entries(all, Scope.for_person(follower))) ==
+               [public.id, instance.id, followers.id]
+
+      assert ids.(Entries.visible_entries(all, Scope.for_person(author))) == ids.(all)
+
+      pending = person_fixture()
+      {:ok, follow} = accept_follow(pending, author)
+      follow |> Ecto.Changeset.change(accepted_at: nil) |> Repo.update!()
+
+      assert ids.(Entries.visible_entries(all, Scope.for_person(pending))) == [
+               public.id,
+               instance.id
+             ]
+    end
+
+    test "a reply whose conversation root is lost keeps its own visibility" do
+      author = person_scope_fixture()
+      post = post_fixture(%{author_uri: author.person.uri})
+      reply = comment_fixture(author, post)
+      Repo.delete!(post)
+
+      reply = reply |> Ecto.Changeset.change(visibility: :followers) |> Repo.update!()
+      assert Entries.Notes.conversation_visibility(reply) == :followers
+    end
+  end
+
+  describe "checkin visibility" do
+    defp checkin_with(visibility, author) do
+      place = place_fixture()
+      checkin_fixture(%{author_uri: author.uri, place_uri: place.uri, visibility: visibility})
+    end
+
+    test "get_recent_checkins/2 filters by scope" do
+      author = person_fixture()
+      follower = person_fixture()
+      other = person_fixture()
+      {:ok, _} = Revix.Follows.follow(Scope.for_person(follower), author.uri)
+
+      public = checkin_with(:public, author)
+      instance = checkin_with(:instance, author)
+      followers = checkin_with(:followers, author)
+      private = checkin_with(:private, author)
+
+      ids = fn scope ->
+        scope
+        |> then(&Entries.get_recent_checkins(50, scope: &1))
+        |> Enum.map(& &1.id)
+        |> Enum.sort()
+      end
+
+      assert ids.(nil) == [public.id]
+      assert ids.(Scope.for_person(other)) == Enum.sort([public.id, instance.id])
+
+      assert ids.(Scope.for_person(follower)) ==
+               Enum.sort([public.id, instance.id, followers.id])
+
+      assert ids.(Scope.for_person(author)) ==
+               Enum.sort([public.id, instance.id, followers.id, private.id])
+    end
+
+    test "get_local_checkin/2 access matrix" do
+      author = person_fixture()
+      follower = person_fixture()
+      other = person_fixture()
+      {:ok, _} = Revix.Follows.follow(Scope.for_person(follower), author.uri)
+
+      public = checkin_with(:public, author)
+      instance = checkin_with(:instance, author)
+      followers = checkin_with(:followers, author)
+      private = checkin_with(:private, author)
+
+      assert {:ok, _} = Entries.get_local_checkin(public.id)
+      assert {:error, :not_found} = Entries.get_local_checkin(instance.id)
+      assert {:ok, _} = Entries.get_local_checkin(instance.id, Scope.for_person(other))
+      assert {:error, :not_found} = Entries.get_local_checkin(followers.id)
+
+      assert {:error, :not_found} =
+               Entries.get_local_checkin(followers.id, Scope.for_person(other))
+
+      assert {:ok, _} = Entries.get_local_checkin(followers.id, Scope.for_person(follower))
+      assert {:error, :not_found} = Entries.get_local_checkin(private.id)
+
+      assert {:error, :not_found} =
+               Entries.get_local_checkin(private.id, Scope.for_person(follower))
+
+      assert {:ok, _} = Entries.get_local_checkin(private.id, Scope.for_person(author))
+    end
+
+    test "get_local_checkins_for_place/2 filters by scope" do
+      author = person_fixture()
+      other = person_fixture()
+      place = place_fixture()
+
+      public =
+        checkin_fixture(%{author_uri: author.uri, place_uri: place.uri, visibility: :public})
+
+      private =
+        checkin_fixture(%{author_uri: author.uri, place_uri: place.uri, visibility: :private})
+
+      public_id = public.id
+      private_id = private.id
+
+      assert [^public_id] =
+               place |> Entries.get_local_checkins_for_place() |> Enum.map(& &1.id)
+
+      assert [^public_id] =
+               place
+               |> Entries.get_local_checkins_for_place(scope: Scope.for_person(other))
+               |> Enum.map(& &1.id)
+
+      assert Enum.sort(
+               place
+               |> Entries.get_local_checkins_for_place(scope: Scope.for_person(author))
+               |> Enum.map(& &1.id)
+             ) == Enum.sort([public_id, private_id])
+    end
+
+    test "create_local_checkin stores the requested visibility" do
+      scope = person_scope_fixture()
+      place = place_fixture()
+      recent = NaiveDateTime.add(NaiveDateTime.utc_now(:second), -30, :minute)
+
+      attrs = %{
+        "starts_at_local" => recent,
+        "starts_tz" => "Etc/UTC",
+        "content" => "Secret spot",
+        "visibility" => "private"
+      }
+
+      {:ok, checkin} =
+        Entries.create_local_checkin(scope, place, attrs, &checkin_uri/1, &checkin_url/2,
+          mode: :publish,
+          enqueue_delivery: false
+        )
+
+      assert checkin.visibility == :private
+    end
+
+    test "enqueue_delivery is a no-op for private checkins" do
+      checkin = checkin_with(:private, person_fixture())
+
+      assert :ok = Entries.enqueue_delivery(checkin, "Create")
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
     end
   end
 end

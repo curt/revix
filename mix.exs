@@ -18,7 +18,8 @@ defmodule Revix.MixProject do
         "coveralls.detail": :test,
         "coveralls.post": :test,
         "coveralls.html": :test,
-        "coveralls.github": :test
+        "coveralls.github": :test,
+        "coveralls.multiple": :test
       ]
     ]
   end
@@ -125,7 +126,7 @@ defmodule Revix.MixProject do
       "test.coverage": [
         "ecto.create --quiet",
         "ecto.migrate --quiet",
-        "coveralls.html --warnings-as-errors"
+        "coveralls.multiple --type html --type json --warnings-as-errors"
       ],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
       "assets.build": ["compile", "tailwind revix", "esbuild revix", "copy_static"],

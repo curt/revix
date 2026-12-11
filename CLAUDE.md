@@ -4,7 +4,8 @@ Read `AGENTS.md` too: general Phoenix/Elixir/Ecto/HTML guidelines.
 
 ## Commands
 
-- `make tests`: tests plus coverage report (`cover/excoveralls.html`)
+- `make tests`: tests plus coverage reports (`cover/excoveralls.html`, `.json`)
+- `make coveralls-push`: posts `cover/excoveralls.json` to coveralls.io for `HEAD`; needs `COVERALLS_REPO_TOKEN` and a clean tree. Run `make tests` first
 - `make precommit`: format, `compile --warnings-as-errors`, `credo --strict`, `deps.unlock --unused`, then `make tests`
 - `make coverage`: coverage report only
 - `make serve`, `make create-db`, `make migrate-db`, `make rollback-db`

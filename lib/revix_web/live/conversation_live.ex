@@ -60,7 +60,7 @@ defmodule RevixWeb.ConversationLive do
   end
 
   # Loads (or reloads) everything the view shows from the focus URI. A focus
-  # that has gone, a draft root the viewer may not see, or a note in focus for a
+  # that has gone, a root the viewer may not see, or a note in focus for a
   # signed-out viewer leaves `@root` nil, and the view renders nothing.
   defp load_conversation(socket) do
     case resolve(socket.assigns.focus_uri, socket.assigns.current_scope) do
@@ -92,7 +92,8 @@ defmodule RevixWeb.ConversationLive do
   defp resolve(focus_uri, scope) do
     with {:ok, entry} <- Entries.get_entry_by_uri(focus_uri),
          {:ok, root, focus, ancestors} <- chain(entry, scope),
-         :ok <- Entries.authorize_view(root, scope) do
+         :ok <- Entries.authorize_view(root, scope),
+         true <- Entries.can_view?(root, scope) do
       {:ok, root, focus, ancestors}
     else
       _ -> :none

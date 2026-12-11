@@ -12,7 +12,7 @@ defmodule RevixWeb.CheckinController do
   action_fallback RevixWeb.FallbackController
 
   def index(conn, _) do
-    checkins = Entries.get_local_checkins()
+    checkins = Entries.get_local_checkins(scope: conn.assigns.current_scope)
     drafts = author_drafts(conn.assigns.current_scope)
     index_by_format(conn, checkins, drafts, get_format(conn))
   end
@@ -58,10 +58,14 @@ defmodule RevixWeb.CheckinController do
   end
 
   def show(conn, %{"id" => id} = params) do
-    with {:ok, checkin} <- Entries.get_local_checkin(id),
-         :ok <- Entries.authorize_view(checkin, conn.assigns.current_scope) do
+    # The federation pipeline has no current_scope, so anonymous fetchers of
+    # the activity format only ever see public checkins; signed-in viewers see
+    # what the checkin's visibility allows (the authorize_view draft rule included).
+    scope = conn.assigns.current_scope
+
+    with {:ok, checkin} <- Entries.get_local_checkin(id, scope) do
       nearby = Places.get_local_places_near(checkin.place)
-      checkins = Entries.get_local_checkins_for_place(checkin.place)
+      checkins = Entries.get_local_checkins_for_place(checkin.place, scope: scope)
       other_checkins = Enum.reject(checkins, &(&1.id == checkin.id))
 
       show_by_format(
@@ -121,7 +125,7 @@ defmodule RevixWeb.CheckinController do
 
   # Owner-only: the router's :require_owner pipeline guards this action.
   def retransform_images(conn, %{"id" => id}),
-    do: retransform_entry_images(conn, Entries.get_local_checkin(id), :checkin)
+    do: retransform_entry_images(conn, Entries.get_any_local_checkin(id), :checkin)
 
   defp show_geo_features(place, nearby) do
     [

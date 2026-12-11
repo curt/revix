@@ -11,7 +11,8 @@ defmodule RevixWeb.NoteController do
   action_fallback RevixWeb.FallbackController
 
   def show(conn, %{"id" => id}) do
-    with {:ok, note} <- Entries.Notes.get_note_page_entry(id) do
+    with {:ok, note} <- Entries.Notes.get_note_page_entry(id),
+         :ok <- authorize_view(conn, note) do
       show_by_format(conn, note, get_format(conn))
     end
   end
@@ -45,6 +46,19 @@ defmodule RevixWeb.NoteController do
   defp back_to_note(conn, note, kind, message),
     do: conn |> put_flash(kind, message) |> redirect(to: ~p"/notes/#{note.id}")
 
+  # A note is only as visible as its root entry: a reply under a non-public
+  # post must not be reachable directly.
+  defp authorize_view(conn, note) do
+    note
+    |> Entries.Notes.ancestor_chain()
+    |> root_viewable(conn.assigns[:current_scope])
+  end
+
+  defp root_viewable({:ok, root, _ancestors}, scope),
+    do: if(Entries.can_view?(root, scope), do: :ok, else: {:error, :not_found})
+
+  defp root_viewable(_no_root, _scope), do: :ok
+
   defp show_by_format(conn, %{tombstoned_at: ts} = note, "activity") when not is_nil(ts) do
     activity(conn, to_tombstone_activity(note), status: 410)
   end
@@ -53,7 +67,10 @@ defmodule RevixWeb.NoteController do
   defp show_by_format(_conn, %{origin: :remote}, "activity"), do: {:error, :not_found}
 
   defp show_by_format(conn, note, "activity") do
-    activity(conn, to_note_activity(note, Entries.Notes.remote_parent(note)))
+    note
+    |> Entries.Notes.addressed_as_conversation()
+    |> to_note_activity(Entries.Notes.remote_parent(note))
+    |> then(&activity(conn, &1))
   end
 
   defp show_by_format(conn, note, _format) do

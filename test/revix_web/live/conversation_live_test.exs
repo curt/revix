@@ -225,6 +225,21 @@ defmodule RevixWeb.ConversationLiveTest do
     end
   end
 
+  describe "mount under a root the viewer may not see" do
+    test "renders nothing for a non-follower; the author sees it", %{conn: conn} do
+      {author_conn, author_token, author_scope} = sign_in(conn)
+      root = post_fixture(%{author_uri: author_scope.person.uri, visibility: :followers})
+      comment = comment_fixture(author_scope, root, %{"content" => "Hidden text"})
+
+      {conn, token, _scope} = sign_in(conn)
+      {:ok, lv, _html} = mount_conversation(conn, comment, token)
+      refute render(lv) =~ "Hidden text"
+
+      {:ok, lv, _html} = mount_conversation(author_conn, comment, author_token)
+      assert render(lv) =~ "Hidden text"
+    end
+  end
+
   describe "mount after the focus is gone" do
     test "renders nothing for a signed-out viewer", %{conn: conn, checkin: checkin} do
       {:ok, _} = Entries.delete_entry(checkin)

@@ -10,7 +10,7 @@ defmodule RevixWeb.ActivityComponents do
   use Gettext, backend: RevixWeb.Gettext
   import RevixWeb.LocalizedPaths, only: [localized_url: 1]
   import Phoenix.HTML, only: [raw: 1]
-  import RevixWeb.CoreComponents, only: [icon: 1, icon_link: 1]
+  import RevixWeb.CoreComponents, only: [icon: 1, icon_link: 1, input: 1]
   import RevixWeb.View.Helpers, only: [format_local_date: 2, format_local_datetime: 3]
 
   alias Revix.People.Scope
@@ -38,6 +38,7 @@ defmodule RevixWeb.ActivityComponents do
   attr :excluded_tag_id, :string, default: nil
   attr :has_more, :boolean, default: nil
   attr :name, :string, default: nil, doc: "the feed's name, for its h-feed"
+  attr :current_scope, :any, default: nil
 
   def activity_feed(assigns) do
     ~H"""
@@ -60,9 +61,17 @@ defmodule RevixWeb.ActivityComponents do
             <div class="text-base">
               <%= case activity do %>
                 <% {:checkin, checkin} -> %>
-                  <.checkin_activity checkin={checkin} excluded_tag_id={@excluded_tag_id} />
+                  <.checkin_activity
+                    checkin={checkin}
+                    excluded_tag_id={@excluded_tag_id}
+                    current_scope={@current_scope}
+                  />
                 <% {:post, post} -> %>
-                  <.post_activity post={post} excluded_tag_id={@excluded_tag_id} />
+                  <.post_activity
+                    post={post}
+                    excluded_tag_id={@excluded_tag_id}
+                    current_scope={@current_scope}
+                  />
                 <% {:draft, %{type: :checkin} = checkin} -> %>
                   <.draft_checkin_activity checkin={checkin} />
                 <% {:draft, post} -> %>
@@ -192,6 +201,7 @@ defmodule RevixWeb.ActivityComponents do
   """
   attr :checkin, :map, required: true
   attr :excluded_tag_id, :string, default: nil
+  attr :current_scope, :any, default: nil
 
   def checkin_activity(assigns) do
     ~H"""
@@ -217,6 +227,11 @@ defmodule RevixWeb.ActivityComponents do
         </span>
       </div>
     <% end %>
+    <.visibility_badge
+      visibility={Map.get(@checkin, :visibility, :public)}
+      author_uri={Map.get(@checkin, :author_uri)}
+      current_scope={@current_scope}
+    />
     <.entry_snippet entry={@checkin} />
     <RevixWeb.TagComponents.tag_chips
       tags={Map.get(@checkin, :tags)}
@@ -231,6 +246,7 @@ defmodule RevixWeb.ActivityComponents do
   """
   attr :post, :map, required: true
   attr :excluded_tag_id, :string, default: nil
+  attr :current_scope, :any, default: nil
 
   def post_activity(assigns) do
     ~H"""
@@ -238,12 +254,99 @@ defmodule RevixWeb.ActivityComponents do
     <a href={localized_url(@post.url)} class="font-semibold hover:underline u-url p-name">
       {@post.name || gettext("a post")}
     </a>
+    <.visibility_badge
+      visibility={Map.get(@post, :visibility, :public)}
+      author_uri={Map.get(@post, :author_uri)}
+      current_scope={@current_scope}
+    />
     <.entry_snippet entry={@post} />
     <RevixWeb.TagComponents.tag_chips
       tags={Map.get(@post, :tags)}
       excluded_tag_id={@excluded_tag_id}
       class="mt-1"
     />
+    """
+  end
+
+  @doc """
+  Renders a small badge indicating an entry's visibility.
+
+  Only ever shown for the current viewer's own entries — other people's
+  visibility is not public knowledge. With `icon_only`, the icon is always
+  shown for own entries (globe included) and the label appears only in the
+  hover tooltip; otherwise the badge appears just for non-public entries.
+  """
+  attr :visibility, :atom, default: :public
+  attr :author_uri, :string, required: true
+  attr :current_scope, :any, default: nil
+  attr :icon_only, :boolean, default: false
+
+  def visibility_badge(assigns) do
+    ~H"""
+    <span
+      :if={entry_author?(@current_scope, @author_uri) and (@visibility != :public or @icon_only)}
+      class="badge badge-sm badge-ghost gap-1 align-middle"
+      title={visibility_label(@visibility)}
+    >
+      <.icon name={visibility_icon(@visibility)} class="w-3 h-3" />
+      <span :if={not @icon_only}>{visibility_label(@visibility)}</span>
+    </span>
+    """
+  end
+
+  defp visibility_label(:private), do: gettext("Private")
+  defp visibility_label(:followers), do: gettext("Followers")
+  defp visibility_label(:instance), do: gettext("Instance")
+  defp visibility_label(_), do: gettext("Public")
+
+  defp visibility_icon(:private), do: "hero-lock-closed"
+  defp visibility_icon(:followers), do: "hero-user-group"
+  defp visibility_icon(:instance), do: "hero-server"
+  defp visibility_icon(_), do: "hero-globe-alt"
+
+  @doc """
+  Segmented toggle for choosing an entry's visibility, styled like the
+  dark/light theme toggle: a pill with a sliding highlight whose position is
+  driven by the container's `data-visibility` attribute (pure CSS), plus a
+  hidden input bound to the form field so the value submits with the form.
+
+  `options` is a list of `{label, value, icon}` triples (see
+  `RevixWeb.Live.EntryHelpers.visibility_options/0`). The `VisibilityToggle`
+  JS hook moves the highlight on click and syncs the hidden input.
+  """
+  attr :field, Phoenix.HTML.FormField, required: true
+  attr :options, :list, required: true, doc: "list of {label, value, icon} triples"
+
+  def visibility_toggle(assigns) do
+    assigns = assign(assigns, :value, to_string(assigns.field.value || "public"))
+
+    ~H"""
+    <div class="fieldset mb-2">
+      <span id={"#{@field.id}-visibility-label"} class="label mb-1">{gettext("Visibility")}</span>
+      <div role="group" aria-labelledby={"#{@field.id}-visibility-label"}>
+        <div
+          id={"#{@field.id}-visibility-toggle"}
+          phx-hook="VisibilityToggle"
+          data-visibility={@value}
+          class="card relative flex flex-row items-center border-2 border-base-300 bg-base-300 rounded-full"
+        >
+          <div class="absolute w-1/4 h-full rounded-full border-1 border-base-200 bg-base-100 brightness-200 left-0 [[data-visibility=instance]_&]:left-1/4 [[data-visibility=followers]_&]:left-1/2 [[data-visibility=private]_&]:left-3/4 transition-[left]" />
+          <%= for {label, value, icon} <- @options do %>
+            <button
+              type="button"
+              data-visibility-option={value}
+              aria-pressed={to_string(@value == value)}
+              class="relative flex items-center justify-center gap-1 p-2 cursor-pointer w-1/4 aria-pressed:font-semibold aria-pressed:[&>svg]:opacity-100"
+            >
+              <.icon name={icon} class="size-4 opacity-75 hover:opacity-100" />
+              <span class="text-xs">{label}</span>
+            </button>
+          <% end %>
+          <%!-- Must live inside the hook element so the hook can sync its value on click --%>
+          <.input field={@field} type="hidden" />
+        </div>
+      </div>
+    </div>
     """
   end
 

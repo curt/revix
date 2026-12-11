@@ -36,6 +36,7 @@ import { createCompanionPickerHook, createTagPickerHook } from "./companion_pick
 import { createConfirmDialogHook, installConfirmDialogTriggers } from "./confirm_dialog.js"
 import { createReplyDialogHook } from "./reply_dialog.js"
 import { installSiteNavigation } from "./site_navigation.js"
+import { createVisibilityToggleHook } from "./visibility_toggle.js"
 import { preserveTextareaSize } from "./textarea_resize.js"
 import { installLiveViewHold, preserveHeldState } from "./liveview_hold.js"
 import { connectParams, createTimezoneHook } from "./browser_timezone.js"
@@ -52,6 +53,7 @@ Hooks.CompanionPicker = createCompanionPickerHook()
 Hooks.TagPicker = createTagPickerHook()
 Hooks.ConfirmDialog = createConfirmDialogHook()
 Hooks.ReplyDialog = createReplyDialogHook()
+Hooks.VisibilityToggle = createVisibilityToggleHook()
 
 Hooks.Timezone = createTimezoneHook()
 Hooks.LocalDate = createLocalDateHook()

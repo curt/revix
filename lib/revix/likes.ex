@@ -406,7 +406,8 @@ defmodule Revix.Likes do
     )
   end
 
-  defp order_likes_by_recency(query), do: order_by(query, [l], desc: l.published_at_utc)
+  defp order_likes_by_recency(query),
+    do: order_by(query, [l], desc: l.published_at_utc, desc: l.id)
 
   defp with_like_preloads(query), do: preload(query, [:author])
 
@@ -415,6 +416,15 @@ defmodule Revix.Likes do
 
   defp maybe_before_recency(query, %DateTime{} = before),
     do: where(query, [l], l.published_at_utc < ^before)
+
+  # Keyset cursor: strictly after `{published_at_utc, id}` in recency order.
+  defp maybe_before_recency(query, {%DateTime{} = at, id}),
+    do:
+      where(
+        query,
+        [l],
+        l.published_at_utc < ^at or (l.published_at_utc == ^at and l.id < ^id)
+      )
 
   defp maybe_before_recency(query, _before), do: query
 

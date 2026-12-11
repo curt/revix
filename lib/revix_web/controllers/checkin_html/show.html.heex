@@ -43,6 +43,11 @@
               @checkin.starts_at_utc
             )}
           </time>
+          <.visibility_badge
+            visibility={@checkin.visibility}
+            author_uri={@checkin.author_uri}
+            current_scope={@current_scope}
+          />
           <%= if @companions != [] do %>
             <span id="companion-section">
               {gettext("with")}

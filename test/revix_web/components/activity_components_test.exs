@@ -6,6 +6,24 @@ defmodule RevixWeb.ActivityComponentsTest do
 
   alias RevixWeb.ActivityComponents
 
+  describe "visibility_toggle/1" do
+    test "is a labelled group, not a label, so caption clicks pick nothing" do
+      form = Phoenix.Component.to_form(%{"visibility" => "followers"}, as: :post)
+
+      html =
+        render_component(&ActivityComponents.visibility_toggle/1,
+          field: form[:visibility],
+          options: RevixWeb.Live.EntryHelpers.visibility_options()
+        )
+
+      refute html =~ "<label"
+      assert html =~ ~s(role="group")
+      assert html =~ ~s(aria-labelledby="post_visibility-visibility-label")
+      assert html =~ ~s(id="post_visibility-visibility-label")
+      assert html =~ ~s(data-visibility-option="followers" aria-pressed="true")
+    end
+  end
+
   describe "activity_feed/1" do
     test "renders all activity variants as timeline rows" do
       now_local = ~N[2026-05-26 10:00:00]

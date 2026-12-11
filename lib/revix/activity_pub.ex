@@ -16,6 +16,7 @@ defmodule Revix.ActivityPub do
   @schema_context %{"schema" => "https://schema.org/", "sameAs" => "schema:sameAs"}
   @attachment_name_max 160
   @attachment_summary_max 1024
+  @public "https://www.w3.org/ns/activitystreams#Public"
 
   def contextify(map) do
     Map.put(map, "@context", [@as_context, @schema_context])
@@ -59,6 +60,21 @@ defmodule Revix.ActivityPub do
   def to_undo_activity(%{"id" => id, "actor" => actor} = activity) do
     %{"type" => "Undo", "id" => id <> "#undo", "actor" => actor, "object" => activity}
   end
+
+  @doc """
+  `{to, cc}` addressing for an entry. Public entries go `to` Public with
+  followers in `cc`; any other visibility goes to followers only, never Public:
+  the `:audience_author`'s when set (a reply under a non-public root), else the
+  author's. Expects `:author` to be preloaded.
+  """
+  def activity_audience(%{visibility: :public, author: %Person{id: id}}),
+    do: {[@public], [Revix.URLs.person_followers_url(id)]}
+
+  def activity_audience(%{audience_author: %Person{id: id}}),
+    do: {[Revix.URLs.person_followers_url(id)], []}
+
+  def activity_audience(%{author: %Person{id: id}}),
+    do: {[Revix.URLs.person_followers_url(id)], []}
 
   def to_person_activity(%Person{} = person) do
     %{
@@ -156,14 +172,16 @@ defmodule Revix.ActivityPub do
   end
 
   defp note_base(entry) do
+    {to, cc} = activity_audience(entry)
+
     %{
       "type" => "Note",
       "id" => entry.uri,
       "url" => entry.url,
       "attributedTo" => entry.author_uri,
       "published" => format_datetime(entry.published_at_utc),
-      "to" => ["https://www.w3.org/ns/activitystreams#Public"],
-      "cc" => [Revix.URLs.person_followers_url(entry.author.id)],
+      "to" => to,
+      "cc" => cc,
       "likes" => Revix.URLs.entry_likes_url(entry.id),
       "replies" => Revix.URLs.entry_replies_url(entry.id)
     }

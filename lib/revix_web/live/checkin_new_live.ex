@@ -36,6 +36,7 @@ defmodule RevixWeb.CheckinNewLive do
       |> assign(:companion_query, "")
       |> assign(:companion_results, [])
       |> assign(:timezones, Tzdata.zone_list() |> Enum.sort())
+      |> assign(:visibility_options, visibility_options())
       |> assign(:can_create_place, Scope.contributor?(scope))
       |> assign(:can_edit_place_coords, Scope.owner?(scope))
       |> assign(:upload_captions, %{})

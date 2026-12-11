@@ -334,8 +334,10 @@ defmodule Revix.Notifications do
     owner ++ followed
   end
 
+  # Every local person hears of the owner's entries they may see; followers-only
+  # ones reach followers through `followed_entry_recipients/1`.
   defp owner_entry_recipients(%Entry{author: %Person{role: :owner, origin: :local}} = entry)
-       when entry.type in [:post, :checkin] do
+       when entry.type in [:post, :checkin] and entry.visibility in [:public, :instance] do
     case entry.published_at_utc do
       nil ->
         []

@@ -113,14 +113,15 @@ defmodule Revix.Tags do
   Places of the published entries with `tag` (a checkin's place, a post's
   places) and of the waypoints of traces with `tag`, by name. Like the tag's
   entry lists, remote entries count only for a `:viewer_uri` who follows their
-  author.
+  author, and local ones only when `:scope` may see them.
   """
   def list_places_for_tag(%Tag{} = tag, opts \\ []) do
     viewer_uri = Keyword.get(opts, :viewer_uri)
+    scope = Keyword.get(opts, :scope)
 
     uris =
-      checkin_place_uris(tag, viewer_uri) ++
-        post_place_uris(tag, viewer_uri) ++ waypoint_place_uris(tag)
+      checkin_place_uris(tag, viewer_uri, scope) ++
+        post_place_uris(tag, viewer_uri, scope) ++ waypoint_place_uris(tag)
 
     Repo.all(
       from p in Place,
@@ -129,19 +130,21 @@ defmodule Revix.Tags do
     )
   end
 
-  defp checkin_place_uris(tag, viewer_uri) do
+  defp checkin_place_uris(tag, viewer_uri, scope) do
     tag
     |> published_tagged_entries()
     |> Revix.Entries.Query.visible_to(viewer_uri)
+    |> Revix.Entries.Query.audience(scope)
     |> where([e], not is_nil(e.place_uri))
     |> select([e], e.place_uri)
     |> Repo.all()
   end
 
-  defp post_place_uris(tag, viewer_uri) do
+  defp post_place_uris(tag, viewer_uri, scope) do
     tag
     |> published_tagged_entries()
     |> Revix.Entries.Query.visible_to(viewer_uri)
+    |> Revix.Entries.Query.audience(scope)
     |> join(:inner, [e], ep in EntryPlace, on: ep.entry_uri == e.uri)
     |> select([_e, _et, ep], ep.place_uri)
     |> Repo.all()
@@ -215,12 +218,16 @@ defmodule Revix.Tags do
 
   def create_tag(scope, attrs, uri_fn) do
     with :ok <- authorize(can_create?(scope)) do
-      id = Base58Id.autogenerate()
-
-      %Tag{id: id, uri: uri_fn.(id), origin: :local}
-      |> Tag.create_changeset(Map.put(attrs, "author_uri", scope.person.uri))
-      |> Repo.insert()
+      with_own_tags_locked(scope.person.uri, fn -> insert_tag(scope, attrs, uri_fn) end)
     end
+  end
+
+  defp insert_tag(scope, attrs, uri_fn) do
+    id = Base58Id.autogenerate()
+
+    %Tag{id: id, uri: uri_fn.(id), origin: :local}
+    |> Tag.create_changeset(Map.put(attrs, "author_uri", scope.person.uri))
+    |> Repo.insert()
   end
 
   @doc """
@@ -231,9 +238,11 @@ defmodule Revix.Tags do
     name = String.trim(name)
 
     with :ok <- authorize(can_create?(scope)) do
-      scope.person.uri
-      |> own_tag_like(name)
-      |> found_or_create(scope, name, uri_fn)
+      with_own_tags_locked(scope.person.uri, fn ->
+        scope.person.uri
+        |> own_tag_like(name)
+        |> found_or_create(scope, name, uri_fn)
+      end)
     end
   end
 
@@ -248,7 +257,7 @@ defmodule Revix.Tags do
   end
 
   defp found_or_create(%Tag{} = tag, _scope, _name, _uri_fn), do: {:ok, tag}
-  defp found_or_create(nil, scope, name, uri_fn), do: create_tag(scope, %{"name" => name}, uri_fn)
+  defp found_or_create(nil, scope, name, uri_fn), do: insert_tag(scope, %{"name" => name}, uri_fn)
 
   def update_tag(scope, %Tag{} = tag, attrs, opts \\ []),
     do: edit(scope, tag, &Tag.update_changeset(&1, attrs), opts)
@@ -257,8 +266,13 @@ defmodule Revix.Tags do
     do: edit(scope, tag, &Tag.slug_changeset(&1, attrs), opts)
 
   defp edit(scope, tag, changeset_fn, opts) do
-    with :ok <- authorize(can_edit?(scope, tag)),
-         {:ok, updated} <- tag |> changeset_fn.() |> Repo.update() do
+    with :ok <- authorize(can_edit?(scope, tag)) do
+      with_own_tags_locked(tag.author_uri, fn -> update_tag_row(tag, changeset_fn, opts) end)
+    end
+  end
+
+  defp update_tag_row(tag, changeset_fn, opts) do
+    with {:ok, updated} <- tag |> changeset_fn.() |> Repo.update() do
       updated |> federated_entries() |> entries_changed(opts)
       {:ok, updated}
     end
@@ -372,18 +386,27 @@ defmodule Revix.Tags do
       |> Enum.uniq_by(&Tag.hashtag_key(&1.name))
       |> Enum.map(&upsert_remote_tag(entry.author_uri, &1).id)
 
+    set_entry_tags(entry, tag_ids)
+    delete_unused_remote_tags(entry.author_uri)
+  end
+
+  @doc """
+  Links `entry` to exactly the tags in `tag_ids`, without checking who may
+  tag it or re-delivering it.
+  """
+  def set_entry_tags(%Entry{id: entry_id}, tag_ids) do
     Repo.delete_all(
-      from et in EntryTag, where: et.entry_id == ^entry.id and et.tag_id not in ^tag_ids
+      from et in EntryTag, where: et.entry_id == ^entry_id and et.tag_id not in ^tag_ids
     )
 
     Repo.insert_all(
       EntryTag,
-      Enum.map(tag_ids, &link_row(entry.id, &1)),
+      Enum.map(tag_ids, &link_row(entry_id, &1)),
       on_conflict: :nothing,
       conflict_target: [:entry_id, :tag_id]
     )
 
-    delete_unused_remote_tags(entry.author_uri)
+    :ok
   end
 
   defp upsert_remote_tag(author_uri, %{name: name, href: href}) do
@@ -435,14 +458,31 @@ defmodule Revix.Tags do
   defp with_author_lock(author_uri, fun) do
     {:ok, result} =
       Repo.transaction(fn ->
-        Repo.query!("SELECT pg_advisory_xact_lock(hashtext('revix.tags'), hashtext($1))", [
-          author_uri
-        ])
-
+        lock_author_tags(author_uri)
         fun.()
       end)
 
     result
+  end
+
+  # Local tag writes hold the same lock, so concurrent writers (an import and
+  # the tag editor) can't both claim one slug or hashtag. A unique violation
+  # would abort an import's whole transaction. `fun` returns `{:ok, _}` or
+  # `{:error, _}`; an error rolls back.
+  defp with_own_tags_locked(author_uri, fun) do
+    Repo.transaction(fn ->
+      lock_author_tags(author_uri)
+      fun.() |> ok_or_rollback()
+    end)
+  end
+
+  defp ok_or_rollback({:ok, value}), do: value
+  defp ok_or_rollback({:error, reason}), do: Repo.rollback(reason)
+
+  defp lock_author_tags(author_uri) do
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtext('revix.tags'), hashtext($1))", [author_uri])
+
+    :ok
   end
 
   ## Helpers

@@ -8,19 +8,52 @@ defmodule RevixWeb.StructuredDataTest do
   alias Revix.Media.ImageDimension
   alias Revix.People.Person
   alias Revix.Places.Place
+  alias RevixWeb.CanonicalRoutes
   alias RevixWeb.StructuredData
 
   # ── place_json_ld/1 ───────────────────────────────────────────────────────────
 
   describe "place_json_ld/1" do
-    test "returns a Place with correct context, type, name, and url" do
-      place = place(%{name: "Test Cafe", id: "aaaaaaaaaaa", slug: "test-cafe"})
+    test "returns a WebPage whose mainEntity is the Place" do
+      url = "http://example.com/places/aaaaaaaaaaa/us/test-cafe"
+      place = place(%{name: "Test Cafe", url: url})
       result = StructuredData.place_json_ld(place)
 
       assert result["@context"] == "https://schema.org"
-      assert result["@type"] == "Place"
+      assert result["@type"] == "WebPage"
       assert result["name"] == "Test Cafe"
-      assert result["url"] =~ "/places/aaaaaaaaaaa/test-cafe"
+      assert result["url"] == url
+      assert result["mainEntity"]["@type"] == "Place"
+      assert result["mainEntity"]["name"] == "Test Cafe"
+      assert result["mainEntity"]["url"] == url
+      refute Map.has_key?(result["mainEntity"], "@context")
+    end
+
+    test "identifies the Place by its URI" do
+      place = place(%{uri: "http://example.com/places/zzzzzzzzzzz"})
+      assert place_node(place)["@id"] == "http://example.com/places/zzzzzzzzzzz"
+    end
+
+    test "has a breadcrumb from the places index to the place" do
+      place = place(%{name: "Test Cafe", url: "http://example.com/places/aaaaaaaaaaa/us/cafe"})
+
+      assert StructuredData.place_json_ld(place)["breadcrumb"] == %{
+               "@type" => "BreadcrumbList",
+               "itemListElement" => [
+                 %{
+                   "@type" => "ListItem",
+                   "position" => 1,
+                   "name" => "Places",
+                   "item" => CanonicalRoutes.places_index_url()
+                 },
+                 %{
+                   "@type" => "ListItem",
+                   "position" => 2,
+                   "name" => "Test Cafe",
+                   "item" => "http://example.com/places/aaaaaaaaaaa/us/cafe"
+                 }
+               ]
+             }
     end
 
     test "includes GeoCoordinates when place has coordinates" do
@@ -30,7 +63,7 @@ defmodule RevixWeb.StructuredDataTest do
           coordinates: %Geo.Point{coordinates: {-105.0, 40.0}, srid: 4326}
         })
 
-      result = StructuredData.place_json_ld(place)
+      result = place_node(place)
 
       assert result["geo"]["@type"] == "GeoCoordinates"
       assert result["geo"]["latitude"] == 40.0
@@ -43,7 +76,7 @@ defmodule RevixWeb.StructuredDataTest do
           coordinates: %Geo.Point{coordinates: {-105.123, 40.456}, srid: 4326}
         })
 
-      result = StructuredData.place_json_ld(place)
+      result = place_node(place)
 
       assert result["geo"]["latitude"] == 40.456
       assert result["geo"]["longitude"] == -105.123
@@ -51,21 +84,21 @@ defmodule RevixWeb.StructuredDataTest do
 
     test "omits geo when place has no coordinates" do
       place = place(%{coordinates: nil})
-      result = StructuredData.place_json_ld(place)
+      result = place_node(place)
 
       refute Map.has_key?(result, "geo")
     end
 
     test "includes sameAs OSM URL when place has osm_type and osm_id" do
       place = place(%{osm_type: :node, osm_id: 12345})
-      result = StructuredData.place_json_ld(place)
+      result = place_node(place)
 
       assert result["sameAs"] == "https://www.openstreetmap.org/node/12345"
     end
 
     test "omits sameAs when place has no OSM data" do
       place = place(%{osm_type: nil, osm_id: nil})
-      result = StructuredData.place_json_ld(place)
+      result = place_node(place)
 
       refute Map.has_key?(result, "sameAs")
     end
@@ -84,7 +117,7 @@ defmodule RevixWeb.StructuredDataTest do
           country_name: "US"
         })
 
-      assert StructuredData.place_json_ld(place)["address"] == %{
+      assert place_node(place)["address"] == %{
                "@type" => "PostalAddress",
                "streetAddress" => "1 Pearl St",
                "addressLocality" => "Boulder",
@@ -95,16 +128,16 @@ defmodule RevixWeb.StructuredDataTest do
     end
 
     test "omits the address when the place has none" do
-      refute Map.has_key?(StructuredData.place_json_ld(place(%{})), "address")
+      refute Map.has_key?(place_node(place(%{})), "address")
     end
 
     test "includes the content as the description" do
       place = place(%{content: "A cozy spot."})
-      assert StructuredData.place_json_ld(place)["description"] == "A cozy spot."
+      assert place_node(place)["description"] == "A cozy spot."
     end
 
     test "omits the description without content" do
-      refute Map.has_key?(StructuredData.place_json_ld(place(%{})), "description")
+      refute Map.has_key?(place_node(place(%{})), "description")
     end
   end
 
@@ -247,6 +280,14 @@ defmodule RevixWeb.StructuredDataTest do
       refute Map.has_key?(result["contentLocation"], "sameAs")
     end
 
+    test "identifies the contentLocation place by its URI and URL" do
+      p = place(%{uri: "http://example.com/places/zzzzzzzzzzz", url: "http://example.com/p/z"})
+      location = StructuredData.checkin_json_ld(checkin(%{place: p}))["contentLocation"]
+
+      assert location["@id"] == "http://example.com/places/zzzzzzzzzzz"
+      assert location["url"] == "http://example.com/p/z"
+    end
+
     test "omits contentLocation when place is nil" do
       checkin = checkin(%{place: nil})
       result = StructuredData.checkin_json_ld(checkin)
@@ -387,6 +428,12 @@ defmodule RevixWeb.StructuredDataTest do
       p = post(%{summary: nil})
       result = StructuredData.post_json_ld(p)
       refute Map.has_key?(result, "description")
+    end
+
+    test "identifies each contentLocation place by its URI" do
+      ep = entry_place(place(%{uri: "http://example.com/places/zzzzzzzzzzz"}))
+      [location] = StructuredData.post_json_ld(post(%{entry_places: [ep]}))["contentLocation"]
+      assert location["@id"] == "http://example.com/places/zzzzzzzzzzz"
     end
 
     test "omits contentLocation when post has no places" do
@@ -623,6 +670,8 @@ defmodule RevixWeb.StructuredDataTest do
   end
 
   # ── Helpers ───────────────────────────────────────────────────────────────────
+
+  defp place_node(place), do: StructuredData.place_json_ld(place)["mainEntity"]
 
   defp place(attrs) do
     defaults = %{

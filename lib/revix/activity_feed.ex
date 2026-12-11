@@ -5,6 +5,7 @@ defmodule Revix.ActivityFeed do
   """
 
   alias Revix.Entries
+  alias Revix.Entries.Entry
   alias Revix.Likes
 
   @doc """
@@ -18,7 +19,9 @@ defmodule Revix.ActivityFeed do
   def build_feed_activities(nil, limit) do
     checkins = Entries.get_recent_checkins(limit)
     posts = Entries.get_recent_posts(limit)
-    likes = Likes.get_recent_likes(limit, include_remote: false) |> Enum.reject(&private_like?/1)
+
+    likes =
+      signed_out_likes(&Likes.get_recent_likes(&1, include_remote: false, before: &2), limit)
 
     assemble(
       [checkin: checkins, post: posts, like: likes],
@@ -27,10 +30,13 @@ defmodule Revix.ActivityFeed do
   end
 
   def build_feed_activities(scope, limit) do
-    checkins = Entries.get_recent_checkins(limit)
-    posts = Entries.get_recent_posts(limit)
-    likes = Likes.get_recent_likes(limit, include_remote: true)
-    comments = Entries.Notes.get_recent_notes_for_feed(limit)
+    checkins = Entries.get_recent_checkins(limit, scope: scope)
+    posts = Entries.get_recent_posts(limit, scope: scope)
+    likes = likes_for(&Likes.get_recent_likes(&1, include_remote: true, before: &2), scope, limit)
+
+    comments =
+      comments_for(&Entries.Notes.get_recent_notes_for_feed(&1, before: &2), scope, limit)
+
     {remote_replies, remote_notes} = followed_remote_notes(scope, limit, [])
     drafts = get_drafts_for_scope(scope)
 
@@ -57,12 +63,19 @@ defmodule Revix.ActivityFeed do
   """
   def build_feed_activities(scope, cursor, page_size) do
     probe = page_size + 1
-    checkins = Entries.get_recent_checkins(probe, before: cursor)
-    posts = Entries.get_recent_posts(probe, before: cursor)
-    likes = Likes.get_recent_likes(probe, include_remote: true, before: cursor)
+    checkins = Entries.get_recent_checkins(probe, before: cursor, scope: scope)
+    posts = Entries.get_recent_posts(probe, before: cursor, scope: scope)
+
+    likes =
+      likes_for(
+        &Likes.get_recent_likes(&1, include_remote: true, before: &2),
+        scope,
+        probe,
+        cursor
+      )
 
     comments =
-      Entries.Notes.get_recent_notes_for_feed(probe, before: cursor)
+      comments_for(&Entries.Notes.get_recent_notes_for_feed(&1, before: &2), scope, probe, cursor)
 
     {remote_replies, remote_notes} = followed_remote_notes(scope, probe, before: cursor)
     drafts = if is_nil(cursor), do: get_drafts_for_scope(scope), else: []
@@ -105,8 +118,7 @@ defmodule Revix.ActivityFeed do
     checkins = Entries.get_recent_checkins_for_person(person, limit)
     posts = Entries.get_recent_posts_for_person(person, limit)
 
-    likes =
-      Likes.get_recent_likes_for_person(person, limit) |> Enum.reject(&private_like?/1)
+    likes = signed_out_likes(&Likes.get_recent_likes_for_person(person, &1, before: &2), limit)
 
     assemble(
       [checkin: checkins, post: posts, like: likes],
@@ -115,12 +127,17 @@ defmodule Revix.ActivityFeed do
   end
 
   def build_person_activities(person, scope, limit) do
-    checkins = Entries.get_recent_checkins_for_person(person, limit)
-    posts = Entries.get_recent_posts_for_person(person, limit)
-    likes = Likes.get_recent_likes_for_person(person, limit)
+    checkins = Entries.get_recent_checkins_for_person(person, limit, scope: scope)
+    posts = Entries.get_recent_posts_for_person(person, limit, scope: scope)
+
+    likes = likes_for(&Likes.get_recent_likes_for_person(person, &1, before: &2), scope, limit)
 
     comments =
-      Entries.Notes.get_recent_notes_for_person_feed(person, limit)
+      comments_for(
+        &Entries.Notes.get_recent_notes_for_person_feed(person, &1, before: &2),
+        scope,
+        limit
+      )
 
     drafts = get_person_drafts_for_scope(person, scope)
 
@@ -137,12 +154,24 @@ defmodule Revix.ActivityFeed do
   """
   def build_person_activities(person, scope, cursor, page_size) do
     probe = page_size + 1
-    checkins = Entries.get_recent_checkins_for_person(person, probe, before: cursor)
-    posts = Entries.get_recent_posts_for_person(person, probe, before: cursor)
-    likes = Likes.get_recent_likes_for_person(person, probe, before: cursor)
+    checkins = Entries.get_recent_checkins_for_person(person, probe, before: cursor, scope: scope)
+    posts = Entries.get_recent_posts_for_person(person, probe, before: cursor, scope: scope)
+
+    likes =
+      likes_for(
+        &Likes.get_recent_likes_for_person(person, &1, before: &2),
+        scope,
+        probe,
+        cursor
+      )
 
     comments =
-      Entries.Notes.get_recent_notes_for_person_feed(person, probe, before: cursor)
+      comments_for(
+        &Entries.Notes.get_recent_notes_for_person_feed(person, &1, before: &2),
+        scope,
+        probe,
+        cursor
+      )
 
     drafts = if is_nil(cursor), do: get_person_drafts_for_scope(person, scope), else: []
 
@@ -153,11 +182,12 @@ defmodule Revix.ActivityFeed do
   end
 
   @doc """
-  The published checkins and posts with `tag`, most recent first. Remote ones
-  appear only to a signed-in person who follows their author.
+  The published checkins and posts with `tag` that `scope` may see, most
+  recent first. Remote ones appear only to a signed-in person who follows their
+  author.
   """
   def build_tag_activities(tag, scope, limit) do
-    opts = [viewer_uri: viewer_uri(scope)]
+    opts = [viewer_uri: viewer_uri(scope), scope: scope]
 
     assemble(
       [
@@ -175,7 +205,7 @@ defmodule Revix.ActivityFeed do
   """
   def build_tag_activities(tag, scope, cursor, page_size) do
     probe = page_size + 1
-    opts = [before: cursor, viewer_uri: viewer_uri(scope)]
+    opts = [before: cursor, viewer_uri: viewer_uri(scope), scope: scope]
 
     assemble_page(
       [
@@ -270,6 +300,92 @@ defmodule Revix.ActivityFeed do
 
   defp viewer_uri(%{person: %{uri: uri}}), do: uri
   defp viewer_uri(_scope), do: nil
+
+  @doc """
+  Returns whether a like should appear in `scope`'s feed: the liked entry's
+  conversation root must be visible to the scope. Likes of objects not stored
+  here (nil object) are always visible.
+  """
+  def like_visible?(like, scope), do: visible_likes([like], scope) != []
+
+  @doc """
+  Returns whether a comment or reply should appear in `scope`'s feed, based on
+  the visibility of its root entry (checkin or post).
+  """
+  def comment_visible?(comment, scope), do: visible_comments([comment], scope) != []
+
+  defp visible_likes(likes, scope), do: keep_visible(likes, &like_root/1, scope)
+  defp visible_comments(comments, scope), do: keep_visible(comments, &comment_root/1, scope)
+
+  defp like_root(%{object: %Entry{type: :note} = note}), do: comment_root(note) || note
+  defp like_root(%{object: %Entry{} = entry}), do: entry
+  defp like_root(_like), do: nil
+
+  # Keeps the items whose root `scope` may see, checking all roots at once;
+  # items without a stored root stay.
+  defp keep_visible(items, root_fun, scope) do
+    roots = Enum.map(items, root_fun)
+
+    visible =
+      roots
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq_by(& &1.uri)
+      |> Entries.visible_entries(scope)
+      |> MapSet.new(& &1.uri)
+
+    items
+    |> Enum.zip(roots)
+    |> Enum.filter(fn {_item, root} -> is_nil(root) or MapSet.member?(visible, root.uri) end)
+    |> Enum.map(&elem(&1, 0))
+  end
+
+  defp signed_out_likes(fetch, limit) do
+    fill_visible(
+      fetch,
+      &(&1 |> Enum.reject(fn l -> private_like?(l) end) |> visible_likes(nil)),
+      limit,
+      nil
+    )
+  end
+
+  defp likes_for(fetch, scope, limit, before \\ nil),
+    do: fill_visible(fetch, &visible_likes(&1, scope), limit, before)
+
+  defp comments_for(fetch, scope, limit, before \\ nil),
+    do: fill_visible(fetch, &visible_comments(&1, scope), limit, before)
+
+  @max_refills 5
+
+  # Fetches `limit` items after the `{published_at_utc, id}` cursor, keeps the visible ones, and
+  # fetches older batches until `limit` are kept or the source runs dry, so
+  # hidden items never cut a page short. Gives up after `@max_refills` rounds.
+  defp fill_visible(fetch, keep, limit, before),
+    do: fill_visible(fetch, keep, limit, before, [], 0, @max_refills)
+
+  defp fill_visible(fetch, keep, limit, before, chunks, kept, rounds_left) do
+    batch = fetch.(limit, before)
+    visible = keep.(batch)
+    chunks = [visible | chunks]
+    kept = kept + length(visible)
+
+    batch
+    |> next_cursor(limit, kept, rounds_left)
+    |> refill(fetch, keep, limit, chunks, kept, rounds_left)
+  end
+
+  defp next_cursor(batch, limit, kept, rounds_left)
+       when length(batch) == limit and kept < limit and rounds_left > 1,
+       do: batch |> List.last() |> keyset()
+
+  defp next_cursor(_batch, _limit, _kept, _rounds_left), do: nil
+
+  defp keyset(%{published_at_utc: at, id: id}), do: {at, id}
+
+  defp refill({%DateTime{}, _id} = before, fetch, keep, limit, chunks, kept, rounds_left),
+    do: fill_visible(fetch, keep, limit, before, chunks, kept, rounds_left - 1)
+
+  defp refill(nil, _fetch, _keep, limit, chunks, _kept, _rounds_left),
+    do: chunks |> Enum.reverse() |> Enum.concat() |> Enum.take(limit)
 
   defp resolve_root_uri_from_uri(uri) do
     case Entries.get_entry_by_uri(uri) do

@@ -161,18 +161,30 @@ defmodule RevixWeb.StructuredData do
   defp handle(nil), do: nil
   defp handle(username), do: "@#{username}"
 
+  # A bare Place earns no Google rich result; the page's breadcrumb does.
   def place_json_ld(%Place{} = place) do
     %{
       "@context" => "https://schema.org",
-      "@type" => "Place",
+      "@type" => "WebPage",
       "name" => place.name,
-      "url" => CanonicalRoutes.place_url(place)
+      "url" => place.url,
+      "mainEntity" => place |> place_node() |> maybe_put("description", place_description(place)),
+      "breadcrumb" => place_breadcrumb(place.name, place.url)
     }
-    |> maybe_put("description", place_description(place))
-    |> maybe_put("geo", geo_coordinates(place.coordinates))
-    |> maybe_put("address", postal_address(place))
-    |> maybe_put("sameAs", osm_url(place))
   end
+
+  defp place_breadcrumb(name, url) do
+    %{
+      "@type" => "BreadcrumbList",
+      "itemListElement" => [
+        list_item(1, gettext("Places"), CanonicalRoutes.places_index_url()),
+        list_item(2, name, url)
+      ]
+    }
+  end
+
+  defp list_item(position, name, item),
+    do: %{"@type" => "ListItem", "position" => position, "name" => name, "item" => item}
 
   # A checkin is a post about being somewhere, not an event others can
   # attend, so it is a SocialMediaPosting rather than an Event.
@@ -232,14 +244,20 @@ defmodule RevixWeb.StructuredData do
 
   defp geo_coordinates(_), do: nil
 
-  defp place_location(%Place{} = place) do
+  defp place_location(%Place{} = place), do: place_node(place)
+
+  defp place_location(nil), do: nil
+
+  # `@id` is the place's URI, so a place page and every entry naming the
+  # place describe one entity.
+  defp place_node(%Place{} = place) do
     %{"@type" => "Place", "name" => place.name}
+    |> maybe_put("@id", place.uri)
+    |> maybe_put("url", place.url)
     |> maybe_put("geo", geo_coordinates(place.coordinates))
     |> maybe_put("address", postal_address(place))
     |> maybe_put("sameAs", osm_url(place))
   end
-
-  defp place_location(nil), do: nil
 
   @postal_address_keys [
     street_address: "streetAddress",

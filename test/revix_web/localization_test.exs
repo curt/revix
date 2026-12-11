@@ -303,5 +303,40 @@ defmodule RevixWeb.LocalizationTest do
       html = conn |> get("/fr/checkins") |> html_response(200)
       assert html =~ "Brouillon sans titre"
     end
+
+    test "the visibility toggle", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/fr/posts/new")
+
+      assert has_element?(view, "[id$='-visibility-label']", "Visibilité")
+
+      for label <- ["Public", "Instance", "Abonnés", "Privé"] do
+        assert has_element?(view, "button[aria-pressed]", label)
+      end
+    end
+
+    test "a post's visibility badge", %{conn: conn, person: person} do
+      post_fixture(%{author_uri: person.uri, name: "Secret", visibility: :private})
+
+      html = conn |> get("/fr/posts") |> html_response(200)
+      assert html =~ "Privé"
+      refute html =~ "Private"
+    end
+
+    test "a place's breadcrumb", %{conn: conn} do
+      place = place_fixture(%{name: "Cafe"})
+
+      [places, _place] =
+        conn
+        |> get("/fr" <> RevixWeb.CanonicalRoutes.place_path(place))
+        |> html_response(200)
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("script[type='application/ld+json']")
+        |> LazyHTML.text()
+        |> JSON.decode!()
+        |> get_in(["breadcrumb", "itemListElement"])
+
+      assert places["name"] == "Lieux"
+      assert places["item"] == RevixWeb.CanonicalRoutes.absolute_url("/fr/places")
+    end
   end
 end
