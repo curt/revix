@@ -785,17 +785,14 @@ defmodule RevixWeb.PostEditLiveTest do
       refute html =~ ~s(name="post[published_tz]")
     end
 
-    test "shows visibility toggle reflecting the post's current visibility", %{
-      conn: conn,
-      post: post
-    } do
-      {:ok, _view, html} = live(conn, ~p"/posts/#{post.id}/edit")
-      assert html =~ ~s(name="post[visibility]")
-      assert html =~ ~s(data-visibility="public")
-      assert html =~ ~s(data-visibility-option="public" aria-pressed="true")
+    test "shows the visibility as a badge, not a toggle", %{conn: conn, person: person} do
+      post = post_fixture(%{author_uri: person.uri, visibility: :followers})
+      {:ok, view, html} = live(conn, ~p"/posts/#{post.id}/edit")
+      refute html =~ ~s(name="post[visibility]")
+      assert has_element?(view, "span.badge", "Followers")
     end
 
-    test "saving changes the post's visibility", %{conn: conn, person: person, post: post} do
+    test "saving keeps the post's visibility", %{conn: conn, person: person, post: post} do
       {:ok, view, _html} = live(conn, ~p"/posts/#{post.id}/edit")
 
       {:error, {:redirect, _}} =
@@ -804,6 +801,33 @@ defmodule RevixWeb.PostEditLiveTest do
         })
 
       {:ok, updated} = Entries.get_local_post(post.id, person_scope_fixture(person))
+      assert updated.visibility == :public
+    end
+  end
+
+  describe "visibility on a draft post" do
+    setup :register_and_log_in_person
+
+    setup %{person: person} do
+      {:ok, draft: draft_post_fixture(%{author_uri: person.uri})}
+    end
+
+    test "shows the visibility toggle", %{conn: conn, draft: draft} do
+      {:ok, _view, html} = live(conn, ~p"/posts/#{draft.id}/edit")
+      assert html =~ ~s(name="post[visibility]")
+      assert html =~ ~s(data-visibility-option="public" aria-pressed="true")
+    end
+
+    test "saving the draft changes its visibility", %{conn: conn, person: person, draft: draft} do
+      {:ok, view, _html} = live(conn, ~p"/posts/#{draft.id}/edit")
+
+      {:error, {:redirect, _}} =
+        render_submit(view, "submit", %{
+          "post" => %{"content" => "Draft", "visibility" => "followers"},
+          "action" => "draft"
+        })
+
+      {:ok, updated} = Entries.get_local_post(draft.id, person_scope_fixture(person))
       assert updated.visibility == :followers
     end
   end

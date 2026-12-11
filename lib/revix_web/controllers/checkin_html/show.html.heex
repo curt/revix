@@ -39,7 +39,7 @@
             )}
           </time>
           <.visibility_badge
-            visibility={Map.get(@checkin, :visibility, :public)}
+            visibility={@checkin.visibility}
             author_uri={@checkin.author_uri}
             current_scope={@current_scope}
           />

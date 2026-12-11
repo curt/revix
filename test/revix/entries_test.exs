@@ -3862,6 +3862,56 @@ defmodule Revix.EntriesTest do
       assert_enqueued(worker: Revix.Workers.DeliverEntryWorker, args: %{"entry_id" => post.id})
     end
 
+    test "update_local_post keeps a published post's visibility" do
+      post = post_fixture(%{visibility: :public})
+
+      assert {:ok, updated} =
+               Entries.update_local_post(
+                 post,
+                 %{"content" => "edited", "visibility" => "private"},
+                 :user,
+                 &post_url_fn/1,
+                 enqueue_delivery: false
+               )
+
+      assert updated.visibility == :public
+      assert updated.content == "edited"
+    end
+
+    test "update_local_checkin keeps a published checkin's visibility" do
+      checkin = checkin_fixture(%{visibility: :public})
+
+      assert {:ok, updated} =
+               Entries.update_local_checkin(
+                 checkin,
+                 %{"content" => "edited", "visibility" => "private"},
+                 :user,
+                 enqueue_delivery: false
+               )
+
+      assert updated.visibility == :public
+      assert updated.content == "edited"
+    end
+
+    test "update_local_checkin changes a draft checkin's visibility" do
+      checkin =
+        checkin_fixture(%{published_at_utc: nil, published_at_local: nil, published_tz: nil})
+
+      assert {:ok, updated} =
+               Entries.update_local_checkin(checkin, %{"visibility" => "followers"}, :user,
+                 enqueue_delivery: false
+               )
+
+      assert updated.visibility == :followers
+    end
+
+    test "update_draft_post changes a draft post's visibility" do
+      post = draft_post_fixture()
+
+      assert {:ok, updated} = Entries.update_draft_post(post, %{"visibility" => "instance"})
+      assert updated.visibility == :instance
+    end
+
     test "a companion sees a non-public checkin they're on" do
       author = person_fixture()
       companion = person_fixture()

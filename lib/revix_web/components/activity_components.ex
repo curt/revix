@@ -321,8 +321,8 @@ defmodule RevixWeb.ActivityComponents do
 
     ~H"""
     <div class="fieldset mb-2">
-      <label>
-        <span :if={@label} class="label mb-1">{@label}</span>
+      <span :if={@label} id={"#{@field.id}-visibility-label"} class="label mb-1">{@label}</span>
+      <div role="group" aria-labelledby={"#{@field.id}-visibility-label"}>
         <div
           id={"#{@field.id}-visibility-toggle"}
           phx-hook="VisibilityToggle"
@@ -344,7 +344,7 @@ defmodule RevixWeb.ActivityComponents do
           <%!-- Must live inside the hook element so the hook can sync its value on click --%>
           <.input field={@field} type="hidden" />
         </div>
-      </label>
+      </div>
     </div>
     """
   end

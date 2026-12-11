@@ -40,7 +40,17 @@
             />
           </div>
 
-          <.visibility_toggle field={@form[:visibility]} options={@visibility_options} />
+          <.visibility_toggle
+            :if={!@post_published}
+            field={@form[:visibility]}
+            options={@visibility_options}
+          />
+          <.visibility_badge
+            :if={@post_published}
+            visibility={@post.visibility}
+            author_uri={@post.author_uri}
+            current_scope={@current_scope}
+          />
         </div>
 
         <%!-- Place Section --%>

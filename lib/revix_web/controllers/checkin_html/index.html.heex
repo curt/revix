@@ -28,7 +28,7 @@
         /><span class="p-name">{(checkin.place && checkin.place.name) || checkin.name || "Checkin"}</span>
         <.visibility_badge
           icon_only
-          visibility={Map.get(checkin, :visibility, :public)}
+          visibility={checkin.visibility}
           author_uri={checkin.author_uri}
           current_scope={@current_scope}
         />
