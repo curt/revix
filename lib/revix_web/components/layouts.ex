@@ -129,7 +129,7 @@ defmodule RevixWeb.Layouts do
             <% end %>
           </ul>
         </div>
-        <.link href={~p"/"} class="font-semibold pl-2 truncate">{@site.title}</.link>
+        <.link href={~p"/"} class="font-semibold pl-2 leading-tight line-clamp-2">{@site.title}</.link>
       </nav>
       <div class="navbar-end w-auto shrink-0">
         <ul class="flex px-1 space-x-2 sm:space-x-4 items-center">
