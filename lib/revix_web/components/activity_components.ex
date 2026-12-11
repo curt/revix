@@ -36,6 +36,7 @@ defmodule RevixWeb.ActivityComponents do
   attr :excluded_tag_id, :string, default: nil
   attr :has_more, :boolean, default: nil
   attr :name, :string, default: nil, doc: "the feed's name, for its h-feed"
+  attr :current_scope, :any, default: nil
 
   def activity_feed(assigns) do
     ~H"""
@@ -58,9 +59,17 @@ defmodule RevixWeb.ActivityComponents do
             <div class="text-base">
               <%= case activity do %>
                 <% {:checkin, checkin} -> %>
-                  <.checkin_activity checkin={checkin} excluded_tag_id={@excluded_tag_id} />
+                  <.checkin_activity
+                    checkin={checkin}
+                    excluded_tag_id={@excluded_tag_id}
+                    current_scope={@current_scope}
+                  />
                 <% {:post, post} -> %>
-                  <.post_activity post={post} excluded_tag_id={@excluded_tag_id} />
+                  <.post_activity
+                    post={post}
+                    excluded_tag_id={@excluded_tag_id}
+                    current_scope={@current_scope}
+                  />
                 <% {:draft, %{type: :checkin} = checkin} -> %>
                   <.draft_checkin_activity checkin={checkin} />
                 <% {:draft, post} -> %>
@@ -190,6 +199,7 @@ defmodule RevixWeb.ActivityComponents do
   """
   attr :checkin, :map, required: true
   attr :excluded_tag_id, :string, default: nil
+  attr :current_scope, :any, default: nil
 
   def checkin_activity(assigns) do
     ~H"""
@@ -215,7 +225,11 @@ defmodule RevixWeb.ActivityComponents do
         </span>
       </div>
     <% end %>
-    <.visibility_badge visibility={Map.get(@checkin, :visibility, :public)} />
+    <.visibility_badge
+      visibility={Map.get(@checkin, :visibility, :public)}
+      author_uri={Map.get(@checkin, :author_uri)}
+      current_scope={@current_scope}
+    />
     <.entry_snippet entry={@checkin} />
     <RevixWeb.TagComponents.tag_chips
       tags={Map.get(@checkin, :tags)}
@@ -230,6 +244,7 @@ defmodule RevixWeb.ActivityComponents do
   """
   attr :post, :map, required: true
   attr :excluded_tag_id, :string, default: nil
+  attr :current_scope, :any, default: nil
 
   def post_activity(assigns) do
     ~H"""
@@ -237,7 +252,11 @@ defmodule RevixWeb.ActivityComponents do
     <a href={@post.url} class="font-semibold hover:underline u-url p-name">
       {@post.name || "a post"}
     </a>
-    <.visibility_badge visibility={Map.get(@post, :visibility, :public)} />
+    <.visibility_badge
+      visibility={Map.get(@post, :visibility, :public)}
+      author_uri={Map.get(@post, :author_uri)}
+      current_scope={@current_scope}
+    />
     <.entry_snippet entry={@post} />
     <RevixWeb.TagComponents.tag_chips
       tags={Map.get(@post, :tags)}
@@ -248,19 +267,27 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   @doc """
-  Renders a small badge indicating a post's visibility when it is not public.
+  Renders a small badge indicating an entry's visibility.
+
+  Only ever shown for the current viewer's own entries — other people's
+  visibility is not public knowledge. With `icon_only`, the icon is always
+  shown for own entries (globe included) and the label appears only in the
+  hover tooltip; otherwise the badge appears just for non-public entries.
   """
   attr :visibility, :atom, default: :public
+  attr :author_uri, :string, required: true
+  attr :current_scope, :any, default: nil
+  attr :icon_only, :boolean, default: false
 
   def visibility_badge(assigns) do
     ~H"""
     <span
-      :if={@visibility != :public}
+      :if={entry_author?(@current_scope, @author_uri) and (@visibility != :public or @icon_only)}
       class="badge badge-sm badge-ghost gap-1 align-middle"
       title={visibility_label(@visibility)}
     >
       <.icon name={visibility_icon(@visibility)} class="w-3 h-3" />
-      {visibility_label(@visibility)}
+      <span :if={not @icon_only}>{visibility_label(@visibility)}</span>
     </span>
     """
   end

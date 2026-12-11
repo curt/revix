@@ -120,6 +120,7 @@ defmodule RevixWeb.TagPage do
           activities={@activities}
           has_more={@has_more}
           name={@tag.name}
+          current_scope={assigns[:current_scope]}
           excluded_tag_id={@tag.id}
         />
         <div :if={@activities == []} class="h-feed">

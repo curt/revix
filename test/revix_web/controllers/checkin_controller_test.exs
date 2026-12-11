@@ -1217,6 +1217,44 @@ defmodule RevixWeb.CheckinControllerTest do
       refute html =~ other_place.name
     end
 
+    test "GET /checkins index shows the visibility icon only for the viewer's own checkins" do
+      # the index shows one checkin per place, so use distinct places
+      me = person_fixture()
+      other = person_fixture()
+
+      visible_checkin(:public, me, place_fixture())
+      visible_checkin(:private, me, place_fixture())
+      visible_checkin(:instance, other, place_fixture())
+
+      conn = log_in_person(build_conn(), me)
+      html = html_response(get(conn, ~p"/checkins"), 200)
+
+      # own checkins: icon-only badge, label only in the hover tooltip
+      assert html =~ ~s(title="Public")
+      assert html =~ ~s(title="Private")
+      refute html =~ ~s(>Private</span>)
+
+      # someone else's checkin: no visibility badge at all
+      refute html =~ ~s(title="Instance")
+    end
+
+    test "GET /checkins/:id shows the visibility badge only to the author" do
+      place = place_fixture(%{slug: "badge-cafe"})
+      author = person_fixture()
+      checkin = visible_checkin(:followers, author, place)
+
+      conn = log_in_person(build_conn(), author)
+      html = html_response(get(conn, ~p"/checkins/#{checkin.id}/badge-cafe"), 200)
+      assert html =~ ~s(title="Followers")
+      assert html =~ ">Followers</span>"
+
+      follower = person_fixture()
+      {:ok, _} = Revix.Follows.follow(Revix.People.Scope.for_person(follower), author.uri)
+      conn = log_in_person(build_conn(), follower)
+      html = html_response(get(conn, ~p"/checkins/#{checkin.id}/badge-cafe"), 200)
+      refute html =~ ~s(title="Followers")
+    end
+
     test "GET /checkins/:id returns 404 to anonymous visitors for non-public checkins" do
       place = place_fixture(%{slug: "vis-cafe"})
       author = person_fixture()
