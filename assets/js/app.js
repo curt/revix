@@ -35,7 +35,7 @@ import { createInfiniteScrollHook } from "./infinite_scroll.js"
 import { createCompanionPickerHook, createTagPickerHook } from "./companion_picker.js"
 import { createConfirmDialogHook, installConfirmDialogTriggers } from "./confirm_dialog.js"
 import { createReplyDialogHook } from "./reply_dialog.js"
-import { installSiteNavigation } from "./site_navigation.js"
+import { installSiteNavigation, preserveThemeState } from "./site_navigation.js"
 import { createVisibilityToggleHook } from "./visibility_toggle.js"
 import { preserveTextareaSize } from "./textarea_resize.js"
 import { installLiveViewHold, preserveHeldState } from "./liveview_hold.js"
@@ -67,6 +67,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     onBeforeElUpdated(fromEl, toEl) {
       preserveTextareaSize(fromEl, toEl)
       preserveHeldState(fromEl, toEl)
+      preserveThemeState(fromEl, toEl)
     },
   },
 })

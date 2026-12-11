@@ -133,6 +133,9 @@ defmodule RevixWeb.Layouts do
       </nav>
       <div class="navbar-end w-auto shrink-0">
         <ul class="flex px-1 space-x-2 sm:space-x-4 items-center">
+          <li>
+            <.language_menu current_path={@current_path} />
+          </li>
           <%= if @current_scope do %>
             <li :if={header_name(@current_scope.person)} class="hidden sm:block">
               {header_name(@current_scope.person)}
@@ -146,10 +149,7 @@ defmodule RevixWeb.Layouts do
             </li>
           <% end %>
           <li>
-            <.language_menu current_path={@current_path} />
-          </li>
-          <li>
-            <.theme_toggle />
+            <.theme_menu />
           </li>
         </ul>
       </div>
@@ -334,48 +334,49 @@ defmodule RevixWeb.Layouts do
   defp menu_choice(alternate), do: alternate
 
   @doc """
-  Provides dark vs light theme toggle based on themes defined in app.css.
+  Provides the system, light and dark theme dropdown; its button shows the
+  current theme's icon.
 
   See <head> in root.html.heex which applies the theme before page load.
   """
-  def theme_toggle(assigns) do
+  def theme_menu(assigns) do
     ~H"""
-    <div class="card relative flex flex-row items-center border-2 border-base-300 bg-base-300 rounded-full">
-      <div class="pointer-events-none absolute w-1/3 h-full rounded-full border-1 border-base-200 bg-base-100 brightness-200 left-0 [[data-theme=light]_&]:left-1/3 [[data-theme=dark]_&]:left-2/3 transition-[left]" />
+    <details id="theme-menu" class="dropdown dropdown-end">
+      <summary class="btn btn-ghost btn-sm px-1.5" aria-label={gettext("Theme")}>
+        <.icon name="hero-computer-desktop" class="size-5 [[data-theme]_&]:hidden" />
+        <.icon name="hero-sun" class="size-5 hidden [[data-theme=light]_&]:inline-block" />
+        <.icon name="hero-moon" class="size-5 hidden [[data-theme=dark]_&]:inline-block" />
+      </summary>
+      <ul class="menu dropdown-content z-[1100] mt-2 w-48 rounded-box bg-base-200 p-2 shadow">
+        <.theme_choice theme="system" icon="hero-computer-desktop-micro" pressed="true">
+          {gettext("System theme")}
+        </.theme_choice>
+        <.theme_choice theme="light" icon="hero-sun-micro">{gettext("Light theme")}</.theme_choice>
+        <.theme_choice theme="dark" icon="hero-moon-micro">{gettext("Dark theme")}</.theme_choice>
+      </ul>
+    </details>
+    """
+  end
 
+  attr :theme, :string, required: true
+  attr :icon, :string, required: true
+  attr :pressed, :string, default: "false"
+  slot :inner_block, required: true
+
+  defp theme_choice(assigns) do
+    ~H"""
+    <li>
       <button
-        class="flex p-2 cursor-pointer w-1/3"
         type="button"
-        aria-label={gettext("System theme")}
-        aria-pressed="true"
-        data-phx-theme="system"
+        class="aria-pressed:bg-base-300"
+        aria-pressed={@pressed}
+        data-phx-theme={@theme}
         phx-mounted={JS.ignore_attributes(["aria-pressed"])}
       >
-        <.icon name="hero-computer-desktop-micro" class="size-4 opacity-75 hover:opacity-100" />
+        <.icon name={@icon} class="size-4" />
+        {render_slot(@inner_block)}
       </button>
-
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        type="button"
-        aria-label={gettext("Light theme")}
-        aria-pressed="false"
-        data-phx-theme="light"
-        phx-mounted={JS.ignore_attributes(["aria-pressed"])}
-      >
-        <.icon name="hero-sun-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
-
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        type="button"
-        aria-label={gettext("Dark theme")}
-        aria-pressed="false"
-        data-phx-theme="dark"
-        phx-mounted={JS.ignore_attributes(["aria-pressed"])}
-      >
-        <.icon name="hero-moon-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
-    </div>
+    </li>
     """
   end
 

@@ -2,13 +2,20 @@ const menuTrigger = 'button[aria-controls="site-menu"]'
 const themeKey = "phx:theme"
 const themeButton = "button[data-phx-theme]"
 
+const markPressed = (button, doc) => {
+  const selection = doc.documentElement.dataset.theme || "system"
+  button.setAttribute("aria-pressed", String(button.dataset.phxTheme === selection))
+}
+
+// LiveView's join patch would restore the server's aria-pressed.
+export function preserveThemeState(fromEl, toEl) {
+  if (toEl.matches?.(themeButton)) markPressed(toEl, fromEl.ownerDocument)
+}
+
 export function installSiteNavigation(doc = document) {
   const view = doc.defaultView
-  const selection = () => doc.documentElement.dataset.theme || "system"
   const syncThemeButtons = () => {
-    for (const button of doc.querySelectorAll(themeButton)) {
-      button.setAttribute("aria-pressed", String(button.dataset.phxTheme === selection()))
-    }
+    for (const button of doc.querySelectorAll(themeButton)) markPressed(button, doc)
   }
 
   const applyTheme = theme => {
@@ -44,6 +51,7 @@ export function installSiteNavigation(doc = document) {
       if (theme === "system") view.localStorage.removeItem(themeKey)
       else view.localStorage.setItem(themeKey, theme)
       applyTheme(theme)
+      event.target.closest("details")?.removeAttribute("open")
     }
   }
 
