@@ -3627,7 +3627,7 @@ defmodule Revix.EntriesTest do
       {:ok, _follow} = Revix.Follows.follow(Scope.for_person(follower), author.uri)
     end
 
-    test "visible_to?/2 access matrix" do
+    test "can_view?/2 access matrix" do
       author = person_fixture()
       follower = person_fixture()
       other = person_fixture()
@@ -3647,30 +3647,30 @@ defmodule Revix.EntriesTest do
       for {visibility, anonymous, other?, follower?, author?} <- matrix do
         post = post_fixture(%{author_uri: author.uri, visibility: visibility})
 
-        assert Entries.visible_to?(post, nil) == anonymous,
+        assert Entries.can_view?(post, nil) == anonymous,
                "visibility #{visibility} anonymous"
 
-        assert Entries.visible_to?(post, other_scope) == other?,
+        assert Entries.can_view?(post, other_scope) == other?,
                "visibility #{visibility} other user"
 
-        assert Entries.visible_to?(post, follower_scope) == follower?,
+        assert Entries.can_view?(post, follower_scope) == follower?,
                "visibility #{visibility} follower"
 
-        assert Entries.visible_to?(post, author_scope) == author?,
+        assert Entries.can_view?(post, author_scope) == author?,
                "visibility #{visibility} author"
       end
     end
 
-    test "visible_to?/2 treats an unfollowed follower as a non-follower" do
+    test "can_view?/2 treats an unfollowed follower as a non-follower" do
       author = person_fixture()
       follower = person_fixture()
       follower_scope = Scope.for_person(follower)
       accept_follow(follower, author)
       post = post_fixture(%{author_uri: author.uri, visibility: :followers})
-      assert Entries.visible_to?(post, follower_scope)
+      assert Entries.can_view?(post, follower_scope)
 
       {:ok, _} = Revix.Follows.unfollow(follower_scope, author.uri)
-      refute Entries.visible_to?(post, follower_scope)
+      refute Entries.can_view?(post, follower_scope)
     end
 
     test "get_recent_posts/2 filters by scope" do
@@ -3853,6 +3853,64 @@ defmodule Revix.EntriesTest do
 
       assert :ok = Entries.enqueue_delivery(post, "Create")
       assert_enqueued(worker: Revix.Workers.DeliverEntryWorker, args: %{"entry_id" => post.id})
+    end
+
+    test "a companion sees a non-public checkin they're on" do
+      author = person_fixture()
+      companion = person_fixture()
+      checkin = checkin_fixture(%{author_uri: author.uri, visibility: :private})
+
+      Repo.insert!(%Revix.EntryPeople.EntryPerson{
+        entry_uri: checkin.uri,
+        person_uri: companion.uri
+      })
+
+      companion_scope = Scope.for_person(companion)
+      other_scope = person_scope_fixture()
+
+      assert Entries.can_view?(checkin, companion_scope)
+      refute Entries.can_view?(checkin, other_scope)
+
+      assert checkin.id in Enum.map(
+               Entries.get_recent_checkins(10, scope: companion_scope),
+               & &1.id
+             )
+
+      refute checkin.id in Enum.map(Entries.get_recent_checkins(10, scope: other_scope), & &1.id)
+    end
+
+    test "visible_entries/2 keeps what the scope may see, in order" do
+      author = person_fixture()
+      follower = person_fixture()
+      accept_follow(follower, author)
+
+      public = post_fixture(%{author_uri: author.uri, visibility: :public})
+      instance = post_fixture(%{author_uri: author.uri, visibility: :instance})
+      followers = post_fixture(%{author_uri: author.uri, visibility: :followers})
+      private = post_fixture(%{author_uri: author.uri, visibility: :private})
+      all = [public, instance, followers, private]
+      ids = &Enum.map(&1, fn e -> e.id end)
+
+      assert ids.(Entries.visible_entries(all, nil)) == [public.id]
+
+      assert ids.(Entries.visible_entries(all, person_scope_fixture())) == [
+               public.id,
+               instance.id
+             ]
+
+      assert ids.(Entries.visible_entries(all, Scope.for_person(follower))) ==
+               [public.id, instance.id, followers.id]
+
+      assert ids.(Entries.visible_entries(all, Scope.for_person(author))) == ids.(all)
+
+      pending = person_fixture()
+      {:ok, follow} = accept_follow(pending, author)
+      follow |> Ecto.Changeset.change(accepted_at: nil) |> Repo.update!()
+
+      assert ids.(Entries.visible_entries(all, Scope.for_person(pending))) == [
+               public.id,
+               instance.id
+             ]
     end
   end
 

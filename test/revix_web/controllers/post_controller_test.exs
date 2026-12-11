@@ -616,6 +616,20 @@ defmodule RevixWeb.PostControllerTest do
       assert conn.assigns.flash["info"] == "Photos re-transformed."
     end
 
+    test "owner retransforms other people's hidden posts and drafts", %{
+      conn: conn,
+      person: person
+    } do
+      {:ok, _} = Revix.People.set_person_role(person, :owner)
+      private = post_fixture(%{visibility: :private})
+      draft = post_fixture(%{published_at_utc: nil, published_at_local: nil, published_tz: nil})
+
+      for entry <- [private, draft] do
+        conn = post(conn, ~p"/posts/#{entry.id}/retransform_images")
+        assert conn.assigns.flash["info"] == "Photos re-transformed."
+      end
+    end
+
     test "non-owner is redirected to home with error", %{conn: conn} do
       post = post_fixture()
 

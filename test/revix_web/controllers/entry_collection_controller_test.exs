@@ -140,6 +140,17 @@ defmodule RevixWeb.EntryCollectionControllerTest do
     end
   end
 
+  describe "collections for non-public entries" do
+    test "are not found for a private post or a reply under it", %{conn: conn} do
+      post = post_fixture(%{visibility: :private})
+      comment = comment_fixture(person_scope_fixture(), post)
+      conn = put_req_header(conn, "accept", "application/activity+json")
+
+      assert get(conn, "/entries/#{post.id}/replies?_format=activity").status == 404
+      assert get(conn, "/entries/#{comment.id}/likes?_format=activity").status == 404
+    end
+  end
+
   describe "collection ids" do
     for action <- ~w[likes replies] do
       test "#{action} id uses the configured host, not one the client sends", %{conn: conn} do

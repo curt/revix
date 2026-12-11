@@ -1,6 +1,7 @@
 defmodule Revix.Entries.Query do
   @moduledoc false
-  # Query building blocks shared by Revix.Entries and its submodules.
+  # Query building blocks shared by Revix.Entries, its submodules, and other
+  # contexts that list entries.
   import Ecto.Query
   alias Revix.Entries.Entry
   alias Revix.Media.EntryImage
@@ -41,6 +42,24 @@ defmodule Revix.Entries.Query do
     where(query, [e], e.origin == :local or e.author_uri in subquery(followed_by(viewer_uri)))
   end
 
+  @doc """
+  Keeps entries `scope` may see by visibility: public ones for everyone,
+  instance ones for anyone signed in, followers ones for accepted followers,
+  and everything for the author and its companions. Pair with published/live
+  filters.
+  """
+  def audience(query, %Revix.People.Scope{person: %{uri: viewer_uri}}) do
+    where(
+      query,
+      [e],
+      e.visibility in [:public, :instance] or e.author_uri == ^viewer_uri or
+        (e.visibility == :followers and e.author_uri in subquery(followed_by(viewer_uri))) or
+        e.uri in subquery(companion_on(viewer_uri))
+    )
+  end
+
+  def audience(query, _scope), do: where(query, [e], e.visibility == :public)
+
   @doc "Remote notes, not deleted, by authors `viewer_uri` follows."
   def followed_remote_notes(query, viewer_uri) do
     where(
@@ -49,6 +68,12 @@ defmodule Revix.Entries.Query do
       e.type == :note and e.origin == :remote and is_nil(e.tombstoned_at) and
         e.author_uri in subquery(followed_by(viewer_uri))
     )
+  end
+
+  defp companion_on(viewer_uri) do
+    from ep in Revix.EntryPeople.EntryPerson,
+      where: ep.person_uri == ^viewer_uri and ep.type == ^:companion,
+      select: ep.entry_uri
   end
 
   defp followed_by(viewer_uri) do

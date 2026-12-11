@@ -981,6 +981,14 @@ defmodule RevixWeb.CheckinControllerTest do
       assert NaiveDateTime.compare(refreshed.file.updated_at, stale) == :gt
     end
 
+    test "owner retransforms other people's hidden checkins", %{conn: conn, person: person} do
+      {:ok, _} = Revix.People.set_person_role(person, :owner)
+      checkin = checkin_fixture(%{place_uri: place_fixture().uri, visibility: :followers})
+
+      conn = post(conn, ~p"/checkins/#{checkin.id}/retransform_images")
+      assert conn.assigns.flash["info"] == "Photos re-transformed."
+    end
+
     test "non-owner is redirected to home with error", %{conn: conn} do
       place = place_fixture()
       checkin = checkin_fixture(%{place_uri: place.uri})

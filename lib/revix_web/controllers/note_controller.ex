@@ -12,8 +12,6 @@ defmodule RevixWeb.NoteController do
 
   @moved "The original has moved; it's saved here under its new address."
 
-  @max_thread_depth 50
-
   def show(conn, %{"id" => id}) do
     with {:ok, note} <- Entries.Notes.get_note_page_entry(id),
          :ok <- authorize_view(conn, note) do
@@ -50,40 +48,18 @@ defmodule RevixWeb.NoteController do
   defp back_to_note(conn, note, kind, message),
     do: conn |> put_flash(kind, message) |> redirect(to: ~p"/notes/#{note.id}")
 
-  # A note is only as visible as its root entry (checkin or post): a comment
-  # on a non-public post must not be reachable directly. The walk is bounded
-  # like the redirect walk below: federated notes can form cycles.
+  # A note is only as visible as its root entry: a reply under a non-public
+  # post must not be reachable directly.
   defp authorize_view(conn, note) do
-    case walk_to_root(note.in_reply_to_uri, @max_thread_depth) do
-      {:ok, root} ->
-        if Entries.visible_to?(root, conn.assigns[:current_scope]),
-          do: :ok,
-          else: {:error, :not_found}
-
-      _ ->
-        :ok
-    end
+    note
+    |> Entries.Notes.ancestor_chain()
+    |> root_viewable(conn.assigns[:current_scope])
   end
 
-  # Federated notes can form cycles or very long chains, so the walk gives up
-  # after @max_thread_depth lookups.
-  defp walk_to_root(nil, _hops_left), do: {:error, :not_found}
-  defp walk_to_root(_uri, 0), do: {:error, :not_found}
+  defp root_viewable({:ok, root, _ancestors}, scope),
+    do: if(Entries.can_view?(root, scope), do: :ok, else: {:error, :not_found})
 
-  defp walk_to_root(uri, hops_left) do
-    uri
-    |> Entries.get_entry_by_uri()
-    |> root_or_parent(hops_left - 1)
-  end
-
-  defp root_or_parent({:ok, %Entry{type: type} = root}, _hops_left)
-       when type in [:checkin, :post],
-       do: {:ok, root}
-
-  defp root_or_parent({:ok, %Entry{in_reply_to_uri: parent_uri}}, hops_left),
-    do: walk_to_root(parent_uri, hops_left)
-
-  defp root_or_parent(error, _hops_left), do: error
+  defp root_viewable(_no_root, _scope), do: :ok
 
   defp show_by_format(conn, %{tombstoned_at: ts} = note, "activity") when not is_nil(ts) do
     activity(conn, to_tombstone_activity(note), status: 410)

@@ -12,6 +12,7 @@ defmodule Revix.Entries do
   alias Revix.EntryPeople.EntryPerson
   alias Revix.EntryPlaces.EntryPlace
   alias Revix.People.Person
+  alias Revix.People.Scope
   alias Revix.Places.Place
   alias Revix.Repo
   import Revix.Entries.Query
@@ -21,7 +22,7 @@ defmodule Revix.Entries do
     Entry
     |> local_checkins()
     |> published_checkins()
-    |> visible_entries(Keyword.get(opts, :scope))
+    |> audience(Keyword.get(opts, :scope))
     |> order_by_recency()
     |> with_checkin_preloads()
     |> Repo.all()
@@ -46,7 +47,7 @@ defmodule Revix.Entries do
     Entry
     |> local_checkins()
     |> published_checkins()
-    |> visible_entries(Keyword.get(opts, :scope))
+    |> audience(Keyword.get(opts, :scope))
     |> maybe_before_recency(Keyword.get(opts, :before))
     |> order_by_recency()
     |> maybe_limit(limit)
@@ -59,7 +60,7 @@ defmodule Revix.Entries do
     |> local_checkins()
     |> published_checkins()
     |> where([e], e.author_uri == ^person.uri)
-    |> visible_entries(Keyword.get(opts, :scope))
+    |> audience(Keyword.get(opts, :scope))
     |> maybe_before_recency(Keyword.get(opts, :before))
     |> order_by_recency()
     |> maybe_limit(limit)
@@ -112,7 +113,7 @@ defmodule Revix.Entries do
     Entry
     |> local_posts()
     |> published_posts()
-    |> visible_entries(Keyword.get(opts, :scope))
+    |> audience(Keyword.get(opts, :scope))
     |> join(:inner, [e], ep in EntryPlace, on: ep.entry_uri == e.uri)
     |> where([e, ep], ep.place_uri == ^place.uri)
     |> order_by_published()
@@ -124,22 +125,27 @@ defmodule Revix.Entries do
     Entry
     |> local_checkins()
     |> published_checkins()
-    |> visible_entries(Keyword.get(opts, :scope))
+    |> audience(Keyword.get(opts, :scope))
     |> where([e], e.place_uri == ^place.uri)
     |> order_by_recency()
     |> with_checkin_preloads()
     |> Repo.all()
   end
 
-  def get_local_checkin(id, scope \\ nil) do
+  def get_local_checkin(id, scope \\ nil),
+    do: id |> local_checkin_by_id() |> entry_visible_or_not_found(scope)
+
+  @doc "Any local checkin, whoever may see it: for owner-only maintenance."
+  def get_any_local_checkin(id), do: id |> local_checkin_by_id() |> entry_ok_or_not_found()
+
+  defp local_checkin_by_id(id) do
     Entry
     |> local_checkins()
     |> where([e], e.id == ^id)
     |> with_checkin_preloads()
     |> Repo.one()
-    |> entry_visible_or_not_found(scope)
   rescue
-    Ecto.Query.CastError -> {:error, :not_found}
+    Ecto.Query.CastError -> nil
   end
 
   def change_checkin(role, attrs \\ %{}) do
@@ -224,7 +230,7 @@ defmodule Revix.Entries do
     Entry
     |> local_posts()
     |> published_posts()
-    |> visible_entries(Keyword.get(opts, :scope))
+    |> audience(Keyword.get(opts, :scope))
     |> maybe_before_published(Keyword.get(opts, :before))
     |> order_by_published()
     |> maybe_limit(limit)
@@ -237,7 +243,7 @@ defmodule Revix.Entries do
     |> local_posts()
     |> published_posts()
     |> where([e], e.author_uri == ^person.uri)
-    |> visible_entries(Keyword.get(opts, :scope))
+    |> audience(Keyword.get(opts, :scope))
     |> maybe_before_published(Keyword.get(opts, :before))
     |> order_by_published()
     |> maybe_limit(limit)
@@ -267,15 +273,20 @@ defmodule Revix.Entries do
     |> Repo.all()
   end
 
-  def get_local_post(id, scope \\ nil) do
+  def get_local_post(id, scope \\ nil),
+    do: id |> local_post_by_id() |> entry_visible_or_not_found(scope)
+
+  @doc "Any local post, whoever may see it: for owner-only maintenance."
+  def get_any_local_post(id), do: id |> local_post_by_id() |> entry_ok_or_not_found()
+
+  defp local_post_by_id(id) do
     Entry
     |> local_posts()
     |> where([e], e.id == ^id)
     |> with_post_preloads()
     |> Repo.one()
-    |> entry_visible_or_not_found(scope)
   rescue
-    Ecto.Query.CastError -> {:error, :not_found}
+    Ecto.Query.CastError -> nil
   end
 
   def change_post(role, attrs \\ %{}) do
@@ -456,8 +467,9 @@ defmodule Revix.Entries do
   end
 
   @doc """
-  Published entries are public; a draft is visible only to its author.
-  Others get `{:error, :not_found}` so a draft's existence isn't revealed.
+  A draft is visible only to its author; others get `{:error, :not_found}` so
+  its existence isn't revealed. Says nothing of visibility: pair it with
+  `can_view?/2`.
   """
   def authorize_view(%Entry{published_at_utc: %DateTime{}}, _scope), do: :ok
 
@@ -532,68 +544,68 @@ defmodule Revix.Entries do
 
   @doc """
   Returns whether `entry` is visible to `scope` (`nil` means an anonymous
-  visitor).
+  visitor). See `visible_entries/2`.
+  """
+  def can_view?(%Entry{} = entry, scope), do: visible_entries([entry], scope) != []
+
+  @doc """
+  The entries `scope` may see, in their order:
 
   - `:public` — everyone
-  - `:instance` — any signed-in local user
-  - `:followers` — the author and their accepted followers
-  - `:private` — the author only
+  - `:instance` — anyone signed in here
+  - `:followers` — the author's accepted followers
+  - `:private` — nobody else
 
-  Drafts (no `published_at_utc`) are handled separately by callers and are
-  never visible to anyone but the author.
+  The author and the entry's companions always see it. At most one follow and
+  one companion query, whatever the list's length. Drafts are the callers'
+  concern.
   """
-  def visible_to?(%Entry{visibility: :public}, _scope), do: true
+  def visible_entries(entries, nil), do: Enum.filter(entries, &(&1.visibility == :public))
 
-  def visible_to?(%Entry{author_uri: author_uri}, %{person: %{uri: uri}})
-      when uri == author_uri,
-      do: true
+  def visible_entries(entries, %Scope{person: %{uri: viewer}}) do
+    gated = Enum.reject(entries, &open_to?(&1, viewer))
 
-  def visible_to?(%Entry{visibility: :instance}, scope) when not is_nil(scope), do: true
+    followed =
+      Revix.Follows.followed_among(
+        viewer,
+        for(%{visibility: :followers, author_uri: uri} <- gated, uniq: true, do: uri)
+      )
 
-  def visible_to?(%Entry{visibility: :followers, author_uri: author_uri}, %{
-        person: %{uri: uri}
-      }),
-      do: Revix.Follows.follower_of?(uri, author_uri)
+    with_viewer = Revix.EntryPeople.companion_entry_uris(viewer, Enum.map(gated, & &1.uri))
 
-  def visible_to?(%Entry{}, _scope), do: false
-
-  # Filters an entry query to what `scope` may see. List queries calling this
-  # must already restrict to published, non-tombstoned entries.
-  defp visible_entries(query, %{person: %{uri: viewer_uri}}) do
-    accepted_followings =
-      from f in Revix.Follows.Follow,
-        where:
-          f.follower_uri == ^viewer_uri and is_nil(f.unfollowed_at) and
-            not is_nil(f.accepted_at),
-        select: f.following_uri
-
-    where(
-      query,
-      [e],
-      e.visibility == :public or e.visibility == :instance or e.author_uri == ^viewer_uri or
-        (e.visibility == :followers and e.author_uri in subquery(accepted_followings))
+    Enum.filter(
+      entries,
+      &(open_to?(&1, viewer) or MapSet.member?(with_viewer, &1.uri) or
+          followed_by?(&1, followed))
     )
   end
 
-  defp visible_entries(query, _scope) do
-    where(query, [e], e.visibility == :public)
-  end
+  defp open_to?(%Entry{visibility: visibility}, _viewer) when visibility in [:public, :instance],
+    do: true
 
-  defp entry_visible_or_not_found(%Entry{} = entry, scope) do
-    if visible_to?(entry, scope) and
-         (not is_nil(entry.published_at_utc) or scope_author?(scope, entry)) do
-      {:ok, entry}
-    else
-      {:error, :not_found}
-    end
-  end
+  defp open_to?(%Entry{author_uri: viewer}, viewer), do: true
+  defp open_to?(_entry, _viewer), do: false
+
+  defp followed_by?(%Entry{visibility: :followers, author_uri: uri}, followed),
+    do: MapSet.member?(followed, uri)
+
+  defp followed_by?(_entry, _followed), do: false
+
+  defp entry_visible_or_not_found(%Entry{} = entry, scope),
+    do: found_if(can_view?(entry, scope) and viewable_state?(entry, scope), entry)
 
   defp entry_visible_or_not_found(nil, _scope), do: {:error, :not_found}
 
-  defp scope_author?(%{person: %{uri: uri}}, %Entry{author_uri: author_uri}),
+  defp scope_author?(%Scope{person: %{uri: uri}}, %Entry{author_uri: author_uri}),
     do: uri == author_uri
 
   defp scope_author?(_scope, _entry), do: false
+
+  defp viewable_state?(%Entry{published_at_utc: %DateTime{}}, _scope), do: true
+  defp viewable_state?(entry, scope), do: scope_author?(scope, entry)
+
+  defp found_if(true, entry), do: {:ok, entry}
+  defp found_if(false, _entry), do: {:error, :not_found}
 
   def enqueue_delivery(%Entry{} = entry, type), do: enqueue_deliver_entry(entry, type)
 

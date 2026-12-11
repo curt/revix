@@ -34,18 +34,23 @@ defmodule RevixWeb.EntryCollectionController do
     end
   end
 
-  # The federation pipeline has no current_scope, so only public entries expose
-  # their likes/replies collections to anonymous fetchers; signed-in viewers
-  # additionally see what the entry's visibility allows.
+  # Fetchers have no scope, so only collections under public entries show.
   defp get_visible_entry(conn, id) do
+    scope = conn.assigns[:current_scope]
+
     with {:ok, entry} <- Entries.get_entry(id),
-         :ok <- Entries.authorize_view(entry, conn.assigns[:current_scope]) do
-      if Entries.visible_to?(entry, conn.assigns[:current_scope]) and
-           (entry.type == :note or not is_nil(entry.published_at_utc)) do
-        {:ok, entry}
-      else
-        {:error, :not_found}
-      end
+         :ok <- Entries.authorize_view(entry, scope) do
+      entry
+      |> Entries.Notes.ancestor_chain()
+      |> root_or(entry)
+      |> Entries.can_view?(scope)
+      |> found(entry)
     end
   end
+
+  defp root_or({:ok, root, _ancestors}, _entry), do: root
+  defp root_or(_no_root, entry), do: entry
+
+  defp found(true, entry), do: {:ok, entry}
+  defp found(false, _entry), do: {:error, :not_found}
 end

@@ -312,18 +312,18 @@ defmodule Revix.ActivityFeed do
   def comment_visible?(comment, scope) do
     case comment_root(comment) do
       nil -> true
-      root -> Entries.visible_to?(root, scope)
+      root -> Entries.can_view?(root, scope)
     end
   end
 
   defp entry_visible_for_feed?(%Entry{type: :note} = note, scope) do
     case comment_root(note) do
-      nil -> Entries.visible_to?(note, scope)
-      root -> Entries.visible_to?(root, scope)
+      nil -> Entries.can_view?(note, scope)
+      root -> Entries.can_view?(root, scope)
     end
   end
 
-  defp entry_visible_for_feed?(%Entry{} = entry, scope), do: Entries.visible_to?(entry, scope)
+  defp entry_visible_for_feed?(%Entry{} = entry, scope), do: Entries.can_view?(entry, scope)
 
   defp filter_visible_likes(likes, scope), do: Enum.filter(likes, &like_visible?(&1, scope))
 

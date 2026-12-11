@@ -125,12 +125,7 @@ defmodule RevixWeb.CheckinController do
 
   # Owner-only: the router's :require_owner pipeline guards this action.
   def retransform_images(conn, %{"id" => id}),
-    do:
-      retransform_entry_images(
-        conn,
-        Entries.get_local_checkin(id, conn.assigns.current_scope),
-        :checkin
-      )
+    do: retransform_entry_images(conn, Entries.get_any_local_checkin(id), :checkin)
 
   defp show_geo_features(place, nearby) do
     [

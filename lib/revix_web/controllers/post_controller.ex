@@ -115,12 +115,7 @@ defmodule RevixWeb.PostController do
 
   # Owner-only: the router's :require_owner pipeline guards this action.
   def retransform_images(conn, %{"id" => id}),
-    do:
-      retransform_entry_images(
-        conn,
-        Entries.get_local_post(id, conn.assigns.current_scope),
-        :post
-      )
+    do: retransform_entry_images(conn, Entries.get_any_local_post(id), :post)
 
   defp show_geo_features(post) do
     post.entry_places
