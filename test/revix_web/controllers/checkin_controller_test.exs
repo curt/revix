@@ -1023,7 +1023,7 @@ defmodule RevixWeb.CheckinControllerTest do
       place = place_fixture(%{slug: "test-cafe"})
       checkin = checkin_fixture(%{place_uri: place.uri})
       conn = get(conn, ~p"/checkins/#{checkin.id}/test-cafe")
-      assert html_response(conn, 200) =~ ~s(class="mx-auto max-w-7xl h-entry")
+      assert html_response(conn, 200) =~ ~s(class="mx-auto max-w-200 h-entry")
     end
 
     test "u-uid link contains checkin uri", %{conn: conn} do

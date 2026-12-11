@@ -15,7 +15,7 @@ defmodule RevixWeb.ImportController do
   @place_fields ~w(name latitude longitude altitude content)
   @image_fields ~w(alt caption)
   @entry_fields ~w(type name content published_at_utc published_tz starts_at_utc starts_tz
-                   place_id place_ids image_ids)
+                   place_id place_ids image_ids tags)
 
   def place(conn, %{"id" => id} = params) do
     opts = [
@@ -47,7 +47,12 @@ defmodule RevixWeb.ImportController do
   end
 
   def entry(conn, %{"id" => id} = params) do
-    opts = [uri_fn: &entry_uri/2, url_fn: &entry_url/1, overwrite: overwrite?(params)]
+    opts = [
+      uri_fn: &entry_uri/2,
+      url_fn: &entry_url/1,
+      tag_uri_fn: &tag_uri/1,
+      overwrite: overwrite?(params)
+    ]
 
     ImportCapacity.run(fn ->
       conn.assigns.current_scope

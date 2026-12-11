@@ -3,7 +3,7 @@
     <.header>
       Checkins
       <:actions :if={@current_scope}>
-        <.collection_action href={~p"/checkins/new"}>New Checkin</.collection_action>
+        <.collection_action href={~p"/checkins/new"}>New check-in</.collection_action>
       </:actions>
     </.header>
     <.collection_empty :if={@checkins == [] and @draft_checkins == []}>

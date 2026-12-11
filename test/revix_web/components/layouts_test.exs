@@ -105,6 +105,102 @@ defmodule RevixWeb.LayoutsTest do
     assert ["set_attr", %{"attr" => ["hidden", ""]}] in connected
   end
 
+  defp menu_link_texts(doc) do
+    doc
+    |> LazyHTML.query("#site-menu a")
+    |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+    |> Enum.reject(&(&1 == ""))
+  end
+
+  defp links(node) do
+    for a <- LazyHTML.query(node, "a"),
+        do: {a |> LazyHTML.attribute("href") |> hd(), a |> LazyHTML.text() |> String.trim()}
+  end
+
+  # The links under a menu heading such as "Settings", or nil without it.
+  defp menu_group(doc, heading) do
+    doc
+    |> LazyHTML.query("#site-menu > li")
+    |> Enum.find(fn li ->
+      li |> LazyHTML.query("span") |> Enum.any?(&(LazyHTML.text(&1) == heading))
+    end)
+    |> then(&(&1 && links(&1)))
+  end
+
+  defp new_links(doc) do
+    for a <- LazyHTML.query(doc, "#site-menu a[aria-label]"),
+        do:
+          {a |> LazyHTML.attribute("aria-label") |> hd(), a |> LazyHTML.attribute("href") |> hd()}
+  end
+
+  test "the owner's menu lists every page in order" do
+    assert menu_link_texts(render_app(scope(role: :owner))) == [
+             "Posts",
+             "Check-ins",
+             "Places",
+             "Traces",
+             "Following",
+             "Profile",
+             "Notifications",
+             "Pings",
+             "Fetch",
+             "Site",
+             "Blocks",
+             "Tokens",
+             "Credits",
+             "Sign out"
+           ]
+  end
+
+  test "the signed-out menu lists public pages and sign-in" do
+    assert menu_link_texts(render_app(nil)) ==
+             ["Posts", "Check-ins", "Places", "Traces", "Credits", "Sign in"]
+  end
+
+  test "the owner's site tools sit under Admin, apart from personal settings" do
+    doc = render_app(scope(role: :owner))
+
+    assert menu_group(doc, "Admin") == [
+             {"/pings", "Pings"},
+             {"/fetch", "Fetch"},
+             {"/settings/site", "Site"},
+             {"/settings/blocks", "Blocks"},
+             {"/settings/tokens", "Tokens"}
+           ]
+
+    assert menu_group(doc, "Settings") == [
+             {"/people/settings", "Profile"},
+             {"/settings/notifications", "Notifications"}
+           ]
+  end
+
+  test "only the owner sees the Admin group" do
+    for role <- [:contributor, :user] do
+      doc = render_app(scope(role: role))
+      assert menu_group(doc, "Admin") == nil, "#{role} sees Admin"
+
+      assert menu_group(doc, "Settings") == [
+               {"/people/settings", "Profile"},
+               {"/settings/notifications", "Notifications"}
+             ]
+    end
+  end
+
+  test "plus links create what each role may create" do
+    assert new_links(render_app(scope(role: :owner))) == [
+             {"New post", "/posts/new"},
+             {"New check-in", "/checkins/new"},
+             {"New place", "/places/new"},
+             {"Upload trace", "/traces/new"}
+           ]
+
+    assert new_links(render_app(scope(role: :contributor))) ==
+             [{"New check-in", "/checkins/new"}, {"Upload trace", "/traces/new"}]
+
+    assert new_links(render_app(scope(role: :user))) == [{"New check-in", "/checkins/new"}]
+    assert new_links(render_app(nil)) == []
+  end
+
   test "the site title links home" do
     doc = render_app(nil)
     assert doc |> LazyHTML.query("nav a[href='/']") |> LazyHTML.text() =~ "Trail Log"

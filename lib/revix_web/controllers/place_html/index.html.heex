@@ -3,7 +3,7 @@
     <.header>
       Places
       <:actions :if={Revix.People.Scope.owner?(@current_scope)}>
-        <.collection_action href={~p"/places/new"}>New Place</.collection_action>
+        <.collection_action href={~p"/places/new"}>New place</.collection_action>
       </:actions>
     </.header>
     <.collection_empty :if={@places == []}>No places yet.</.collection_empty>

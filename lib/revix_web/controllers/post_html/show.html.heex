@@ -1,5 +1,5 @@
 <Layouts.app flash={@flash} current_scope={@current_scope} site={@site}>
-  <div class="mx-auto max-w-7xl h-entry">
+  <div class="mx-auto max-w-200 h-entry">
     <link class="u-uid" href={@post.uri} />
     <data class="u-url" value={@post.url}></data>
     <data :if={@post.summary not in [nil, ""]} class="p-summary" value={@post.summary}></data>

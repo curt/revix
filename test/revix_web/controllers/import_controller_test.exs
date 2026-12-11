@@ -338,6 +338,48 @@ defmodule RevixWeb.ImportControllerTest do
              }
     end
 
+    test "tags the entry with the owner's tags", %{conn: conn} do
+      params = Map.put(@post, "tags", ["Hiking", "Desert"])
+
+      conn |> put("/api/import/entries/PoST1111111", params) |> json_response(201)
+
+      entry = Repo.get!(Entry, "PoST1111111")
+      tags = Revix.Tags.list_tags_for_entry(entry)
+      assert Enum.map(tags, & &1.name) == ["Desert", "Hiking"]
+      assert Enum.all?(tags, &(&1.uri == CanonicalRoutes.tag_uri(&1.id)))
+    end
+
+    test "refuses tags that aren't a list of names", %{conn: conn} do
+      for tags <- ["Hiking", [""], [1]] do
+        assert json_response(
+                 put(conn, "/api/import/entries/PoST1111111", Map.put(@post, "tags", tags)),
+                 422
+               ) ==
+                 %{"error" => "invalid", "errors" => %{"tags" => ["must be an array of names"]}}
+      end
+    end
+
+    test "refuses more than 64 tags", %{conn: conn} do
+      params = Map.put(@post, "tags", Enum.map(1..65, &"Tag #{&1}"))
+
+      assert json_response(put(conn, "/api/import/entries/PoST1111111", params), 422) ==
+               %{"error" => "invalid", "errors" => %{"tags" => ["must contain at most 64 names"]}}
+    end
+
+    test "names a tag it can't use", %{conn: conn} do
+      params = Map.put(@post, "tags", ["Hiking", "???"])
+
+      assert json_response(put(conn, "/api/import/entries/PoST1111111", params), 422) ==
+               %{
+                 "error" => "invalid",
+                 "errors" => %{
+                   "tags" => [
+                     ~s("???" must be at most 100 characters, with a letter or digit and no control characters)
+                   ]
+                 }
+               }
+    end
+
     test "refuses an unknown type", %{conn: conn} do
       conn = put(conn, "/api/import/entries/CHECK111111", %{@checkin | "type" => "note"})
 

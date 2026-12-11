@@ -59,60 +59,53 @@ defmodule RevixWeb.Layouts do
             phx-mounted={JS.ignore_attributes(["hidden"])}
             class="menu absolute top-full left-0 z-[1100] mt-3 max-h-[calc(100dvh-5rem)] w-52 flex-nowrap overflow-y-auto rounded-box bg-base-200 p-2 shadow"
           >
-            <li>
-              <.link href={~p"/posts"}>Posts</.link>
-              <%= if Scope.owner?(@current_scope) do %>
-                <ul>
-                  <li><.link href={~p"/posts/new"}>New Post</.link></li>
-                </ul>
-              <% end %>
-            </li>
-            <li>
-              <.link href={~p"/checkins"}>Checkins</.link>
-              <%= if @current_scope do %>
-                <ul>
-                  <li><.link href={~p"/checkins/new"}>New Checkin</.link></li>
-                </ul>
-              <% end %>
-            </li>
-            <li>
-              <.link href={~p"/places"}>Places</.link>
-              <%= if Scope.owner?(@current_scope) do %>
-                <ul>
-                  <li><.link href={~p"/places/new"}>New Place</.link></li>
-                </ul>
-              <% end %>
-            </li>
-            <li>
-              <.link href={~p"/traces"}>Traces</.link>
-              <%= if Scope.contributor?(@current_scope) do %>
-                <ul>
-                  <li><.link href={~p"/traces/new"}>Upload Trace</.link></li>
-                </ul>
-              <% end %>
-            </li>
+            <.menu_entry
+              href={~p"/posts"}
+              new_href={Scope.owner?(@current_scope) && ~p"/posts/new"}
+              new_label="New post"
+            >
+              Posts
+            </.menu_entry>
+            <.menu_entry
+              href={~p"/checkins"}
+              new_href={@current_scope && ~p"/checkins/new"}
+              new_label="New check-in"
+            >
+              Check-ins
+            </.menu_entry>
+            <.menu_entry
+              href={~p"/places"}
+              new_href={Scope.owner?(@current_scope) && ~p"/places/new"}
+              new_label="New place"
+            >
+              Places
+            </.menu_entry>
+            <.menu_entry
+              href={~p"/traces"}
+              new_href={Scope.contributor?(@current_scope) && ~p"/traces/new"}
+              new_label="Upload trace"
+            >
+              Traces
+            </.menu_entry>
             <%= if @current_scope do %>
               <li>
                 <.link href={~p"/following"}>Following</.link>
               </li>
-              <%= if Scope.owner?(@current_scope) do %>
-                <li>
-                  <.link href={~p"/pings"}>Pings</.link>
-                </li>
-                <li>
-                  <.link href={~p"/fetch"}>Fetch remote entry</.link>
-                </li>
-              <% end %>
               <li>
                 <span class="text-accent">Settings</span>
                 <ul>
                   <li><.link href={~p"/people/settings"}>Profile</.link></li>
                   <li><.link href={~p"/settings/notifications"}>Notifications</.link></li>
-                  <%= if Scope.owner?(@current_scope) do %>
-                    <li><.link href={~p"/settings/site"}>Site</.link></li>
-                    <li><.link href={~p"/settings/blocks"}>Blocks</.link></li>
-                    <li><.link href={~p"/settings/tokens"}>API tokens</.link></li>
-                  <% end %>
+                </ul>
+              </li>
+              <li :if={Scope.owner?(@current_scope)}>
+                <span class="text-accent">Admin</span>
+                <ul>
+                  <li><.link href={~p"/pings"}>Pings</.link></li>
+                  <li><.link href={~p"/fetch"}>Fetch</.link></li>
+                  <li><.link href={~p"/settings/site"}>Site</.link></li>
+                  <li><.link href={~p"/settings/blocks"}>Blocks</.link></li>
+                  <li><.link href={~p"/settings/tokens"}>Tokens</.link></li>
                 </ul>
               </li>
               <li><.link href={~p"/credits"}>Credits</.link></li>
@@ -157,6 +150,27 @@ defmodule RevixWeb.Layouts do
     </main>
 
     <.flash_group flash={@flash} />
+    """
+  end
+
+  attr :href, :string, required: true
+  attr :new_href, :any, default: nil, doc: "where the plus link creates one; none when falsy"
+  attr :new_label, :string, default: nil
+  slot :inner_block, required: true
+
+  defp menu_entry(assigns) do
+    ~H"""
+    <li class="flex-row flex-nowrap items-center">
+      <.link href={@href} class="grow">{render_slot(@inner_block)}</.link>
+      <.link
+        :if={@new_href}
+        href={@new_href}
+        aria-label={@new_label}
+        class="btn btn-ghost btn-square size-10 hover:bg-base-content/10 hover:border-transparent"
+      >
+        <.icon name="hero-plus" class="size-5" />
+      </.link>
+    </li>
     """
   end
 
