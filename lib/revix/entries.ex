@@ -29,15 +29,15 @@ defmodule Revix.Entries do
   end
 
   @doc """
-  Counts local published check-ins and posts (the "post-like" entry types),
-  excluding drafts and tombstoned entries. Used for the NodeInfo
+  Counts local published public check-ins and posts (the "post-like" entry
+  types), excluding drafts and tombstoned entries. Used for the NodeInfo
   `usage.localPosts` figure.
   """
   def count_local_published_entries do
     Entry
     |> where(
       [e],
-      e.origin == :local and e.type in [:checkin, :post] and
+      e.origin == :local and e.type in [:checkin, :post] and e.visibility == :public and
         not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at)
     )
     |> Repo.aggregate(:count)
@@ -77,6 +77,7 @@ defmodule Revix.Entries do
     |> tagged(tag)
     |> where([e], e.type == :checkin)
     |> visible_to(Keyword.get(opts, :viewer_uri))
+    |> audience(Keyword.get(opts, :scope))
     |> published_checkins()
     |> maybe_before_recency(Keyword.get(opts, :before))
     |> order_by_recency()
@@ -95,6 +96,7 @@ defmodule Revix.Entries do
     |> tagged(tag)
     |> where([e], e.type == :post or (e.type == :note and is_nil(e.in_reply_to_uri)))
     |> visible_to(Keyword.get(opts, :viewer_uri))
+    |> audience(Keyword.get(opts, :scope))
     |> published_posts()
     |> maybe_before_published(Keyword.get(opts, :before))
     |> order_by_published()

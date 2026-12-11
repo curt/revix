@@ -234,16 +234,20 @@ defmodule Revix.Traces do
     )
   end
 
-  @doc "The published, live, local entries `trace` is attached to, newest first."
-  def list_entries_for_trace(%Trace{id: trace_id}) do
-    Repo.all(
-      from e in Entry,
-        join: et in EntryTrace,
-        on: et.entry_id == e.id,
-        where: et.trace_id == ^trace_id and e.origin == :local,
-        where: not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at),
-        order_by: [desc: e.published_at_utc]
+  @doc """
+  The published, live, local entries `trace` is attached to that `scope` may
+  see, newest first.
+  """
+  def list_entries_for_trace(%Trace{id: trace_id}, scope) do
+    from(e in Entry,
+      join: et in EntryTrace,
+      on: et.entry_id == e.id,
+      where: et.trace_id == ^trace_id and e.origin == :local,
+      where: not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at),
+      order_by: [desc: e.published_at_utc]
     )
+    |> Revix.Entries.Query.audience(scope)
+    |> Repo.all()
   end
 
   @doc "Every trace's waypoints, with their trace: newest trace first, each in position order."

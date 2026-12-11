@@ -42,7 +42,7 @@ defmodule RevixWeb.TraceController do
     |> assign(:meta_description, StructuredData.trace_description(trace))
     |> render(
       trace: trace,
-      entries: Traces.list_entries_for_trace(trace),
+      entries: Traces.list_entries_for_trace(trace, conn.assigns.current_scope),
       tags: Revix.Tags.list_tags_for_trace(trace),
       can_edit: Traces.can_edit?(conn.assigns.current_scope, trace),
       page_title: "#{trace.name} · #{conn.assigns.site.title}"

@@ -247,6 +247,13 @@ defmodule Revix.EntriesTest do
       assert Entries.Notes.count_local_notes() == 0
     end
 
+    test "counts only public checkins and posts" do
+      post_fixture()
+      for v <- [:instance, :followers, :private], do: post_fixture(%{visibility: v})
+
+      assert Entries.count_local_published_entries() == 1
+    end
+
     test "counts local non-tombstoned comments" do
       scope = person_scope_fixture()
       place = Revix.PlacesFixtures.place_fixture()

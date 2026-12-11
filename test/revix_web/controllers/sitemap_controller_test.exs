@@ -118,6 +118,12 @@ defmodule RevixWeb.SitemapControllerTest do
       assert body =~ "/checkins/#{checkin.id}"
     end
 
+    test "leaves out non-public checkins", %{conn: conn} do
+      checkin = checkin_fixture(%{visibility: :instance})
+      body = conn |> get("/sitemap/checkins.xml") |> response(200)
+      refute body =~ "/checkins/#{checkin.id}"
+    end
+
     test "includes lastmod in date-only format", %{conn: conn} do
       _checkin = checkin_fixture()
       conn = get(conn, "/sitemap/checkins.xml")
@@ -157,6 +163,12 @@ defmodule RevixWeb.SitemapControllerTest do
       conn = get(conn, "/sitemap/posts.xml")
       body = response(conn, 200)
       assert body =~ "/posts/#{post.id}"
+    end
+
+    test "leaves out non-public posts", %{conn: conn} do
+      post = post_fixture(%{visibility: :followers})
+      body = conn |> get("/sitemap/posts.xml") |> response(200)
+      refute body =~ "/posts/#{post.id}"
     end
 
     test "includes lastmod in date-only format", %{conn: conn} do

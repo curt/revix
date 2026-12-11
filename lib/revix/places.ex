@@ -53,9 +53,9 @@ defmodule Revix.Places do
   Returns the local places on a person's map: those of their checkins and
   posts, and those linked from waypoints on their traces.
 
-  Tombstoned entries never count. Unpublished entries count only when `scope`
-  is the person's own, so drafts show on their map to them alone. Each place is
-  returned at most once.
+  Tombstoned entries never count, and an entry counts only if `scope` may see
+  it. Unpublished entries count only when `scope` is the person's own, so
+  drafts show on their map to them alone. Each place is returned at most once.
   """
   def get_places_for_person(%Person{uri: uri}, scope) do
     own? = match?(%Scope{person: %{uri: ^uri}}, scope)
@@ -66,15 +66,17 @@ defmodule Revix.Places do
         where: e.origin == :local and e.author_uri == ^uri
       )
       |> visible_to(own?)
+      |> Revix.Entries.Query.audience(scope)
 
     posts =
-      from(ep in EntryPlace,
-        join: e in Entry,
+      from(e in Entry,
+        join: ep in EntryPlace,
         on: e.uri == ep.entry_uri,
         where: ep.place_uri == parent_as(:place).uri and e.type == :post,
         where: e.origin == :local and e.author_uri == ^uri
       )
       |> visible_to(own?)
+      |> Revix.Entries.Query.audience(scope)
 
     waypoints =
       from(w in Waypoint,
@@ -88,10 +90,10 @@ defmodule Revix.Places do
   end
 
   # Tombstoned entries never count; drafts count only on the author's own map.
-  defp visible_to(query, true), do: where(query, [..., e], is_nil(e.tombstoned_at))
+  defp visible_to(query, true), do: where(query, [e], is_nil(e.tombstoned_at))
 
   defp visible_to(query, false),
-    do: where(query, [..., e], is_nil(e.tombstoned_at) and not is_nil(e.published_at_utc))
+    do: where(query, [e], is_nil(e.tombstoned_at) and not is_nil(e.published_at_utc))
 
   def get_local_places_near(%Place{} = place, opts \\ []) do
     limit = Keyword.get(opts, :limit, 20)
@@ -117,11 +119,12 @@ defmodule Revix.Places do
   defp maybe_listed(query, true), do: query
   defp maybe_listed(query, false), do: listed(query)
 
+  # Listings are the same for everyone, so only public entries list a place.
   defp listed(query) do
     checkins =
       from(e in Entry,
         where: e.place_uri == parent_as(:place).uri and e.type == :checkin,
-        where: e.origin == :local,
+        where: e.origin == :local and e.visibility == :public,
         where: not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at)
       )
 
@@ -130,7 +133,7 @@ defmodule Revix.Places do
         join: e in Entry,
         on: e.uri == ep.entry_uri,
         where: ep.place_uri == parent_as(:place).uri and e.type == :post,
-        where: e.origin == :local,
+        where: e.origin == :local and e.visibility == :public,
         where: not is_nil(e.published_at_utc) and is_nil(e.tombstoned_at)
       )
 

@@ -18,7 +18,7 @@ defmodule RevixWeb.TagPage do
   def page_assigns(tag, scope) do
     tag = Repo.preload(tag, :author)
     traces = Tags.list_traces_for_tag(tag)
-    places = Tags.list_places_for_tag(tag, viewer_uri: viewer_uri(scope))
+    places = Tags.list_places_for_tag(tag, viewer_uri: viewer_uri(scope), scope: scope)
 
     %{
       tag: tag,
@@ -51,7 +51,7 @@ defmodule RevixWeb.TagPage do
 
   @doc "A pin for each place on the page, and for each waypoint of its traces."
   def geo_features(tag, scope) do
-    place_features(Tags.list_places_for_tag(tag, viewer_uri: viewer_uri(scope))) ++
+    place_features(Tags.list_places_for_tag(tag, viewer_uri: viewer_uri(scope), scope: scope)) ++
       waypoint_features(Tags.list_waypoints_for_tag(tag))
   end
 
