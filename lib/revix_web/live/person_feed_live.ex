@@ -97,31 +97,22 @@ defmodule RevixWeb.PersonFeedLive do
 
   @impl true
   def handle_info({:checkin_created, checkin}, socket) do
-    if checkin.author_uri == socket.assigns.person.uri do
-      case Entries.get_local_checkin(checkin.id, socket.assigns.current_scope) do
-        {:ok, full_checkin} ->
-          {:noreply, prepend_activity(socket, {:checkin, full_checkin})}
-
-        _ ->
-          {:noreply, socket}
-      end
+    with true <- checkin.author_uri == socket.assigns.person.uri,
+         {:ok, full_checkin} <-
+           Entries.get_local_checkin(checkin.id, socket.assigns.current_scope) do
+      {:noreply, prepend_activity(socket, {:checkin, full_checkin})}
     else
-      {:noreply, socket}
+      _hidden -> {:noreply, socket}
     end
   end
 
   @impl true
   def handle_info({:post_created, post}, socket) do
-    if post.author_uri == socket.assigns.person.uri do
-      case Entries.get_local_post(post.id, socket.assigns.current_scope) do
-        {:ok, full_post} ->
-          {:noreply, prepend_activity(socket, {:post, full_post})}
-
-        _ ->
-          {:noreply, socket}
-      end
+    with true <- post.author_uri == socket.assigns.person.uri,
+         {:ok, full_post} <- Entries.get_local_post(post.id, socket.assigns.current_scope) do
+      {:noreply, prepend_activity(socket, {:post, full_post})}
     else
-      {:noreply, socket}
+      _hidden -> {:noreply, socket}
     end
   end
 
@@ -130,7 +121,7 @@ defmodule RevixWeb.PersonFeedLive do
     scope = socket.assigns.current_scope
 
     with true <- like.author_uri == socket.assigns.person.uri,
-         full_like when not is_nil(full_like) <- Likes.get_like_with_object(like.id),
+         %{} = full_like <- Likes.get_like_with_object(like.id),
          true <- ActivityFeed.like_visible?(full_like, scope) do
       {:noreply, prepend_activity(socket, {:like, full_like})}
     else

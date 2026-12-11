@@ -18,6 +18,15 @@ defmodule Revix.Entries.Query do
   def maybe_before_published(query, %DateTime{} = before),
     do: where(query, [e], e.published_at_utc < ^before)
 
+  # Keyset cursor: strictly after `{published_at_utc, id}` in `order_by_published/1`.
+  def maybe_before_published(query, {%DateTime{} = at, id}),
+    do:
+      where(
+        query,
+        [e],
+        e.published_at_utc < ^at or (e.published_at_utc == ^at and e.id < ^id)
+      )
+
   def maybe_before_published(query, _before), do: query
 
   def local_checkins(query) do
@@ -98,7 +107,7 @@ defmodule Revix.Entries.Query do
   end
 
   def order_by_published(query) do
-    order_by(query, [e], desc: e.published_at_utc)
+    order_by(query, [e], desc: e.published_at_utc, desc: e.id)
   end
 
   def with_checkin_preloads(query) do

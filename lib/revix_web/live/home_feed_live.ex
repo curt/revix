@@ -72,16 +72,11 @@ defmodule RevixWeb.HomeFeedLive do
   def handle_info({:like_created, like}, socket) do
     scope = socket.assigns.current_scope
 
-    case Likes.get_like_with_object(like.id) do
-      nil ->
-        {:noreply, socket}
-
-      full_like ->
-        if ActivityFeed.like_visible?(full_like, scope) do
-          {:noreply, prepend_activity(socket, {:like, full_like})}
-        else
-          {:noreply, socket}
-        end
+    with %{} = full_like <- Likes.get_like_with_object(like.id),
+         true <- ActivityFeed.like_visible?(full_like, scope) do
+      {:noreply, prepend_activity(socket, {:like, full_like})}
+    else
+      _hidden -> {:noreply, socket}
     end
   end
 
@@ -94,14 +89,14 @@ defmodule RevixWeb.HomeFeedLive do
          true <- ActivityFeed.comment_visible?(full_comment, scope) do
       {:noreply, prepend_activity(socket, ActivityFeed.note_activity(full_comment))}
     else
-      _hidden -> {:noreply, socket}
+      _ -> {:noreply, socket}
     end
   end
 
   @impl true
   def handle_info(_msg, socket), do: {:noreply, socket}
 
-  # Remote notes appear only to people who follow their author.
+  # A remote note reaches the feed only for people who follow its author.
   defp show_comment?(%{origin: :remote, author_uri: author_uri}, %{person: %{uri: uri}}),
     do: Revix.Follows.follower_of?(uri, author_uri)
 
