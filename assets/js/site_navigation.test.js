@@ -11,9 +11,12 @@ beforeEach(() => {
       <button aria-controls="site-menu" aria-expanded="false">Menu</button>
       <ul id="site-menu" hidden><li><a href="/posts">Posts</a></li></ul>
     </nav>
-    <button data-phx-theme="system" aria-pressed="true">System</button>
-    <button data-phx-theme="light" aria-pressed="false">Light</button>
-    <button data-phx-theme="dark" aria-pressed="false">Dark</button>
+    <details id="theme-menu" open>
+      <summary>Theme</summary>
+      <button data-phx-theme="system" aria-pressed="true">System</button>
+      <button data-phx-theme="light" aria-pressed="false">Light</button>
+      <button data-phx-theme="dark" aria-pressed="false">Dark</button>
+    </details>
   `
   menu = document.getElementById("site-menu")
   button = document.querySelector("[aria-controls=site-menu]")
@@ -70,5 +73,30 @@ describe("site navigation", () => {
     document.querySelector("[data-phx-theme=system]").click()
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false)
     expect(selected()).toBe("system")
+  })
+
+  it("keeps a patched theme button's pressed state on the page's theme", async () => {
+    document.documentElement.setAttribute("data-theme", "dark")
+    const { preserveThemeState } = await import("./site_navigation.js")
+    const patched = (theme, pressed) => {
+      const el = document.createElement("button")
+      el.dataset.phxTheme = theme
+      el.setAttribute("aria-pressed", pressed)
+      preserveThemeState(document.querySelector(`[data-phx-theme=${theme}]`), el)
+      return el.getAttribute("aria-pressed")
+    }
+    expect(patched("system", "true")).toBe("false")
+    expect(patched("dark", "false")).toBe("true")
+
+    const other = document.createElement("a")
+    preserveThemeState(link, other)
+    expect(other.hasAttribute("aria-pressed")).toBe(false)
+  })
+
+  it("closes the theme dropdown once a theme is chosen", async () => {
+    await install()
+    const dropdown = document.getElementById("theme-menu")
+    document.querySelector("[data-phx-theme=dark]").click()
+    expect(dropdown.open).toBe(false)
   })
 })

@@ -85,13 +85,41 @@ defmodule RevixWeb.LayoutsTest do
     doc = render_app(nil)
     buttons = LazyHTML.query(doc, "button[data-phx-theme]")
 
-    assert LazyHTML.attribute(buttons, "aria-label") == [
+    assert Enum.map(buttons, &String.trim(LazyHTML.text(&1))) == [
              "System theme",
              "Light theme",
              "Dark theme"
            ]
 
     assert LazyHTML.attribute(buttons, "aria-pressed") == ["true", "false", "false"]
+  end
+
+  test "theme controls sit in a dropdown named Theme" do
+    doc = render_app(nil)
+
+    assert doc |> LazyHTML.query("#theme-menu summary") |> LazyHTML.attribute("aria-label") ==
+             ["Theme"]
+
+    assert doc |> LazyHTML.query("#theme-menu button[data-phx-theme]") |> Enum.count() == 3
+  end
+
+  test "header controls run language, avatar, then theme" do
+    doc = render_app(scope(display_name: "Ada"))
+
+    ids =
+      doc
+      |> LazyHTML.query(".navbar-end > ul > li")
+      |> Enum.map(fn li ->
+        cond do
+          Enum.any?(LazyHTML.query(li, "#language-menu")) -> :language
+          Enum.any?(LazyHTML.query(li, ".avatar")) -> :avatar
+          Enum.any?(LazyHTML.query(li, "#theme-menu")) -> :theme
+          true -> :other
+        end
+      end)
+      |> Enum.reject(&(&1 == :other))
+
+    assert ids == [:language, :avatar, :theme]
   end
 
   # Attributes the browser changes must survive LiveView patches of the header.
