@@ -3862,7 +3862,7 @@ defmodule Revix.EntriesTest do
       assert_enqueued(worker: Revix.Workers.DeliverEntryWorker, args: %{"entry_id" => post.id})
     end
 
-    test "update_local_post keeps a published post's visibility" do
+    test "update_local_post changes a published post's visibility" do
       post = post_fixture(%{visibility: :public})
 
       assert {:ok, updated} =
@@ -3874,11 +3874,11 @@ defmodule Revix.EntriesTest do
                  enqueue_delivery: false
                )
 
-      assert updated.visibility == :public
+      assert updated.visibility == :private
       assert updated.content == "edited"
     end
 
-    test "update_local_checkin keeps a published checkin's visibility" do
+    test "update_local_checkin changes a published checkin's visibility" do
       checkin = checkin_fixture(%{visibility: :public})
 
       assert {:ok, updated} =
@@ -3889,7 +3889,7 @@ defmodule Revix.EntriesTest do
                  enqueue_delivery: false
                )
 
-      assert updated.visibility == :public
+      assert updated.visibility == :private
       assert updated.content == "edited"
     end
 

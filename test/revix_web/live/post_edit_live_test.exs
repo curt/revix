@@ -785,14 +785,17 @@ defmodule RevixWeb.PostEditLiveTest do
       refute html =~ ~s(name="post[published_tz]")
     end
 
-    test "shows the visibility as a badge, not a toggle", %{conn: conn, person: person} do
+    test "shows the visibility as a toggle set to its current value", %{
+      conn: conn,
+      person: person
+    } do
       post = post_fixture(%{author_uri: person.uri, visibility: :followers})
-      {:ok, view, html} = live(conn, ~p"/posts/#{post.id}/edit")
-      refute html =~ ~s(name="post[visibility]")
-      assert has_element?(view, "span.badge", "Followers")
+      {:ok, _view, html} = live(conn, ~p"/posts/#{post.id}/edit")
+      assert html =~ ~s(name="post[visibility]")
+      assert html =~ ~s(data-visibility-option="followers" aria-pressed="true")
     end
 
-    test "saving keeps the post's visibility", %{conn: conn, person: person, post: post} do
+    test "saving changes the post's visibility", %{conn: conn, person: person, post: post} do
       {:ok, view, _html} = live(conn, ~p"/posts/#{post.id}/edit")
 
       {:error, {:redirect, _}} =
@@ -801,7 +804,7 @@ defmodule RevixWeb.PostEditLiveTest do
         })
 
       {:ok, updated} = Entries.get_local_post(post.id, person_scope_fixture(person))
-      assert updated.visibility == :public
+      assert updated.visibility == :followers
     end
   end
 

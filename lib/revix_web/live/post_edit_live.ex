@@ -15,7 +15,7 @@ defmodule RevixWeb.PostEditLive do
   alias Revix.Places
   alias RevixWeb.CanonicalRoutes
 
-  @editable_fields [:content, :name, :published_tz]
+  @editable_fields [:content, :name, :published_tz, :visibility]
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do

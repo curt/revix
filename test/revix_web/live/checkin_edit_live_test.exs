@@ -125,7 +125,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
       {:ok, checkin: checkin, place: place}
     end
 
-    test "shows a published checkin's visibility as a badge, not a toggle", %{
+    test "shows a published checkin's visibility as a toggle set to its current value", %{
       conn: conn,
       person: person,
       place: place
@@ -133,12 +133,12 @@ defmodule RevixWeb.CheckinEditLiveTest do
       checkin =
         checkin_fixture(%{place_uri: place.uri, author_uri: person.uri, visibility: :instance})
 
-      {:ok, view, html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
-      refute html =~ ~s(name="checkin[visibility]")
-      assert has_element?(view, "span.badge", "Instance")
+      {:ok, _view, html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
+      assert html =~ ~s(name="checkin[visibility]")
+      assert html =~ ~s(data-visibility-option="instance" aria-pressed="true")
     end
 
-    test "saving keeps a published checkin's visibility", %{
+    test "saving changes a published checkin's visibility", %{
       conn: conn,
       person: person,
       checkin: checkin
@@ -153,7 +153,7 @@ defmodule RevixWeb.CheckinEditLiveTest do
       {:ok, updated} =
         Entries.get_local_checkin(checkin.id, Revix.People.Scope.for_person(person))
 
-      assert updated.visibility == :public
+      assert updated.visibility == :followers
     end
 
     test "a draft checkin shows the toggle and saving changes its visibility", %{

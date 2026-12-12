@@ -159,8 +159,7 @@ defmodule Revix.Entries.Entry do
 
   def update_post_changeset(entry, attrs, role \\ :user) do
     entry
-    |> cast(attrs, [:content, :name])
-    |> cast_draft_visibility(attrs)
+    |> cast(attrs, [:content, :name, :visibility])
     |> maybe_convert_content_to_html()
     |> cast_post_datetime_fields(attrs, role)
     |> set_modified_at()
@@ -199,8 +198,7 @@ defmodule Revix.Entries.Entry do
 
   def update_checkin_changeset(entry, attrs, role \\ :user) do
     entry
-    |> cast(attrs, [:content])
-    |> cast_draft_visibility(attrs)
+    |> cast(attrs, [:content, :visibility])
     |> maybe_convert_content_to_html()
     |> cast_datetime_fields(attrs, role)
     |> set_modified_at()
@@ -349,12 +347,6 @@ defmodule Revix.Entries.Entry do
     |> change()
     |> put_change(:tombstoned_at, DateTime.utc_now(:second))
   end
-
-  # Published entries keep their visibility: copies may already be out.
-  defp cast_draft_visibility(%{data: %{published_at_utc: nil}} = changeset, attrs),
-    do: cast(changeset, attrs, [:visibility])
-
-  defp cast_draft_visibility(changeset, _attrs), do: changeset
 
   defp validate_timezone(changeset, field) do
     validate_change(changeset, field, fn _, tz ->

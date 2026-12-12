@@ -12,7 +12,7 @@ defmodule RevixWeb.CheckinEditLive do
   alias Revix.EntryPeople
   alias Revix.Media
 
-  @editable_fields [:content, :starts_at_local, :starts_tz]
+  @editable_fields [:content, :starts_at_local, :starts_tz, :visibility]
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
