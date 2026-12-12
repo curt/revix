@@ -53,8 +53,14 @@ defmodule RevixWeb.ActivityComponents do
             author={activity_author(activity)}
             width={8}
             mf2={published?(activity) && "p-author"}
+            class="-my-1 -ml-1 py-1 pl-1 rounded-box transition-colors hover:bg-base-200"
           />
-          <div class="flex flex-col gap-0.5 min-w-0">
+          <div class={[
+            "relative flex flex-col gap-0.5 min-w-0 -mx-2 -my-1 px-2 py-1 rounded-box transition-colors",
+            "has-[.activity-link]:hover:bg-base-200",
+            "has-[.activity-link:focus-visible]:ring-2 has-[.activity-link:focus-visible]:ring-accent",
+            "[&_a:not(.activity-link)]:relative [&_a:not(.activity-link)]:z-10"
+          ]}>
             <div class="text-sm text-base-content/60">
               <.activity_timestamp_fields activity={activity} />
             </div>
@@ -207,12 +213,14 @@ defmodule RevixWeb.ActivityComponents do
     ~H"""
     {gettext("checked into")}
     <%= if place_name = place_name(@checkin) do %>
-      <a href={localized_url(@checkin.url)} class="font-semibold hover:underline u-url p-name">
+      <a
+        href={localized_url(@checkin.url)}
+        class={["font-semibold hover:underline u-url p-name", primary_link()]}
+      >
         {place_name}
       </a>
     <% else %>
-      <span class="font-semibold p-name">{@checkin.name || gettext("somewhere")}</span>
-      <data :if={url = Map.get(@checkin, :url)} class="u-url" value={url}></data>
+      <.unplaced_checkin_name checkin={@checkin} />
     <% end %>
     <%= if @checkin.companions != [] do %>
       <div class="inline-block">
@@ -241,6 +249,29 @@ defmodule RevixWeb.ActivityComponents do
     """
   end
 
+  attr :checkin, :map, required: true
+
+  defp unplaced_checkin_name(%{checkin: %{url: url}} = assigns) when is_binary(url) do
+    ~H"""
+    <a
+      href={localized_url(@checkin.url)}
+      class={["font-semibold hover:underline u-url p-name", primary_link()]}
+    >
+      {@checkin.name || gettext("somewhere")}
+    </a>
+    """
+  end
+
+  defp unplaced_checkin_name(assigns) do
+    ~H"""
+    <span class="font-semibold p-name">{@checkin.name || gettext("somewhere")}</span>
+    """
+  end
+
+  # The row's main link: its ::after covers the row body, so a click anywhere
+  # in it opens the entry. Other links in the row sit above it.
+  defp primary_link, do: "activity-link after:absolute after:inset-0"
+
   @doc """
   Renders a single post activity item's content (the grid row body).
   """
@@ -251,7 +282,10 @@ defmodule RevixWeb.ActivityComponents do
   def post_activity(assigns) do
     ~H"""
     {gettext("posted")}
-    <a href={localized_url(@post.url)} class="font-semibold hover:underline u-url p-name">
+    <a
+      href={localized_url(@post.url)}
+      class={["font-semibold hover:underline u-url p-name", primary_link()]}
+    >
       {@post.name || gettext("a post")}
     </a>
     <.visibility_badge
@@ -355,7 +389,7 @@ defmodule RevixWeb.ActivityComponents do
   def draft_activity(assigns) do
     ~H"""
     {gettext("drafted")}
-    <a href={localized_url(@post.url)} class="font-semibold hover:underline">
+    <a href={localized_url(@post.url)} class={["font-semibold hover:underline", primary_link()]}>
       {@post.name || gettext("a post")}
     </a>
     """
@@ -366,7 +400,10 @@ defmodule RevixWeb.ActivityComponents do
   def draft_checkin_activity(assigns) do
     ~H"""
     {gettext("drafted a check-in to")}
-    <a href={~p"/checkins/#{@checkin.id}/edit"} class="font-semibold hover:underline">
+    <a
+      href={~p"/checkins/#{@checkin.id}/edit"}
+      class={["font-semibold hover:underline", primary_link()]}
+    >
       {get_in(@checkin, [Access.key(:place), Access.key(:name)]) ||
         @checkin.name || gettext("somewhere")}
     </a>
@@ -382,7 +419,9 @@ defmodule RevixWeb.ActivityComponents do
   def remote_note_activity(assigns) do
     ~H"""
     {gettext("posted")}
-    <a href={~p"/notes/#{@note.id}"} class="font-semibold hover:underline">{gettext("a note")}</a>
+    <a href={~p"/notes/#{@note.id}"} class={["font-semibold hover:underline", primary_link()]}>
+      {gettext("a note")}
+    </a>
     <data :if={url = Map.get(@note, :url)} class="u-url" value={url}></data>
     <.entry_snippet entry={@note} />
     """
@@ -401,14 +440,17 @@ defmodule RevixWeb.ActivityComponents do
     {gettext("liked")}
     <%= case @like.object do %>
       <% %{origin: :remote} = entry -> %>
-        <.remote_activity_target entry={entry} class="u-like-of" />
+        <.remote_activity_target entry={entry} class={["u-like-of", primary_link()]} />
       <% %{type: :note} = entry -> %>
-        <a href={like_target_href(entry)} class="font-semibold hover:underline u-like-of">
+        <a
+          href={like_target_href(entry)}
+          class={["font-semibold hover:underline u-like-of", primary_link()]}
+        >
           {gettext("a reply")}
         </a>
       <% entry -> %>
         <%= if url = entry && like_target_href(entry) do %>
-          <a href={url} class="font-semibold hover:underline u-like-of">
+          <a href={url} class={["font-semibold hover:underline u-like-of", primary_link()]}>
             {like_target_label(entry)}
           </a>
         <% else %>
@@ -434,7 +476,10 @@ defmodule RevixWeb.ActivityComponents do
         <a
           :if={is_binary(@comment.id)}
           href={~p"/notes/#{@comment.id}"}
-          class="ml-1 text-sm text-base-content/70 underline hover:text-base-content"
+          class={[
+            "ml-1 text-sm text-base-content/70 underline hover:text-base-content",
+            primary_link()
+          ]}
         >
           {gettext("View reply")}
         </a>
@@ -450,7 +495,7 @@ defmodule RevixWeb.ActivityComponents do
         <a
           :if={is_binary(@comment.id)}
           href={~p"/notes/#{@comment.id}"}
-          class="font-semibold hover:underline"
+          class={["font-semibold hover:underline", primary_link()]}
         >
           {gettext("a reply")}
         </a>
@@ -466,7 +511,7 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   attr :entry, :map, required: true
-  attr :class, :string, default: nil
+  attr :class, :any, default: nil
 
   defp remote_activity_target(assigns) do
     assigns = assign(assigns, :author, Map.get(assigns.entry, :author))
@@ -503,7 +548,7 @@ defmodule RevixWeb.ActivityComponents do
 
   defp comment_root_label(%{comment_id: id} = assigns) when is_binary(id) do
     ~H"""
-    <a href={~p"/notes/#{@comment_id}"} class="font-semibold hover:underline">
+    <a href={~p"/notes/#{@comment_id}"} class={["font-semibold hover:underline", primary_link()]}>
       {comment_target_label(@root)}
     </a>
     """
@@ -573,6 +618,7 @@ defmodule RevixWeb.ActivityComponents do
     doc: ~s(a property, e.g. "p-author", to mark the avatar as that h-card property)
 
   attr :remote_badge, :boolean, default: false
+  attr :class, :string, default: "rounded-full", doc: "the link's shape and hover classes"
 
   def activity_avatar(assigns) do
     ~H"""
@@ -582,7 +628,8 @@ defmodule RevixWeb.ActivityComponents do
         aria-label={@author.display_name || @author.username || gettext("author profile")}
         title={@author.display_name || @author.username}
         class={[
-          "inline-block shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+          "inline-block shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+          @class,
           @mf2 && "#{@mf2} h-card"
         ]}
       >

@@ -1143,4 +1143,252 @@ defmodule RevixWeb.ActivityComponentsTest do
       refute html =~ "u-url"
     end
   end
+
+  describe "clickable rows" do
+    @ts %{
+      published_at_local: ~N[2026-05-26 10:00:00],
+      published_tz: "UTC",
+      published_at_utc: ~U[2026-05-26 10:00:00Z]
+    }
+
+    defp primary_hrefs(component, assigns) do
+      component
+      |> render_component(assigns)
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("a.activity-link")
+      |> LazyHTML.attribute("href")
+    end
+
+    defp checkin(attrs) do
+      Map.merge(
+        %{
+          author: nil,
+          place: %{name: "Cafe"},
+          url: "https://example.com/checkins/1",
+          companions: []
+        },
+        attrs
+      )
+    end
+
+    test "the author avatar cell shades on hover like the row body" do
+      author = person_fixture()
+
+      activity =
+        {:post, Map.merge(@ts, %{author: author, name: nil, url: "https://example.com/posts/1"})}
+
+      [avatar] =
+        render_component(&ActivityComponents.activity_feed/1, activities: [activity])
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("li > a")
+        |> LazyHTML.attribute("class")
+
+      classes = String.split(avatar)
+      assert "hover:bg-base-200" in classes
+      assert "rounded-box" in classes
+      refute "rounded-full" in classes
+    end
+
+    test "avatars outside the feed's author column stay round and unshaded" do
+      [class] =
+        render_component(&ActivityComponents.activity_avatar/1, author: person_fixture())
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("a")
+        |> LazyHTML.attribute("class")
+
+      assert "rounded-full" in String.split(class)
+      refute "hover:bg-base-200" in String.split(class)
+    end
+
+    test "the row body hovers, stretches its primary link, and raises other links" do
+      activity =
+        {:post, Map.merge(@ts, %{author: nil, name: nil, url: "https://example.com/posts/1"})}
+
+      [body] =
+        render_component(&ActivityComponents.activity_feed/1, activities: [activity])
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("li > div")
+        |> LazyHTML.attribute("class")
+
+      for class <- [
+            "relative",
+            "has-[.activity-link]:hover:bg-base-200",
+            "[&_a:not(.activity-link)]:relative",
+            "[&_a:not(.activity-link)]:z-10",
+            "has-[.activity-link:focus-visible]:ring-2",
+            "has-[.activity-link:focus-visible]:ring-accent"
+          ] do
+        assert class in String.split(body), "missing #{class}"
+      end
+    end
+
+    test "the primary link covers the row" do
+      html =
+        render_component(&ActivityComponents.post_activity/1,
+          post: %{author: nil, url: "https://example.com/posts/1", name: "Trip"}
+        )
+
+      [class] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("a.activity-link")
+        |> LazyHTML.attribute("class")
+
+      assert "after:absolute" in String.split(class)
+      assert "after:inset-0" in String.split(class)
+    end
+
+    test "a checkin's place link is primary; tags and companions are not" do
+      companion = person_fixture()
+
+      assert primary_hrefs(&ActivityComponents.checkin_activity/1,
+               checkin:
+                 checkin(%{
+                   companions: [%{person: companion}],
+                   tags: [%{id: "abc", slug: "hiking", name: "Hiking"}]
+                 })
+             ) == ["https://example.com/checkins/1"]
+    end
+
+    test "a checkin without a place links its name to the checkin" do
+      html =
+        render_component(&ActivityComponents.checkin_activity/1,
+          checkin: checkin(%{place: nil, name: "Home"})
+        )
+
+      doc = LazyHTML.from_fragment(html)
+
+      assert doc |> LazyHTML.query("a.activity-link.u-url.p-name") |> LazyHTML.attribute("href") ==
+               ["https://example.com/checkins/1"]
+
+      assert doc |> LazyHTML.query("a.activity-link") |> LazyHTML.text() |> String.trim() ==
+               "Home"
+
+      assert doc |> LazyHTML.query("data.u-url") |> Enum.count() == 0
+    end
+
+    test "a placed checkin's primary link is its u-url and p-name" do
+      html = render_component(&ActivityComponents.checkin_activity/1, checkin: checkin(%{}))
+
+      assert html
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("a.activity-link.u-url.p-name")
+             |> LazyHTML.attribute("href") == ["https://example.com/checkins/1"]
+    end
+
+    test "an unplaced checkin without a url shows its name unlinked" do
+      doc =
+        render_component(&ActivityComponents.checkin_activity/1,
+          checkin: checkin(%{place: nil, name: "Home", url: nil})
+        )
+        |> LazyHTML.from_fragment()
+
+      assert doc |> LazyHTML.query("span.p-name") |> LazyHTML.text() == "Home"
+      assert doc |> LazyHTML.query("a.activity-link") |> Enum.count() == 0
+    end
+
+    test "a like's primary link is its u-like-of" do
+      like_of = fn object ->
+        render_component(&ActivityComponents.like_activity/1,
+          like: %{author: nil, object: object}
+        )
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("a.activity-link.u-like-of")
+        |> LazyHTML.attribute("href")
+      end
+
+      assert like_of.(%{type: :note, url: "https://example.com/notes/1"}) ==
+               ["https://example.com/notes/1"]
+
+      assert like_of.(%{
+               id: "abcdefghijk",
+               type: :note,
+               origin: :remote,
+               author: person_fixture(),
+               in_reply_to_uri: nil
+             }) == ["/notes/abcdefghijk"]
+    end
+
+    test "a checkin with neither place nor url has no primary link" do
+      assert primary_hrefs(&ActivityComponents.checkin_activity/1,
+               checkin: checkin(%{place: nil, name: nil, url: nil})
+             ) == []
+    end
+
+    test "posts, drafts, and remote notes link their names" do
+      assert primary_hrefs(&ActivityComponents.post_activity/1,
+               post: %{author: nil, name: nil, url: "https://example.com/posts/1"}
+             ) == ["https://example.com/posts/1"]
+
+      assert primary_hrefs(&ActivityComponents.draft_activity/1,
+               post: %{name: nil, url: "https://example.com/posts/2"}
+             ) == ["https://example.com/posts/2"]
+
+      assert primary_hrefs(&ActivityComponents.draft_checkin_activity/1,
+               checkin: %{id: "draftChk001", place: nil, name: nil}
+             ) == ["/checkins/draftChk001/edit"]
+
+      assert primary_hrefs(&ActivityComponents.remote_note_activity/1,
+               note: %{id: "abcdefghijk", url: "https://remote.example/n/1"}
+             ) == ["/notes/abcdefghijk"]
+    end
+
+    test "a like links the liked entry" do
+      like = fn object -> %{author: nil, object: object} end
+
+      assert primary_hrefs(&ActivityComponents.like_activity/1,
+               like: like.(%{type: :post, url: "https://example.com/posts/1", name: "P"})
+             ) == ["https://example.com/posts/1"]
+
+      assert primary_hrefs(&ActivityComponents.like_activity/1,
+               like: like.(%{type: :note, url: "https://example.com/notes/1"})
+             ) == ["https://example.com/notes/1"]
+
+      assert primary_hrefs(&ActivityComponents.like_activity/1,
+               like:
+                 like.(%{
+                   id: "abcdefghijk",
+                   type: :note,
+                   origin: :remote,
+                   author: person_fixture(),
+                   in_reply_to_uri: nil
+                 })
+             ) == ["/notes/abcdefghijk"]
+
+      assert primary_hrefs(&ActivityComponents.like_activity/1, like: like.(nil)) == []
+    end
+
+    test "a reply links its own page" do
+      comment = fn attrs -> render_comment_hrefs(attrs) end
+
+      assert comment.(%{
+               id: "c1",
+               in_reply_to: %{type: :post, url: "https://example.com/posts/1", name: "P"}
+             }) == ["/notes/c1"]
+
+      assert comment.(%{id: "c2", in_reply_to: %{type: :note, author: nil}}) == ["/notes/c2"]
+
+      assert comment.(%{
+               id: "c3",
+               in_reply_to: %{
+                 id: "remote-parent",
+                 origin: :remote,
+                 type: :note,
+                 in_reply_to_uri: "https://remote.example/notes/parent",
+                 author: person_fixture()
+               }
+             }) == ["/notes/c3"]
+
+      assert comment.(%{
+               id: nil,
+               in_reply_to: %{type: :post, url: "https://example.com/posts/1", name: "P"}
+             }) == []
+    end
+
+    defp render_comment_hrefs(attrs),
+      do:
+        primary_hrefs(&ActivityComponents.comment_activity/1,
+          comment: Map.put(attrs, :author, nil)
+        )
+  end
 end
