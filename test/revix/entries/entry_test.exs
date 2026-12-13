@@ -300,6 +300,15 @@ defmodule Revix.Entries.EntryTest do
     end
   end
 
+  describe "publish_checkin_changeset/1" do
+    test "leaves the publish times unset when the start timezone is missing" do
+      changeset = Entry.publish_checkin_changeset(%Entry{starts_tz: nil})
+
+      assert changeset.valid?
+      refute Ecto.Changeset.get_change(changeset, :published_at_utc)
+    end
+  end
+
   describe "update_checkin_changeset/3" do
     test "valid changeset with content change" do
       changeset =
@@ -316,6 +325,13 @@ defmodule Revix.Entries.EntryTest do
       assert changeset.valid?
       html = Ecto.Changeset.get_field(changeset, :content_html)
       assert html =~ "<strong>bold</strong>"
+    end
+
+    test "adds an error when the content cannot be converted to HTML" do
+      changeset = Entry.update_checkin_changeset(%Entry{}, %{content: "<div>\nunclosed"})
+
+      refute changeset.valid?
+      assert %{content: ["could not be converted to HTML"]} = errors_on(changeset)
     end
 
     test "does not set content_html when content is nil" do
