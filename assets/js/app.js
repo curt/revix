@@ -139,6 +139,7 @@ import L from "leaflet";
 // The plugin's UMD build extends the global L that Leaflet sets.
 import "leaflet.markercluster";
 import { setupCooperativeTouch } from "./map_touch.js";
+import { setupMapTheme } from "./map_theme.js";
 import { fitBoundsAndLockZoom, setupResizeRelock } from "./map_zoom.js";
 import { buildPopupContent } from "./map_popup.js";
 import { combinedBounds, loadGpxLayers, parseMapTraces } from "./gpx_layer.js";
@@ -159,6 +160,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (mapElement) {
     const map = L.map("map").setView([0, 0], 2);
     setupCooperativeTouch(map)
+    setupMapTheme(map)
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution:

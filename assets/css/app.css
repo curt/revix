@@ -177,3 +177,50 @@ button.phx-held::after {
   height: calc(var(--spacing) * 96);
   width: 100%;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  #map {
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+}
+
+/* Dark maps (.map-dark, from map_theme.js): invert darkens the tiles;
+   hue-rotate(180deg) restores their hues. Tile pane only, so pins, traces
+   and popups keep their colors. The url() filter (static SVG in
+   root.html.heex) first desaturates warm-colored pixels, so highways read
+   dark grey. */
+#map.map-dark .leaflet-tile-pane {
+  filter: url(#revix-map-dark-filter) invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+#map.map-dark {
+  background: var(--color-base-300);
+  color: var(--color-base-content);
+}
+
+#map.map-dark .leaflet-bar a {
+  background-color: var(--color-base-100);
+  color: var(--color-base-content);
+  border-color: var(--color-base-300);
+}
+
+#map.map-dark .leaflet-bar a:hover {
+  background-color: var(--color-base-200);
+}
+
+#map.map-dark .leaflet-bar a.leaflet-disabled,
+#map.map-dark .leaflet-bar a.leaflet-disabled:hover {
+  background-color: var(--color-base-200);
+  color: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+#map.map-dark .leaflet-popup-content-wrapper,
+#map.map-dark .leaflet-popup-tip {
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+}
+
+#map.map-dark .leaflet-control-attribution {
+  background: color-mix(in oklab, var(--color-base-100) 80%, transparent);
+  color: var(--color-base-content);
+}
