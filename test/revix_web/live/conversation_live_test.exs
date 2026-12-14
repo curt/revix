@@ -958,6 +958,423 @@ defmodule RevixWeb.ConversationLiveTest do
     end
   end
 
+  # A dropped socket (the phone backgrounds the page) remounts the LiveView.
+  # LiveView then replays #composer-form only if the new render has a form
+  # with that id and the same phx-change, sending its phx-auto-recover event.
+  describe "recovering the dialog after a reconnect" do
+    setup %{conn: conn} do
+      {conn, token, scope} = sign_in(conn)
+      %{conn: conn, token: token, scope: scope}
+    end
+
+    defp recover(lv, params), do: render_hook(lv, "recover_composer", params)
+
+    test "keeps a hidden form for recovery while the dialog is closed", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      assert has_element?(
+               lv,
+               "form#composer-form[hidden][phx-change='validate'][phx-auto-recover='recover_composer']"
+             )
+
+      refute has_element?(lv, "#composer")
+    end
+
+    # A session can end while the page is in the background; the remounted,
+    # signed-out view still recovers the form, to say why the text is gone.
+    test "keeps the recovery form for a signed-out viewer", %{conn: conn, checkin: checkin} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin)
+      assert has_element?(lv, "form#composer-form[hidden][phx-auto-recover='recover_composer']")
+    end
+
+    test "names the reply's target in the open form", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_reply(lv, checkin)
+
+      refute has_element?(lv, "#composer-form[hidden]")
+      assert has_element?(lv, "#composer-form[phx-auto-recover='recover_composer']")
+
+      assert has_element?(
+               lv,
+               "#composer-form input[type=hidden][name=composer_mode][value=reply]"
+             )
+
+      assert has_element?(
+               lv,
+               "#composer-form input[type=hidden][name=composer_target][value='#{checkin.uri}']"
+             )
+
+      assert has_element?(
+               lv,
+               "#composer-form input[type=hidden][name=composer_trigger][value='reply-to-entry']"
+             )
+    end
+
+    test "names the edited reply in the open form", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin, %{"content" => "Editable"})
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_editor(lv, mine)
+
+      assert has_element?(lv, "#composer-form input[name=composer_mode][value=edit]")
+      assert has_element?(lv, "#composer-form input[name=composer_target][value='#{mine.id}']")
+    end
+
+    test "reopens a reply with its text", %{conn: conn, checkin: checkin, token: token} do
+      parent = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Quote me"})
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "reply",
+        "composer_target" => parent.uri,
+        "composer_trigger" => "reply-to-#{parent.id}",
+        "content" => "Half-written answer"
+      })
+
+      assert has_element?(lv, "#composer-title", "Reply")
+      assert has_element?(lv, "#composer-parent blockquote", "Quote me")
+      assert has_element?(lv, "#composer[data-return-focus='reply-to-#{parent.id}']")
+      assert has_element?(lv, "#composer-content", "Half-written answer")
+    end
+
+    test "reopens an edit with its text", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin, %{"content" => "Original"})
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "edit",
+        "composer_target" => mine.id,
+        "composer_trigger" => "edit-note-#{mine.id}",
+        "content" => "Original, half-edited"
+      })
+
+      assert has_element?(lv, "#composer-title", "Edit reply")
+      assert has_element?(lv, "#composer[data-return-focus='edit-note-#{mine.id}']")
+      assert has_element?(lv, "#composer-content", "Original, half-edited")
+    end
+
+    test "says when photos being added were dropped", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "reply",
+        "composer_target" => checkin.uri,
+        "composer_photos_dropped" => "true",
+        "content" => "With photos"
+      })
+
+      assert has_element?(lv, "#composer-photos-dropped")
+    end
+
+    test "names dropped photos and photos marked for removal in the form", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin)
+      image = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri})
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: mine.id, image_id: image.id})
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      open_editor(lv, mine)
+
+      assert has_element?(lv, "#composer-form input[name=composer_photos_dropped][value=false]")
+      refute has_element?(lv, "#composer-form input[name='composer_removed[]']")
+
+      render_click(lv, "toggle_image_removal", %{"image-id" => image.id})
+
+      assert has_element?(
+               lv,
+               "#composer-form input[type=hidden][name='composer_removed[]'][value='#{image.id}']"
+             )
+    end
+
+    test "keeps the edit's photos marked for removal", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin, %{"content" => "Two photos"})
+      kept = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri})
+      removed = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri})
+
+      for {image, position} <- [{kept, 0}, {removed, 1}] do
+        Revix.MediaFixtures.entry_image_fixture(%{
+          entry_id: mine.id,
+          image_id: image.id,
+          position: position
+        })
+      end
+
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "edit",
+        "composer_target" => mine.id,
+        "composer_removed" => [removed.id, "not-on-this-reply"],
+        "content" => "One photo"
+      })
+
+      assert has_element?(lv, "#edit-image-#{removed.id}[data-removed=true]")
+      assert has_element?(lv, "#edit-image-#{kept.id}[data-removed=false]")
+      refute has_element?(lv, "#composer-photos-dropped")
+      lv |> form("#composer-form", %{content: "One photo"}) |> render_submit()
+
+      assert [%{image_id: id}] = Revix.Repo.all(Revix.Media.EntryImage)
+      assert id == kept.id
+    end
+
+    test "names photos being added, and photos already dropped, in the form", %{
+      conn: conn,
+      checkin: checkin
+    } do
+      {conn, token, _scope} = sign_in(conn, :owner)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      dropped = "#composer-form input[name=composer_photos_dropped][value=true]"
+
+      open_reply(lv, checkin)
+      type_draft(lv, "With a photo")
+      upload_photo(lv)
+      assert has_element?(lv, dropped)
+
+      close_dialog(lv)
+      open_reply(lv, checkin)
+      refute has_element?(lv, "#composer-form [id^='upload-entry-']")
+      assert has_element?(lv, dropped)
+    end
+
+    test "keeps an edit's photos when none were marked", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin, %{"content" => "One photo"})
+      image = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri})
+      Revix.MediaFixtures.entry_image_fixture(%{entry_id: mine.id, image_id: image.id})
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "edit",
+        "composer_target" => mine.id,
+        "content" => "Edited"
+      })
+
+      assert has_element?(lv, "#edit-image-#{image.id}[data-removed=false]")
+    end
+
+    test "reopens a reply unlike what was already sent", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      comment_fixture(scope, checkin, %{"content" => "Earlier words"})
+      deleted = comment_fixture(scope, checkin, %{"content" => "Deleted words"})
+      {:ok, _} = Entries.tombstone_entry(deleted)
+
+      photo_only = comment_fixture(scope, checkin)
+      photo_only |> Ecto.Changeset.change(content: nil) |> Revix.Repo.update!()
+
+      for text <- ["New words", "Deleted words"] do
+        {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+        recover(lv, %{
+          "composer_mode" => "reply",
+          "composer_target" => checkin.uri,
+          "content" => text
+        })
+
+        assert has_element?(lv, "#composer-content", text)
+      end
+    end
+
+    # The socket can drop after a save lands but before its reply does.
+    test "ignores a reply already sent", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      comment_fixture(scope, checkin, %{"content" => "Already sent"})
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "reply",
+        "composer_target" => checkin.uri,
+        "content" => " Already sent\n"
+      })
+
+      refute has_element?(lv, "#composer")
+    end
+
+    test "reopens a reply someone else already sent", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      comment_fixture(person_scope_fixture(), checkin, %{"content" => "Same words"})
+      parent = comment_fixture(person_scope_fixture(), checkin)
+      comment_fixture(scope, parent, %{"content" => "Same words"})
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "reply",
+        "composer_target" => checkin.uri,
+        "content" => "Same words"
+      })
+
+      assert has_element?(lv, "#composer-content", "Same words")
+    end
+
+    test "ignores an edit already saved", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      mine = comment_fixture(scope, checkin, %{"content" => "Saved edit"})
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "edit",
+        "composer_target" => mine.id,
+        "content" => "Saved edit"
+      })
+
+      refute has_element?(lv, "#composer")
+    end
+
+    test "ignores text that isn't a string", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "reply",
+        "composer_target" => checkin.uri,
+        "content" => %{"not" => "text"}
+      })
+
+      assert Process.alive?(lv.pid)
+      refute has_element?(lv, "#composer")
+    end
+
+    test "ignores blank text", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "reply",
+        "composer_target" => checkin.uri,
+        "content" => "  \n "
+      })
+
+      refute has_element?(lv, "#composer")
+    end
+
+    test "ignores a form with no text", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+      recover(lv, %{"composer_mode" => "reply", "composer_target" => checkin.uri})
+      refute has_element?(lv, "#composer")
+    end
+
+    test "ignores a parent outside the conversation", %{
+      conn: conn,
+      checkin: checkin,
+      token: token
+    } do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "reply",
+        "composer_target" => "https://elsewhere.example/notes/1",
+        "content" => "Lost"
+      })
+
+      refute has_element?(lv, "#composer")
+    end
+
+    test "ignores someone else's reply and a deleted one", %{
+      conn: conn,
+      checkin: checkin,
+      token: token,
+      scope: scope
+    } do
+      theirs = comment_fixture(person_scope_fixture(), checkin)
+      gone = comment_fixture(scope, checkin)
+      {:ok, _} = Entries.tombstone_entry(gone)
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      for note <- [theirs, gone] do
+        recover(lv, %{"composer_mode" => "edit", "composer_target" => note.id, "content" => "x"})
+        refute has_element?(lv, "#composer")
+      end
+    end
+
+    test "ignores an unknown mode", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin, token)
+
+      recover(lv, %{
+        "composer_mode" => "other",
+        "composer_target" => checkin.uri,
+        "content" => "x"
+      })
+
+      refute has_element?(lv, "#composer")
+    end
+
+    # Signed out, a note in focus shows nothing, but the text still went.
+    test "says why on a note's page for a signed-out viewer", %{conn: conn, checkin: checkin} do
+      note = comment_fixture(person_scope_fixture(), checkin)
+      {:ok, lv, _html} = mount_conversation(conn, note)
+      refute has_element?(lv, "#conversation-notice")
+
+      recover(lv, %{
+        "composer_mode" => "reply",
+        "composer_target" => note.uri,
+        "content" => "Lost text"
+      })
+
+      assert has_element?(lv, "#conversation-notice", "You must sign in to do that.")
+      refute has_element?(lv, "#conversation")
+    end
+
+    test "is refused for a signed-out viewer", %{conn: conn, checkin: checkin} do
+      {:ok, lv, _html} = mount_conversation(conn, checkin)
+
+      recover(lv, %{
+        "composer_mode" => "reply",
+        "composer_target" => checkin.uri,
+        "content" => "Sneaky"
+      })
+
+      assert Process.alive?(lv.pid)
+      refute has_element?(lv, "#composer")
+      assert has_element?(lv, "#conversation-notice", "You must sign in to do that.")
+    end
+  end
+
   describe "events from a signed-out viewer" do
     test "are refused without crashing", %{conn: conn, checkin: checkin} do
       comment = comment_fixture(person_scope_fixture(), checkin, %{"content" => "Top"})

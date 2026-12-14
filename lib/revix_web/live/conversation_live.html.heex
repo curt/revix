@@ -183,8 +183,10 @@
       </p>
     </section>
 <% end %>
+<%!-- Also without a root: a signed-out note page shows nothing else, but
+     recovery can still be refused there. --%>
 <p
-  :if={@root}
+  :if={@root || @notice}
   id="conversation-notice"
   role="status"
   class="basis-full px-4 py-2 text-sm text-error empty:hidden"
@@ -197,6 +199,18 @@
   id="block-dialog"
   current_scope={@current_scope}
 />
+<%!-- Recovery after a reconnect replays #composer-form only into a form with
+     the same id and phx-change, so one stays while the dialog is closed. It
+     stays for signed-out viewers too: a session that ended in the background
+     then gets the sign-in notice instead of silently losing the text. --%>
+<form
+  :if={is_nil(@composer)}
+  id="composer-form"
+  hidden
+  phx-change="validate"
+  phx-auto-recover="recover_composer"
+>
+</form>
 <.reply_dialog
   :if={@composer}
   composer={@composer}
