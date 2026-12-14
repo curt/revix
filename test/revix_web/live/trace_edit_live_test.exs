@@ -182,6 +182,44 @@ defmodule RevixWeb.TraceEditLiveTest do
       assert has_element?(view, "#waypoint-#{stop.id}", "07:30 MST")
     end
 
+    # Saving here doesn't leave the page, so the server says whether there are
+    # unsaved edits; the UnsavedChanges hook trusts data-dirty.
+    test "tracks unsaved edits to the name and time zone", %{conn: conn, trace: trace} do
+      {view, _html} = mount_edit(conn, trace)
+      assert has_element?(view, "#trace-form[phx-hook=UnsavedChanges][data-dirty=false]")
+
+      view |> form("#trace-form", trace: %{name: "Mesa Loop at Dawn"}) |> render_change()
+      assert has_element?(view, "#trace-form[data-dirty=true]")
+
+      view |> form("#trace-form", trace: %{name: "Mesa Loop"}) |> render_change()
+      assert has_element?(view, "#trace-form[data-dirty=false]")
+
+      view |> form("#trace-form", trace: %{starts_tz: "America/Phoenix"}) |> render_change()
+      assert has_element?(view, "#trace-form[data-dirty=true]")
+    end
+
+    test "says while typing that a name is needed", %{conn: conn, trace: trace} do
+      {view, _html} = mount_edit(conn, trace)
+      html = view |> form("#trace-form", trace: %{name: ""}) |> render_change()
+
+      assert html =~ "can&#39;t be blank"
+    end
+
+    test "has no unsaved edits once saved", %{conn: conn, trace: trace} do
+      {view, _html} = mount_edit(conn, trace)
+      view |> form("#trace-form", trace: %{name: "Mesa Loop at Dawn"}) |> render_change()
+      view |> form("#trace-form", trace: %{name: "Mesa Loop at Dawn"}) |> render_submit()
+
+      assert has_element?(view, "#trace-form[data-dirty=false]")
+    end
+
+    test "keeps unsaved edits that fail to save", %{conn: conn, trace: trace} do
+      {view, _html} = mount_edit(conn, trace)
+      view |> form("#trace-form", trace: %{name: ""}) |> render_submit()
+
+      assert has_element?(view, "#trace-form[data-dirty=true]")
+    end
+
     test "needs a name", %{conn: conn, trace: trace} do
       {view, _html} = mount_edit(conn, trace)
 

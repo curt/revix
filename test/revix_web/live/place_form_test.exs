@@ -41,4 +41,21 @@ defmodule RevixWeb.Live.PlaceFormTest do
       assert params["name"] == "Cafe"
     end
   end
+
+  describe "permitted/2" do
+    test "keeps the form's fields and the extra ones asked for" do
+      params = %{
+        "name" => "Cafe",
+        "postal_code" => "80302",
+        "slug" => "cafe",
+        "uri" => "https://elsewhere.example/places/1",
+        "_target" => ["place", "name"]
+      }
+
+      assert PlaceForm.permitted(params) == %{"name" => "Cafe", "postal_code" => "80302"}
+
+      assert PlaceForm.permitted(params, [:slug]) ==
+               %{"name" => "Cafe", "postal_code" => "80302", "slug" => "cafe"}
+    end
+  end
 end

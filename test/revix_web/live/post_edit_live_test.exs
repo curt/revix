@@ -26,6 +26,63 @@ defmodule RevixWeb.PostEditLiveTest do
     end
   end
 
+  # Companions, places, traces, tags and photo removal save right away;
+  # leaving afterward must not warn about unsaved changes.
+  describe "unsaved edits after changes that save right away" do
+    setup :register_and_log_in_person
+
+    setup %{person: person} do
+      People.set_person_role(person, :contributor)
+      post = post_fixture(%{author_uri: person.uri})
+      {:ok, post: post}
+    end
+
+    defp post_dirty?(view, value),
+      do: has_element?(view, ~s(#edit-post-form[data-dirty="#{value}"]))
+
+    test "stay clean", %{conn: conn, post: post, person: person} do
+      image = image_fixture()
+      Revix.Media.attach_image_to_entry(post.id, image.id, 0)
+      other = person_fixture()
+      place = place_fixture()
+      trace = Revix.TracesFixtures.trace_fixture(%{author_uri: person.uri})
+
+      {:ok, view, _html} = live(conn, ~p"/posts/#{post.id}/edit")
+      render_click(view, "add_companion", %{"uri" => other.uri})
+      render_click(view, "remove_companion", %{"uri" => other.uri})
+      render_click(view, "add_place", %{"uri" => place.uri})
+      render_click(view, "remove_place", %{"uri" => place.uri})
+      render_click(view, "add_trace", %{"id" => trace.id})
+      render_click(view, "remove_trace", %{"id" => trace.id})
+      render_click(view, "create_tag", %{"name" => "hiking"})
+      [tag] = :sys.get_state(view.pid).socket.assigns.tags
+      render_click(view, "remove_tag", %{"id" => tag.id})
+      render_click(view, "request_remove_image", %{"image-id" => image.id})
+      render_click(view, "confirm_remove_image", %{})
+
+      assert post_dirty?(view, false)
+    end
+
+    test "drop a caption edit on a removed photo", %{conn: conn, post: post} do
+      image = image_fixture()
+      Revix.Media.attach_image_to_entry(post.id, image.id, 0)
+
+      {:ok, view, _html} = live(conn, ~p"/posts/#{post.id}/edit")
+
+      render_change(view, "update_caption", %{
+        "_target" => ["photo_caption", image.id],
+        "photo_caption" => %{image.id => "Never saved"}
+      })
+
+      assert post_dirty?(view, true)
+
+      render_click(view, "request_remove_image", %{"image-id" => image.id})
+      render_click(view, "confirm_remove_image", %{})
+
+      assert post_dirty?(view, false)
+    end
+  end
+
   describe "unauthenticated access" do
     test "redirects to sign in when not authenticated", %{conn: conn} do
       person = person_fixture()

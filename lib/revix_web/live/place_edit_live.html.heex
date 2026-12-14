@@ -12,8 +12,8 @@
       as={:place}
       id="place-edit-form"
       phx-hook="UnsavedChanges"
+      data-dirty={to_string(@pending_edits)}
       phx-change="validate"
-      phx-debounce="300"
       phx-submit="save"
     >
       <div class="space-y-6">

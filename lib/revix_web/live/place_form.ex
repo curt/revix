@@ -1,7 +1,8 @@
 defmodule RevixWeb.Live.PlaceForm do
   @moduledoc """
-  The current values of the new-place and edit-place forms as string-keyed
-  params, so an OpenStreetMap sync or a search can rebuild the form from them.
+  The new-place and edit-place forms' fields: their current values as
+  string-keyed params, so an OpenStreetMap sync or a search can rebuild the
+  form from them, and the submitted params limited to them.
   """
   alias Phoenix.HTML.Form
   alias Revix.Places.Place
@@ -17,5 +18,10 @@ defmodule RevixWeb.Live.PlaceForm do
     Map.new(@fields ++ extra_fields, fn field ->
       {to_string(field), Form.input_value(form, field) |> to_string()}
     end)
+  end
+
+  @doc "The submitted `params` for the shared fields and `extra_fields` only."
+  def permitted(params, extra_fields \\ []) do
+    Map.take(params, Enum.map(@fields ++ extra_fields, &to_string/1))
   end
 end
