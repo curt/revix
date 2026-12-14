@@ -35,10 +35,10 @@ const FILTER_MARKUP = `
     <feColorMatrix in="dark" type="matrix"
       values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"
       result="luma"/>
-    <feComposite in="dark" in2="luma" operator="arithmetic" k1="0" k2="1" k3="-1" k4="0" result="cdiff"/>
-    <feComposite in="mask" in2="mask" operator="arithmetic" k1="0" k2="0" k3="-1" k4="1" result="onem"/>
-    <feComposite in="cdiff" in2="onem" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="cdm"/>
-    <feComposite in="luma" in2="cdm" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="desat"/>
+    <feComposite in="mask" in2="mask" operator="arithmetic" k3="-1" k4="1" result="onem"/>
+    <feComposite in="dark" in2="onem" operator="arithmetic" k1="1" result="keep"/>
+    <feComposite in="luma" in2="mask" operator="arithmetic" k1="1" result="grey"/>
+    <feComposite in="keep" in2="grey" operator="arithmetic" k2="1" k3="1" result="desat"/>
     <feComponentTransfer in="desat">
       <feFuncR type="linear" slope="0.855" intercept="0.05"/>
       <feFuncG type="linear" slope="0.855" intercept="0.05"/>
