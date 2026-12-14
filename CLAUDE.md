@@ -18,6 +18,8 @@ Read `AGENTS.md` too: general Phoenix/Elixir/Ecto/HTML guidelines.
 
 Remote names and base branches vary by clone; check `git remote -v` and `git branch -vv` before pushing, and target the branch the work was cut from. Conventional Commits without a scope (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
 
+Merging another developer's PR: add a one-line feature summary with the PR link under their name in `CONTRIBUTORS.md`.
+
 ## Coverage and testing
 
 - ExCoveralls, reported to coveralls.io from CI. Target 90% overall, no module below 50%; new modules ≥90%. Exclusions in `coveralls.json` (includes `lib/revix_web/maintenance/`).
