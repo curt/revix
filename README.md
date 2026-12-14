@@ -66,6 +66,10 @@ Revix.People.set_person_role(Revix.Repo.get_by!(Revix.People.Person, email: "you
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for Docker-based production setup, required environment variables, and reverse proxy notes. AWS (S3 for media and backups; SES for email, or any SMTP relay via the `SMTP_*` variables) is required in production; local development uses local storage and the test mail adapter.
 
+## Contributors
+
+See [CONTRIBUTORS.md](CONTRIBUTORS.md).
+
 ## License
 
 Copyright &copy; 2026 Curt Gilman
