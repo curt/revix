@@ -1,11 +1,4 @@
-// Keeps the map in step with the app's theme: in dark mode the map element
-// gets the DARK_CLASS, which app.css uses to turn the light OpenStreetMap
-// tiles into a true dark basemap — a hue-preserving invert (invert flips the
-// hue by 180°, hue-rotate(180deg) flips it back, so parks stay green and
-// water stays blue, just dark) applied to the tile pane only, leaving pins,
-// traces and popups in their true colors. The app is effectively dark when
-// data-theme="dark" is set on <html>, or — when no theme is picked — when
-// the OS prefers dark.
+// Toggles DARK_CLASS on the map to match the app's effective theme.
 
 export const DARK_CLASS = "map-dark"
 
@@ -29,13 +22,23 @@ export function setupMapTheme(map, doc = document, view = doc.defaultView) {
   const sync = () => map.getContainer().classList.toggle(DARK_CLASS, isDarkTheme(doc, view))
   sync()
 
-  const media = view.matchMedia(DARK_MEDIA_QUERY)
   const observer = new view.MutationObserver(sync)
   observer.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
-  media.addEventListener("change", sync)
+  const unsubscribe = onMediaChange(view.matchMedia(DARK_MEDIA_QUERY), sync)
 
   return () => {
     observer.disconnect()
-    media.removeEventListener("change", sync)
+    unsubscribe()
   }
+}
+
+// Safari before 14 has only the deprecated addListener/removeListener.
+function onMediaChange(media, fn) {
+  if (media.addEventListener) {
+    media.addEventListener("change", fn)
+    return () => media.removeEventListener("change", fn)
+  }
+
+  media.addListener(fn)
+  return () => media.removeListener(fn)
 }
