@@ -186,19 +186,11 @@ button.phx-held::after {
 
 /* Dark maps (.map-dark, from map_theme.js): invert darkens the tiles;
    hue-rotate(180deg) restores their hues. Tile pane only, so pins, traces
-   and popups keep their colors. The url() is the SVG filter map_theme.js
-   injects, which also desaturates warm-colored pixels so highways read
+   and popups keep their colors. The url() filter (static SVG in
+   root.html.heex) first desaturates warm-colored pixels, so highways read
    dark grey. */
 #map.map-dark .leaflet-tile-pane {
-  filter: url(#revix-map-dark-filter);
-}
-
-/* Holds the SVG filter def injected by map_theme.js; never visible. */
-.revix-svg-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
+  filter: url(#revix-map-dark-filter) invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
 }
 
 #map.map-dark {

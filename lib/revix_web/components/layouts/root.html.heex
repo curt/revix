@@ -58,6 +58,43 @@
     <% end %>
   </head>
   <body data-i18n={JSON.encode!(RevixWeb.JSTranslations.messages())}>
+    <%!-- SVG filter for dark-mode map tiles (see app.css): desaturates
+         warm-colored pixels (roads) to their grey, blended by a warm mask;
+         the hue-preserving darkening runs in CSS around the url(). --%>
+    <svg aria-hidden="true" width="0" height="0" class="absolute">
+      <defs>
+        <filter id="revix-map-dark-filter" color-interpolation-filters="sRGB">
+          <feColorMatrix
+            in="SourceGraphic"
+            type="matrix"
+            values="1 0 -1 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
+            result="rb"
+          />
+          <feComponentTransfer in="rb" result="mask1">
+            <feFuncR type="linear" slope="6" intercept="-0.55" />
+            <feFuncG type="linear" slope="0" intercept="0" />
+            <feFuncB type="linear" slope="0" intercept="0" />
+            <feFuncA type="linear" slope="1" intercept="0" />
+          </feComponentTransfer>
+          <feColorMatrix
+            in="mask1"
+            type="matrix"
+            values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 1 0"
+            result="mask"
+          />
+          <feColorMatrix
+            in="SourceGraphic"
+            type="matrix"
+            values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"
+            result="luma"
+          />
+          <feComposite in="mask" in2="mask" operator="arithmetic" k3="-1" k4="1" result="onem" />
+          <feComposite in="SourceGraphic" in2="onem" operator="arithmetic" k1="1" result="keep" />
+          <feComposite in="luma" in2="mask" operator="arithmetic" k1="1" result="grey" />
+          <feComposite in="keep" in2="grey" operator="arithmetic" k2="1" k3="1" />
+        </filter>
+      </defs>
+    </svg>
     {@inner_content}
   </body>
 </html>

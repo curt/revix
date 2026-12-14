@@ -1,12 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import {
-  DARK_CLASS,
-  DARK_FILTER_ID,
-  DARK_MEDIA_QUERY,
-  ensureDarkFilter,
-  isDarkTheme,
-  setupMapTheme,
-} from "./map_theme.js"
+import { DARK_CLASS, DARK_MEDIA_QUERY, isDarkTheme, setupMapTheme } from "./map_theme.js"
 
 // A fake window whose OS color scheme the test controls. `legacy` gives the
 // MediaQueryList only addListener/removeListener, as in Safari before 14.
@@ -63,20 +56,6 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
-describe("ensureDarkFilter", () => {
-  it("injects the SVG filter definition into the body, once", () => {
-    expect(document.getElementById(DARK_FILTER_ID)).toBeNull()
-    ensureDarkFilter(document)
-    const filter = document.getElementById(DARK_FILTER_ID)
-    expect(filter).not.toBeNull()
-    expect(filter.tagName.toLowerCase()).toBe("filter")
-    expect(filter.closest("svg").classList.contains("revix-svg-defs")).toBe(true)
-
-    ensureDarkFilter(document)
-    expect(document.querySelectorAll(`#${DARK_FILTER_ID}`).length).toBe(1)
-  })
-})
-
 describe("isDarkTheme", () => {
   it("is dark when data-theme is dark, whatever the OS says", () => {
     const os = fakeView(false)
@@ -100,12 +79,6 @@ describe("isDarkTheme", () => {
 })
 
 describe("setupMapTheme", () => {
-  it("injects the dark filter definition", () => {
-    const map = fakeMap()
-    setupMapTheme(map, document, fakeView(false).view)
-    expect(document.getElementById(DARK_FILTER_ID)).not.toBeNull()
-  })
-
   it("leaves the map light when the theme is light", () => {
     const map = fakeMap()
     setupMapTheme(map, document, fakeView(false).view)
