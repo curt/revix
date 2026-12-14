@@ -177,3 +177,45 @@ button.phx-held::after {
   height: calc(var(--spacing) * 96);
   width: 100%;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  #map {
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+}
+
+/* Dark-mode maps: map_theme.js adds .map-dark to the map when the app is in
+   dark mode. The light OpenStreetMap tiles become a true dark basemap via a
+   hue-preserving invert (invert flips hue by 180°, hue-rotate(180deg) flips
+   it back, so parks stay green and water stays blue — just dark) applied to
+   the tile pane only, leaving pins, traces and popups in their true colors.
+   Leaflet's chrome (zoom controls, popups, attribution) is styled to match. */
+#map.map-dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+#map.map-dark {
+  background: var(--color-base-300);
+  color: var(--color-base-content);
+}
+
+#map.map-dark .leaflet-bar a {
+  background-color: var(--color-base-100);
+  color: var(--color-base-content);
+  border-color: var(--color-base-300);
+}
+
+#map.map-dark .leaflet-bar a:hover {
+  background-color: var(--color-base-200);
+}
+
+#map.map-dark .leaflet-popup-content-wrapper,
+#map.map-dark .leaflet-popup-tip {
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+}
+
+#map.map-dark .leaflet-control-attribution {
+  background: color-mix(in oklab, var(--color-base-100) 80%, transparent);
+  color: var(--color-base-content);
+}
