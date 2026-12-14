@@ -1110,6 +1110,44 @@ defmodule RevixWeb.CheckinControllerTest do
       assert html_response(get(conn, "/checkins/#{checkin.id}/test-cafe"), 200)
       assert get(conn, "/checkins/#{checkin.id}?_format=geo").status == 200
     end
+
+    test "is marked a draft for its author, with Publish and its visibility", %{conn: conn} do
+      author = person_fixture()
+      place = place_fixture(%{slug: "test-cafe"})
+
+      checkin =
+        checkin_fixture(
+          Map.merge(@draft_fields, %{
+            place_uri: place.uri,
+            author_uri: author.uri,
+            visibility: :followers
+          })
+        )
+
+      conn = log_in_person(conn, author)
+
+      html = html_response(get(conn, "/checkins/#{checkin.id}/test-cafe"), 200)
+
+      assert html =~ ~s(class="badge badge-warning badge-sm")
+      assert html =~ ~s(id="publish-entry")
+      assert html =~ "badge-ghost"
+    end
+
+    test "a published checkin is not marked a draft", %{conn: conn} do
+      author = person_fixture()
+      place = place_fixture(%{slug: "test-cafe"})
+
+      checkin =
+        checkin_fixture(%{place_uri: place.uri, author_uri: author.uri, visibility: :followers})
+
+      conn = log_in_person(conn, author)
+
+      html = html_response(get(conn, "/checkins/#{checkin.id}/test-cafe"), 200)
+
+      refute html =~ ~s(class="badge badge-warning badge-sm")
+      refute html =~ ~s(id="publish-entry")
+      assert html =~ "badge-ghost"
+    end
   end
 
   describe "draft checkin visibility on index" do

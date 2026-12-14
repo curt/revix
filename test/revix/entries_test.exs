@@ -711,6 +711,154 @@ defmodule Revix.EntriesTest do
     end
   end
 
+  describe "publish_draft_checkin/1" do
+    @draft_fields %{published_at_utc: nil, published_at_local: nil, published_tz: nil}
+
+    defp draft_checkin do
+      place = Revix.PlacesFixtures.place_fixture()
+      checkin_fixture(Map.merge(@draft_fields, %{place_uri: place.uri}))
+    end
+
+    test "publishes the draft and delivers it once" do
+      draft = draft_checkin()
+
+      assert {:ok, %Entry{published_at_utc: %DateTime{}}} = Entries.publish_draft_checkin(draft)
+
+      assert [_one] =
+               all_enqueued(
+                 worker: Revix.Workers.DeliverEntryWorker,
+                 args: %{"entry_id" => draft.id, "activity_type" => "Create"}
+               )
+    end
+
+    test "publishes the draft as it is now, not as it was loaded" do
+      stale = draft_checkin()
+      Repo.update!(Ecto.Changeset.change(stale, visibility: :private))
+
+      assert {:ok, %Entry{visibility: :private}} = Entries.publish_draft_checkin(stale)
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+
+    test "returns the check-in with its place, for its path" do
+      draft = draft_checkin()
+
+      assert {:ok, %Entry{place: %Revix.Places.Place{}}} = Entries.publish_draft_checkin(draft)
+    end
+
+    test "refuses a post" do
+      post = draft_post_fixture()
+
+      assert {:error, :not_found} = Entries.publish_draft_checkin(post)
+      assert Repo.get!(Entry, post.id).published_at_utc == nil
+    end
+
+    test "refuses a deleted draft" do
+      draft = draft_checkin()
+      {:ok, _} = Entries.delete_entry(draft)
+
+      assert {:error, :not_found} = Entries.publish_draft_checkin(draft)
+    end
+
+    test "announces the check-in on the feed, but not a refused one" do
+      draft = draft_checkin()
+      id = draft.id
+      Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
+
+      {:ok, _} = Entries.publish_draft_checkin(draft)
+      assert_receive {:checkin_created, %Entry{id: ^id}}
+
+      {:error, :not_draft} = Entries.publish_draft_checkin(draft)
+      refute_receive {:checkin_created, _}
+    end
+
+    test "refuses a draft published since it was loaded" do
+      stale = draft_checkin()
+      {:ok, first} = Entries.publish_draft_checkin(stale)
+
+      assert {:error, :not_draft} = Entries.publish_draft_checkin(stale)
+
+      assert Repo.get!(Entry, stale.id).published_at_utc == first.published_at_utc
+      assert [_one] = all_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+  end
+
+  describe "publish_draft_post/4" do
+    defp publish_post(post, tz),
+      do: Entries.publish_draft_post(post, %{"published_tz" => tz}, :user, &post_url/1)
+
+    test "publishes the draft in the given zone and delivers it once" do
+      draft = draft_post_fixture(%{name: "Hello"})
+
+      assert {:ok, published} = publish_post(draft, "Asia/Tokyo")
+
+      assert %DateTime{} = published.published_at_utc
+      assert published.published_tz == "Asia/Tokyo"
+      assert published.url == post_url(published)
+
+      assert [_one] =
+               all_enqueued(
+                 worker: Revix.Workers.DeliverEntryWorker,
+                 args: %{"entry_id" => draft.id, "activity_type" => "Create"}
+               )
+    end
+
+    test "refuses a draft published since it was loaded" do
+      stale = draft_post_fixture()
+      {:ok, _first} = publish_post(stale, "Etc/UTC")
+
+      assert {:error, :not_draft} = publish_post(stale, "Asia/Tokyo")
+
+      assert Repo.get!(Entry, stale.id).published_tz == "Etc/UTC"
+      assert [_one] = all_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+
+    test "publishes the draft as it is now, not as it was loaded" do
+      stale = draft_post_fixture(%{name: "Old name"})
+      Repo.update!(Ecto.Changeset.change(stale, name: "New name", visibility: :private))
+
+      assert {:ok, published} = publish_post(stale, "Etc/UTC")
+
+      assert published.visibility == :private
+      assert published.url =~ "/new-name"
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+
+    test "announces the post on the feed, but not a refused one" do
+      draft = draft_post_fixture()
+      id = draft.id
+      Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
+
+      {:ok, _} = publish_post(draft, "Etc/UTC")
+      assert_receive {:post_created, %Entry{id: ^id}}
+
+      {:error, :not_draft} = publish_post(draft, "Etc/UTC")
+      refute_receive {:post_created, _}
+    end
+
+    test "refuses a check-in" do
+      checkin = draft_checkin()
+
+      assert {:error, :not_found} = publish_post(checkin, "Etc/UTC")
+      assert Repo.get!(Entry, checkin.id).published_at_utc == nil
+    end
+
+    test "refuses a deleted draft" do
+      draft = draft_post_fixture()
+      {:ok, _} = Entries.delete_entry(draft)
+
+      assert {:error, :not_found} = publish_post(draft, "Etc/UTC")
+    end
+
+    test "leaves an invalid draft unpublished and undelivered" do
+      draft = draft_post_fixture()
+
+      assert {:error, :invalid} = publish_post(draft, "Mars/Olympus_Mons")
+
+      assert Repo.get!(Entry, draft.id).published_at_utc == nil
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+  end
+
   describe "get_draft_checkins_for_person/1" do
     test "returns only unpublished checkins for the given person" do
       person = Revix.PeopleFixtures.person_fixture()
@@ -3397,6 +3545,17 @@ defmodule Revix.EntriesTest do
         )
 
       refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+
+    test "publish_local_post announces the post on the feed" do
+      draft = draft_post_fixture()
+      id = draft.id
+      Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
+
+      {:ok, _} =
+        Entries.publish_local_post(draft, %{"published_tz" => "UTC"}, :user, &post_url_fn/1)
+
+      assert_receive {:post_created, %Entry{id: ^id}}
     end
 
     test "publish_local_post skips delivery enqueue when disabled" do

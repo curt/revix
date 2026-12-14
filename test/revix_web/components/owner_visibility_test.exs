@@ -164,4 +164,25 @@ defmodule RevixWeb.OwnerVisibilityTest do
       refute entry_owner_actions?(nil, @me, true)
     end
   end
+
+  describe "own_draft?/2" do
+    import RevixWeb.ActivityComponents, only: [own_draft?: 2]
+
+    @me "https://example.com/people/me"
+    @other "https://example.com/people/someone-else"
+    @draft %{published_at_utc: nil, author_uri: @me}
+
+    test "is true for the draft's author" do
+      assert own_draft?(scope(:user), @draft)
+    end
+
+    test "is false once published" do
+      refute own_draft?(scope(:user), %{@draft | published_at_utc: DateTime.utc_now()})
+    end
+
+    test "is false for anyone else, owner included, and when signed out" do
+      refute own_draft?(scope(:owner), %{@draft | author_uri: @other})
+      refute own_draft?(nil, @draft)
+    end
+  end
 end

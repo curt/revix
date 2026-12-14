@@ -948,6 +948,26 @@ defmodule RevixWeb.ActivityComponents do
     """
   end
 
+  @doc "The Publish button on a draft's show page, for its author only."
+  attr :conn, :any, required: true
+  attr :entry, :map, required: true
+  attr :person_token, :string, default: nil
+
+  def entry_publish(assigns) do
+    ~H"""
+    {live_render(@conn, RevixWeb.EntryPublishLive,
+      id: "publish-section",
+      session:
+        %{"entry_id" => @entry.id, "person_token" => @person_token}
+        |> Map.merge(RevixWeb.Live.Locale.session(@conn))
+    )}
+    """
+  end
+
+  @doc "Whether `scope`'s person wrote this unpublished entry."
+  def own_draft?(scope, %{published_at_utc: nil, author_uri: uri}), do: entry_author?(scope, uri)
+  def own_draft?(_scope, _entry), do: false
+
   @doc "Returns whether an entry has author or owner actions for this viewer."
   def entry_owner_actions?(scope, author_uri, has_images) do
     entry_author?(scope, author_uri) || (Scope.owner?(scope) && has_images)

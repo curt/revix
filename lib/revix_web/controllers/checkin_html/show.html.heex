@@ -26,6 +26,12 @@
             retransform_href={~p"/checkins/#{@checkin.id}/retransform_images"}
             entry_label="checkin"
           />
+          <.entry_publish
+            :if={own_draft?(@current_scope, @checkin)}
+            conn={@conn}
+            entry={@checkin}
+            person_token={@person_token}
+          />
         </:actions>
       </.detail_header>
       <div class="my-4 flex items-start gap-2">
@@ -43,6 +49,9 @@
               @checkin.starts_at_utc
             )}
           </time>
+          <span :if={is_nil(@checkin.published_at_utc)} class="badge badge-warning badge-sm">
+            {gettext("Draft")}
+          </span>
           <.visibility_badge
             visibility={@checkin.visibility}
             author_uri={@checkin.author_uri}

@@ -370,6 +370,27 @@ defmodule Revix.Entries do
   defp maybe_enqueue_post_delivery(result, _mode, _opts), do: result
 
   def publish_local_post(%Entry{} = entry, attrs, role, url_fn, opts \\ []) do
+    entry
+    |> publish_post_changeset(attrs, role, url_fn)
+    |> Repo.update()
+    |> tap_ok(&broadcast_feed({:post_created, &1}))
+    |> maybe_enqueue_delivery("Create", opts)
+  end
+
+  @doc """
+  Publishes a draft post as stored now, whatever `entry` held when loaded,
+  and delivers it. Errors: `:not_found` (deleted), `:not_draft` (published
+  meanwhile), `:invalid` (bad `published_tz`).
+  """
+  def publish_draft_post(%Entry{id: id}, attrs, role, url_fn) do
+    Entry
+    |> local_posts()
+    |> update_draft(id, &publish_post_changeset(&1, attrs, role, url_fn))
+    |> tap_ok(&broadcast_feed({:post_created, &1}))
+    |> tap_ok(&enqueue_deliver_entry(&1, "Create"))
+  end
+
+  defp publish_post_changeset(entry, attrs, role, url_fn) do
     changeset = Entry.publish_draft_post_changeset(entry, attrs, role)
 
     post_pseudo = %{
@@ -378,10 +399,7 @@ defmodule Revix.Entries do
       name: Ecto.Changeset.get_field(changeset, :name)
     }
 
-    changeset
-    |> Ecto.Changeset.put_change(:url, url_fn.(post_pseudo))
-    |> Repo.update()
-    |> maybe_enqueue_delivery("Create", opts)
+    Ecto.Changeset.put_change(changeset, :url, url_fn.(post_pseudo))
   end
 
   def create_local_post_with_companions(
@@ -495,6 +513,43 @@ defmodule Revix.Entries do
     |> tap_ok(&broadcast_feed({:checkin_created, &1}))
     |> maybe_enqueue_delivery("Create", opts)
   end
+
+  @doc """
+  Publishes a draft checkin as stored now, whatever `entry` held when loaded,
+  and delivers it. Errors: `:not_found` (deleted), `:not_draft` (published
+  meanwhile).
+  """
+  def publish_draft_checkin(%Entry{id: id}) do
+    Entry
+    |> local_checkins()
+    |> with_checkin_preloads()
+    |> update_draft(id, &Entry.publish_checkin_changeset/1)
+    |> tap_ok(&broadcast_feed({:checkin_created, &1}))
+    |> tap_ok(&enqueue_deliver_entry(&1, "Create"))
+  end
+
+  # Reads the row under lock, so two callers can't both publish one draft and
+  # neither publishes what it held before a concurrent edit.
+  defp update_draft(query, id, build_changeset) do
+    Repo.transaction(fn ->
+      query
+      |> where([e], e.id == ^id)
+      |> lock("FOR UPDATE")
+      |> Repo.one()
+      |> update_locked_draft(build_changeset)
+    end)
+  end
+
+  defp update_locked_draft(nil, _build), do: Repo.rollback(:not_found)
+
+  defp update_locked_draft(%Entry{published_at_utc: %DateTime{}}, _build),
+    do: Repo.rollback(:not_draft)
+
+  defp update_locked_draft(draft, build),
+    do: draft |> build.() |> Repo.update() |> updated_or_rollback()
+
+  defp updated_or_rollback({:ok, entry}), do: entry
+  defp updated_or_rollback({:error, _changeset}), do: Repo.rollback(:invalid)
 
   def delete_entry(%Entry{} = entry) do
     detach_all_images(entry)

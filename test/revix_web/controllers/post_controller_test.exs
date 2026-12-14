@@ -1208,6 +1208,53 @@ defmodule RevixWeb.PostControllerTest do
   # ── Draft post access ────────────────────────────────────────────────────────
 
   describe "draft post visibility" do
+    test "GET /posts/:id marks its author's draft and offers Publish", %{conn: conn} do
+      person = person_fixture()
+      draft = draft_post_fixture(%{author_uri: person.uri})
+
+      html = html_response(get(log_in_person(conn, person), "/posts/#{draft.id}"), 200)
+
+      assert html =~ ~s(class="badge badge-warning badge-sm")
+      assert html =~ ~s(id="publish-entry")
+    end
+
+    test "GET /posts/:id shows its author a draft's visibility", %{conn: conn} do
+      person = person_fixture()
+      draft = draft_post_fixture(%{author_uri: person.uri, visibility: :followers})
+
+      html = html_response(get(log_in_person(conn, person), "/posts/#{draft.id}"), 200)
+
+      assert html =~ "badge-ghost"
+    end
+
+    test "GET /fr/posts/:id offers Publish in French", %{conn: conn} do
+      person = person_fixture()
+      draft = draft_post_fixture(%{author_uri: person.uri})
+
+      html = html_response(get(log_in_person(conn, person), "/fr/posts/#{draft.id}"), 200)
+
+      assert html =~ "Publier…"
+    end
+
+    test "GET /posts/:id marks no published post as a draft", %{conn: conn} do
+      person = person_fixture()
+      post = post_fixture(%{author_uri: person.uri, name: "Out"})
+
+      conn = conn |> log_in_person(person) |> get("/posts/#{post.id}")
+      html = conn |> get(redirected_to(conn, 301)) |> html_response(200)
+
+      refute html =~ ~s(class="badge badge-warning badge-sm")
+      refute html =~ ~s(id="publish-entry")
+    end
+
+    test "GET /posts/:id for a draft returns 404 to another signed-in person", %{conn: conn} do
+      draft = draft_post_fixture(%{author_uri: person_fixture().uri})
+
+      conn = conn |> log_in_person(person_fixture()) |> get("/posts/#{draft.id}")
+
+      assert conn.status == 404
+    end
+
     test "GET /posts does not show drafts to anonymous visitors", %{conn: conn} do
       person = person_fixture()
       _draft = draft_post_fixture(%{author_uri: person.uri, name: "Secret Draft"})
