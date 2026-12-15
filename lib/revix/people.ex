@@ -5,6 +5,7 @@ defmodule Revix.People do
   """
 
   import Ecto.Query, warn: false
+  alias Revix.Ecto.Role
   alias Revix.Entries.Notes
   alias Revix.Repo
   alias Revix.Workers.DeliverUpdateActorWorker
@@ -490,22 +491,44 @@ defmodule Revix.People do
   end
 
   @doc """
-  Sets another local person's role on an owner's behalf. Owners can't change
-  their own role, so at least one owner always remains. Checks the stored
-  role, not just the scope's.
+  Sets another local person's role on an owner's behalf, returning
+  `{:ok, {person, session_tokens}}` so the caller can close the person's open
+  LiveViews. Owners can't change their own role. The actor's stored role is
+  checked under a row lock, so two owners demoting each other can't both
+  succeed and at least one owner always remains.
   """
-  def change_role(%Scope{} = scope, %Person{} = person, role) do
+  def change_role(%Scope{person: actor}, %Person{} = person, role) do
     cond do
-      not still_owner?(scope) -> {:error, :forbidden}
+      role not in Role.values() -> {:error, :invalid_role}
       person.origin != :local -> {:error, :remote_person}
-      person.id == scope.person.id -> {:error, :self}
-      true -> set_person_role(person, role)
+      person.id == actor.id -> {:error, :self}
+      true -> Repo.transact(fn -> change_role_locked(actor, person, role) end)
     end
   end
 
-  # A LiveView's scope outlives a demotion, so check the role as stored now.
-  defp still_owner?(%Scope{person: %Person{id: id}}),
-    do: Repo.exists?(from p in Person, where: p.id == ^id and p.role == :owner)
+  # Locks both rows in id order, so concurrent changes can't deadlock or both
+  # pass the owner check.
+  defp change_role_locked(actor, person, role) do
+    roles =
+      Repo.all(
+        from p in Person,
+          where: p.id in ^[actor.id, person.id],
+          order_by: p.id,
+          lock: "FOR UPDATE",
+          select: {p.id, p.role}
+      )
+      |> Map.new()
+
+    role_as_owner(roles[actor.id], person, role)
+  end
+
+  defp role_as_owner(:owner, person, role) do
+    with {:ok, updated} <- set_person_role(person, role) do
+      {:ok, {updated, Repo.all_by(PersonToken, person_id: person.id, context: "session")}}
+    end
+  end
+
+  defp role_as_owner(_actor_role, _person, _role), do: {:error, :forbidden}
 
   @doc "Local people, confirmed or not: owners, then contributors, then users, each by name."
   def list_local_people do
@@ -518,7 +541,7 @@ defmodule Revix.People do
               "CASE ? WHEN 'owner' THEN 0 WHEN 'contributor' THEN 1 ELSE 2 END",
               p.role
             ),
-          asc: fragment("lower(coalesce(?, ?))", p.display_name, p.username),
+          asc: fragment("lower(coalesce(?, ?, ?))", p.display_name, p.username, p.email),
           asc: p.inserted_at
         ]
     )

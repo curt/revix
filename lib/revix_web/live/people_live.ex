@@ -7,6 +7,7 @@ defmodule RevixWeb.PeopleLive do
 
   alias Revix.Ecto.Role
   alias Revix.People
+  alias RevixWeb.PersonAuth
 
   @impl true
   def mount(_params, _session, socket) do
@@ -22,7 +23,7 @@ defmodule RevixWeb.PeopleLive do
   def handle_params(params, _uri, socket) do
     {:noreply,
      socket
-     |> assign(tab: tab(params["tab"]), q: params["q"] || "")
+     |> assign(tab: tab(params["tab"]), q: query(params["q"]))
      |> load_people()}
   end
 
@@ -38,6 +39,10 @@ defmodule RevixWeb.PeopleLive do
   def handle_event("cancel_role", _params, socket) do
     {:noreply, assign(socket, :pending_role, nil)}
   end
+
+  # A second click can arrive after the first closed the dialog.
+  def handle_event("confirm_role", _params, %{assigns: %{pending_role: nil}} = socket),
+    do: {:noreply, socket}
 
   def handle_event("confirm_role", _params, socket) do
     %{person: %{id: id}, role: role} = socket.assigns.pending_role
@@ -58,6 +63,9 @@ defmodule RevixWeb.PeopleLive do
     {:noreply, assign(socket, :pending_confirm, nil)}
   end
 
+  def handle_event("confirm_email", _params, %{assigns: %{pending_confirm: nil}} = socket),
+    do: {:noreply, socket}
+
   def handle_event("confirm_email", _params, socket) do
     result =
       with {:ok, person} <- People.get_local_person(socket.assigns.pending_confirm.id) do
@@ -70,6 +78,9 @@ defmodule RevixWeb.PeopleLive do
 
   defp tab("remote"), do: :remote
   defp tab(_tab), do: :local
+
+  defp query(q) when is_binary(q), do: q
+  defp query(_q), do: ""
 
   defp load_people(%{assigns: %{tab: :local}} = socket),
     do: assign(socket, :people, People.list_local_people())
@@ -86,7 +97,10 @@ defmodule RevixWeb.PeopleLive do
   defp pending_role(_person, nil), do: nil
   defp pending_role(person, role), do: %{person: person, role: role}
 
-  defp role_changed(socket, {:ok, person}) do
+  # Closing their sockets makes open pages remount and check the new role.
+  defp role_changed(socket, {:ok, {person, session_tokens}}) do
+    PersonAuth.disconnect_sessions(session_tokens)
+
     put_flash(
       socket,
       :info,

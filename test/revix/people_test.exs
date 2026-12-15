@@ -620,6 +620,14 @@ defmodule Revix.PeopleTest do
                ["Abe", "Yan", "Xia", "Bea", "Zed"]
     end
 
+    test "sorts people without a display name or username by email" do
+      for email <- ["zed@example.com", "amy@example.com"], do: person_fixture(%{email: email})
+      local_named("Mia", :user)
+
+      assert Enum.map(People.list_local_people(), &(&1.display_name || &1.email)) ==
+               ["amy@example.com", "Mia", "zed@example.com"]
+    end
+
     test "includes unconfirmed people" do
       person = unconfirmed_person_fixture()
       assert Enum.map(People.list_local_people(), & &1.id) == [person.id]
@@ -697,13 +705,33 @@ defmodule Revix.PeopleTest do
     end
 
     test "lets an owner change another local person's role", %{scope: scope, person: person} do
-      assert {:ok, %Person{role: :contributor}} = People.change_role(scope, person, :contributor)
+      assert {:ok, {%Person{role: :contributor}, []}} =
+               People.change_role(scope, person, :contributor)
+
       assert Repo.get!(Person, person.id).role == :contributor
     end
 
     test "lets an owner demote another owner", %{scope: scope, person: person} do
       {:ok, other} = People.set_person_role(person, :owner)
-      assert {:ok, %Person{role: :user}} = People.change_role(scope, other, :user)
+      assert {:ok, {%Person{role: :user}, _tokens}} = People.change_role(scope, other, :user)
+    end
+
+    test "returns the person's session tokens so their sockets can be closed", %{
+      scope: scope,
+      person: person
+    } do
+      token = People.generate_person_session_token(person)
+      People.generate_person_session_token(person_fixture())
+
+      Repo.insert!(%PersonToken{
+        token: "magic",
+        context: "login",
+        sent_to: person.email,
+        person_id: person.id
+      })
+
+      assert {:ok, {_person, [%PersonToken{token: ^token, context: "session"}]}} =
+               People.change_role(scope, person, :owner)
     end
 
     test "refuses a non-owner", %{person: person} do
@@ -732,7 +760,8 @@ defmodule Revix.PeopleTest do
     end
 
     test "rejects an invalid role", %{scope: scope, person: person} do
-      assert {:error, %Ecto.Changeset{}} = People.change_role(scope, person, :admin)
+      assert {:error, :invalid_role} = People.change_role(scope, person, :admin)
+      assert Repo.get!(Person, person.id).role == :user
     end
   end
 

@@ -12,7 +12,11 @@
       </:subtitle>
     </.header>
 
-    <nav id="people-tabs" role="tablist" class="tabs tabs-border mt-4 mb-4">
+    <nav
+      id="people-tabs"
+      aria-label={gettext("Local or remote people")}
+      class="tabs tabs-border mt-4 mb-4"
+    >
       <.link
         patch={~p"/settings/people"}
         class={["tab", @tab == :local && "tab-active"]}

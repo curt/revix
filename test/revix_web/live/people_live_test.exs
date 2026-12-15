@@ -140,6 +140,49 @@ defmodule RevixWeb.PeopleLiveTest do
       assert has_element?(lv, "#person-#{ada.id} [data-role]", "Owner")
     end
 
+    test "closes the person's open LiveViews after changing their role", %{conn: conn} do
+      ada = person_fixture()
+      token = People.generate_person_session_token(ada)
+      RevixWeb.Endpoint.subscribe("people_sessions:#{Base.url_encode64(token)}")
+      {:ok, lv, _html} = live(conn, ~p"/settings/people")
+
+      lv |> element("#role-#{ada.id}-owner") |> render_click()
+      refute_received %Phoenix.Socket.Broadcast{event: "disconnect"}
+      lv |> element("#role-modal button", "Change role") |> render_click()
+
+      assert_received %Phoenix.Socket.Broadcast{event: "disconnect"}
+    end
+
+    test "ignores a second click on Change role", %{conn: conn} do
+      ada = person_fixture() |> named!("Ada")
+      {:ok, lv, _html} = live(conn, ~p"/settings/people")
+
+      lv |> element("#role-#{ada.id}-owner") |> render_click()
+      render_click(lv, "confirm_role", %{})
+      html = render_click(lv, "confirm_role", %{})
+
+      assert html =~ "Ada is now Owner."
+      assert Repo.get!(Person, ada.id).role == :owner
+    end
+
+    test "ignores a second click on Confirm email", %{conn: conn} do
+      eve = unconfirmed_person_fixture() |> named!("Eve")
+      {:ok, lv, _html} = live(conn, ~p"/settings/people")
+
+      lv |> element("#confirm-#{eve.id}") |> render_click()
+      render_click(lv, "confirm_email", %{})
+      html = render_click(lv, "confirm_email", %{})
+
+      assert html =~ "Confirmed Eve&#39;s email."
+    end
+
+    test "treats a non-string search as blank", %{conn: conn} do
+      rita = remote!("https://remote.example/people/rita", "Rita Remote")
+      {:ok, lv, _html} = live(conn, "/settings/people?tab=remote&q[]=x")
+
+      assert has_element?(lv, "#person-#{rita.id}")
+    end
+
     test "cancelling leaves the role alone", %{conn: conn} do
       ada = person_fixture()
       {:ok, lv, _html} = live(conn, ~p"/settings/people")
@@ -279,6 +322,8 @@ defmodule RevixWeb.PeopleLiveTest do
       bo = remote!("https://r.test/people/b", "Bo")
       {:ok, lv, _html} = live(conn, ~p"/settings/people")
 
+      assert has_element?(lv, "nav#people-tabs[aria-label='Local or remote people']")
+      refute has_element?(lv, "[role='tablist']")
       assert has_element?(lv, "#people-tabs a[aria-current='page']", "Local")
       refute has_element?(lv, "#people-tabs a[aria-current='page']", "Remote")
       lv |> element("#people-tabs a", "Remote") |> render_click()
