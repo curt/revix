@@ -36,7 +36,8 @@ defmodule RevixWeb.BrowserCase do
     conn
     |> visit("/people/signin/#{token}")
     |> click_button("Log me in only this time")
-    |> assert_has("body")
+    # Wait for the session cookie, or the next visit can load signed out.
+    |> assert_path("/")
   end
 
   @doc "Waits for the page's LiveView socket to join."

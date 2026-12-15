@@ -67,14 +67,15 @@ defmodule RevixWeb.Browser.UnsavedChangesTest do
       |> assert_stays({"a", "View"}, edit)
     end
 
-    # The server never answers, so data-dirty stays false.
+    # The server never answers, so data-dirty stays false. The offline
+    # flash can cover "View", so leave by the logo.
     test "warns about a rename typed while offline", %{conn: conn, edit: edit} do
       conn
       |> PhoenixTest.Playwright.evaluate("liveSocket.disconnect()")
       |> refute_has(".phx-connected")
       |> fill_in("Name", with: "Renamed offline")
       |> dirty("#trace-form", false)
-      |> assert_stays({"a", "View"}, edit)
+      |> assert_stays(@logo, edit)
     end
 
     test "doesn't warn after saving", %{conn: conn, trace: trace} do
