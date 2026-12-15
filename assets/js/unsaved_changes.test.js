@@ -35,6 +35,24 @@ function type(id = "name") {
   document.getElementById(id).dispatchEvent(new Event("input", { bubbles: true }))
 }
 
+// LiveView marks the form phx-change-loading while a change event awaits
+// the server's reply. MutationObserver callbacks run as microtasks.
+async function startChange(form) {
+  form.classList.add("phx-change-loading")
+  await Promise.resolve()
+}
+
+async function endChange(form) {
+  form.classList.remove("phx-change-loading")
+  await Promise.resolve()
+}
+
+async function answerChange(form, { dirty }) {
+  await startChange(form)
+  form.dataset.dirty = dirty
+  await endChange(form)
+}
+
 function submit(form) {
   form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
 }
@@ -95,19 +113,78 @@ describe("UnsavedChanges hook", () => {
     expect(unload().defaultPrevented).toBe(true)
   })
 
-  it("follows the server's data-dirty when present", () => {
+  it("follows the server's data-dirty when present", async () => {
     const form = buildForm({ dirty: "true" })
     hook = mountHook(form)
     expect(unload().defaultPrevented).toBe(true)
 
     // Undoing the edits clears the server flag, even though input happened.
     type()
-    form.dataset.dirty = "false"
+    await answerChange(form, { dirty: "false" })
     expect(unload().defaultPrevented).toBe(false)
   })
 
   it("treats data-dirty=false as clean on mount", () => {
     hook = mountHook(buildForm({ dirty: "false" }))
+    expect(unload().defaultPrevented).toBe(false)
+  })
+
+  // The server's flag lags typing by a round trip, and never comes while the
+  // socket is down.
+  it("asks after typing the server hasn't answered yet", async () => {
+    const form = buildForm({ dirty: "false" })
+    hook = mountHook(form)
+    type()
+    expect(unload().defaultPrevented).toBe(true)
+
+    await startChange(form)
+    expect(unload().defaultPrevented).toBe(true)
+  })
+
+  it("keeps asking for typing after the answered change was sent", async () => {
+    const form = buildForm({ dirty: "false" })
+    hook = mountHook(form)
+    type()
+    await startChange(form)
+    type()
+    await endChange(form)
+
+    expect(unload().defaultPrevented).toBe(true)
+  })
+
+  it("keeps asking when other classes change during a change event", async () => {
+    const form = buildForm({ dirty: "false" })
+    hook = mountHook(form)
+    type()
+    await startChange(form)
+    type()
+    form.classList.add("phx-focus-loading")
+    await Promise.resolve()
+    await endChange(form)
+
+    expect(unload().defaultPrevented).toBe(true)
+  })
+
+  it("stops watching the form once destroyed", () => {
+    const disconnect = vi.spyOn(MutationObserver.prototype, "disconnect")
+    hook = mountHook(buildForm({ dirty: "false" }))
+    hook.destroyed()
+
+    expect(disconnect).toHaveBeenCalled()
+    hook = null
+  })
+
+  it("ignores search typing when data-dirty is present", () => {
+    hook = mountHook(buildForm({ dirty: "false" }))
+    type("search")
+    expect(unload().defaultPrevented).toBe(false)
+  })
+
+  // Form recovery sends what was typed before LiveView rejoins.
+  it("trusts data-dirty again after a reconnect", () => {
+    hook = mountHook(buildForm({ dirty: "false" }))
+    type()
+    hook.reconnected()
     expect(unload().defaultPrevented).toBe(false)
   })
 

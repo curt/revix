@@ -48,7 +48,7 @@ defmodule RevixWeb.TraceEditLive do
      socket
      |> assign(:page_title, gettext("Edit %{name}", name: trace.name))
      |> assign(:trace, trace)
-     |> assign(:form, trace |> Trace.update_changeset(%{}) |> to_form())
+     |> assign_form(Trace.update_changeset(trace, %{}))
      |> assign(:timezones, Tzdata.zone_list() |> Enum.sort())
      |> assign(:pending_delete, false)
      |> assign(:pending_waypoint, nil)
@@ -58,6 +58,15 @@ defmodule RevixWeb.TraceEditLive do
   end
 
   @impl true
+  def handle_event("validate", %{"trace" => params}, socket) do
+    changeset =
+      socket.assigns.trace
+      |> Trace.update_changeset(Map.take(params, ["name", "starts_tz"]))
+      |> Map.put(:action, :validate)
+
+    {:noreply, assign_form(socket, changeset)}
+  end
+
   def handle_event("save", %{"trace" => params}, socket) do
     socket.assigns.current_scope
     |> Traces.update_trace(socket.assigns.trace, Map.take(params, ["name", "starts_tz"]))
@@ -139,11 +148,11 @@ defmodule RevixWeb.TraceEditLive do
      socket
      |> put_flash(:info, gettext("Trace saved."))
      |> reload_trace()
-     |> assign(:form, trace |> Trace.update_changeset(%{}) |> to_form())}
+     |> assign_form(Trace.update_changeset(trace, %{}))}
   end
 
   defp after_save({:error, %Ecto.Changeset{} = changeset}, socket),
-    do: {:noreply, assign(socket, :form, to_form(Map.put(changeset, :action, :update)))}
+    do: {:noreply, assign_form(socket, Map.put(changeset, :action, :update))}
 
   # The author was checked at mount, so deleting succeeds or raises.
   defp after_delete({:ok, _trace}, socket),
@@ -258,6 +267,18 @@ defmodule RevixWeb.TraceEditLive do
   defp unlink(waypoint, socket) do
     {:ok, _} = Traces.unlink_waypoint_place(socket.assigns.current_scope, waypoint)
     {:noreply, reload_trace(socket)}
+  end
+
+  # Saving doesn't leave the page, so the UnsavedChanges hook reads
+  # `pending_edits` instead of counting keystrokes. Params, not changes: a
+  # blanked name fails validation and drops out of the changes.
+  defp assign_form(socket, %{params: params, data: trace} = changeset) do
+    pending =
+      Enum.any?([name: "name", starts_tz: "starts_tz"], fn {field, key} ->
+        Map.has_key?(params, key) and params[key] != Map.get(trace, field)
+      end)
+
+    assign(socket, form: to_form(changeset), pending_edits: pending)
   end
 
   defp reload_trace(socket) do

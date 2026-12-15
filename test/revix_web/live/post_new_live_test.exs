@@ -40,6 +40,14 @@ defmodule RevixWeb.PostNewLiveTest do
       :ok
     end
 
+    # Places chosen here aren't saved until submit, and choosing one is a
+    # click, so typing the search is what turns the unsaved-changes warning on.
+    test "counts the place search as an edit", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/posts/new")
+      assert has_element?(view, "input[name=place_query]")
+      refute has_element?(view, "input[name=place_query][data-unsaved-ignore]")
+    end
+
     test "renders new post form", %{conn: conn} do
       {:ok, _view, html} = live(conn, ~p"/posts/new")
       assert html =~ "New Post"

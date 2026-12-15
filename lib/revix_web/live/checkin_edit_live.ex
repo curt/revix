@@ -112,7 +112,8 @@ defmodule RevixWeb.CheckinEditLive do
      |> assign(:pending_remove_image_id, nil)
      |> assign(:image_captions, captions)
      |> assign(:original_image_captions, original_captions)
-     |> assign(:existing_image_order, order)}
+     |> assign(:existing_image_order, order)
+     |> track_pending_edits()}
   end
 
   def handle_event(

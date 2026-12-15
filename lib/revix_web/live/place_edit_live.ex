@@ -21,7 +21,7 @@ defmodule RevixWeb.PlaceEditLive do
          socket
          |> assign(:place, place)
          |> assign(:page_title, gettext("Edit %{name}", name: place.name))
-         |> assign(:form, form)
+         |> assign_saved_form(form)
          |> assign(:osm_form_type, place.osm_type && to_string(place.osm_type))
          |> assign(:osm_form_id, place.osm_id && to_string(place.osm_id))
          |> assign(:osm_search_task_ref, nil)
@@ -48,13 +48,13 @@ defmodule RevixWeb.PlaceEditLive do
   def handle_event("validate", %{"place" => params}, socket) do
     form =
       socket.assigns.place
-      |> Places.change_place_update(params)
+      |> Places.change_place_update(PlaceForm.permitted(params, [:slug]))
       |> Map.put(:action, :validate)
       |> to_form(as: :place)
 
     {:noreply,
      socket
-     |> assign(:form, form)
+     |> assign_form(form)
      |> assign(:osm_form_type, Map.get(params, "osm_type", socket.assigns.osm_form_type))
      |> assign(:osm_form_id, Map.get(params, "osm_id", socket.assigns.osm_form_id))}
   end
@@ -62,7 +62,7 @@ defmodule RevixWeb.PlaceEditLive do
   def handle_event("save", %{"place" => params}, socket) do
     case Places.update_local_place(
            socket.assigns.place,
-           params,
+           PlaceForm.permitted(params, [:slug]),
            &CanonicalRoutes.place_uri/1,
            &CanonicalRoutes.place_url/1,
            &CanonicalRoutes.checkin_uri/1,
@@ -76,7 +76,7 @@ defmodule RevixWeb.PlaceEditLive do
 
       {:error, changeset} ->
         {:noreply,
-         assign(socket, :form, changeset |> Map.put(:action, :update) |> to_form(as: :place))}
+         assign_form(socket, changeset |> Map.put(:action, :update) |> to_form(as: :place))}
     end
   end
 
@@ -113,7 +113,7 @@ defmodule RevixWeb.PlaceEditLive do
 
       {:noreply,
        socket
-       |> assign(:form, form)
+       |> assign_form(form)
        |> assign(:osm_form_type, to_string(result.osm_type))
        |> assign(:osm_form_id, to_string(result.osm_id))
        |> assign(:osm_list_open, false)}
@@ -132,7 +132,10 @@ defmodule RevixWeb.PlaceEditLive do
         {:noreply,
          socket
          |> assign(:place, updated_place)
-         |> assign(:form, Places.change_place_for_edit(updated_place) |> to_form(as: :place))
+         |> assign_saved_form(
+           Places.change_place_for_edit(updated_place) |> to_form(as: :place),
+           unlinked_form(updated_place, socket.assigns.form)
+         )
          |> assign(:osm_form_type, nil)
          |> assign(:osm_form_id, nil)
          |> assign(:osm_results, [])
@@ -140,7 +143,10 @@ defmodule RevixWeb.PlaceEditLive do
          |> assign(:osm_loading, false)
          |> assign(:osm_list_open, true)
          |> assign(:osm_sync_loading, false)
-         |> assign(:osm_sync_error, nil)}
+         |> assign(:osm_sync_error, nil)
+         # Results of a search or sync still running are for the old link.
+         |> assign(:osm_search_task_ref, nil)
+         |> assign(:osm_sync_task_ref, nil)}
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, gettext("Failed to unlink OSM."))}
@@ -199,7 +205,7 @@ defmodule RevixWeb.PlaceEditLive do
 
           {:noreply,
            socket
-           |> assign(:form, form)
+           |> assign_form(form)
            |> assign(:osm_sync_loading, false)
            |> assign(:osm_sync_task_ref, nil)
            |> assign(:osm_sync_error, nil)}
@@ -255,6 +261,25 @@ defmodule RevixWeb.PlaceEditLive do
   end
 
   defp form_params(form), do: PlaceForm.params(form, [:slug])
+
+  # Unlinking saves without leaving the page, and choosing an OSM result or
+  # syncing fills fields without typing, so the UnsavedChanges hook reads
+  # `pending_edits` instead of counting keystrokes.
+  defp assign_saved_form(socket, saved), do: assign_saved_form(socket, saved, saved)
+
+  defp assign_saved_form(socket, saved, form) do
+    socket |> assign(:saved_params, form_params(saved)) |> assign_form(form)
+  end
+
+  # Unlinking saves only the OSM link, so other edits typed so far stay.
+  defp unlinked_form(place, form) do
+    params = %{form_params(form) | "osm_type" => "", "osm_id" => ""}
+    place |> Place.create_changeset(params) |> to_form(as: :place)
+  end
+
+  defp assign_form(socket, form) do
+    assign(socket, form: form, pending_edits: form_params(form) != socket.assigns.saved_params)
+  end
 
   defp parse_index(value) do
     case Integer.parse(value) do

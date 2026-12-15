@@ -886,6 +886,58 @@ defmodule RevixWeb.CheckinEditLiveTest do
 
   # ── View button ──────────────────────────────────────────────────────────────
 
+  # Companions, tags and photo removal save right away; leaving afterward
+  # must not warn about unsaved changes.
+  describe "unsaved edits after changes that save right away" do
+    setup :register_and_log_in_person
+
+    setup %{person: person} do
+      Revix.People.set_person_role(person, :contributor)
+      place = place_fixture()
+      checkin = checkin_fixture(%{place_uri: place.uri, author_uri: person.uri})
+      {:ok, checkin: checkin}
+    end
+
+    defp checkin_dirty?(view, value),
+      do: has_element?(view, ~s(#edit-checkin-form[data-dirty="#{value}"]))
+
+    test "stay clean", %{conn: conn, checkin: checkin} do
+      image = image_fixture()
+      Revix.Media.attach_image_to_entry(checkin.id, image.id, 0)
+      other = person_fixture()
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
+      render_click(view, "add_companion", %{"uri" => other.uri})
+      render_click(view, "remove_companion", %{"uri" => other.uri})
+      render_click(view, "create_tag", %{"name" => "hiking"})
+      [tag] = :sys.get_state(view.pid).socket.assigns.tags
+      render_click(view, "remove_tag", %{"id" => tag.id})
+      render_click(view, "request_remove_image", %{"image-id" => image.id})
+      render_click(view, "confirm_remove_image", %{})
+
+      assert checkin_dirty?(view, false)
+    end
+
+    test "drop a caption edit on a removed photo", %{conn: conn, checkin: checkin} do
+      image = image_fixture()
+      Revix.Media.attach_image_to_entry(checkin.id, image.id, 0)
+
+      {:ok, view, _html} = live(conn, ~p"/checkins/#{checkin.id}/edit")
+
+      render_change(view, "update_caption", %{
+        "_target" => ["photo_caption", image.id],
+        "photo_caption" => %{image.id => "Never saved"}
+      })
+
+      assert checkin_dirty?(view, true)
+
+      render_click(view, "request_remove_image", %{"image-id" => image.id})
+      render_click(view, "confirm_remove_image", %{})
+
+      assert checkin_dirty?(view, false)
+    end
+  end
+
   describe "view button — draft checkin" do
     setup :register_and_log_in_person
 

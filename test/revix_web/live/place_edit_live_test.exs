@@ -307,6 +307,150 @@ defmodule RevixWeb.PlaceEditLiveTest do
     end
   end
 
+  # ── Unsaved edits ─────────────────────────────────────────────────────────────
+
+  # Unlinking saves without leaving the page, and choosing an OSM result or
+  # syncing fills fields without typing, so the server says whether there
+  # are unsaved edits; the UnsavedChanges hook trusts data-dirty.
+  describe "unsaved edits" do
+    setup :register_and_log_in_person
+
+    setup %{person: person} do
+      Revix.People.set_person_role(person, :owner)
+      place = place_fixture(%{name: "Corner Spot", osm_type: :node, osm_id: 12345})
+      {:ok, place: place}
+    end
+
+    defp dirty?(view, value),
+      do: has_element?(view, "#place-edit-form[phx-hook=UnsavedChanges][data-dirty=#{value}]")
+
+    test "start clean and follow the fields", %{conn: conn, place: place} do
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      assert dirty?(view, false)
+
+      view |> form("#place-edit-form", place: %{name: "Renamed"}) |> render_change()
+      assert dirty?(view, true)
+
+      view |> form("#place-edit-form", place: %{name: "Corner Spot"}) |> render_change()
+      assert dirty?(view, false)
+    end
+
+    test "stay after a save fails", %{conn: conn, place: place} do
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      view |> form("#place-edit-form", place: %{name: ""}) |> render_submit()
+
+      assert dirty?(view, true)
+    end
+
+    test "are none after unlinking, which saves", %{conn: conn, place: place} do
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      render_click(view, "unlink_osm")
+
+      assert dirty?(view, false)
+    end
+
+    test "survive unlinking", %{conn: conn, place: place} do
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      view |> form("#place-edit-form", place: %{name: "Renamed"}) |> render_change()
+
+      render_click(view, "unlink_osm")
+
+      assert has_element?(view, "#place-edit-form input[name='place[name]'][value='Renamed']")
+      assert dirty?(view, true)
+      assert {:ok, %{name: "Corner Spot", osm_id: nil}} = Places.get_local_place(place.id)
+    end
+
+    test "include an OSM result chosen from the search", %{conn: conn} do
+      place = place_fixture()
+
+      Req.Test.stub(:overpass, fn conn ->
+        Req.Test.json(conn, %{
+          "elements" => [
+            %{
+              "type" => "way",
+              "id" => 77777,
+              "center" => %{"lat" => 40.001, "lon" => -105.001},
+              "tags" => %{"name" => "Big Building", "tourism" => "museum"}
+            }
+          ]
+        })
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_click(view, "search_nearby")
+      wait_for_text(view, "Big Building")
+      assert dirty?(view, false)
+
+      render_click(view, "select_osm_result", %{"index" => "0"})
+
+      assert dirty?(view, true)
+    end
+
+    test "ignore a sync that finishes after unlinking", %{conn: conn, place: place} do
+      test = self()
+
+      Req.Test.stub(:overpass, fn conn ->
+        # The sync makes more than one request; hold only the first.
+        if !Process.get(:answered) do
+          send(test, {:syncing, self()})
+
+          receive do
+            :answer -> Process.put(:answered, true)
+          end
+        end
+
+        Req.Test.json(conn, %{
+          "elements" => [
+            %{
+              "type" => "node",
+              "id" => 12345,
+              "lat" => 51.5,
+              "lon" => -0.1,
+              "tags" => %{"name" => "Late"}
+            }
+          ]
+        })
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_click(view, "sync_osm")
+      assert_receive {:syncing, stub}
+      render_click(view, "unlink_osm")
+
+      ref = Process.monitor(stub)
+      send(stub, :answer)
+      assert_receive {:DOWN, ^ref, :process, _, _}
+
+      refute render(view) =~ "Late"
+      assert dirty?(view, false)
+    end
+
+    test "include fields filled by a sync", %{conn: conn, place: place} do
+      Req.Test.stub(:overpass, fn conn ->
+        Req.Test.json(conn, %{
+          "elements" => [
+            %{
+              "type" => "node",
+              "id" => 12345,
+              "lat" => 51.5,
+              "lon" => -0.1,
+              "tags" => %{"name" => "Synced Name"}
+            }
+          ]
+        })
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+      Req.Test.allow(:overpass, self(), view.pid)
+      render_click(view, "sync_osm")
+      wait_for_osm_sync(view)
+
+      assert dirty?(view, true)
+    end
+  end
+
   # ── Search nearby ─────────────────────────────────────────────────────────────
 
   describe "search_nearby" do

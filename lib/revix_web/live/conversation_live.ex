@@ -14,7 +14,10 @@ defmodule RevixWeb.ConversationLive do
   shows its own sign-in gate.
 
   Writing and editing happen in one dialog (`@composer`), opened as a modal by
-  the `ReplyDialog` hook.
+  the `ReplyDialog` hook. After a reconnect, LiveView's form recovery reopens
+  it with its text and photos marked for removal (`recover_composer`), unless
+  that text was already saved. Photos being uploaded are dropped, and the
+  dialog says so; drafts stashed for other replies are lost.
   """
   use RevixWeb, :live_view
 
@@ -158,7 +161,7 @@ defmodule RevixWeb.ConversationLive do
   # client can send the events anyway.
   @impl true
   def handle_event(event, _params, %{assigns: %{current_scope: nil}} = socket)
-      when event in ~w(open_composer edit_note save like_note unlike_note delete_note) do
+      when event in ~w(open_composer edit_note recover_composer save like_note unlike_note delete_note) do
     {:noreply, assign(socket, :notice, gettext("You must sign in to do that."))}
   end
 
@@ -182,6 +185,21 @@ defmodule RevixWeb.ConversationLive do
       _ -> {:noreply, socket}
     end
   end
+
+  # Sent by LiveView's form recovery after a reconnect remounts this view:
+  # reopens the dialog that was open, with its text, if still allowed.
+  @impl true
+  def handle_event("recover_composer", %{"content" => content} = params, socket)
+      when is_binary(content) do
+    trimmed = String.trim(content)
+
+    socket
+    |> recovered_composer(params["composer_mode"], params["composer_target"])
+    |> unsaved(trimmed, socket.assigns)
+    |> reopen_composer(trimmed, content, params, socket)
+  end
+
+  def handle_event("recover_composer", _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event("close_composer", _params, socket) do
@@ -410,6 +428,77 @@ defmodule RevixWeb.ConversationLive do
     composer = %{mode: :reply, parent: parent, return_focus: trigger}
     {:noreply, start_composer(socket, composer, "")}
   end
+
+  defp recovered_composer(socket, "reply", uri) do
+    case reply_parent(socket.assigns, uri) do
+      nil -> nil
+      parent -> %{mode: :reply, parent: parent}
+    end
+  end
+
+  defp recovered_composer(socket, "edit", id) do
+    with %Entry{} = note <- Enum.find(socket.assigns.notes, &(&1.id == id)),
+         :ok <- authorize_edit(note, socket.assigns.current_scope),
+         :ok <- not_tombstoned(note) do
+      %{mode: :edit, note: note}
+    else
+      _ -> nil
+    end
+  end
+
+  defp recovered_composer(_socket, _mode, _target), do: nil
+
+  # The socket can drop after a save lands but before its reply does; the
+  # form then still holds text that is already sent.
+  defp unsaved(nil, _trimmed, _assigns), do: nil
+
+  defp unsaved(composer, trimmed, assigns),
+    do: unsaved(composer, already_saved?(composer, trimmed, assigns))
+
+  defp unsaved(_composer, true), do: nil
+  defp unsaved(composer, false), do: composer
+
+  defp already_saved?(%{mode: :edit, note: note}, trimmed, _assigns),
+    do: same_text?(note, trimmed)
+
+  defp already_saved?(%{mode: :reply, parent: %{uri: uri}}, trimmed, assigns) do
+    me = assigns.current_scope.person.uri
+
+    Enum.any?(assigns.notes, fn note ->
+      note.in_reply_to_uri == uri and note.author_uri == me and is_nil(note.tombstoned_at) and
+        same_text?(note, trimmed)
+    end)
+  end
+
+  defp same_text?(note, trimmed), do: String.trim(note.content || "") == trimmed
+
+  defp reopen_composer(nil, _trimmed, _content, _params, socket), do: {:noreply, socket}
+  defp reopen_composer(_composer, "", _content, _params, socket), do: {:noreply, socket}
+
+  # Uploads can't survive a reconnect, so the dialog says they were dropped.
+  defp reopen_composer(composer, _trimmed, content, params, socket) do
+    composer = Map.put(composer, :return_focus, params["composer_trigger"])
+
+    {:noreply,
+     socket
+     |> start_composer(composer, content)
+     |> assign(
+       photos_dropped: params["composer_photos_dropped"] == "true",
+       removed_image_ids: recovered_removals(composer, params["composer_removed"])
+     )}
+  end
+
+  defp recovered_removals(%{mode: :edit, note: note}, ids) when is_list(ids) do
+    note.entry_images
+    |> Enum.map(& &1.image_id)
+    |> Enum.filter(&(&1 in ids))
+    |> MapSet.new()
+  end
+
+  defp recovered_removals(_composer, _ids), do: MapSet.new()
+
+  defp composer_target(%{mode: :reply, parent: %{uri: uri}}), do: uri
+  defp composer_target(%{mode: :edit, note: %{id: id}}), do: id
 
   # Opens the dialog for a target, keeping whatever was being written for the
   # one open before and bringing back this target's own draft, if it has one.
@@ -1054,7 +1143,27 @@ defmodule RevixWeb.ConversationLive do
       return_focus={@composer.return_focus}
     >
       <.composer_parent :if={@composer.mode == :reply} parent={@composer.parent} root={@root} />
-      <form id="composer-form" class="p-4" phx-change="validate" phx-submit="save">
+      <form
+        id="composer-form"
+        class="p-4"
+        phx-change="validate"
+        phx-submit="save"
+        phx-auto-recover="recover_composer"
+      >
+        <input type="hidden" name="composer_mode" value={@composer.mode} />
+        <input type="hidden" name="composer_target" value={composer_target(@composer)} />
+        <input type="hidden" name="composer_trigger" value={@composer.return_focus} />
+        <input
+          type="hidden"
+          name="composer_photos_dropped"
+          value={to_string(@photos_dropped or pending_uploads?(@uploads))}
+        />
+        <input
+          :for={id <- @removed_image_ids}
+          type="hidden"
+          name="composer_removed[]"
+          value={id}
+        />
         <textarea
           id="composer-content"
           name="content"

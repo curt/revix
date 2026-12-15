@@ -17,7 +17,14 @@
       </:actions>
     </.header>
 
-    <.form for={@form} id="trace-form" phx-hook="UnsavedChanges" phx-submit="save">
+    <.form
+      for={@form}
+      id="trace-form"
+      phx-hook="UnsavedChanges"
+      data-dirty={to_string(@pending_edits)}
+      phx-change="validate"
+      phx-submit="save"
+    >
       <.input field={@form[:name]} type="text" label={gettext("Name")} />
       <.input
         field={@form[:starts_tz]}
