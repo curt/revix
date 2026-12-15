@@ -596,6 +596,158 @@ defmodule Revix.PeopleTest do
     end
   end
 
+  describe "list_local_people/0" do
+    defp local_named(display_name, role) do
+      person = person_fixture()
+
+      Repo.update_all(from(p in Person, where: p.id == ^person.id),
+        set: [display_name: display_name]
+      )
+
+      {:ok, person} = People.set_person_role(Repo.get!(Person, person.id), role)
+      person
+    end
+
+    test "lists owners, then contributors, then users, each by name" do
+      local_named("Zed", :user)
+      local_named("Yan", :owner)
+      local_named("Bea", :user)
+      local_named("Xia", :contributor)
+      local_named("Abe", :owner)
+      remote_person!("https://remote.example/people/r1", "Aaron")
+
+      assert Enum.map(People.list_local_people(), & &1.display_name) ==
+               ["Abe", "Yan", "Xia", "Bea", "Zed"]
+    end
+
+    test "includes unconfirmed people" do
+      person = unconfirmed_person_fixture()
+      assert Enum.map(People.list_local_people(), & &1.id) == [person.id]
+    end
+  end
+
+  describe "search_remote_people/2" do
+    test "matches display name, username or URI, case-insensitively, remote only" do
+      by_name = remote_person!("https://a.example/people/1", "Grace Hopper", "gh")
+      by_user = remote_person!("https://b.example/people/2", "Other", "hopperfan")
+      by_uri = remote_person!("https://hopper.example/people/3", "Third", "t")
+      remote_person!("https://c.example/people/4", "Nobody", "n")
+
+      person_fixture()
+      |> then(
+        &Repo.update_all(from(p in Person, where: p.id == ^&1.id),
+          set: [display_name: "Hopper Local"]
+        )
+      )
+
+      ids = "HOPPER" |> People.search_remote_people() |> Enum.map(& &1.id) |> Enum.sort()
+      assert ids == Enum.sort([by_name.id, by_user.id, by_uri.id])
+    end
+
+    test "treats LIKE wildcards literally" do
+      hit = remote_person!("https://a.example/people/1", "100%_real")
+      remote_person!("https://a.example/people/2", "1000 real")
+      assert Enum.map(People.search_remote_people("0%_"), & &1.id) == [hit.id]
+    end
+
+    test "a blank term lists the most recently updated first, up to :limit" do
+      old = remote_person!("https://a.example/people/1", "Old")
+      new = remote_person!("https://a.example/people/2", "New")
+      mid = remote_person!("https://a.example/people/3", "Mid")
+      touch!(old, ~U[2026-01-01 00:00:00Z])
+      touch!(mid, ~U[2026-02-01 00:00:00Z])
+      touch!(new, ~U[2026-03-01 00:00:00Z])
+
+      assert Enum.map(People.search_remote_people("  ", limit: 2), & &1.id) == [new.id, mid.id]
+    end
+
+    test "limits to 50 by default" do
+      for i <- 1..51, do: remote_person!("https://a.example/people/#{i}", "P#{i}")
+      assert length(People.search_remote_people("")) == 50
+    end
+
+    defp touch!(person, at) do
+      Repo.update_all(from(p in Person, where: p.id == ^person.id), set: [updated_at: at])
+    end
+  end
+
+  describe "confirm_person_email/1" do
+    test "confirms an unconfirmed local person" do
+      person = unconfirmed_person_fixture()
+      assert {:ok, %Person{confirmed_at: %DateTime{}}} = People.confirm_person_email(person)
+      assert Repo.get!(Person, person.id).confirmed_at
+    end
+
+    test "refuses an already confirmed person" do
+      person = person_fixture()
+      assert {:error, :already_confirmed} = People.confirm_person_email(person)
+    end
+
+    test "refuses a remote person" do
+      person = remote_person!("https://a.example/people/1", "R")
+      assert {:error, :remote_person} = People.confirm_person_email(person)
+      refute Repo.get!(Person, person.id).confirmed_at
+    end
+  end
+
+  describe "change_role/3" do
+    setup do
+      {:ok, owner} = People.set_person_role(person_fixture(), :owner)
+      %{scope: Revix.People.Scope.for_person(owner), person: person_fixture()}
+    end
+
+    test "lets an owner change another local person's role", %{scope: scope, person: person} do
+      assert {:ok, %Person{role: :contributor}} = People.change_role(scope, person, :contributor)
+      assert Repo.get!(Person, person.id).role == :contributor
+    end
+
+    test "lets an owner demote another owner", %{scope: scope, person: person} do
+      {:ok, other} = People.set_person_role(person, :owner)
+      assert {:ok, %Person{role: :user}} = People.change_role(scope, other, :user)
+    end
+
+    test "refuses a non-owner", %{person: person} do
+      {:ok, contributor} = People.set_person_role(person_fixture(), :contributor)
+      scope = Revix.People.Scope.for_person(contributor)
+      assert {:error, :forbidden} = People.change_role(scope, person, :owner)
+      assert Repo.get!(Person, person.id).role == :user
+    end
+
+    test "refuses an owner demoted since the scope was built", %{scope: scope, person: person} do
+      {:ok, _} = People.set_person_role(person_fixture(), :owner)
+      {:ok, _} = People.set_person_role(scope.person, :user)
+      assert {:error, :forbidden} = People.change_role(scope, person, :owner)
+      assert Repo.get!(Person, person.id).role == :user
+    end
+
+    test "refuses the owner's own role", %{scope: scope} do
+      assert {:error, :self} = People.change_role(scope, scope.person, :user)
+      assert Repo.get!(Person, scope.person.id).role == :owner
+    end
+
+    test "refuses a remote person", %{scope: scope} do
+      remote = remote_person!("https://a.example/people/1", "R")
+      assert {:error, :remote_person} = People.change_role(scope, remote, :owner)
+      assert Repo.get!(Person, remote.id).role == :user
+    end
+
+    test "rejects an invalid role", %{scope: scope, person: person} do
+      assert {:error, %Ecto.Changeset{}} = People.change_role(scope, person, :admin)
+    end
+  end
+
+  defp remote_person!(uri, display_name, username \\ "someone") do
+    {:ok, person} =
+      Revix.Federation.Actors.upsert_remote_person(%{
+        uri: uri,
+        public_key: "fake-key",
+        username: username,
+        display_name: display_name
+      })
+
+    person
+  end
+
   describe "inspect/2 for the Person module" do
     test "does not include password" do
       refute inspect(%Person{password: "123456"}) =~ "password: \"123456\""

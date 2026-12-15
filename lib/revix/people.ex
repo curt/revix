@@ -1,6 +1,7 @@
 defmodule Revix.People do
   @moduledoc """
-  The People context.
+  Local and remote people: accounts, sign-in tokens, roles, and email
+  confirmation, plus lookup and purging of remote actors.
   """
 
   import Ecto.Query, warn: false
@@ -12,7 +13,7 @@ defmodule Revix.People do
   alias Revix.EntryPeople.EntryPerson
   alias Revix.Follows.Follow
   alias Revix.Likes.Like
-  alias Revix.People.{Person, PersonNotifier, PersonToken}
+  alias Revix.People.{Person, PersonNotifier, PersonToken, Scope}
   alias Revix.Pings.Ping
 
   ## Database getters
@@ -487,6 +488,78 @@ defmodule Revix.People do
       end
     end)
   end
+
+  @doc """
+  Sets another local person's role on an owner's behalf. Owners can't change
+  their own role, so at least one owner always remains. Checks the stored
+  role, not just the scope's.
+  """
+  def change_role(%Scope{} = scope, %Person{} = person, role) do
+    cond do
+      not still_owner?(scope) -> {:error, :forbidden}
+      person.origin != :local -> {:error, :remote_person}
+      person.id == scope.person.id -> {:error, :self}
+      true -> set_person_role(person, role)
+    end
+  end
+
+  # A LiveView's scope outlives a demotion, so check the role as stored now.
+  defp still_owner?(%Scope{person: %Person{id: id}}),
+    do: Repo.exists?(from p in Person, where: p.id == ^id and p.role == :owner)
+
+  @doc "Local people, confirmed or not: owners, then contributors, then users, each by name."
+  def list_local_people do
+    Repo.all(
+      from p in Person,
+        where: p.origin == :local,
+        order_by: [
+          asc:
+            fragment(
+              "CASE ? WHEN 'owner' THEN 0 WHEN 'contributor' THEN 1 ELSE 2 END",
+              p.role
+            ),
+          asc: fragment("lower(coalesce(?, ?))", p.display_name, p.username),
+          asc: p.inserted_at
+        ]
+    )
+  end
+
+  @doc """
+  Remote people whose display name, username or URI contains `term`, most
+  recently updated first. A blank term matches everyone. Option `:limit`
+  (default 50).
+  """
+  def search_remote_people(term, opts \\ []) when is_binary(term) do
+    Person
+    |> where([p], p.origin == :remote)
+    |> matching(String.trim(term))
+    |> order_by([p], desc: p.updated_at)
+    |> limit(^Keyword.get(opts, :limit, 50))
+    |> Repo.all()
+  end
+
+  defp matching(query, ""), do: query
+
+  defp matching(query, term) do
+    pattern = "%" <> escape_like(term) <> "%"
+
+    where(
+      query,
+      [p],
+      ilike(p.display_name, ^pattern) or ilike(p.username, ^pattern) or ilike(p.uri, ^pattern)
+    )
+  end
+
+  @doc """
+  Confirms a local person's email on an owner's behalf. Unlike signing in by
+  magic link, it keeps their tokens and sends no registration notice.
+  """
+  def confirm_person_email(%Person{origin: :remote}), do: {:error, :remote_person}
+
+  def confirm_person_email(%Person{confirmed_at: nil} = person),
+    do: person |> Person.confirm_changeset() |> Repo.update()
+
+  def confirm_person_email(%Person{}), do: {:error, :already_confirmed}
 
   # Leaving the owner role revokes the person's owner-only API tokens.
   defp maybe_revoke_owner_tokens(%Person{role: :owner} = current, %Person{role: role})

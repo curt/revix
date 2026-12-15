@@ -222,6 +222,7 @@ defmodule RevixWeb.LayoutsTest do
              "Pings",
              "Fetch",
              "Site",
+             "People",
              "Blocks",
              "Tokens",
              "Credits",
@@ -241,6 +242,7 @@ defmodule RevixWeb.LayoutsTest do
              {"/pings", "Pings"},
              {"/fetch", "Fetch"},
              {"/settings/site", "Site"},
+             {"/settings/people", "People"},
              {"/settings/blocks", "Blocks"},
              {"/settings/tokens", "Tokens"}
            ]
