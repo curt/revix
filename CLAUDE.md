@@ -11,6 +11,7 @@ Read `AGENTS.md` too: general Phoenix/Elixir/Ecto/HTML guidelines.
 - `make serve`, `make create-db`, `make migrate-db`, `make rollback-db`
 - `make credo`: `mix credo --strict`; CI fails on any issue. `mix credo explain file.ex:LINE` explains one
 - JS: `cd assets && npm test` (vitest, jsdom)
+- `make browser-tests`: installs Playwright browsers, builds assets, runs `mix test --only playwright`
 
 `tests`, `precommit` and `coverage` run the same instrumented suite: run one per session. Use `make`, not `mix test`/`mix precommit`, so `.env` loads; `mix test path/to_test.exs` is fine for targeted runs.
 
@@ -29,6 +30,10 @@ Merging another developer's PR: add a one-line feature summary with the PR link 
 ### Req.Test (HTTP stubs)
 
 `Revix.Overpass` is the model: the module reads `Application.get_env(:revix, :overpass_req_plug)` and passes it as `:plug`; `config/test.exs` sets `{Req.Test, :overpass}`. Stub with `Req.Test.stub/2`; for a LiveView's tasks, `Req.Test.allow(:overpass, self(), view.pid)`. Simulate failures with `Req.Test.transport_error/2`, never by raising. Such tests are `async: false`; never `set_req_test_to_shared()`.
+
+### Browser tests
+
+For regressions only a real browser shows: focus, visibility, socket drops, hooks. `use RevixWeb.BrowserCase` (`PhoenixTest.Playwright`); its `:playwright` tag keeps them out of `make tests` and coverage. Parameterize over `:chromium` and `:webkit` pools. Helpers: `sign_in/2`, `assert_live_connected/1`, `switch_tab_and_back/1`, `hide_and_show/1`, `drop_and_restore_socket/1`; raw Playwright via `unwrap/2` and `PlaywrightEx`. LiveViews share the sandbox through `RevixWeb.Live.Sandbox`, first in every `live_session`. Failures: `PW_SCREENSHOT=true` or `PW_TRACE=true`, output in `tmp/`.
 
 ### LiveView sandbox disconnects
 

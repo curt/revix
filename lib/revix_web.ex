@@ -56,8 +56,17 @@ defmodule RevixWeb do
     quote do
       use Phoenix.LiveView
 
+      unquote(sandbox_hook())
+
       unquote(html_helpers())
     end
+  end
+
+  # Browser tests share their Ecto sandbox with LiveViews.
+  if Application.compile_env(:revix, :sql_sandbox) do
+    defp sandbox_hook, do: quote(do: on_mount(RevixWeb.Live.Sandbox))
+  else
+    defp sandbox_hook, do: nil
   end
 
   def live_component do

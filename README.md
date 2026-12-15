@@ -43,10 +43,11 @@ Revix speaks ActivityPub: per-person RSA keypairs, HTTP Signatures, WebFinger di
 Requires Elixir, PostgreSQL with PostGIS, and a `.env` file. Copy `.env.example` if present, or set the variables listed in `config/runtime.exs`.
 
 ```sh
-mix setup        # install deps, create and migrate DB, build assets
-make serve       # start the server
-make tests       # run the test suite
-make precommit   # compile, format, and test (run before committing)
+mix setup          # install deps, create and migrate DB, build assets
+make serve         # start the server
+make tests         # run the test suite
+make browser-tests # run browser tests (Playwright: Chromium, WebKit)
+make precommit     # compile, format, and test (run before committing)
 ```
 
 Database operations:

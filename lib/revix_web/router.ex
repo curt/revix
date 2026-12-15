@@ -4,6 +4,11 @@ defmodule RevixWeb.Router do
 
   import RevixWeb.PersonAuth
 
+  # Ahead of hooks that query, so browser tests share their Ecto sandbox.
+  @sandbox_hooks if Application.compile_env(:revix, :sql_sandbox),
+                   do: [RevixWeb.Live.Sandbox],
+                   else: []
+
   pipeline :browser do
     plug RevixWeb.Plugs.ForwardedProto
     plug :accepts, ["html", "json", "activity", "geo"]
@@ -113,10 +118,12 @@ defmodule RevixWeb.Router do
 
       live_session :authenticated,
         session: {RevixWeb.Live.Locale, :session, []},
-        on_mount: [
-          RevixWeb.Live.Locale,
-          {RevixWeb.Live.PersonAuth, :require_authenticated_person}
-        ] do
+        on_mount:
+          @sandbox_hooks ++
+            [
+              RevixWeb.Live.Locale,
+              {RevixWeb.Live.PersonAuth, :require_authenticated_person}
+            ] do
         live "/checkins/new", CheckinNewLive, :new
         live "/checkins/:id/edit", CheckinEditLive, :edit
         # Open to every signed-in person: the fallback when /checkins/new can't
@@ -145,11 +152,13 @@ defmodule RevixWeb.Router do
 
       live_session :owner,
         session: {RevixWeb.Live.Locale, :session, []},
-        on_mount: [
-          RevixWeb.Live.Locale,
-          {RevixWeb.Live.PersonAuth, :require_authenticated_person},
-          {RevixWeb.Live.PersonAuth, :require_owner}
-        ] do
+        on_mount:
+          @sandbox_hooks ++
+            [
+              RevixWeb.Live.Locale,
+              {RevixWeb.Live.PersonAuth, :require_authenticated_person},
+              {RevixWeb.Live.PersonAuth, :require_owner}
+            ] do
         live "/places/new", PlaceNewLive, :new
         live "/places/:id/edit", PlaceEditLive, :edit
         live "/places/:id/merge", PlaceMergeLive, :merge

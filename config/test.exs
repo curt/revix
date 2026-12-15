@@ -17,12 +17,13 @@ config :revix, Revix.Repo,
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: System.schedulers_online() * 2
 
-# We don't run a server during test. If one is required,
-# you can enable the server option below.
+# Browser tests need a server. Port 0 lets parallel suites coexist;
+# generated URLs keep port 4000.
 config :revix, RevixWeb.Endpoint,
-  http: [ip: {127, 0, 0, 1}, port: 4002],
+  http: [ip: {127, 0, 0, 1}, port: 0],
+  url: [port: 4000],
   secret_key_base: "b5lwX7oSyOM9/PQlqxUfZn6/wfIyctI5qjDW7CfA3eBd/cMMdRiS3iZSDn5Mkmld",
-  server: false
+  server: true
 
 config :revix, :sql_sandbox, true
 
@@ -68,4 +69,22 @@ config :revix, Revix.Vault,
     default:
       {Cloak.Ciphers.AES.GCM,
        tag: "AES.GCM.V1", key: Base.decode64!("a9KFQ/0sX7+VUMTqfECbNlp8e3GAXGZ8OqnOV8rQxDI=")}
+  ]
+
+# Browser tests (`make browser-tests`); see test/support/browser_case.ex
+config :phoenix_test,
+  otp_app: :revix,
+  playwright: [
+    browser_pool: :chromium,
+    browser_launch_timeout: 10_000,
+    # Lets LiveViews finish queries before the test's sandbox closes.
+    ecto_sandbox_stop_owner_delay: 100,
+    browser_pools: [
+      [id: :chromium, browser: :chromium],
+      [id: :webkit, browser: :webkit]
+    ],
+    screenshot: System.get_env("PW_SCREENSHOT", "false") in ~w(t true),
+    trace: System.get_env("PW_TRACE", "false") in ~w(t true),
+    screenshot_dir: "tmp/screenshots",
+    trace_dir: "tmp/traces"
   ]

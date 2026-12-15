@@ -20,7 +20,11 @@ if System.get_env("PHX_SERVER") do
   config :revix, RevixWeb.Endpoint, server: true
 end
 
-config :revix, RevixWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "4000"))]
+# Tests bind a free port; see config/test.exs.
+if config_env() != :test do
+  config :revix, RevixWeb.Endpoint,
+    http: [port: String.to_integer(System.get_env("PORT", "4000"))]
+end
 
 # Overpass API base URL (e.g. a keyed provider); `/interpreter` is appended
 # and trailing slashes are ignored. Defaults to https://overpass-api.de/api.

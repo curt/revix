@@ -49,8 +49,12 @@ defmodule RevixWeb.RouterTest do
     assert repeated == []
   end
 
+  # The test-only sandbox hook does no lookups; live_render children need it
+  # on the module, routed LiveViews ahead of the session's hooks.
+  @sandbox_hook {RevixWeb.Live.Sandbox, :default}
+
   defp hook_ids(nil), do: []
-  defp hook_ids(hooks), do: Enum.map(hooks, & &1.id)
+  defp hook_ids(hooks), do: for(%{id: id} <- hooks, id != @sandbox_hook, do: id)
 
   @owner_live_pages [
     "/pings",
