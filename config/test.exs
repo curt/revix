@@ -77,6 +77,8 @@ config :phoenix_test,
   playwright: [
     browser_pool: :chromium,
     browser_launch_timeout: 10_000,
+    # Cold WebKit on CI runners outlasts the 2s default.
+    timeout: if(System.get_env("CI"), do: 10_000, else: 2_000),
     # Lets LiveViews finish queries before the test's sandbox closes.
     ecto_sandbox_stop_owner_delay: 100,
     browser_pools: [
