@@ -128,6 +128,7 @@ coverage:
 	mix test.coverage
 
 browser-tests:
+	npm ci --prefix assets
 	cd assets && npx playwright install chromium webkit
 	MIX_ENV=test mix do assets.setup + assets.build
 	mix test --only playwright
