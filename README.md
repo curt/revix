@@ -23,6 +23,7 @@ A personal location journal with ActivityPub federation. Check in to places, wri
 - **Pings** — peer-to-peer ActivityPub ping/pong between instances (owner-only)
 - **Email notifications** — hourly, daily (default), weekly, or monthly digests of new posts, replies, likes, and companion tags on threads you follow
 - **Magic-link auth** — passwordless sign-in via email
+- **People** — the owner lists local people under Admin, makes them users, contributors, or owners, and confirms unverified emails; remote people are searchable there too
 - **Languages** — the interface is in English and French. The language is in the path (`/fr/places` is French; unprefixed pages are English), so caches key on the URL alone. A menu switches languages and remembers the choice, and the home page follows that choice or the browser's languages. Content and federated URIs aren't translated
 - **Importing** — the owner creates expiring, revocable API tokens under Settings; with one, `PUT /api/import/{places,images,entries}/:id` brings in content from another system under ids it chooses, keeping original dates and tags. Imported entries can appear in the public feeds. Imports send no federation deliveries or notifications. Re-sending an object skips it unless `?overwrite=true`. The [revix-import](https://github.com/curt/revix-import) tool uses this to move Klaxon posts, check-ins, places, and photos
 
@@ -57,7 +58,7 @@ make migrate-db
 make rollback-db
 ```
 
-After registering the first account, promote it to owner manually via `iex`:
+After registering the first account, promote it to owner manually via `iex`; later roles change under Admin → People:
 
 ```elixir
 Revix.People.set_person_role(Revix.Repo.get_by!(Revix.People.Person, email: "you@example.com"), :owner)

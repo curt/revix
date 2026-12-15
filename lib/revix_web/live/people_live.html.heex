@@ -1,0 +1,183 @@
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
+  <div class="mx-auto max-w-3xl">
+    <.header>
+      {gettext("People")}
+      <:subtitle>
+        {gettext("Change local people's roles, or confirm an email on their behalf.")}
+      </:subtitle>
+    </.header>
+
+    <nav
+      id="people-tabs"
+      aria-label={gettext("Local or remote people")}
+      class="tabs tabs-border mt-4 mb-4"
+    >
+      <.link
+        patch={~p"/settings/people"}
+        class={["tab", @tab == :local && "tab-active"]}
+        aria-current={@tab == :local && "page"}
+      >
+        {gettext("Local")}
+      </.link>
+      <.link
+        patch={~p"/settings/people?#{[tab: "remote"]}"}
+        class={["tab", @tab == :remote && "tab-active"]}
+        aria-current={@tab == :remote && "page"}
+      >
+        {gettext("Remote")}
+      </.link>
+    </nav>
+
+    <form
+      :if={@tab == :remote}
+      id="remote-search"
+      phx-change="search"
+      phx-submit="search"
+      class="mb-4"
+    >
+      <label for="remote-search-q" class="sr-only">{gettext("Search remote people")}</label>
+      <input
+        id="remote-search-q"
+        type="search"
+        name="q"
+        value={@q}
+        placeholder={gettext("Name, username or URI")}
+        autocomplete="off"
+        phx-debounce="300"
+        class="input w-full"
+      />
+    </form>
+
+    <ul
+      :if={@people != []}
+      id="people"
+      tabindex="-1"
+      aria-label={gettext("People")}
+      class="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-100"
+    >
+      <li
+        :for={person <- @people}
+        id={"person-#{person.id}"}
+        class="flex flex-wrap items-center gap-3 p-4"
+      >
+        <div class="min-w-0 grow">
+          <p class="truncate font-medium">
+            {name(person)}
+            <span :if={person.username} class="font-normal text-base-content/60">
+              @{person.username}
+            </span>
+          </p>
+          <p :if={@tab == :local} class="truncate text-sm text-base-content/70">{person.email}</p>
+          <p :if={@tab == :remote} class="truncate font-mono text-sm">
+            <a href={person.uri} class="link" rel="noopener noreferrer" target="_blank">
+              {person.uri}
+            </a>
+          </p>
+          <p class="text-xs text-base-content/60">
+            {if @tab == :local,
+              do: gettext("Joined %{date}", date: format_date(person.inserted_at)),
+              else: gettext("Updated %{date}", date: format_date(person.updated_at))}
+          </p>
+        </div>
+
+        <div :if={@tab == :local} class="flex flex-wrap items-center gap-2">
+          <span data-role class={["badge badge-sm", role_badge(person.role)]}>
+            {role_label(person.role)}
+          </span>
+          <span :if={!person.confirmed_at} data-unverified class="badge badge-sm badge-warning">
+            {gettext("Unverified")}
+          </span>
+          <span :if={self?(@current_scope, person)} class="badge badge-sm badge-outline">
+            {gettext("You")}
+          </span>
+        </div>
+
+        <div
+          :if={@tab == :local && !self?(@current_scope, person)}
+          class="flex basis-full flex-wrap justify-end gap-2"
+        >
+          <button
+            :if={!person.confirmed_at}
+            type="button"
+            id={"confirm-#{person.id}"}
+            class="btn btn-ghost btn-sm"
+            phx-click="request_confirm"
+            phx-value-id={person.id}
+          >
+            <.icon name="hero-envelope" class="size-4" /> {gettext("Confirm email")}
+          </button>
+          <button
+            :for={role <- Revix.Ecto.Role.values() -- [person.role]}
+            type="button"
+            id={"role-#{person.id}-#{role}"}
+            class="btn btn-ghost btn-sm"
+            phx-click="request_role"
+            phx-value-id={person.id}
+            phx-value-role={role}
+          >
+            {role_action(role)}
+          </button>
+        </div>
+      </li>
+    </ul>
+
+    <div
+      :if={@people == []}
+      id="people-empty"
+      class="rounded-xl border border-dashed border-base-300 bg-base-200/40 p-8 text-center text-base-content/70"
+    >
+      {gettext("No one matches.")}
+    </div>
+
+    <.confirm_dialog
+      id="role-modal"
+      show={@pending_role != nil}
+      title={gettext("Change role?")}
+      on_cancel="cancel_role"
+      on_confirm="confirm_role"
+      confirm_label={gettext("Change role")}
+      confirm_class={
+        if @pending_role && @pending_role.role == :owner, do: "btn-warning", else: "btn-primary"
+      }
+      return_focus="#people"
+    >
+      <div :if={@pending_role} class="space-y-2 py-4">
+        <p>
+          {gettext("%{name} will become %{role}.",
+            name: name(@pending_role.person),
+            role: role_label(@pending_role.role)
+          )}
+        </p>
+        <p :if={@pending_role.role == :owner} class="text-sm text-warning">
+          {gettext("Owners run the whole site, including everyone's roles.")}
+        </p>
+        <p :if={@pending_role.person.role == :owner} class="text-sm text-base-content/70">
+          {gettext("Their API tokens will be revoked.")}
+        </p>
+      </div>
+    </.confirm_dialog>
+
+    <.confirm_dialog
+      id="confirm-modal"
+      show={@pending_confirm != nil}
+      title={gettext("Confirm this email?")}
+      on_cancel="cancel_confirm"
+      on_confirm="confirm_email"
+      confirm_label={gettext("Confirm email")}
+      return_focus="#people"
+    >
+      <p :if={@pending_confirm} class="py-4">
+        <.sentence text={
+          gettext("Only confirm %{email} if you know it belongs to them.", email: "%{email}")
+        }>
+          <:part name="email"><span class="font-mono">{@pending_confirm.email}</span></:part>
+        </.sentence>
+      </p>
+    </.confirm_dialog>
+  </div>
+</Layouts.app>

@@ -165,6 +165,7 @@ defmodule RevixWeb.Router do
         live "/pings", PingsLive, :index
         live "/posts/new", PostNewLive, :new
         live "/settings/site", SiteSettingsLive, :edit
+        live "/settings/people", PeopleLive, :index
         live "/settings/blocks", BlocksLive, :index
         live "/settings/tokens", ApiTokensLive, :index
         live "/fetch", RemoteFetchLive, :new

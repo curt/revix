@@ -1,9 +1,11 @@
 defmodule Revix.People do
   @moduledoc """
-  The People context.
+  Local and remote people: accounts, sign-in tokens, roles, and email
+  confirmation, plus lookup and purging of remote actors.
   """
 
   import Ecto.Query, warn: false
+  alias Revix.Ecto.Role
   alias Revix.Entries.Notes
   alias Revix.Repo
   alias Revix.Workers.DeliverUpdateActorWorker
@@ -12,7 +14,7 @@ defmodule Revix.People do
   alias Revix.EntryPeople.EntryPerson
   alias Revix.Follows.Follow
   alias Revix.Likes.Like
-  alias Revix.People.{Person, PersonNotifier, PersonToken}
+  alias Revix.People.{Person, PersonNotifier, PersonToken, Scope}
   alias Revix.Pings.Ping
 
   ## Database getters
@@ -487,6 +489,100 @@ defmodule Revix.People do
       end
     end)
   end
+
+  @doc """
+  Sets another local person's role on an owner's behalf, returning
+  `{:ok, {person, session_tokens}}` so the caller can close the person's open
+  LiveViews. Owners can't change their own role. The actor's stored role is
+  checked under a row lock, so two owners demoting each other can't both
+  succeed and at least one owner always remains.
+  """
+  def change_role(%Scope{person: actor}, %Person{} = person, role) do
+    cond do
+      role not in Role.values() -> {:error, :invalid_role}
+      person.origin != :local -> {:error, :remote_person}
+      person.id == actor.id -> {:error, :self}
+      true -> Repo.transact(fn -> change_role_locked(actor, person, role) end)
+    end
+  end
+
+  # Locks both rows in id order, so concurrent changes can't deadlock or both
+  # pass the owner check.
+  defp change_role_locked(actor, person, role) do
+    roles =
+      Repo.all(
+        from p in Person,
+          where: p.id in ^[actor.id, person.id],
+          order_by: p.id,
+          lock: "FOR UPDATE",
+          select: {p.id, p.role}
+      )
+      |> Map.new()
+
+    role_as_owner(roles[actor.id], person, role)
+  end
+
+  defp role_as_owner(:owner, person, role) do
+    with {:ok, updated} <- set_person_role(person, role) do
+      {:ok, {updated, Repo.all_by(PersonToken, person_id: person.id, context: "session")}}
+    end
+  end
+
+  defp role_as_owner(_actor_role, _person, _role), do: {:error, :forbidden}
+
+  @doc "Local people, confirmed or not: owners, then contributors, then users, each by name."
+  def list_local_people do
+    Repo.all(
+      from p in Person,
+        where: p.origin == :local,
+        order_by: [
+          asc:
+            fragment(
+              "CASE ? WHEN 'owner' THEN 0 WHEN 'contributor' THEN 1 ELSE 2 END",
+              p.role
+            ),
+          asc: fragment("lower(coalesce(?, ?, ?))", p.display_name, p.username, p.email),
+          asc: p.inserted_at
+        ]
+    )
+  end
+
+  @doc """
+  Remote people whose display name, username or URI contains `term`, most
+  recently updated first. A blank term matches everyone. Option `:limit`
+  (default 50).
+  """
+  def search_remote_people(term, opts \\ []) when is_binary(term) do
+    Person
+    |> where([p], p.origin == :remote)
+    |> matching(String.trim(term))
+    |> order_by([p], desc: p.updated_at)
+    |> limit(^Keyword.get(opts, :limit, 50))
+    |> Repo.all()
+  end
+
+  defp matching(query, ""), do: query
+
+  defp matching(query, term) do
+    pattern = "%" <> escape_like(term) <> "%"
+
+    where(
+      query,
+      [p],
+      ilike(p.display_name, ^pattern) or ilike(p.username, ^pattern) or ilike(p.uri, ^pattern)
+    )
+  end
+
+  @doc """
+  Confirms a local person's email on an owner's behalf. Unlike signing in by
+  magic link, it keeps their tokens and sends no registration notice.
+  """
+  def confirm_person_email(%Person{origin: :remote}), do: {:error, :remote_person}
+
+  def confirm_person_email(%Person{confirmed_at: nil} = person),
+    do: person |> Person.confirm_changeset() |> Repo.update()
+
+  def confirm_person_email(%Person{}), do: {:error, :already_confirmed}
 
   # Leaving the owner role revokes the person's owner-only API tokens.
   defp maybe_revoke_owner_tokens(%Person{role: :owner} = current, %Person{role: role})

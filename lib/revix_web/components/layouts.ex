@@ -113,6 +113,7 @@ defmodule RevixWeb.Layouts do
                   <li><.link href={~p"/pings"}>{gettext("Pings")}</.link></li>
                   <li><.link href={~p"/fetch"}>{gettext("Fetch")}</.link></li>
                   <li><.link href={~p"/settings/site"}>{gettext("Site")}</.link></li>
+                  <li><.link href={~p"/settings/people"}>{gettext("People")}</.link></li>
                   <li><.link href={~p"/settings/blocks"}>{gettext("Blocks")}</.link></li>
                   <li><.link href={~p"/settings/tokens"}>{gettext("Tokens")}</.link></li>
                 </ul>
