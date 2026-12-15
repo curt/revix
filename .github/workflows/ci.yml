@@ -132,6 +132,25 @@ jobs:
       - name: Run JavaScript tests
         run: npm test --prefix assets
 
+      - name: Install Playwright browsers
+        run: npx --prefix assets playwright install --with-deps chromium webkit
+
+      - name: Build assets
+        run: mix do assets.setup + assets.build
+
+      - name: Run browser tests
+        run: mix test --only playwright
+        env:
+          PW_SCREENSHOT: "true"
+
+      - name: Upload browser test screenshots
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: browser-screenshots
+          path: tmp/screenshots
+          retention-days: 7
+
   # Posts the merged PR's coverage for main instead of rerunning tests.
   coverage:
     name: Post main coverage

@@ -14,8 +14,8 @@ defmodule RevixWeb.Endpoint do
   ]
 
   socket "/live", Phoenix.LiveView.Socket,
-    websocket: [connect_info: [:peer_data, session: @session_options]],
-    longpoll: [connect_info: [:peer_data, session: @session_options]]
+    websocket: [connect_info: [:peer_data, :user_agent, session: @session_options]],
+    longpoll: [connect_info: [:peer_data, :user_agent, session: @session_options]]
 
   if Application.compile_env(:revix, :sql_sandbox) do
     plug Phoenix.Ecto.SQL.Sandbox
