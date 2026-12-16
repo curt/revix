@@ -32,6 +32,11 @@ defmodule RevixWeb.Router do
     plug RevixWeb.Plugs.RobotsHeader
   end
 
+  # Feeds, discovery and sitemaps: no session, but the same safety headers.
+  pipeline :public_files do
+    plug :put_secure_browser_headers
+  end
+
   pipeline :require_owner do
     plug :require_role, :owner
   end
@@ -204,6 +209,8 @@ defmodule RevixWeb.Router do
 
   # Before the public pages, where "/tags/:id/:slug" would match these.
   scope "/", RevixWeb do
+    pipe_through :public_files
+
     get "/tags/:id/feed.atom", TagFeedController, :atom
     get "/tags/:id/feed.rss", TagFeedController, :rss
   end
@@ -238,6 +245,8 @@ defmodule RevixWeb.Router do
   end
 
   scope "/", RevixWeb do
+    pipe_through :public_files
+
     get "/.well-known/webfinger", WebfingerController, :show
     get "/.well-known/nodeinfo", NodeInfoController, :well_known
     get "/nodeinfo/:version", NodeInfoController, :version
