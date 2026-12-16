@@ -10,12 +10,11 @@ defmodule RevixWeb.PersonFeedController do
 
   alias Revix.ActivityFeed
   alias Revix.People
+  alias Revix.People.Person
   alias Revix.Sites
   alias Revix.Snippet
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.FeedResponse
-
-  @subtitle_max Application.compile_env(:revix, :person)[:summary_max_length]
 
   def atom(conn, %{"id" => id}), do: render_person_feed(conn, id, :atom)
 
@@ -57,7 +56,7 @@ defmodule RevixWeb.PersonFeedController do
   # HTML.
   # `snippify/2` turns a nil summary into "", which falls back too.
   defp feed_subtitle(summary, name),
-    do: summary |> Snippet.snippify(@subtitle_max) |> plain_subtitle(name)
+    do: summary |> Snippet.snippify(Person.summary_max_length()) |> plain_subtitle(name)
 
   defp plain_subtitle("", name), do: default_subtitle(name)
   defp plain_subtitle(text, _name), do: Snippet.smarten(text)
