@@ -1,6 +1,8 @@
 defmodule RevixWeb.PersonRegistrationController do
   use RevixWeb, :controller
 
+  require Logger
+
   alias Revix.People
   alias Revix.People.Person
   alias RevixWeb.SignInThrottle
@@ -43,15 +45,25 @@ defmodule RevixWeb.PersonRegistrationController do
   end
 
   defp respond({_new_or_existing, person}, conn, _person_params, email) do
-    {:ok, _} =
-      People.deliver_login_instructions(
-        person,
-        &url(~p"/people/signin/#{&1}"),
-        endpoint: RevixWeb.CanonicalRoutes.home_url()
-      )
+    person
+    |> People.deliver_login_instructions(
+      &url(~p"/people/signin/#{&1}"),
+      endpoint: RevixWeb.CanonicalRoutes.home_url()
+    )
+    |> link_sent(conn, email)
+  end
 
+  defp link_sent({:ok, _}, conn, email) do
     conn
     |> put_flash(:sign_up_link_sent, email)
+    |> redirect(to: ~p"/people/signin")
+  end
+
+  defp link_sent({:error, reason}, conn, _email) do
+    Logger.error("Sign-up email failed: #{inspect(reason)}")
+
+    conn
+    |> put_flash(:error, gettext("We couldn't send the email. Please try again."))
     |> redirect(to: ~p"/people/signin")
   end
 
