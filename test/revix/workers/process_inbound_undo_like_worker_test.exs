@@ -153,6 +153,50 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorkerTest do
     end
   end
 
+  describe "perform/1 — someone else's like" do
+    @other_actor_uri "https://evil.example.com/users/mallory"
+
+    test "leaves the like active when the object is its URI" do
+      person = person_fixture()
+      create_remote_like()
+
+      activity = %{
+        "type" => "Undo",
+        "id" => "https://evil.example.com/users/mallory/undo/1",
+        "actor" => @other_actor_uri,
+        "object" => @like_uri
+      }
+
+      assert :ok =
+               perform_job(ProcessInboundUndoLikeWorker, %{
+                 "activity" => activity,
+                 "person_id" => person.id
+               })
+
+      assert %Like{unliked_at: nil} = Repo.get_by!(Like, like_uri: @like_uri)
+    end
+
+    test "leaves the like active when the object is a Like with its id" do
+      person = person_fixture()
+      create_remote_like()
+
+      activity = %{
+        "type" => "Undo",
+        "id" => "https://evil.example.com/users/mallory/undo/2",
+        "actor" => @other_actor_uri,
+        "object" => %{"type" => "Like", "id" => @like_uri, "actor" => @actor_uri}
+      }
+
+      assert :ok =
+               perform_job(ProcessInboundUndoLikeWorker, %{
+                 "activity" => activity,
+                 "person_id" => person.id
+               })
+
+      assert %Like{unliked_at: nil} = Repo.get_by!(Like, like_uri: @like_uri)
+    end
+  end
+
   describe "perform/1 — unrecognized object format" do
     test "returns ok when object is an unrecognized shape" do
       person = person_fixture()
@@ -193,7 +237,7 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorkerTest do
     test "returns ok when like was already unliked" do
       person = person_fixture()
       like = create_remote_like()
-      {:ok, _} = Likes.undo_inbound_like(like.like_uri)
+      {:ok, _} = Likes.undo_inbound_like_by_uri(@actor_uri, like.like_uri)
 
       activity = %{
         "type" => "Undo",

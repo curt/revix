@@ -348,15 +348,18 @@ defmodule Revix.Likes do
     do: %Like{} |> Like.create_changeset(attrs) |> Repo.insert()
 
   @doc """
-  Soft-deletes an inbound Like looked up by its canonical URI.
+  Soft-deletes `actor_uri`'s inbound Like looked up by its canonical URI. A
+  like by anyone else is left alone.
 
   Returns `{:ok, like}` or `{:error, :not_found}`.
   """
-  def undo_inbound_like(like_uri) when is_binary(like_uri) do
-    case Repo.one(from l in Like, where: l.like_uri == ^like_uri and is_nil(l.unliked_at)) do
-      nil -> {:error, :not_found}
-      %Like{} = like -> like |> Like.unlike_changeset() |> Repo.update()
-    end
+  def undo_inbound_like_by_uri(actor_uri, like_uri)
+      when is_binary(actor_uri) and is_binary(like_uri) do
+    Like
+    |> where([l], l.like_uri == ^like_uri and l.author_uri == ^actor_uri)
+    |> active_likes()
+    |> Repo.one()
+    |> unlike_found()
   end
 
   @doc """
@@ -366,11 +369,13 @@ defmodule Revix.Likes do
   Returns `{:ok, like}` or `{:error, :not_found}`.
   """
   def undo_inbound_like(author_uri, object_uri) do
-    case get_active_like(author_uri, object_uri) do
-      nil -> {:error, :not_found}
-      %Like{} = like -> like |> Like.unlike_changeset() |> Repo.update()
-    end
+    author_uri
+    |> get_active_like(object_uri)
+    |> unlike_found()
   end
+
+  defp unlike_found(nil), do: {:error, :not_found}
+  defp unlike_found(%Like{} = like), do: like |> Like.unlike_changeset() |> Repo.update()
 
   # Private helpers
 

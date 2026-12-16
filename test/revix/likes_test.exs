@@ -570,6 +570,40 @@ defmodule Revix.LikesTest do
     end
   end
 
+  describe "undo_inbound_like_by_uri/2" do
+    setup %{checkin: checkin} do
+      {:ok, like} =
+        Likes.upsert_inbound_like(%{
+          author_uri: "https://remote.example.com/users/alice",
+          object_uri: checkin.uri,
+          like_uri: "https://remote.example.com/users/alice/likes/9"
+        })
+
+      %{like: like}
+    end
+
+    test "unlikes the sender's own like", %{like: like} do
+      assert {:ok, %Like{id: id, unliked_at: %DateTime{}}} =
+               Likes.undo_inbound_like_by_uri(like.author_uri, like.like_uri)
+
+      assert id == like.id
+    end
+
+    test "leaves someone else's like alone", %{like: like} do
+      assert {:error, :not_found} =
+               Likes.undo_inbound_like_by_uri("https://evil.example/users/m", like.like_uri)
+
+      assert %Like{unliked_at: nil} = Repo.get!(Like, like.id)
+    end
+
+    test "finds nothing to undo once unliked", %{like: like} do
+      {:ok, _} = Likes.undo_inbound_like_by_uri(like.author_uri, like.like_uri)
+
+      assert {:error, :not_found} =
+               Likes.undo_inbound_like_by_uri(like.author_uri, like.like_uri)
+    end
+  end
+
   describe "import_remote_like/1" do
     @remote_actor "https://remote.example.com/users/alice"
     @remote_like_uri "https://remote.example.com/users/alice/likes/1"
