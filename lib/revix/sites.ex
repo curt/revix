@@ -48,14 +48,17 @@ defmodule Revix.Sites do
 
   Rendered on the fly rather than stored, since every site row is local —
   unlike entries, there is no remote-origin case where the HTML is known
-  but the Markdown source isn't.
+  but the Markdown source isn't. Markdown that won't render is escaped.
   """
   def description_html(%Site{description: nil}), do: nil
 
-  def description_html(%Site{description: description}) do
-    {:ok, html} = Revix.Markdown.to_safe_html(description)
-    html
-  end
+  def description_html(%Site{description: description}),
+    do: description |> Revix.Markdown.to_safe_html() |> html_or_escaped(description)
+
+  defp html_or_escaped({:ok, html}, _text), do: html
+
+  defp html_or_escaped({:error, _messages}, text),
+    do: text |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
 
   @doc """
   Builds the `<title>` tag content for the home page: the site title, plus a
