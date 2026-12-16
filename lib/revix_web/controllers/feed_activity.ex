@@ -31,12 +31,15 @@ defmodule RevixWeb.FeedActivity do
 
   def feed_entry_title({:like, like}) do
     author = get_in(like, [Access.key(:author), Access.key(:display_name)]) || "Someone"
-
-    place =
-      get_in(like, [Access.key(:object), Access.key(:place), Access.key(:name)]) || "a check-in"
-
-    "#{author} liked #{place}"
+    "#{author} liked #{liked_title(like.object)}"
   end
+
+  defp liked_title(%{type: :checkin} = checkin),
+    do: get_in(checkin, [Access.key(:place), Access.key(:name)]) || "a check-in"
+
+  defp liked_title(%{name: name}) when is_binary(name), do: name
+  defp liked_title(%{type: _}), do: "a post"
+  defp liked_title(nil), do: "something"
 
   def feed_entry_link({:checkin, entry}), do: entry.url
   def feed_entry_link({:post, entry}), do: entry.url

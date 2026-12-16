@@ -93,6 +93,35 @@ defmodule RevixWeb.FeedActivityTest do
     end
   end
 
+  describe "like titles" do
+    defp like_of(object),
+      do:
+        {:like,
+         %Revix.Likes.Like{author: %Revix.People.Person{display_name: "Ann"}, object: object}}
+
+    test "name the liked check-in's place" do
+      checkin = %Revix.Entries.Entry{type: :checkin, place: %Revix.Places.Place{name: "Cafe"}}
+
+      assert FeedActivity.feed_entry_title(like_of(checkin)) == "Ann liked Cafe"
+    end
+
+    test "name the liked post" do
+      post = %Revix.Entries.Entry{type: :post, name: "Trip report"}
+
+      assert FeedActivity.feed_entry_title(like_of(post)) == "Ann liked Trip report"
+    end
+
+    test "call an untitled post a post" do
+      post = %Revix.Entries.Entry{type: :post, name: nil}
+
+      assert FeedActivity.feed_entry_title(like_of(post)) == "Ann liked a post"
+    end
+
+    test "fall back when the liked entry isn't stored" do
+      assert FeedActivity.feed_entry_title(like_of(nil)) == "Ann liked something"
+    end
+  end
+
   describe "feed XML" do
     import SweetXml
 
