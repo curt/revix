@@ -1,7 +1,8 @@
 defmodule Revix.Uploaders.Image do
   @moduledoc """
-  Waffle definition for entry images: the original kept as uploaded, plus
-  large, medium, and thumb JPEGs.
+  Waffle definition for entry images: the original in its uploaded format,
+  plus large, medium, and thumb JPEGs. Every version is stripped of metadata
+  such as EXIF location.
   """
 
   use Waffle.Definition
@@ -30,7 +31,7 @@ defmodule Revix.Uploaders.Image do
     )
   end
 
-  def transform(:original, _), do: :noaction
+  def transform(:original, _), do: Convert.bounded(~w(-auto-orient -strip))
 
   def transform(:large, _) do
     bounded_transform(~w(-auto-orient -strip -resize 1200x1200> -quality 85 -format jpg))

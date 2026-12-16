@@ -107,8 +107,24 @@ defmodule Revix.Uploaders.ImageTest do
   end
 
   describe "transform/2" do
-    test ":original is :noaction" do
-      assert :noaction = Image.transform(:original, nil)
+    test ":original auto-orients and strips, keeping the upload's format" do
+      {:convert, args} = Image.transform(:original, nil)
+      assert command(args) =~ "-auto-orient -strip"
+    end
+
+    @tag :tmp_dir
+    test ":original drops embedded metadata", %{tmp_dir: dir} do
+      path = Path.join(dir, "in.png")
+      {_, 0} = System.cmd("convert", ~w(-size 4x4 xc:red -set comment secret-spot #{path}))
+      assert File.read!(path) =~ "secret-spot"
+
+      {:convert, args} = Image.transform(:original, nil)
+
+      {:ok, out} =
+        Waffle.Transformations.Convert.apply(:convert, %Waffle.File{path: path}, args)
+
+      assert Path.extname(out.path) == ".png"
+      refute File.read!(out.path) =~ "secret-spot"
     end
 
     test ":large includes -auto-orient before -strip" do
@@ -136,9 +152,9 @@ defmodule Revix.Uploaders.ImageTest do
     end
   end
 
-  test "all converted versions apply resource limits before opening the input" do
-    for version <- [:large, :medium, :thumb] do
-      {:convert, args, :jpg} = Image.transform(version, nil)
+  test "all versions apply resource limits before opening the input" do
+    for version <- [:original, :large, :medium, :thumb] do
+      args = version |> Image.transform(nil) |> elem(1)
       {limits, ["input" | _]} = Enum.split_while(args.("input", "output"), &(&1 != "input"))
       assert "time" in limits
       assert "memory" in limits
