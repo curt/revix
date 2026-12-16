@@ -509,17 +509,15 @@ defmodule RevixWeb.ActivityComponents do
 
   defp entry_snippet_text(_entry), do: ""
 
-  # The snippet is truncated plain text extracted from markdown before Earmark's
-  # HTML render, so it still carries raw markdown punctuation (e.g. "---",
-  # straight quotes) that `content_html` would already have converted to
-  # typographic dashes/quotes. Round-trip it through Earmark the same way
-  # `Entry.maybe_convert_content_to_html/1` does, then strip the wrapping tag.
-  # Text Earmark can't render is escaped, never shown raw.
+  # The snippet is plain text without smart punctuation (raw "---", straight
+  # quotes) that `content_html` already has. Round-trip it through
+  # `Revix.Markdown` as `Entry.maybe_convert_content_to_html/1` does, then strip
+  # the wrapping tag.
   defp render_typography(text) do
-    case Revix.Markdown.to_safe_html(text) do
-      {:ok, html} -> html |> String.trim_leading("<p>") |> String.trim_trailing("</p>")
-      {:error, _} -> text |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
-    end
+    text
+    |> Revix.Markdown.to_safe_html()
+    |> String.trim_leading("<p>")
+    |> String.trim_trailing("</p>")
   end
 
   attr :local, :any, required: true

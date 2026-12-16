@@ -479,7 +479,7 @@ defmodule RevixWeb.ActivityComponentsTest do
       refute html =~ "&amp;amp;"
     end
 
-    test "snippet escapes markup that Markdown can't render" do
+    test "snippet never renders raw markup" do
       html =
         render_component(&ActivityComponents.post_activity/1,
           post: %{
@@ -492,7 +492,7 @@ defmodule RevixWeb.ActivityComponentsTest do
 
       refute html =~ "<img src=x"
       refute html =~ ~s(<a href="https://evil.example")
-      assert html =~ "&lt;img src=x onerror=alert(1)&gt;"
+      refute html =~ "onerror"
     end
 
     test "long content is truncated with an ellipsis" do

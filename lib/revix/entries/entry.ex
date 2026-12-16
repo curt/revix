@@ -375,12 +375,7 @@ defmodule Revix.Entries.Entry do
   defp convert_content(changeset, {:ok, nil}), do: put_change(changeset, :content_html, nil)
 
   defp convert_content(changeset, {:ok, content}),
-    do: put_content_html(changeset, Revix.Markdown.to_entry_html(content))
-
-  defp put_content_html(changeset, {:ok, html}), do: put_change(changeset, :content_html, html)
-
-  defp put_content_html(changeset, {:error, _}),
-    do: add_error(changeset, :content, "could not be converted to HTML")
+    do: put_change(changeset, :content_html, Revix.Markdown.to_entry_html(content))
 
   defp compute_starts_at_utc(%{valid?: false} = changeset), do: changeset
 

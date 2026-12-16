@@ -27,11 +27,6 @@ defmodule Revix.Tags.TagTest do
       assert get_change(changeset, :content_html) =~ "<em>long</em>"
     end
 
-    test "reports content that can't be rendered" do
-      changeset = Tag.create_changeset(%Tag{}, Map.put(@base, :content, "```\nunclosed fence"))
-      assert %{content: ["could not be converted to HTML"]} = errors_on(changeset)
-    end
-
     test "ignores fields it does not permit" do
       attrs = Map.merge(@base, %{slug: "chosen", origin: :remote, content_html: "<b>x</b>"})
       changeset = Tag.create_changeset(%Tag{}, attrs)

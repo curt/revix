@@ -2,18 +2,25 @@ defmodule Revix.Markdown do
   @moduledoc """
   The one place user-supplied or federated text becomes HTML.
 
-  Earmark passes raw HTML blocks and `javascript:` link targets through
-  untouched, and every `*_html` field is rendered with `raw/1`, so the output
-  is always run through an allowlist sanitizer before it is stored or shown.
+  MDEx renders GitHub-flavored Markdown with smart punctuation. Raw HTML and
+  `javascript:` link targets pass through it, and every `*_html` field is
+  rendered with `raw/1`, so the output is always run through an allowlist
+  sanitizer before it is stored or shown.
   """
 
   alias Revix.Entries.InlineImages
   alias Revix.Markdown.EntryScrubber
 
+  @options [
+    extension: [strikethrough: true, table: true, autolink: true],
+    parse: [smart: true],
+    render: [unsafe: true]
+  ]
+
   def to_safe_html(markdown) when is_binary(markdown) do
     markdown
-    |> Earmark.as_html(compact_output: true)
-    |> sanitize_result(&sanitize/1)
+    |> MDEx.to_html!(@options)
+    |> sanitize()
   end
 
   @doc """
@@ -22,8 +29,8 @@ defmodule Revix.Markdown do
   """
   def to_entry_html(markdown) when is_binary(markdown) do
     markdown
-    |> Earmark.as_html(compact_output: true)
-    |> sanitize_result(&sanitize_entry/1)
+    |> MDEx.to_html!(@options)
+    |> sanitize_entry()
   end
 
   def sanitize(nil), do: nil
@@ -35,7 +42,4 @@ defmodule Revix.Markdown do
     |> HtmlSanitizeEx.Scrubber.scrub(EntryScrubber)
     |> InlineImages.place_markers()
   end
-
-  defp sanitize_result({:ok, html, _messages}, sanitizer), do: {:ok, sanitizer.(html)}
-  defp sanitize_result({:error, _html, messages}, _sanitizer), do: {:error, messages}
 end

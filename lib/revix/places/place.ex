@@ -66,12 +66,7 @@ defmodule Revix.Places.Place do
   defp render_content(changeset, {:ok, nil}), do: put_change(changeset, :content_html, nil)
 
   defp render_content(changeset, {:ok, content}),
-    do: put_content_html(changeset, Revix.Markdown.to_safe_html(content))
-
-  defp put_content_html(changeset, {:ok, html}), do: put_change(changeset, :content_html, html)
-
-  defp put_content_html(changeset, {:error, _reason}),
-    do: add_error(changeset, :content, "could not be converted to HTML")
+    do: put_change(changeset, :content_html, Revix.Markdown.to_safe_html(content))
 
   defp build_coordinates(changeset) do
     lat = get_field(changeset, :latitude)

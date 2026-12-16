@@ -69,10 +69,10 @@ defmodule Revix.SitesTest do
       assert Sites.description_html(site) =~ "<strong>bold</strong>"
     end
 
-    test "escapes a description Markdown can't render" do
+    test "strips event handlers from raw HTML in the description" do
       site = %Site{endpoint: @endpoint, description: "<div>\n<img src=x onerror=alert(1)>"}
 
-      assert Sites.description_html(site) == "&lt;div&gt;\n&lt;img src=x onerror=alert(1)&gt;"
+      refute Sites.description_html(site) =~ "onerror"
     end
 
     test "strips scripts from the rendered description" do

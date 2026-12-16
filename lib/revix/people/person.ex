@@ -233,12 +233,7 @@ defmodule Revix.People.Person do
   defp put_summary_from(changeset, {:ok, nil}), do: put_change(changeset, :summary_html, nil)
 
   defp put_summary_from(changeset, {:ok, summary}),
-    do: put_summary_html(changeset, Revix.Markdown.to_safe_html(summary))
-
-  defp put_summary_html(changeset, {:ok, html}), do: put_change(changeset, :summary_html, html)
-
-  defp put_summary_html(changeset, {:error, _}),
-    do: add_error(changeset, :summary, "could not be converted to HTML")
+    do: put_change(changeset, :summary_html, Revix.Markdown.to_safe_html(summary))
 
   def remote_changeset(person, attrs) do
     person

@@ -44,10 +44,7 @@ defmodule Revix.Media.Image do
         put_change(changeset, :caption_html, nil)
 
       {:ok, caption} ->
-        case Revix.Markdown.to_safe_html(caption) do
-          {:ok, html} -> put_change(changeset, :caption_html, html)
-          {:error, _} -> add_error(changeset, :caption, "could not be converted to HTML")
-        end
+        put_change(changeset, :caption_html, Revix.Markdown.to_safe_html(caption))
     end
   end
 end
