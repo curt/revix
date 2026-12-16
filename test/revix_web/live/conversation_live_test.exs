@@ -3027,7 +3027,8 @@ defmodule RevixWeb.ConversationLiveTest do
       label
     end
 
-    defp name_of(scope), do: RevixWeb.ConversationLive.author_name(scope.person, scope.person.uri)
+    defp name_of(scope),
+      do: RevixWeb.ConversationComponents.author_name(scope.person, scope.person.uri)
 
     test "name whose reply they act on", %{conn: conn, checkin: checkin, token: token} do
       other = person_scope_fixture()

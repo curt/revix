@@ -12,8 +12,11 @@
       class="flex items-center gap-2 px-4 py-2 mb-6 text-sm text-base-content/80 hover:no-underline hover:bg-base-200 rounded-box"
     >
       <span class="grow">
-        <span class="font-semibold">{ConversationLive.author_name(@root.author, @root.author_uri)}</span>
-        <ConversationLive.root_summary root={@root} />
+        <span class="font-semibold">{ConversationComponents.author_name(
+          @root.author,
+          @root.author_uri
+        )}</span>
+        <ConversationComponents.root_summary root={@root} />
       </span>
       <span class="text-accent whitespace-nowrap">
         {gettext("View entry")} <.icon name="hero-chevron-right" class="w-4 h-4" />

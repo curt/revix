@@ -5,7 +5,7 @@ defmodule RevixWeb.NoteController do
   alias Revix.Entries.Entry
   alias Revix.Federation.RemoteEntries
   alias Revix.People.Scope
-  alias RevixWeb.ConversationLive
+  alias RevixWeb.ConversationComponents
   alias RevixWeb.RemoteFetchLive
 
   action_fallback RevixWeb.FallbackController
@@ -98,7 +98,7 @@ defmodule RevixWeb.NoteController do
       person_token: get_session(conn, :person_token),
       page_title:
         page_title(
-          title(note, ConversationLive.author_name(note.author, note.author_uri)),
+          title(note, ConversationComponents.author_name(note.author, note.author_uri)),
           conn.assigns.site.title
         )
     )
