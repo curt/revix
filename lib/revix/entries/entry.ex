@@ -387,7 +387,7 @@ defmodule Revix.Entries.Entry do
   defp compute_starts_at_utc(changeset) do
     case {get_field(changeset, :starts_at_local), get_field(changeset, :starts_tz)} do
       {local, tz} when not is_nil(local) and not is_nil(tz) ->
-        utc = local |> DateTime.from_naive!(tz) |> DateTime.shift_zone!("Etc/UTC")
+        utc = local |> Revix.LocalTime.to_datetime(tz) |> DateTime.shift_zone!("Etc/UTC")
         put_change(changeset, :starts_at_utc, utc)
 
       _ ->

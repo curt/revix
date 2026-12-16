@@ -69,6 +69,29 @@ defmodule Revix.EntriesCheckinDisplayContentTest do
                "Checked into somewhere 2026-02-19 05:00 MST."
     end
 
+    test "shows a repeated wall time by its UTC instant" do
+      checkin = %{
+        @base
+        | starts_at_local: ~N[2026-11-01 01:30:00],
+          starts_tz: "America/New_York",
+          starts_at_utc: ~U[2026-11-01 06:30:00Z]
+      }
+
+      assert Entries.Display.checkin_display_content(checkin) ==
+               "Checked into somewhere 2026-11-01 01:30 EST."
+    end
+
+    test "shows a repeated wall time without UTC as its earlier instant" do
+      checkin = %{
+        @base
+        | starts_at_local: ~N[2026-11-01 01:30:00],
+          starts_tz: "America/New_York"
+      }
+
+      assert Entries.Display.checkin_display_content(checkin) ==
+               "Checked into somewhere 2026-11-01 01:30 EDT."
+    end
+
     test "falls back to UTC when local time is unavailable" do
       checkin = %{@base | starts_at_utc: ~U[2026-02-19 12:00:00Z]}
 

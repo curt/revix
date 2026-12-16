@@ -35,7 +35,8 @@ defmodule RevixWeb.View.Helpers do
 
   When a UTC datetime is provided, it is used to unambiguously resolve
   the timezone offset during DST fall-back transitions (when the same
-  wall clock time occurs twice).
+  wall clock time occurs twice). Without one, such a time takes its earlier
+  offset (see `Revix.LocalTime`).
 
   ## Examples
 
@@ -53,7 +54,7 @@ defmodule RevixWeb.View.Helpers do
   """
   def format_local_datetime(%NaiveDateTime{} = local, tz) when is_binary(tz) do
     local
-    |> DateTime.from_naive!(tz)
+    |> Revix.LocalTime.to_datetime(tz)
     |> Calendar.strftime("%H:%M %Z")
   end
 

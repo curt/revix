@@ -22,6 +22,30 @@ defmodule Revix.Entries.EntryTest do
       assert Ecto.Changeset.get_field(changeset, :published_tz) == "America/New_York"
     end
 
+    test "saves a wall time that happens twice as its earlier instant" do
+      changeset =
+        Entry.checkin_changeset(
+          %Entry{},
+          %{starts_at_local: ~N[2026-11-01 01:30:00], starts_tz: "America/New_York"},
+          :owner
+        )
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_field(changeset, :starts_at_utc) == ~U[2026-11-01 05:30:00Z]
+    end
+
+    test "saves a skipped wall time moved forward by the gap" do
+      changeset =
+        Entry.checkin_changeset(
+          %Entry{},
+          %{starts_at_local: ~N[2026-03-08 02:30:00], starts_tz: "America/New_York"},
+          :owner
+        )
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_field(changeset, :starts_at_utc) == ~U[2026-03-08 07:30:00Z]
+    end
+
     test "sets context to a tag URI" do
       changeset =
         Entry.checkin_changeset(

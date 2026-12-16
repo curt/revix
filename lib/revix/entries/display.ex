@@ -19,9 +19,14 @@ defmodule Revix.Entries.Display do
     checkin_place_time_string(place, checkin_time_string(checkin))
   end
 
-  defp checkin_time_string(%{starts_at_local: local, starts_tz: tz})
+  defp checkin_time_string(%{starts_at_local: local, starts_tz: tz} = checkin)
        when not is_nil(local) and not is_nil(tz) do
-    formatted_time = local |> DateTime.from_naive!(tz) |> Calendar.strftime("%H:%M %Z")
+    formatted_time =
+      checkin
+      |> Map.get(:starts_at_utc)
+      |> local_datetime(local, tz)
+      |> Calendar.strftime("%H:%M %Z")
+
     "#{Calendar.strftime(local, "%Y-%m-%d")} #{formatted_time}"
   end
 
@@ -30,6 +35,10 @@ defmodule Revix.Entries.Display do
   end
 
   defp checkin_time_string(_), do: nil
+
+  # The UTC instant settles a wall time that DST makes happen twice.
+  defp local_datetime(nil, local, tz), do: Revix.LocalTime.to_datetime(local, tz)
+  defp local_datetime(utc, _local, tz), do: DateTime.shift_zone!(utc, tz)
 
   defp checkin_place_time_string(place, nil), do: "Checked into #{place}."
   defp checkin_place_time_string(place, time), do: "Checked into #{place} #{time}."
