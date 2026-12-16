@@ -1,12 +1,13 @@
 defmodule Revix.Entries.Display do
   @moduledoc """
-  Human-readable text for showing an entry, such as a checkin's place and time.
+  Human-readable HTML for showing an entry, such as a checkin's place and
+  time. Text from people or OpenStreetMap is escaped.
   """
 
   def checkin_display_content(%{content: content, content_html: html} = checkin)
       when is_binary(content) and content != "" do
     if String.trim(content) != "",
-      do: html || content,
+      do: html || escape(content),
       else: checkin_display_content(%{checkin | content: nil})
   end
 
@@ -16,7 +17,9 @@ defmodule Revix.Entries.Display do
         Map.get(checkin, :name) ||
         "somewhere"
 
-    checkin_place_time_string(place, checkin_time_string(checkin))
+    place
+    |> checkin_place_time_string(checkin_time_string(checkin))
+    |> escape()
   end
 
   defp checkin_time_string(%{starts_at_local: local, starts_tz: tz} = checkin)
@@ -42,4 +45,6 @@ defmodule Revix.Entries.Display do
 
   defp checkin_place_time_string(place, nil), do: "Checked into #{place}."
   defp checkin_place_time_string(place, time), do: "Checked into #{place} #{time}."
+
+  defp escape(text), do: text |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
 end

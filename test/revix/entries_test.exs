@@ -53,6 +53,21 @@ defmodule Revix.EntriesCheckinDisplayContentTest do
                "Checked into Test Cafe 2026-02-19 12:00 UTC."
     end
 
+    test "escapes a place name in the default line" do
+      place = %Place{name: "Bob's <Bar> & Grill", uri: nil, url: nil, coordinates: nil}
+      checkin = %{@base | place: place}
+
+      assert Entries.Display.checkin_display_content(checkin) ==
+               "Checked into Bob&#39;s &lt;Bar&gt; &amp; Grill."
+    end
+
+    test "escapes plain content that has no HTML yet" do
+      checkin = %{@base | content: "<img src=x onerror=alert(1)>", content_html: nil}
+
+      assert Entries.Display.checkin_display_content(checkin) ==
+               "&lt;img src=x onerror=alert(1)&gt;"
+    end
+
     test "falls back to 'somewhere' when no name is available" do
       assert Entries.Display.checkin_display_content(@base) == "Checked into somewhere."
     end
