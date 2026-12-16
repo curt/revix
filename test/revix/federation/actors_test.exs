@@ -57,6 +57,48 @@ defmodule Revix.Federation.ActorsTest do
       assert person.username == "noid"
     end
 
+    test "refetches a stored actor once it is stale" do
+      {:ok, person} =
+        Actors.upsert_remote_person(%{
+          uri: remote_actor_uri(),
+          public_key: "old",
+          username: "alice"
+        })
+
+      stale_at = DateTime.add(DateTime.utc_now(), -48 * 3600, :second)
+
+      Revix.Repo.update_all(Ecto.Query.where(Revix.People.Person, id: ^person.id),
+        set: [updated_at: stale_at]
+      )
+
+      stub_actor()
+
+      assert {:ok, %{public_key: key}} = Actors.get_or_fetch_person_by_uri(remote_actor_uri())
+      assert key == public_key_pem()
+    end
+
+    test "fetches the avatar from an icon given as a plain URL" do
+      stub_actor(remote_actor_uri(), %{"icon" => "https://remote.example.com/avatar.png"})
+
+      assert {:ok, person} = Actors.get_or_fetch_person_by_uri(remote_actor_uri())
+
+      assert_enqueued(
+        worker: Revix.Workers.FetchRemoteAvatarWorker,
+        args: %{"person_id" => person.id, "icon_url" => "https://remote.example.com/avatar.png"}
+      )
+    end
+
+    test "fetches the avatar from an icon object" do
+      stub_actor()
+
+      assert {:ok, person} = Actors.get_or_fetch_person_by_uri(remote_actor_uri())
+
+      assert_enqueued(
+        worker: Revix.Workers.FetchRemoteAvatarWorker,
+        args: %{"person_id" => person.id, "icon_url" => "#{remote_actor_uri()}/avatar.png"}
+      )
+    end
+
     test "stores the key id the actor document claims" do
       stub_actor()
 

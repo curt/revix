@@ -73,8 +73,6 @@ config :revix, Oban,
      ]}
   ]
 
-config :http_signatures, adapter: Revix.Federation.SignatureVerifier
-
 config :revix,
   ecto_repos: [Revix.Repo],
   generators: [timestamp_type: :utc_datetime]

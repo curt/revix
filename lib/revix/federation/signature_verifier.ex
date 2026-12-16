@@ -4,8 +4,6 @@ defmodule Revix.Federation.SignatureVerifier do
   claims the signing key, refetching that actor once when the key has rotated.
   """
 
-  @behaviour HTTPSignatures.Adapter
-
   require Logger
 
   alias Revix.Federation
@@ -88,40 +86,6 @@ defmodule Revix.Federation.SignatureVerifier do
   end
 
   defp claims_key(_person, _key_id), do: {:error, :key_not_claimed}
-
-  @impl true
-  def fetch_public_key(conn) do
-    with key_id when is_binary(key_id) <- extract_key_id(conn),
-         actor_uri <- strip_key_fragment(key_id),
-         {:ok, person} <- Actors.get_or_fetch_person_by_uri(actor_uri) do
-      decode_public_key(person.public_key)
-    else
-      err ->
-        Logger.debug("SignatureVerifier.fetch_public_key failed: #{inspect(err)}")
-        {:error, :key_not_found}
-    end
-  end
-
-  @impl true
-  def refetch_public_key(conn) do
-    with key_id when is_binary(key_id) <- extract_key_id(conn),
-         actor_uri <- strip_key_fragment(key_id),
-         {:ok, person} <-
-           Actors.get_or_fetch_person_by_uri(actor_uri, force_refresh: true) do
-      decode_public_key(person.public_key)
-    else
-      err ->
-        Logger.debug("SignatureVerifier.refetch_public_key failed: #{inspect(err)}")
-        {:error, :key_not_found}
-    end
-  end
-
-  def verified_key_id(conn) do
-    case key_actor_uri(conn) do
-      nil -> {:error, :no_signature}
-      actor_uri -> {:ok, actor_uri}
-    end
-  end
 
   @doc """
   The actor URI named by the request's signature keyId, without checking the
