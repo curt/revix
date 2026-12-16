@@ -13,12 +13,10 @@ defmodule RevixWeb.PostNewLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    scope = socket.assigns.current_scope
-
     socket =
       socket
       |> assign(:page_title, gettext("New post"))
-      |> assign(:post_form, Entries.change_post(scope.role) |> to_form(as: :post))
+      |> assign(:post_form, Entries.change_post() |> to_form(as: :post))
       |> assign(:companions, [])
       |> assign(:companion_query, "")
       |> assign(:companion_results, [])
@@ -47,20 +45,16 @@ defmodule RevixWeb.PostNewLive do
 
   @impl true
   def handle_event("set_timezone", %{"timezone" => tz}, socket) do
-    role = socket.assigns.current_scope.role
-
     form =
-      Entries.change_post(role, %{"published_tz" => tz})
+      Entries.change_post(%{"published_tz" => tz})
       |> to_form(as: :post)
 
     {:noreply, assign(socket, :post_form, form)}
   end
 
   def handle_event("validate", params, socket) do
-    role = socket.assigns.current_scope.role
-
     post_form =
-      Entries.change_post(role, params["post"] || %{})
+      Entries.change_post(params["post"] || %{})
       |> Map.put(:action, :validate)
       |> to_form(as: :post)
 

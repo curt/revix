@@ -60,12 +60,11 @@ defmodule RevixWeb.EntryPublishLive do
 
   # Draft posts hold no zone: they take the browser's.
   defp publish(%Entry{type: :post} = post, socket) do
-    %{timezone: tz, current_scope: scope} = socket.assigns
+    %{timezone: tz} = socket.assigns
 
     Entries.publish_draft_post(
       post,
       %{"published_tz" => tz},
-      scope.role,
       &CanonicalRoutes.post_url/1
     )
   end

@@ -86,14 +86,14 @@ defmodule Revix.Entries.Entry do
     timestamps()
   end
 
-  def draft_post_changeset(entry, attrs, _role) do
+  def draft_post_changeset(entry, attrs) do
     entry
     |> cast(attrs, [:content, :name, :visibility])
     |> maybe_convert_content_to_html()
     |> set_context()
   end
 
-  def publish_post_changeset(entry, attrs, _role) do
+  def publish_post_changeset(entry, attrs) do
     entry
     |> cast(attrs, [:content, :name, :published_tz, :visibility])
     |> validate_required([:published_tz])
@@ -148,7 +148,7 @@ defmodule Revix.Entries.Entry do
   defp ensure_context(changeset, nil), do: set_context(changeset)
   defp ensure_context(changeset, _context), do: changeset
 
-  def publish_draft_post_changeset(entry, attrs, _role) do
+  def publish_draft_post_changeset(entry, attrs) do
     entry
     |> cast(attrs, [:content, :name, :published_tz, :visibility])
     |> validate_required([:published_tz])

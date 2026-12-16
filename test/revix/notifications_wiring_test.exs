@@ -626,7 +626,7 @@ defmodule Revix.NotificationsWiringTest do
       end)
 
       {:ok, published} =
-        Entries.publish_local_post(draft, %{"published_tz" => "UTC"}, scope.role, post_url,
+        Entries.publish_local_post(draft, %{"published_tz" => "UTC"}, post_url,
           enqueue_delivery: false
         )
 

@@ -822,7 +822,7 @@ defmodule Revix.EntriesTest do
 
   describe "publish_draft_post/4" do
     defp publish_post(post, tz),
-      do: Entries.publish_draft_post(post, %{"published_tz" => tz}, :user, &post_url/1)
+      do: Entries.publish_draft_post(post, %{"published_tz" => tz}, &post_url/1)
 
     test "publishes the draft in the given zone and delivers it once" do
       draft = draft_post_fixture(%{name: "Hello"})
@@ -3163,11 +3163,11 @@ defmodule Revix.EntriesTest do
 
   describe "change_post/2" do
     test "returns a changeset" do
-      assert %Ecto.Changeset{} = Entries.change_post(:owner)
+      assert %Ecto.Changeset{} = Entries.change_post()
     end
 
     test "returns changeset without timezone validation (draft mode)" do
-      cs = Entries.change_post(:owner, %{"published_tz" => "Bad/Zone"})
+      cs = Entries.change_post(%{"published_tz" => "Bad/Zone"})
       assert %Ecto.Changeset{} = cs
     end
   end
@@ -3484,7 +3484,7 @@ defmodule Revix.EntriesTest do
       Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
 
       {:ok, _} =
-        Entries.publish_local_post(draft, %{"published_tz" => "UTC"}, :user, &post_url_fn/1)
+        Entries.publish_local_post(draft, %{"published_tz" => "UTC"}, &post_url_fn/1)
 
       assert_receive {:post_created, %Entry{id: ^id}}
     end
@@ -3505,7 +3505,6 @@ defmodule Revix.EntriesTest do
         Entries.publish_local_post(
           draft,
           %{"content" => "Now published", "published_tz" => "UTC"},
-          scope.role,
           &post_url_fn/1,
           enqueue_delivery: false
         )

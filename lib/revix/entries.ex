@@ -291,8 +291,8 @@ defmodule Revix.Entries do
     Ecto.Query.CastError -> nil
   end
 
-  def change_post(role, attrs \\ %{}) do
-    Entry.draft_post_changeset(%Entry{}, attrs, role)
+  def change_post(attrs \\ %{}) do
+    Entry.draft_post_changeset(%Entry{}, attrs)
   end
 
   def change_post_for_update(%Entry{} = entry, role \\ :user) do
@@ -304,12 +304,12 @@ defmodule Revix.Entries do
   end
 
   def change_post_for_draft_update(%Entry{} = entry, attrs \\ %{}) do
-    Entry.draft_post_changeset(entry, attrs, :user)
+    Entry.draft_post_changeset(entry, attrs)
   end
 
   def update_draft_post(%Entry{} = entry, attrs) do
     entry
-    |> Entry.draft_post_changeset(attrs, :user)
+    |> Entry.draft_post_changeset(attrs)
     |> Repo.update()
   end
 
@@ -326,17 +326,17 @@ defmodule Revix.Entries do
     id = Base58Id.autogenerate()
 
     %Entry{id: id, type: :post, origin: :local, uri: uri_fn.(id), author_uri: scope.person.uri}
-    |> build_create_post_changeset(attrs, scope.role, mode)
+    |> build_create_post_changeset(attrs, mode)
     |> put_post_url(url_fn)
     |> Repo.insert()
     |> maybe_enqueue_post_delivery(mode, opts)
   end
 
-  defp build_create_post_changeset(entry, attrs, role, :draft),
-    do: Entry.draft_post_changeset(entry, attrs, role)
+  defp build_create_post_changeset(entry, attrs, :draft),
+    do: Entry.draft_post_changeset(entry, attrs)
 
-  defp build_create_post_changeset(entry, attrs, role, :publish),
-    do: Entry.publish_post_changeset(entry, attrs, role)
+  defp build_create_post_changeset(entry, attrs, :publish),
+    do: Entry.publish_post_changeset(entry, attrs)
 
   defp maybe_enqueue_post_delivery({:ok, post} = result, :publish, opts) do
     broadcast_feed({:post_created, post})
@@ -346,9 +346,9 @@ defmodule Revix.Entries do
 
   defp maybe_enqueue_post_delivery(result, _mode, _opts), do: result
 
-  def publish_local_post(%Entry{} = entry, attrs, role, url_fn, opts \\ []) do
+  def publish_local_post(%Entry{} = entry, attrs, url_fn, opts \\ []) do
     entry
-    |> publish_post_changeset(attrs, role, url_fn)
+    |> publish_post_changeset(attrs, url_fn)
     |> Repo.update()
     |> tap_ok(&broadcast_feed({:post_created, &1}))
     |> maybe_enqueue_delivery("Create", opts)
@@ -359,17 +359,17 @@ defmodule Revix.Entries do
   and delivers it. Errors: `:not_found` (deleted), `:not_draft` (published
   meanwhile), `:invalid` (bad `published_tz`).
   """
-  def publish_draft_post(%Entry{id: id}, attrs, role, url_fn) do
+  def publish_draft_post(%Entry{id: id}, attrs, url_fn) do
     Entry
     |> local_posts()
-    |> update_draft(id, &publish_post_changeset(&1, attrs, role, url_fn))
+    |> update_draft(id, &publish_post_changeset(&1, attrs, url_fn))
     |> tap_ok(&broadcast_feed({:post_created, &1}))
     |> tap_ok(&enqueue_deliver_entry(&1, "Create"))
   end
 
-  defp publish_post_changeset(entry, attrs, role, url_fn) do
+  defp publish_post_changeset(entry, attrs, url_fn) do
     entry
-    |> Entry.publish_draft_post_changeset(attrs, role)
+    |> Entry.publish_draft_post_changeset(attrs)
     |> put_post_url(url_fn)
   end
 
