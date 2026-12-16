@@ -391,33 +391,40 @@ defmodule Revix.People do
      `mix help phx.gen.auth`.
   """
   def login_person_by_magic_link(token) do
-    {:ok, query} = PersonToken.verify_magic_link_token_query(token)
-
-    case Repo.one(query) do
-      # Prevent session fixation attacks by disallowing magic links for unconfirmed users with password
-      {%Person{confirmed_at: nil, hashed_password: hash}, _token} when not is_nil(hash) ->
-        raise """
-        magic link sign in is not allowed for unconfirmed users with a password set!
-
-        This cannot happen with the default implementation, which indicates that you
-        might have adapted the code to a different use case. Please make sure to read the
-        "Mixing magic link and password registration" section of `mix help phx.gen.auth`.
-        """
-
-      {%Person{confirmed_at: nil} = person, _token} ->
-        person
-        |> Person.confirm_changeset()
-        |> update_person_and_delete_all_tokens()
-        |> notify_registration()
-
-      {person, token} ->
-        Repo.delete!(token)
-        {:ok, {person, []}}
-
-      nil ->
-        {:error, :not_found}
-    end
+    token
+    |> PersonToken.verify_magic_link_token_query()
+    |> find_magic_link_person()
+    |> login_magic_link_person()
   end
+
+  defp find_magic_link_person({:ok, query}), do: Repo.one(query)
+  defp find_magic_link_person(:error), do: nil
+
+  # Prevent session fixation attacks by disallowing magic links for unconfirmed users with password
+  defp login_magic_link_person({%Person{confirmed_at: nil, hashed_password: hash}, _token})
+       when not is_nil(hash) do
+    raise """
+    magic link sign in is not allowed for unconfirmed users with a password set!
+
+    This cannot happen with the default implementation, which indicates that you
+    might have adapted the code to a different use case. Please make sure to read the
+    "Mixing magic link and password registration" section of `mix help phx.gen.auth`.
+    """
+  end
+
+  defp login_magic_link_person({%Person{confirmed_at: nil} = person, _token}) do
+    person
+    |> Person.confirm_changeset()
+    |> update_person_and_delete_all_tokens()
+    |> notify_registration()
+  end
+
+  defp login_magic_link_person({person, token}) do
+    Repo.delete!(token)
+    {:ok, {person, []}}
+  end
+
+  defp login_magic_link_person(nil), do: {:error, :not_found}
 
   @doc ~S"""
   Delivers the update email instructions to the given person.

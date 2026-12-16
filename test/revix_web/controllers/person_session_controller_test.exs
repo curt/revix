@@ -445,6 +445,13 @@ defmodule RevixWeb.PersonSessionControllerTest do
       assert response =~ ~p"/people/signout"
     end
 
+    test "rejects a malformed token without crashing", %{conn: conn} do
+      conn = post(conn, ~p"/people/signin", %{"person" => %{"token" => "not*base64!"}})
+
+      refute get_session(conn, :person_token)
+      assert html_response(conn, 200) =~ "The link is invalid or it has expired."
+    end
+
     test "confirms unconfirmed person", %{conn: conn, unconfirmed_person: person} do
       {token, _hashed_token} = generate_person_magic_link_token(person)
       refute person.confirmed_at

@@ -514,6 +514,10 @@ defmodule Revix.PeopleTest do
   end
 
   describe "login_person_by_magic_link/1" do
+    test "returns not found for a token that isn't base64" do
+      assert {:error, :not_found} = People.login_person_by_magic_link("not*base64!")
+    end
+
     test "confirms person and expires tokens" do
       person = unconfirmed_person_fixture()
       refute person.confirmed_at
