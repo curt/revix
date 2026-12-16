@@ -103,12 +103,14 @@ defmodule RevixWeb.PostEditLive do
     {:noreply, assign(socket, place_results: results, place_query: query)}
   end
 
+  # Only a place from the last search can be added, as on the new-post page.
   def handle_event("add_place", %{"uri" => uri}, socket) do
     post = socket.assigns.post
     selected = socket.assigns.selected_places
     already = Enum.any?(selected, &(&1.uri == uri))
+    found = Enum.any?(socket.assigns.place_results, &(&1.uri == uri))
 
-    if already do
+    if already or not found do
       {:noreply, assign(socket, place_results: [], place_query: "")}
     else
       case EntryPlaces.add_place(post.uri, uri) do
