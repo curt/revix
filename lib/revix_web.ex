@@ -101,6 +101,9 @@ defmodule RevixWeb do
       import RevixWeb.CoreComponents
       # Activity feed components
       import RevixWeb.ActivityComponents
+      import RevixWeb.EntryActionComponents
+      import RevixWeb.PersonComponents
+      import RevixWeb.PlaceComponents
       # Image dimension helpers
       import RevixWeb.ImageHelpers
       # View helpers

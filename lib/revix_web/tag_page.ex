@@ -6,7 +6,9 @@ defmodule RevixWeb.TagPage do
   """
   use RevixWeb, :html
 
-  import RevixWeb.ActivityComponents, only: [activity_feed: 1, author_hcard: 1]
+  import RevixWeb.ActivityComponents, only: [activity_feed: 1]
+
+  import RevixWeb.PersonComponents, only: [author_hcard: 1]
   import RevixWeb.TraceComponents, only: [map_traces: 1, trace_list: 1, kind_label: 1]
 
   alias Revix.People.Scope

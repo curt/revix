@@ -2,7 +2,7 @@ defmodule RevixWeb.TraceComponents do
   @moduledoc "Lists and formatting shared by the pages that show traces."
   use Phoenix.Component
   import RevixWeb.CoreComponents, only: [icon: 1]
-  import RevixWeb.ActivityComponents, only: [avatar_image: 1]
+  import RevixWeb.PersonComponents, only: [avatar_image: 1]
   use RevixWeb, :localized_routes
   use Gettext, backend: RevixWeb.Gettext
 
