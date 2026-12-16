@@ -138,6 +138,28 @@ defmodule RevixWeb.PersonSettingsControllerTest do
     end
   end
 
+  describe "PUT /people/settings without person params" do
+    for action <-
+          ~w(update_display_name update_summary update_email update_password update_avatar) do
+      test "#{action} is a bad request", %{conn: conn} do
+        assert_error_sent 400, fn ->
+          put(conn, ~p"/people/settings", %{"action" => unquote(action)})
+        end
+      end
+    end
+
+    test "ignores fields the form doesn't own", %{conn: conn, person: person} do
+      put(conn, ~p"/people/settings", %{
+        "action" => "update_display_name",
+        "person" => %{"display_name" => "New Name", "summary" => "sneaked in"}
+      })
+
+      updated = People.get_person!(person.id)
+      assert updated.display_name == "New Name"
+      assert is_nil(updated.summary)
+    end
+  end
+
   describe "PUT /people/settings (change display name form)" do
     test "updates the person display name", %{conn: conn, person: person} do
       conn =

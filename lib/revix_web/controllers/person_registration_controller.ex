@@ -17,7 +17,8 @@ defmodule RevixWeb.PersonRegistrationController do
   # A registered email gets the same response as a new one, and its owner gets
   # a sign-in link, so the form doesn't reveal which emails have accounts.
   # Both cases send email, so they share the magic-link rate limit.
-  def create(conn, %{"person" => person_params}) do
+  def create(conn, %{"person" => params}) do
+    person_params = Map.take(params, ["email"])
     email = to_string(person_params["email"])
 
     conn
