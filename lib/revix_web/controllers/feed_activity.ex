@@ -89,9 +89,9 @@ defmodule RevixWeb.FeedActivity do
   def effective_updated(%{published_at_utc: published}), do: published
 
   @doc """
-  Escapes text for interpolation into an XML text node (feed title, author
-  name, channel metadata). Both feed templates are plain `.eex` (no automatic
-  escaping), so callers must run user-derived strings through this.
+  Escapes text for interpolation into an XML text node or attribute (titles,
+  names, ids, links). Both feed templates are plain `.eex` (no automatic
+  escaping), so every interpolated value outside CDATA goes through this.
   """
   def html_escaped(value) do
     value

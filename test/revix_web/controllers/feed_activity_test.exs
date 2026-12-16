@@ -132,6 +132,27 @@ defmodule RevixWeb.FeedActivityTest do
       assert xpath(xml, ~x"//entry/content/text()"s) == "<p>a ]]> b</p>"
     end
 
+    test "Atom escapes ids, author URIs and links" do
+      url = "https://example.com/posts/1?a=1&b=<2>"
+      xml = render_feed(FeedATOM, [{:post, post("<p>x</p>", url)}], url)
+
+      assert xpath(xml, ~x"/feed/id/text()"s) == url
+      assert xpath(xml, ~x"/feed/link[@rel='self']/@href"s) == url
+      assert xpath(xml, ~x"/feed/link[@rel='alternate']/@href"s) == url
+      assert xpath(xml, ~x"//entry/id/text()"s) == url
+      assert xpath(xml, ~x"//entry/author/uri/text()"s) == url
+      assert xpath(xml, ~x"//entry/link[@rel='alternate']/@href"s) == url
+    end
+
+    test "RSS escapes links and guids" do
+      url = "https://example.com/posts/1?a=1&b=<2>"
+      xml = render_feed(FeedRSS, [{:post, post("<p>x</p>", url)}], url)
+
+      assert xpath(xml, ~x"/rss/channel/link/text()"s) == url
+      assert xpath(xml, ~x"//item/link/text()"s) == url
+      assert xpath(xml, ~x"//item/guid/text()"s) == url
+    end
+
     test "RSS keeps content holding ]]> whole inside CDATA" do
       xml = render_feed(FeedRSS, [{:post, post("<p>a ]]> b</p>")}])
 
