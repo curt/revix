@@ -9,19 +9,7 @@ defmodule RevixWeb.LocalizedPaths do
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.Locale
 
-  @paths [
-    place_path: 1,
-    place_path: 2,
-    place_path: 5,
-    checkin_path: 1,
-    checkin_path: 2,
-    checkin_path: 5,
-    post_path: 1,
-    person_path: 1,
-    person_path: 2,
-    tag_path: 1,
-    note_path: 1
-  ]
+  @paths RevixWeb.localized_paths()
 
   @doc false
   def paths, do: @paths
