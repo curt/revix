@@ -112,6 +112,20 @@ defmodule Revix.Entries.InboundImportTest do
                Revix.Media.get_images_for_entry(entry.id)
     end
 
+    test "skips an attachment larger than a local upload may be" do
+      png = File.read!("test/support/fixtures/test.png")
+
+      Req.Test.stub(:inbound_attachment, fn conn ->
+        Plug.Conn.send_resp(conn, 200, png <> :binary.copy("x", 20_000_000))
+      end)
+
+      attachment = %{"type" => "Image", "url" => "https://remote.example.com/media/big.png"}
+
+      {:ok, entry} = Inbound.import_note(note(%{"attachment" => [attachment]}), @actor_uri)
+
+      assert Revix.Media.get_images_for_entry(entry.id) == []
+    end
+
     test "returns the changeset error when the note is invalid" do
       assert {:error, %Ecto.Changeset{}} =
                Inbound.import_note(note(%{"id" => "https://elsewhere.example/n/1"}), @actor_uri)

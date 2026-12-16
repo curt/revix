@@ -17,6 +17,8 @@ defmodule Revix.Entries.Inbound do
   # Attachments download one after another, inside an owner's fetch too, so a
   # slow image server gets the same bound as an ActivityPub object.
   @attachment_timeout 10_000
+  # The size a local upload may be.
+  @attachment_max_bytes 20_000_000
 
   @doc """
   Stores an ActivityPub note by `actor_uri` as a remote entry, whether it was
@@ -136,6 +138,7 @@ defmodule Revix.Entries.Inbound do
            SafeHttp.get(att["url"],
              retry: false,
              decode_body: false,
+             max_body: @attachment_max_bytes,
              receive_timeout: @attachment_timeout,
              stub: :inbound_attachment_req_plug
            ),

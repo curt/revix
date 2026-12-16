@@ -113,12 +113,16 @@ defmodule Revix.Workers.InboundNoteHelpers do
     end
   end
 
+  # As many photos as a local entry takes, so one note can't tie up a worker.
+  @max_attachments 10
+
   def extract_attachments(note) do
     note["attachment"]
     |> List.wrap()
     |> Enum.filter(fn a ->
       is_map(a) and a["type"] in ["Document", "Image"] and is_binary(a["url"])
     end)
+    |> Enum.take(@max_attachments)
   end
 
   # Resolve the canonical local context for a remote note.
