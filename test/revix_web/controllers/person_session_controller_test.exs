@@ -10,6 +10,18 @@ defmodule RevixWeb.PersonSessionControllerTest do
     %{unconfirmed_person: unconfirmed_person_fixture(), person: person_fixture()}
   end
 
+  test "titles the page in the request's language", %{conn: conn} do
+    title =
+      conn
+      |> get("/fr/people/signin")
+      |> html_response(200)
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("title")
+      |> LazyHTML.text()
+
+    assert title =~ "Se connecter ·"
+  end
+
   describe "sign-in password reveal" do
     test "the password field can be revealed", %{conn: conn} do
       doc = conn |> get(~p"/people/signin") |> html_response(200) |> LazyHTML.from_document()

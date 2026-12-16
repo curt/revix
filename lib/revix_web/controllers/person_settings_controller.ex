@@ -140,12 +140,4 @@ defmodule RevixWeb.PersonSettingsController do
     |> assign(:password_changeset, People.change_person_password(person))
     |> assign(:avatar_changeset, People.change_person_avatar(person, %{avatar: nil}))
   end
-
-  defp put_page_title(conn, title) do
-    assign(
-      conn,
-      :page_title,
-      page_title(Gettext.gettext(RevixWeb.Gettext, title), conn.assigns.site.title)
-    )
-  end
 end

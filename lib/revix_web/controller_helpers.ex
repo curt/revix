@@ -13,6 +13,18 @@ defmodule RevixWeb.Controller.Helpers do
   def page_title(title, site_title),
     do: gettext("%{title} · %{site}", title: title, site: site_title)
 
+  @doc """
+  Plug assigning `:page_title` from a `gettext_noop` title, translated at
+  request time.
+  """
+  def put_page_title(conn, title) do
+    Plug.Conn.assign(
+      conn,
+      :page_title,
+      page_title(Gettext.gettext(RevixWeb.Gettext, title), conn.assigns.site.title)
+    )
+  end
+
   def activity(conn, data, opts \\ []) do
     conn
     |> Plug.Conn.put_resp_content_type("application/activity+json")

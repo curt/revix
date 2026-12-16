@@ -67,12 +67,4 @@ defmodule RevixWeb.PersonRegistrationController do
     |> put_flash(:error, gettext("We couldn't send the email. Please try again."))
     |> redirect(to: ~p"/people/signin")
   end
-
-  defp put_page_title(conn, title) do
-    assign(
-      conn,
-      :page_title,
-      page_title(Gettext.gettext(RevixWeb.Gettext, title), conn.assigns.site.title)
-    )
-  end
 end
