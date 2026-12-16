@@ -409,6 +409,16 @@ defmodule Revix.Entries.Entry do
   def top_level?(%__MODULE__{in_reply_to_uri: nil}), do: true
   def top_level?(_), do: false
 
+  @doc """
+  When `entry` was last edited, if that came after publishing (or it was never
+  published); otherwise nil.
+  """
+  def edited_at(%{modified_at_utc: nil}), do: nil
+  def edited_at(%{modified_at_utc: modified, published_at_utc: nil}), do: modified
+
+  def edited_at(%{modified_at_utc: modified, published_at_utc: published}),
+    do: if(DateTime.after?(modified, published), do: modified)
+
   defp set_modified_at(%{valid?: false} = changeset), do: changeset
 
   defp set_modified_at(changeset),

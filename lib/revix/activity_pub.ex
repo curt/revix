@@ -6,6 +6,7 @@ defmodule Revix.ActivityPub do
 
   alias Revix.Ecto.Base58Id
   alias Revix.Entries.Display
+  alias Revix.Entries.Entry
   alias Revix.Entries.InlineImages
   alias Revix.People.Person
   alias Revix.Snippet
@@ -302,15 +303,10 @@ defmodule Revix.ActivityPub do
   defp maybe_add_in_reply_to(map, %{in_reply_to_uri: nil}), do: map
   defp maybe_add_in_reply_to(map, %{in_reply_to_uri: uri}), do: Map.put(map, "inReplyTo", uri)
 
-  defp maybe_add_updated(map, %{modified_at_utc: nil}), do: map
+  defp maybe_add_updated(map, entry), do: put_updated(map, Entry.edited_at(entry))
 
-  defp maybe_add_updated(map, %{modified_at_utc: modified, published_at_utc: published}) do
-    if is_nil(published) or DateTime.compare(modified, published) == :gt do
-      Map.put(map, "updated", format_datetime(modified))
-    else
-      map
-    end
-  end
+  defp put_updated(map, nil), do: map
+  defp put_updated(map, edited), do: Map.put(map, "updated", format_datetime(edited))
 
   defp maybe_add_attachments(map, %{entry_images: []}), do: map
 

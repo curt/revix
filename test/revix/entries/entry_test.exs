@@ -3,6 +3,28 @@ defmodule Revix.Entries.EntryTest do
 
   alias Revix.Entries.Entry
 
+  describe "edited_at/1" do
+    @published ~U[2026-01-01 10:00:00Z]
+    @later ~U[2026-01-02 10:00:00Z]
+
+    test "is the edit time when it follows publishing" do
+      assert Entry.edited_at(%{modified_at_utc: @later, published_at_utc: @published}) == @later
+    end
+
+    test "is nil for an edit at or before publishing" do
+      refute Entry.edited_at(%{modified_at_utc: @published, published_at_utc: @published})
+      refute Entry.edited_at(%{modified_at_utc: @published, published_at_utc: @later})
+    end
+
+    test "is the edit time when never published" do
+      assert Entry.edited_at(%{modified_at_utc: @later, published_at_utc: nil}) == @later
+    end
+
+    test "is nil when never edited" do
+      refute Entry.edited_at(%{modified_at_utc: nil, published_at_utc: @published})
+    end
+  end
+
   describe "checkin_changeset/3" do
     test "valid changeset with required fields" do
       changeset =

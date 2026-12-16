@@ -11,6 +11,7 @@ defmodule RevixWeb.FeedActivity do
   """
 
   alias Revix.Entries.Display
+  alias Revix.Entries.Entry
   alias Revix.Entries.InlineImages
   alias Revix.Uploaders.Image
 
@@ -79,15 +80,8 @@ defmodule RevixWeb.FeedActivity do
   `modified_at_utc` and `published_at_utc`, falling back gracefully when either
   is nil.
   """
-  def effective_updated(%{modified_at_utc: nil, published_at_utc: published}), do: published
-
-  def effective_updated(%{modified_at_utc: modified, published_at_utc: published}) do
-    if is_nil(published) or DateTime.compare(modified, published) == :gt do
-      modified
-    else
-      published
-    end
-  end
+  def effective_updated(%{modified_at_utc: _} = entry),
+    do: Entry.edited_at(entry) || entry.published_at_utc
 
   def effective_updated(%{published_at_utc: published}), do: published
 
