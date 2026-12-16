@@ -408,6 +408,25 @@ defmodule Revix.FollowsTest do
       assert refollowed.accepted_at != nil
       assert is_nil(refollowed.unfollowed_at)
     end
+
+    test "a follow reusing someone else's id can't revive theirs", %{scope: scope} do
+      attrs = %{
+        uri: "https://remote.example.com/follows/1",
+        follower_uri: "https://remote.example.com/users/alice",
+        following_uri: scope.person.uri
+      }
+
+      {:ok, original} = Follows.upsert_inbound_follow(attrs)
+      {:ok, _} = Follows.undo_inbound_follow_by_uri(attrs.follower_uri, attrs.uri)
+
+      assert {:error, %Ecto.Changeset{}} =
+               Follows.upsert_inbound_follow(%{
+                 attrs
+                 | follower_uri: "https://evil.example/users/mallory"
+               })
+
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get!(Follow, original.id)
+    end
   end
 
   describe "upsert_inbound_follow/1 with auto_accept: false" do

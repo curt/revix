@@ -146,7 +146,7 @@ defmodule Revix.Follows do
   def upsert_inbound_follow(%{uri: uri, follower_uri: follower_uri, following_uri: following_uri}) do
     auto_accept = Application.get_env(:revix, :follows)[:auto_accept] != false
 
-    (get_follow_by_uri(uri) || get_follow_by_pair(follower_uri, following_uri))
+    (get_own_follow_by_uri(uri, follower_uri) || get_follow_by_pair(follower_uri, following_uri))
     |> upsert_follow(uri, follower_uri, following_uri, auto_accept)
     |> tap_ok(&maybe_accept_and_broadcast(&1, auto_accept))
   end
@@ -354,6 +354,11 @@ defmodule Revix.Follows do
 
   defp get_follow_by_uri(uri) do
     Repo.one(from f in Follow, where: f.uri == ^uri)
+  end
+
+  # Only the follower's own follow: an id is the sender's claim, not proof.
+  defp get_own_follow_by_uri(uri, follower_uri) do
+    Repo.one(from f in Follow, where: f.uri == ^uri and f.follower_uri == ^follower_uri)
   end
 
   defp get_follow_by_pair(follower_uri, following_uri) do
