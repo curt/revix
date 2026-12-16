@@ -24,7 +24,7 @@ defmodule RevixWeb.InboxController do
   action_fallback RevixWeb.FallbackController
 
   def create(conn, %{"id" => person_id} = _params) do
-    with {:ok, person} <- safe_get_local_person(person_id),
+    with {:ok, person} <- People.get_local_person(person_id),
          :ok <- validate_signed_request(conn) do
       accept_unless_blocked(conn, person, blocked_sender?(conn))
     end
@@ -49,12 +49,6 @@ defmodule RevixWeb.InboxController do
 
   defp blocked_sender?(conn) do
     Blocks.any_blocked?([SignatureVerifier.key_actor_uri(conn), conn.body_params["actor"]])
-  end
-
-  defp safe_get_local_person(id) do
-    People.get_local_person(id)
-  rescue
-    Ecto.Query.CastError -> {:error, :not_found}
   end
 
   defp validate_signed_request(conn) do
