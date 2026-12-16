@@ -184,6 +184,47 @@ defmodule Revix.Federation.SafeHttpTest do
     end
   end
 
+  describe "max_body option" do
+    test "returns a body within the limit" do
+      plug = fn conn -> Plug.Conn.send_resp(conn, 200, "12345") end
+
+      assert {:ok, %{status: 200, body: "12345"}} =
+               SafeHttp.get("https://remote.example.com/x", plug: plug, max_body: 5)
+    end
+
+    test "refuses a body over the limit" do
+      plug = fn conn -> Plug.Conn.send_resp(conn, 200, "123456") end
+
+      assert SafeHttp.get("https://remote.example.com/x", plug: plug, max_body: 5) ==
+               {:error, :too_large}
+    end
+
+    test "counts a body sent in chunks" do
+      plug = fn conn ->
+        conn = Plug.Conn.send_chunked(conn, 200)
+        {:ok, conn} = Plug.Conn.chunk(conn, "1234")
+        {:ok, conn} = Plug.Conn.chunk(conn, "5678")
+        conn
+      end
+
+      assert SafeHttp.get("https://remote.example.com/x", plug: plug, max_body: 5) ==
+               {:error, :too_large}
+    end
+
+    test "applies to the response at the end of a redirect" do
+      plug = fn
+        %{request_path: "/start"} = conn ->
+          conn |> Plug.Conn.put_resp_header("location", "/end") |> Plug.Conn.send_resp(302, "")
+
+        conn ->
+          Plug.Conn.send_resp(conn, 200, "123456")
+      end
+
+      assert SafeHttp.get("https://remote.example.com/start", plug: plug, max_body: 5) ==
+               {:error, :too_large}
+    end
+  end
+
   describe "stub option" do
     test "get/2 sends through the Req.Test stub named by an app config key" do
       Req.Test.stub(:federation, fn conn -> Req.Test.json(conn, %{"via" => "stub"}) end)

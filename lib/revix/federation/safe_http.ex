@@ -17,7 +17,17 @@ defmodule Revix.Federation.SafeHttp do
   @max_redirects 3
   @redirect_statuses [301, 302, 303, 307, 308]
 
-  def get(url, opts), do: get(url, with_stub(opts), @max_redirects)
+  @doc """
+  GETs `url`, checking it and each redirect hop. `max_body: bytes` stops
+  reading a larger body and returns `{:error, :too_large}`.
+  """
+  def get(url, opts) do
+    {max_body, opts} = Keyword.pop(opts, :max_body)
+
+    url
+    |> get(opts |> with_stub() |> with_body_limit(max_body), @max_redirects)
+    |> within_limit()
+  end
 
   def post(url, opts) do
     with :ok <- check_url(url) do
@@ -81,6 +91,24 @@ defmodule Revix.Federation.SafeHttp do
 
   defp ok_if_public(true), do: :ok
   defp ok_if_public(false), do: {:error, :unsafe_url}
+
+  defp with_body_limit(opts, nil), do: opts
+
+  defp with_body_limit(opts, max) when is_integer(max) and max > 0,
+    do: Keyword.put(opts, :into, &collect(&1, &2, max))
+
+  defp collect({:data, data}, {request, response}, max) do
+    response = Map.update!(response, :body, &(&1 <> data))
+    keep_reading(byte_size(response.body) > max, request, response)
+  end
+
+  defp keep_reading(false, request, response), do: {:cont, {request, response}}
+
+  defp keep_reading(true, request, response),
+    do: {:halt, {request, Req.Response.put_private(response, :too_large, true)}}
+
+  defp within_limit({:ok, %Req.Response{private: %{too_large: true}}}), do: {:error, :too_large}
+  defp within_limit(result), do: result
 
   # `stub: :some_req_plug` names the app config key holding a Req.Test stub for
   # this kind of request. Tests set it; in production it is unset and no plug

@@ -122,23 +122,79 @@ defmodule Revix.Federation.ActorsTest do
       assert is_nil(person.summary)
     end
 
-    test "downloads and stores the actor's avatar" do
+    test "leaves the actor's avatar to a job" do
+      Req.Test.stub(:federation, fn _conn -> flunk("downloaded the avatar inline") end)
+
+      assert {:ok, person} = Actors.upsert_remote_person(erin_attrs())
+
+      assert_enqueued(
+        worker: Revix.Workers.FetchRemoteAvatarWorker,
+        args: %{"person_id" => person.id, "icon_url" => erin_attrs().icon_url}
+      )
+
+      assert %{avatar: nil} = Revix.Repo.reload!(person)
+    end
+
+    test "returns the stored row when refreshing, so its avatar job finds it" do
+      {:ok, first} = Actors.upsert_remote_person(erin_attrs())
+      {:ok, again} = Actors.upsert_remote_person(%{erin_attrs() | display_name: "Erin R."})
+
+      assert again.id == first.id
+      assert again.display_name == "Erin R."
+
+      assert_enqueued(
+        worker: Revix.Workers.FetchRemoteAvatarWorker,
+        args: %{"person_id" => first.id, "icon_url" => erin_attrs().icon_url}
+      )
+    end
+
+    test "enqueues nothing for an actor without an icon" do
+      {:ok, _person} = Actors.upsert_remote_person(Map.delete(erin_attrs(), :icon_url))
+
+      refute_enqueued(worker: Revix.Workers.FetchRemoteAvatarWorker)
+    end
+  end
+
+  describe "store_remote_avatar/2" do
+    test "downloads and stores the avatar" do
       Req.Test.stub(:federation, fn conn ->
         conn
         |> Plug.Conn.put_resp_content_type("image/jpeg")
         |> Plug.Conn.send_resp(200, @jpeg)
       end)
 
-      assert {:ok, person} =
-               Actors.upsert_remote_person(%{
-                 uri: "https://remote.example.com/users/erin",
-                 public_key: "fake-key",
-                 username: "erin",
-                 display_name: "Erin",
-                 icon_url: "https://remote.example.com/users/erin/avatar.jpg"
-               })
+      {:ok, person} = Actors.upsert_remote_person(erin_attrs())
 
+      assert :ok = Actors.store_remote_avatar(person, erin_attrs().icon_url)
       assert %{avatar: %{file_name: "avatar.jpg"}} = Revix.Repo.reload!(person)
     end
+
+    test "refuses an avatar over the size limit" do
+      Req.Test.stub(:federation, fn conn ->
+        Plug.Conn.send_resp(conn, 200, @jpeg <> :binary.copy("x", 2 * 1024 * 1024))
+      end)
+
+      {:ok, person} = Actors.upsert_remote_person(erin_attrs())
+
+      assert {:error, :too_large} = Actors.store_remote_avatar(person, erin_attrs().icon_url)
+      assert %{avatar: nil} = Revix.Repo.reload!(person)
+    end
+
+    test "refuses a body that isn't an image" do
+      Req.Test.stub(:federation, fn conn -> Plug.Conn.send_resp(conn, 200, "<html>") end)
+      {:ok, person} = Actors.upsert_remote_person(erin_attrs())
+
+      assert {:error, :not_an_image} = Actors.store_remote_avatar(person, erin_attrs().icon_url)
+    end
+  end
+
+  defp erin_attrs do
+    %{
+      uri: "https://remote.example.com/users/erin",
+      public_key: "fake-key",
+      username: "erin",
+      display_name: "Erin",
+      icon_url: "https://remote.example.com/users/erin/avatar.jpg"
+    }
   end
 end

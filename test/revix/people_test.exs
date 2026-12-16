@@ -909,14 +909,19 @@ defmodule Revix.PeopleTest do
         Plug.Conn.send_resp(conn, 404, "not found")
       end)
 
-      assert {:ok, _person} =
+      icon_url = "https://remote.example.com/users/carol/avatar.png"
+
+      assert {:ok, person} =
                Revix.Federation.Actors.upsert_remote_person(%{
                  uri: "https://remote.example.com/users/carol",
                  public_key: "fake-key",
                  username: "carol",
                  display_name: "Carol",
-                 icon_url: "https://remote.example.com/users/carol/avatar.png"
+                 icon_url: icon_url
                })
+
+      assert {:error, {:http_status, 404}} =
+               Revix.Federation.Actors.store_remote_avatar(person, icon_url)
 
       assert_received {:avatar_request, []}
     end
