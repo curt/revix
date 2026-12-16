@@ -117,6 +117,18 @@ defmodule Revix.SnippetTest do
       assert Snippet.snippify(markdown, 300) == "Visible paragraph"
     end
 
+    test "drops tables" do
+      markdown = """
+      | Hidden | table |
+      |--------|-------|
+      | 1      | 2     |
+
+      Visible paragraph
+      """
+
+      assert Snippet.snippify(markdown, 300) == "Visible paragraph"
+    end
+
     test "keeps the text of inline links, code, and strikethrough" do
       markdown = "Lunch with [Ana](https://example.com), ran `mix test`, ~~old~~ new."
 

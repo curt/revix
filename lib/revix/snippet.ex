@@ -55,7 +55,7 @@ defmodule Revix.Snippet do
   end
 
   def snippify(markdown, max) when is_binary(markdown) and is_integer(max) and max > 0 do
-    {:ok, html} = MDEx.to_html(markdown, extension: [strikethrough: true])
+    {:ok, html} = MDEx.to_html(markdown, extension: [strikethrough: true, table: true])
     {_tag, _attrs, children} = :mochiweb_html.parse("<div>" <> html <> "</div>")
 
     children |> reduce() |> Enum.reverse() |> take(max) |> postprocess()
