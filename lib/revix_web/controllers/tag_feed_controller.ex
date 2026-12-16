@@ -8,7 +8,7 @@ defmodule RevixWeb.TagFeedController do
   alias Revix.Sites
   alias Revix.Tags
   alias RevixWeb.CanonicalRoutes
-  alias RevixWeb.FeedController
+  alias RevixWeb.FeedResponse
 
   def atom(conn, %{"id" => id}), do: render_tag_feed(conn, id, :atom)
 
@@ -24,13 +24,13 @@ defmodule RevixWeb.TagFeedController do
     activities = ActivityFeed.build_tag_activities(tag, nil, limit)
     site = Sites.get_site_or_default(CanonicalRoutes.home_url())
 
-    FeedController.render_feed(conn, format, activities, tag_feed_meta(tag, site, format))
+    FeedResponse.render(conn, format, activities, tag_feed_meta(tag, site, format))
   end
 
   defp tag_feed_meta(tag, site, format) do
     feed_url = tag_feed_url(tag.id, format)
 
-    FeedController.feed_meta(
+    FeedResponse.meta(
       "#{tag.name} — #{site.title}",
       "Posts and check-ins tagged “#{tag.name}”",
       feed_url,

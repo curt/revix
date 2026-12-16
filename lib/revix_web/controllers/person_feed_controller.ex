@@ -13,7 +13,7 @@ defmodule RevixWeb.PersonFeedController do
   alias Revix.Sites
   alias Revix.Snippet
   alias RevixWeb.CanonicalRoutes
-  alias RevixWeb.FeedController
+  alias RevixWeb.FeedResponse
 
   @subtitle_max Application.compile_env(:revix, :person)[:summary_max_length]
 
@@ -33,14 +33,14 @@ defmodule RevixWeb.PersonFeedController do
     activities = ActivityFeed.build_person_activities(person, nil, limit)
     site = Sites.get_site_or_default(CanonicalRoutes.home_url())
 
-    FeedController.render_feed(conn, format, activities, person_feed_meta(person, site, format))
+    FeedResponse.render(conn, format, activities, person_feed_meta(person, site, format))
   end
 
   defp person_feed_meta(person, site, format) do
     name = person.display_name || person.username
     feed_url = person_feed_url(person.id, format)
 
-    FeedController.feed_meta(
+    FeedResponse.meta(
       "#{name} — #{site.title}",
       feed_subtitle(person.summary, name),
       feed_url,
