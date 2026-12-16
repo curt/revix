@@ -4,6 +4,7 @@ defmodule Revix.Workers.InboundNoteHelpers do
   decides whether one is kept or may be purged later.
   """
 
+  alias Revix.Ecto.OsmElementType
   alias Revix.Entries
   alias Revix.Entries.Entry
 
@@ -106,7 +107,8 @@ defmodule Revix.Workers.InboundNoteHelpers do
   defp parse_osm_same_as(same_as) when is_binary(same_as) do
     case Regex.run(@osm_uri_pattern, same_as, capture: :all_but_first) do
       [type_str, id_str] ->
-        %{osm_type: String.to_existing_atom(type_str), osm_id: String.to_integer(id_str)}
+        {:ok, osm_type} = OsmElementType.cast(type_str)
+        %{osm_type: osm_type, osm_id: String.to_integer(id_str)}
 
       nil ->
         %{}

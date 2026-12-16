@@ -6,6 +6,8 @@ defmodule Revix.Overpass do
 
   require Logger
 
+  alias Revix.Ecto.OsmElementType
+
   @default_api_url "https://overpass-api.de/api"
   @max_size 67_108_864
 
@@ -279,10 +281,10 @@ defmodule Revix.Overpass do
 
   defp parse_element(el, origin_lat, origin_lon, boundaries) do
     name = get_in(el, ["tags", "name"])
-    type = el["type"]
+    osm_type = osm_element_type(el["type"])
     {lat, lon} = element_coordinates(el)
 
-    if name && lat && lon && type in ["node", "way", "relation"] do
+    if name && lat && lon && osm_type do
       %{
         source: :osm,
         id: nil,
@@ -291,13 +293,18 @@ defmodule Revix.Overpass do
         lat: lat,
         lon: lon,
         distance: haversine(origin_lat, origin_lon, lat, lon),
-        osm_type: String.to_existing_atom(type),
+        osm_type: osm_type,
         osm_id: el["id"],
         address: parse_address(el["tags"]),
         situation: parse_situation(el["tags"], boundaries_shared(el["tags"], boundaries))
       }
     end
   end
+
+  defp osm_element_type(type), do: type |> OsmElementType.cast() |> ok_or_nil()
+
+  defp ok_or_nil({:ok, value}), do: value
+  defp ok_or_nil(:error), do: nil
 
   defp preferred_name(tags, name) do
     tags
