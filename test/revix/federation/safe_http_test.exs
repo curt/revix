@@ -43,9 +43,22 @@ defmodule Revix.Federation.SafeHttpTest do
       end
     end
 
+    test "rejects IPv6 forms that embed a private IPv4 address, and site-local IPv6" do
+      for ip <- ~w(::127.0.0.1 ::10.0.0.1 64:ff9b::10.0.0.1 64:ff9b::7f00:1
+                   2002:a00:1:: 2002:7f00:1::1 64:ff9b:1::1 fec0::1 feff::1) do
+        assert SafeHttp.check_url("https://[#{ip}]/x") == {:error, :unsafe_url}, ip
+      end
+    end
+
     test "allows a public IPv6 address and a mapped public IPv4 one" do
       assert SafeHttp.check_url("https://[2606:4700::1111]/x") == :ok
       assert SafeHttp.check_url("https://[::ffff:93.184.216.34]/x") == :ok
+    end
+
+    test "allows the embedded forms of a public IPv4 address" do
+      for ip <- ~w(::93.184.216.34 64:ff9b::93.184.216.34 2002:5db8:d822::1) do
+        assert SafeHttp.check_url("https://[#{ip}]/x") == :ok, ip
+      end
     end
 
     test "rejects hostnames that resolve to a private address" do
