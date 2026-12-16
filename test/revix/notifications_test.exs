@@ -1213,7 +1213,7 @@ defmodule Revix.NotificationsTest do
     end
   end
 
-  describe "deliver_digests/3" do
+  describe "Digests.deliver/3" do
     setup do
       put_send_offset(0)
       sub = subscriber_fixture(:daily)
@@ -1233,7 +1233,7 @@ defmodule Revix.NotificationsTest do
       n2 = notification_fixture(%{recipient_uri: sub.uri, type: :reply, summary: "Bo commented"})
 
       summary =
-        Notifications.deliver_digests(:daily, DateTime.utc_now(),
+        Notifications.Digests.deliver(:daily, DateTime.utc_now(),
           settings_url: "https://example.com/settings/notifications",
           site_title: "Revix"
         )
@@ -1269,7 +1269,7 @@ defmodule Revix.NotificationsTest do
       digest_row(sub, :owner_entry, early.uri, "Morning checkin", ~U[2026-11-21 08:02:00Z])
 
       flush_emails()
-      Notifications.deliver_digests(:daily, DateTime.utc_now())
+      Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert_email_sent(fn email ->
         assert summaries_in_order(email.text_body, [
@@ -1288,7 +1288,7 @@ defmodule Revix.NotificationsTest do
       digest_row(sub, :owner_entry, checkin.uri, "Morning checkin", ~U[2026-11-21 08:00:00Z])
 
       flush_emails()
-      Notifications.deliver_digests(:daily, DateTime.utc_now())
+      Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert_email_sent(fn email ->
         assert summaries_in_order(email.text_body, ["Morning checkin", "Unknown entry"])
@@ -1303,7 +1303,7 @@ defmodule Revix.NotificationsTest do
       digest_row(sub, :companion_tag, early.uri, "Tagged early", ~U[2026-11-21 08:01:00Z])
 
       flush_emails()
-      Notifications.deliver_digests(:daily, DateTime.utc_now())
+      Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert_email_sent(fn email ->
         assert summaries_in_order(email.text_body, ["Tagged early", "Tagged late"])
@@ -1315,7 +1315,7 @@ defmodule Revix.NotificationsTest do
       digest_row(sub, :reply, checkin.uri, "Someone replied", ~U[2026-11-21 08:00:00Z])
 
       flush_emails()
-      Notifications.deliver_digests(:daily, DateTime.utc_now())
+      Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert_email_sent(fn email ->
         email.text_body =~ "\nReplies\n" and email.html_body =~ "<h3>Replies</h3>"
@@ -1330,7 +1330,7 @@ defmodule Revix.NotificationsTest do
       digest_row(sub, :like, early.uri, "Second like", ~U[2026-11-21 08:01:00Z])
 
       flush_emails()
-      Notifications.deliver_digests(:daily, DateTime.utc_now())
+      Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert_email_sent(fn email ->
         assert summaries_in_order(email.text_body, ["First like", "Second like"])
@@ -1348,7 +1348,7 @@ defmodule Revix.NotificationsTest do
 
       {:ok, _} = Revix.Entries.tombstone_entry(post)
 
-      assert %{sent: 0} = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      assert %{sent: 0} = Notifications.Digests.deliver(:daily, DateTime.utc_now())
       assert_no_email_sent()
     end
 
@@ -1364,7 +1364,7 @@ defmodule Revix.NotificationsTest do
 
       {:ok, _} = Revix.Entries.tombstone_entry(note)
 
-      assert %{sent: 0} = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      assert %{sent: 0} = Notifications.Digests.deliver(:daily, DateTime.utc_now())
       assert_no_email_sent()
     end
 
@@ -1379,7 +1379,7 @@ defmodule Revix.NotificationsTest do
 
       {:ok, _} = Revix.Entries.delete_entry(checkin)
 
-      assert %{sent: 0} = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      assert %{sent: 0} = Notifications.Digests.deliver(:daily, DateTime.utc_now())
       assert_no_email_sent()
     end
 
@@ -1402,7 +1402,7 @@ defmodule Revix.NotificationsTest do
           fn %{id: id} -> "https://example.com/posts/#{id}/final-thoughts" end
         )
 
-      assert %{sent: 1} = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      assert %{sent: 1} = Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert_email_sent(fn email ->
         refute email.text_body =~ "Draft Thoughts"
@@ -1418,7 +1418,7 @@ defmodule Revix.NotificationsTest do
       notification_fixture(%{recipient_uri: sub.uri, summary: "Ada liked your post"})
 
       assert %{sent: 1} =
-               Notifications.deliver_digests(:daily, DateTime.utc_now(),
+               Notifications.Digests.deliver(:daily, DateTime.utc_now(),
                  site_title: "Curt's Place"
                )
 
@@ -1428,7 +1428,7 @@ defmodule Revix.NotificationsTest do
     test "falls back to the default From name when no site title is given", %{sub: sub} do
       notification_fixture(%{recipient_uri: sub.uri, summary: "Ada liked your post"})
 
-      assert %{sent: 1} = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      assert %{sent: 1} = Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert_email_sent(fn email -> assert {"Revix", _addr} = email.from end)
     end
@@ -1436,7 +1436,7 @@ defmodule Revix.NotificationsTest do
     test "omits the List-Unsubscribe header and link when no settings_url is given", %{sub: sub} do
       notification_fixture(%{recipient_uri: sub.uri, summary: "Ada liked your post", url: nil})
 
-      assert %{sent: 1} = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      assert %{sent: 1} = Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert_email_sent(fn email ->
         assert :error = Map.fetch(email.headers, "List-Unsubscribe")
@@ -1455,7 +1455,7 @@ defmodule Revix.NotificationsTest do
         })
       end
 
-      assert %{sent: 1} = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      assert %{sent: 1} = Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert_email_sent(fn email ->
         for type <- [:owner_entry, :followed_entry, :companion_tag, :reply, :like, :registration] do
@@ -1465,7 +1465,7 @@ defmodule Revix.NotificationsTest do
     end
 
     test "skips a subscriber with no pending rows", %{sub: sub} do
-      summary = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      summary = Notifications.Digests.deliver(:daily, DateTime.utc_now())
       assert summary == %{sent: 0, skipped: 1}
       assert rows_for(sub.uri) == []
       assert_no_email_sent()
@@ -1491,7 +1491,7 @@ defmodule Revix.NotificationsTest do
           summary: "Bob posted a post: Rome"
         })
 
-      assert %{sent: 1} = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      assert %{sent: 1} = Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert_email_sent(fn email ->
         # higher-priority (owner_entry) line kept, lower-priority one dropped
@@ -1514,7 +1514,7 @@ defmodule Revix.NotificationsTest do
       backdate_notification(old, 60)
       fresh = notification_fixture(%{recipient_uri: sub.uri, summary: "fresh"})
 
-      Notifications.deliver_digests(:daily, DateTime.utc_now())
+      Notifications.Digests.deliver(:daily, DateTime.utc_now())
 
       assert Repo.get!(Notification, old.id).sent_at != nil
       assert Repo.get!(Notification, fresh.id).sent_at == nil
@@ -1525,7 +1525,7 @@ defmodule Revix.NotificationsTest do
       notification_fixture(%{recipient_uri: weekly.uri})
       flush_emails()
 
-      summary = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      summary = Notifications.Digests.deliver(:daily, DateTime.utc_now())
       assert summary.sent == 0
       assert_no_email_sent()
     end
@@ -1537,7 +1537,7 @@ defmodule Revix.NotificationsTest do
         set: [sent_at: DateTime.utc_now(:second)]
       )
 
-      summary = Notifications.deliver_digests(:daily, DateTime.utc_now())
+      summary = Notifications.Digests.deliver(:daily, DateTime.utc_now())
       assert summary == %{sent: 0, skipped: 1}
       assert_no_email_sent()
     end
@@ -1547,7 +1547,7 @@ defmodule Revix.NotificationsTest do
 
       summary =
         discard_log(fn ->
-          Notifications.deliver_digests(:daily, DateTime.utc_now(), mailer: __MODULE__.FailMailer)
+          Notifications.Digests.deliver(:daily, DateTime.utc_now(), mailer: __MODULE__.FailMailer)
         end)
 
       assert summary == %{sent: 0, skipped: 1}
@@ -1561,7 +1561,7 @@ defmodule Revix.NotificationsTest do
 
       log =
         capture_log(fn ->
-          Notifications.deliver_digests(:daily, DateTime.utc_now(), mailer: __MODULE__.FailMailer)
+          Notifications.Digests.deliver(:daily, DateTime.utc_now(), mailer: __MODULE__.FailMailer)
         end)
 
       assert log =~ "notification digest delivery failed"
@@ -1579,7 +1579,7 @@ defmodule Revix.NotificationsTest do
 
       summary =
         discard_log(fn ->
-          Notifications.deliver_digests(:daily, DateTime.utc_now(),
+          Notifications.Digests.deliver(:daily, DateTime.utc_now(),
             mailer: __MODULE__.SelectiveRaiseMailer
           )
         end)
@@ -1592,7 +1592,7 @@ defmodule Revix.NotificationsTest do
     end
   end
 
-  describe "purge_sent_older_than_hours/1" do
+  describe "Digests.purge_sent_older_than_hours/1" do
     test "deletes only rows sent before the cutoff" do
       sub = subscriber_fixture(:daily)
       old = notification_fixture(%{recipient_uri: sub.uri})
@@ -1606,7 +1606,7 @@ defmodule Revix.NotificationsTest do
         set: [sent_at: DateTime.utc_now(:second)]
       )
 
-      assert {:ok, 1} = Notifications.purge_sent_older_than_hours(168)
+      assert {:ok, 1} = Notifications.Digests.purge_sent_older_than_hours(168)
       refute Repo.get(Notification, old.id)
       assert Repo.get(Notification, recent.id)
       assert Repo.get(Notification, pending.id)

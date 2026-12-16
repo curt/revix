@@ -10,7 +10,7 @@ defmodule Revix.Workers.PurgeSentNotificationsWorker do
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
     hours = Application.get_env(:revix, :notifications)[:retention_hours] || 168
-    {:ok, _count} = Notifications.purge_sent_older_than_hours(hours)
+    {:ok, _count} = Notifications.Digests.purge_sent_older_than_hours(hours)
     :ok
   end
 end

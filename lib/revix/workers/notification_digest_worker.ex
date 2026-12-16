@@ -25,7 +25,7 @@ defmodule Revix.Workers.NotificationDigestWorker do
     site = Sites.get_site_or_default(Revix.URLs.home_url())
 
     summary =
-      Notifications.deliver_digests(String.to_existing_atom(schedule), DateTime.utc_now(),
+      Notifications.Digests.deliver(String.to_existing_atom(schedule), DateTime.utc_now(),
         settings_url: Revix.URLs.notification_settings_url(),
         site_title: site.title
       )
