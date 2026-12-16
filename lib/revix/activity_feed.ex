@@ -7,6 +7,7 @@ defmodule Revix.ActivityFeed do
   alias Revix.Entries
   alias Revix.Entries.Entry
   alias Revix.Likes
+  alias Revix.People.Scope
 
   @doc """
   Builds the home activity feed for the given scope and limit.
@@ -403,13 +404,13 @@ defmodule Revix.ActivityFeed do
     end
   end
 
-  defp get_drafts_for_scope(%{person: person}) when not is_nil(person),
+  defp get_drafts_for_scope(%Scope{person: person}),
     do:
       Entries.get_draft_posts_for_person(person) ++ Entries.get_draft_checkins_for_person(person)
 
   defp get_drafts_for_scope(_), do: []
 
-  defp get_person_drafts_for_scope(person, %{person: %{uri: uri}}) when uri == person.uri,
+  defp get_person_drafts_for_scope(person, %Scope{person: %{uri: uri}}) when uri == person.uri,
     do:
       Entries.get_draft_posts_for_person(person) ++
         Entries.get_draft_checkins_for_person(person)

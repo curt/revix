@@ -110,8 +110,11 @@ defmodule RevixWeb.EntryLikeLive do
     )
   end
 
+  defp viewer_uri(%Scope{person: %{uri: uri}}), do: uri
+  defp viewer_uri(nil), do: nil
+
   defp assign_like_state(socket, likes, scope, entry_author_uri) do
-    person_uri = scope && scope.person.uri
+    person_uri = viewer_uri(scope)
     liked = person_uri && Enum.any?(likes, &(&1.author_uri == person_uri))
     can_like = not is_nil(person_uri) and person_uri != entry_author_uri
 
