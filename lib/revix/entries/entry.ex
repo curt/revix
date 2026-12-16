@@ -35,7 +35,7 @@ defmodule Revix.Entries.Entry do
     field :visibility, Visibility, default: :public
 
     # Set on a reply under a non-public root: that root's author, whose
-    # followers the reply is addressed to. See `Notes.addressed_as_conversation/1`.
+    # followers the reply is addressed to. See `Entries.Conversations.addressed_as_conversation/1`.
     field :audience_author, :any, virtual: true
 
     # Published datetime - all three components

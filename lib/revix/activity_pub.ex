@@ -126,7 +126,7 @@ defmodule Revix.ActivityPub do
 
   @doc """
   The Note for a local reply. `remote_parent`, from
-  `Revix.Entries.Notes.remote_parent/1`, is the entry it replies to when that
+  `Revix.Entries.Conversations.remote_parent/1`, is the entry it replies to when that
   came from another server: its author is then cc'd and mentioned, so their
   server takes the reply in and tells them about it.
   """

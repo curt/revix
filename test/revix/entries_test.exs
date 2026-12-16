@@ -1222,7 +1222,7 @@ defmodule Revix.EntriesTest do
 
       {:ok, _tombstoned} = Entries.tombstone_entry(parent)
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       assert length(tree) == 2
 
       top_level = Enum.find(tree, &(&1.id == parent.id))
@@ -2340,7 +2340,7 @@ defmodule Revix.EntriesTest do
     end
 
     test "returns empty list when no comments exist", %{checkin: checkin} do
-      assert [] = Entries.Notes.get_conversation(checkin)
+      assert [] = Entries.Conversations.get_conversation(checkin)
     end
 
     test "returns a flat list of comments", %{scope: scope, checkin: checkin} do
@@ -2349,7 +2349,7 @@ defmodule Revix.EntriesTest do
       {:ok, c2} =
         create_comment(scope, checkin, %{"content" => "Second", "published_tz" => "UTC"})
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       assert length(tree) == 2
 
       ids = Enum.map(tree, & &1.id)
@@ -2372,7 +2372,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       ids = Enum.map(tree, & &1.id)
       assert comment.id in ids
       assert reply.id in ids
@@ -2396,7 +2396,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       loaded_reply = Enum.find(tree, &(&1.id == reply.id))
       assert loaded_reply.in_reply_to_uri == comment.uri
     end
@@ -2416,7 +2416,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       Enum.each(tree, fn entry -> assert %Revix.People.Person{} = entry.author end)
     end
 
@@ -2435,7 +2435,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       loaded_reply = Enum.find(tree, &(&1.id == reply.id))
 
       assert %Revix.Entries.Entry{} = loaded_reply.in_reply_to
@@ -2456,7 +2456,7 @@ defmodule Revix.EntriesTest do
       Revix.Repo.update!(Ecto.Changeset.change(first, published_at_utc: t1))
       Revix.Repo.update!(Ecto.Changeset.change(second, published_at_utc: t2))
 
-      [c1, c2] = Entries.Notes.get_conversation(checkin)
+      [c1, c2] = Entries.Conversations.get_conversation(checkin)
       assert c1.id == first.id
       assert c2.id == second.id
     end
@@ -2497,7 +2497,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 12:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       ids = Enum.map(tree, & &1.id)
       assert ids == [n1.id, n2.id, n3.id]
     end
@@ -2514,7 +2514,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
       assert comment.origin == :remote
@@ -2536,7 +2536,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 11:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       loaded_reply = Enum.find(tree, &(&1.id == remote_reply.id))
       assert loaded_reply.origin == :remote
       assert loaded_reply.in_reply_to_uri == parent.uri
@@ -2554,7 +2554,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 12:00:00Z]
         })
 
-      [comment] = Entries.Notes.get_conversation(checkin)
+      [comment] = Entries.Conversations.get_conversation(checkin)
       assert is_nil(comment.author)
       assert comment.author_uri == "https://remote.example.com/users/carol"
     end
@@ -2573,7 +2573,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
       assert comment.content_html == "Nil context comment"
@@ -2593,7 +2593,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
       assert comment.content_html == "Foreign context comment"
@@ -2622,7 +2622,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 11:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       ids = Enum.map(tree, & &1.id)
       assert ids == [remote_parent.id, remote_reply.id]
     end
@@ -2634,7 +2634,7 @@ defmodule Revix.EntriesTest do
       image = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri})
       Revix.MediaFixtures.entry_image_fixture(%{entry_id: comment.id, image_id: image.id})
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       [loaded] = tree
       assert length(loaded.entry_images) == 1
       assert hd(loaded.entry_images).image_id == image.id
@@ -2645,7 +2645,7 @@ defmodule Revix.EntriesTest do
       below = stray_note("below", stray.uri)
       further = stray_note("further", below.uri)
 
-      uris = checkin |> Entries.Notes.get_conversation() |> Enum.map(& &1.uri)
+      uris = checkin |> Entries.Conversations.get_conversation() |> Enum.map(& &1.uri)
 
       assert Enum.sort(uris) == Enum.sort([stray.uri, below.uri, further.uri])
     end
@@ -2654,7 +2654,7 @@ defmodule Revix.EntriesTest do
       stray = stray_note("stray-a", checkin.uri)
       stray_note("below-a", stray.uri)
 
-      notes = Entries.Notes.get_conversation(checkin)
+      notes = Entries.Conversations.get_conversation(checkin)
 
       assert length(notes) == 2
       refute Enum.any?(notes, &match?(%Ecto.Association.NotLoaded{}, &1.in_reply_to))
@@ -2667,7 +2667,7 @@ defmodule Revix.EntriesTest do
           stray_note("deep-#{n}", parent_uri).uri
         end)
 
-      uris = checkin |> Entries.Notes.get_conversation() |> Enum.map(& &1.uri)
+      uris = checkin |> Entries.Conversations.get_conversation() |> Enum.map(& &1.uri)
 
       assert length(uris) == 51
       refute leaf in uris
@@ -2678,7 +2678,7 @@ defmodule Revix.EntriesTest do
       stray_note("loop-a", "https://remote.example.com/notes/loop-b")
       stray_note("loop-b", "https://remote.example.com/notes/loop-a")
 
-      assert [only] = Entries.Notes.get_conversation(checkin)
+      assert [only] = Entries.Conversations.get_conversation(checkin)
       assert only.uri == top.uri
     end
   end
@@ -4196,7 +4196,7 @@ defmodule Revix.EntriesTest do
       Repo.delete!(post)
 
       reply = reply |> Ecto.Changeset.change(visibility: :followers) |> Repo.update!()
-      assert Entries.Notes.conversation_visibility(reply) == :followers
+      assert Entries.Conversations.conversation_visibility(reply) == :followers
     end
   end
 

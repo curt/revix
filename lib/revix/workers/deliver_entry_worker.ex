@@ -9,8 +9,8 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
   import Ecto.Query
 
+  alias Revix.Entries.Conversations
   alias Revix.Entries.Entry
-  alias Revix.Entries.Notes
   alias Revix.{Federation, Follows, People, Repo}
   alias Revix.Media.EntryImage
 
@@ -49,7 +49,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
   # A reply is only as visible as the checkin or post its conversation hangs
   # off, and reaches that root's audience.
   defp inherit_root_visibility({:ok, %Entry{} = entry}),
-    do: {:ok, Notes.addressed_as_conversation(entry)}
+    do: {:ok, Conversations.addressed_as_conversation(entry)}
 
   defp inherit_root_visibility(found), do: found
 
@@ -96,7 +96,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
   end
 
   # A reply to an entry from another server also goes to that entry's author.
-  defp remote_parent(%Entry{type: :note} = note), do: Notes.remote_parent(note)
+  defp remote_parent(%Entry{type: :note} = note), do: Conversations.remote_parent(note)
   defp remote_parent(_entry), do: nil
 
   defp parent_author_uris(nil), do: []

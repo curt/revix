@@ -69,7 +69,7 @@ defmodule RevixWeb.ConversationLive do
   defp load_conversation(socket) do
     case resolve(socket.assigns.focus_uri, socket.assigns.current_scope) do
       {:ok, root, focus, ancestors} ->
-        notes = Entries.Notes.get_conversation(root)
+        notes = Entries.Conversations.get_conversation(root)
         focus = find_note(notes, focus.uri) || focus
         ancestors = Enum.map(ancestors, &(find_note(notes, &1.uri) || &1))
 
@@ -107,15 +107,15 @@ defmodule RevixWeb.ConversationLive do
   defp chain(%Entry{type: :note}, nil), do: {:error, :signed_out}
 
   defp chain(%Entry{type: :note} = note, _scope) do
-    with {:ok, root, ancestors} <- Entries.Notes.ancestor_chain(note) do
-      {:ok, root, Entries.Notes.preload_for_display(note), ancestors}
+    with {:ok, root, ancestors} <- Entries.Conversations.ancestor_chain(note) do
+      {:ok, root, Entries.Conversations.preload_for_display(note), ancestors}
     end
   end
 
   # A remote checkin has no page of its own, so its /notes page shows it in
   # focus, the way a note is shown.
   defp chain(%Entry{type: :checkin, origin: :remote} = entry, _scope) do
-    root = entry |> Revix.Repo.preload(:place) |> Entries.Notes.preload_for_display()
+    root = entry |> Revix.Repo.preload(:place) |> Entries.Conversations.preload_for_display()
     {:ok, root, root, []}
   end
 
@@ -130,7 +130,9 @@ defmodule RevixWeb.ConversationLive do
   defp find_note(notes, uri), do: Enum.find(notes, &(&1.uri == uri))
 
   defp maybe_subscribe(%{assigns: %{root: %Entry{} = root}} = socket) do
-    if connected?(socket), do: Entries.subscribe_to_context(Entries.Notes.thread_uri(root))
+    if connected?(socket),
+      do: Entries.subscribe_to_context(Entries.Conversations.thread_uri(root))
+
     socket
   end
 
@@ -243,7 +245,7 @@ defmodule RevixWeb.ConversationLive do
   def handle_event("like_note", %{"uri" => uri}, socket) do
     %{current_scope: scope, timezone: tz, root: root} = socket.assigns
 
-    case Likes.like_entry(scope, uri, tz, Entries.Notes.thread_uri(root)) do
+    case Likes.like_entry(scope, uri, tz, Entries.Conversations.thread_uri(root)) do
       {:error, reason} when reason != :self_like ->
         {:noreply, assign(socket, :notice, gettext("Could not like that reply."))}
 
@@ -255,7 +257,7 @@ defmodule RevixWeb.ConversationLive do
   @impl true
   def handle_event("unlike_note", %{"uri" => uri}, socket) do
     %{current_scope: scope, root: root} = socket.assigns
-    Likes.unlike_entry(scope, uri, Entries.Notes.thread_uri(root))
+    Likes.unlike_entry(scope, uri, Entries.Conversations.thread_uri(root))
     {:noreply, assign(socket, :notice, nil)}
   end
 
@@ -341,7 +343,7 @@ defmodule RevixWeb.ConversationLive do
       &CanonicalRoutes.note_url/1,
       allow_empty_content: done_uploads(socket) != [],
       announce: false,
-      context: Entries.Notes.thread_uri(root)
+      context: Entries.Conversations.thread_uri(root)
     )
     |> finish_post(content, socket)
   end

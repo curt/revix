@@ -7,8 +7,8 @@ defmodule Revix.Entries do
 
   import Ecto.Query
   alias Revix.Ecto.Base58Id
+  alias Revix.Entries.Conversations
   alias Revix.Entries.Entry
-  alias Revix.Entries.Notes
   alias Revix.EntryPeople.EntryPerson
   alias Revix.EntryPlaces.EntryPlace
   alias Revix.People.Person
@@ -585,7 +585,7 @@ defmodule Revix.Entries do
 
     with {:ok, tombstoned} <- result do
       detach_all_images(tombstoned)
-      Notes.broadcast_to_conversation(tombstoned, {:note_tombstoned, tombstoned.id})
+      Conversations.broadcast_to_conversation(tombstoned, {:note_tombstoned, tombstoned.id})
       enqueue_deliver_entry(tombstoned, "Delete")
       {:ok, tombstoned}
     end

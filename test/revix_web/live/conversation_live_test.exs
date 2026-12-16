@@ -542,7 +542,10 @@ defmodule RevixWeb.ConversationLiveTest do
       submit_composer(lv, "Answering the stray")
 
       reply =
-        Enum.find(Entries.Notes.get_conversation(checkin), &(&1.content == "Answering the stray"))
+        Enum.find(
+          Entries.Conversations.get_conversation(checkin),
+          &(&1.content == "Answering the stray")
+        )
 
       assert reply.in_reply_to_uri == focus.uri
       assert has_element?(lv, "#conversation-replies #note-#{reply.id}", "Answering the stray")
@@ -696,7 +699,7 @@ defmodule RevixWeb.ConversationLiveTest do
 
       assert [reply] =
                Enum.filter(
-                 Entries.Notes.get_conversation(checkin),
+                 Entries.Conversations.get_conversation(checkin),
                  &(&1.in_reply_to_uri == focus.uri)
                )
 
@@ -761,7 +764,11 @@ defmodule RevixWeb.ConversationLiveTest do
       submit_composer(lv, "Too late")
 
       assert has_element?(lv, "#composer-error", "no longer available")
-      refute Enum.any?(Entries.Notes.get_conversation(checkin), &(&1.content == "Too late"))
+
+      refute Enum.any?(
+               Entries.Conversations.get_conversation(checkin),
+               &(&1.content == "Too late")
+             )
     end
 
     test "replying to a note quotes the note", %{conn: conn, checkin: checkin, token: token} do
@@ -785,7 +792,7 @@ defmodule RevixWeb.ConversationLiveTest do
 
       assert html =~ "My new reply"
       refute has_element?(lv, "#composer")
-      assert [note] = Entries.Notes.get_conversation(checkin)
+      assert [note] = Entries.Conversations.get_conversation(checkin)
       assert note.in_reply_to_uri == checkin.uri
       assert note.context == checkin.context
       id = "note-#{note.id}"
@@ -805,7 +812,7 @@ defmodule RevixWeb.ConversationLiveTest do
 
       assert [reply] =
                Enum.filter(
-                 Entries.Notes.get_conversation(checkin),
+                 Entries.Conversations.get_conversation(checkin),
                  &(&1.in_reply_to_uri == parent.uri)
                )
 
@@ -833,7 +840,7 @@ defmodule RevixWeb.ConversationLiveTest do
         submit_composer(lv, "Answer")
 
         assert Enum.any?(
-                 Entries.Notes.get_conversation(checkin),
+                 Entries.Conversations.get_conversation(checkin),
                  &(&1.in_reply_to_uri == parent.uri)
                )
       end
@@ -854,7 +861,7 @@ defmodule RevixWeb.ConversationLiveTest do
       render_submit(lv, "save", %{"content" => "Hijack"})
 
       refute has_element?(lv, "#composer")
-      assert [%{uri: uri}] = Entries.Notes.get_conversation(other_checkin)
+      assert [%{uri: uri}] = Entries.Conversations.get_conversation(other_checkin)
       assert uri == foreign.uri
     end
 
@@ -872,7 +879,7 @@ defmodule RevixWeb.ConversationLiveTest do
       {:ok, lv, _html} = mount_conversation(conn, checkin, token)
       render_submit(lv, "save", %{"content" => "Out of nowhere"})
 
-      assert Entries.Notes.get_conversation(checkin) == []
+      assert Entries.Conversations.get_conversation(checkin) == []
     end
 
     test "Reply stays disabled until there is text", %{conn: conn, checkin: checkin, token: token} do
@@ -891,7 +898,7 @@ defmodule RevixWeb.ConversationLiveTest do
       open_reply(lv, checkin)
       render_submit(lv, "save", %{"content" => ""})
 
-      assert Entries.Notes.get_conversation(checkin) == []
+      assert Entries.Conversations.get_conversation(checkin) == []
       assert has_element?(lv, "#composer-error")
       refute_push_event(lv, "focus-element", %{id: _})
     end
@@ -931,7 +938,7 @@ defmodule RevixWeb.ConversationLiveTest do
 
       assert lv |> element("#composer-error[role=alert]") |> render() =~ "at most"
       assert has_element?(lv, "#composer")
-      assert Entries.Notes.get_conversation(checkin) == []
+      assert Entries.Conversations.get_conversation(checkin) == []
     end
 
     test "closing clears the error", %{conn: conn, checkin: checkin, token: token} do
@@ -1389,7 +1396,7 @@ defmodule RevixWeb.ConversationLiveTest do
 
       assert Process.alive?(lv.pid)
       refute has_element?(lv, "#composer")
-      assert [%{uri: uri, tombstoned_at: nil}] = Entries.Notes.get_conversation(checkin)
+      assert [%{uri: uri, tombstoned_at: nil}] = Entries.Conversations.get_conversation(checkin)
       assert uri == comment.uri
       assert Likes.get_active_likes_for_entry(comment.uri) == []
     end
@@ -1753,7 +1760,7 @@ defmodule RevixWeb.ConversationLiveTest do
       open_reply(lv, root)
       submit_composer(lv, "Filed under the root")
 
-      assert [reply] = Entries.Notes.get_conversation(root)
+      assert [reply] = Entries.Conversations.get_conversation(root)
       assert reply.context == root.uri
     end
 
@@ -2161,7 +2168,7 @@ defmodule RevixWeb.ConversationLiveTest do
 
       assert [reply] =
                Enum.filter(
-                 Entries.Notes.get_conversation(checkin),
+                 Entries.Conversations.get_conversation(checkin),
                  &(&1.in_reply_to_uri == parent.uri)
                )
 
@@ -2212,7 +2219,7 @@ defmodule RevixWeb.ConversationLiveTest do
         submit_composer(lv, content)
 
         assert has_element?(lv, "#composer-error", "still uploading")
-        assert Entries.Notes.get_conversation(checkin) == []
+        assert Entries.Conversations.get_conversation(checkin) == []
       end
     end
 
@@ -2226,7 +2233,7 @@ defmodule RevixWeb.ConversationLiveTest do
 
       assert has_element?(lv, "#composer-submit[disabled]")
       submit_composer(lv, "")
-      assert Entries.Notes.get_conversation(checkin) == []
+      assert Entries.Conversations.get_conversation(checkin) == []
     end
 
     @tag :capture_log
@@ -2242,7 +2249,7 @@ defmodule RevixWeb.ConversationLiveTest do
       upload_file(lv, "fake.jpg", "not really a picture")
       submit_composer(lv, "")
 
-      assert [%{entry_images: [_]}] = Entries.Notes.get_conversation(checkin)
+      assert [%{entry_images: [_]}] = Entries.Conversations.get_conversation(checkin)
     end
 
     test "says to wait while a photo is still uploading", %{conn: conn, checkin: checkin} do
@@ -2265,7 +2272,7 @@ defmodule RevixWeb.ConversationLiveTest do
       submit_composer(lv, "")
 
       assert has_element?(lv, "#composer-error", "couldn't be used")
-      assert Entries.Notes.get_conversation(checkin) == []
+      assert Entries.Conversations.get_conversation(checkin) == []
       assert all_enqueued(worker: Revix.Workers.DeliverEntryWorker) == []
     end
 
@@ -2282,7 +2289,7 @@ defmodule RevixWeb.ConversationLiveTest do
       submit_composer(lv, "Words stay")
 
       assert [%{content: "Words stay", entry_images: []}] =
-               Entries.Notes.get_conversation(checkin)
+               Entries.Conversations.get_conversation(checkin)
     end
 
     test "cancelling a pending upload drops it", %{conn: conn, checkin: checkin} do
@@ -2307,7 +2314,7 @@ defmodule RevixWeb.ConversationLiveTest do
 
       open_reply(lv, checkin)
       refute has_element?(lv, "[id^='upload-entry-']")
-      assert Entries.Notes.get_conversation(checkin) == []
+      assert Entries.Conversations.get_conversation(checkin) == []
     end
 
     test "a file type it doesn't accept says so", %{conn: conn, checkin: checkin} do
@@ -3201,7 +3208,7 @@ defmodule RevixWeb.ConversationLiveTest do
     end
 
     defp authored(checkin, content) do
-      checkin |> Entries.Notes.get_conversation() |> Enum.find(&(&1.content == content))
+      checkin |> Entries.Conversations.get_conversation() |> Enum.find(&(&1.content == content))
     end
 
     test "a reply takes the browser zone", %{conn: conn, checkin: checkin, token: token} do

@@ -50,7 +50,7 @@ defmodule RevixWeb.NoteController do
   # post must not be reachable directly.
   defp authorize_view(conn, note) do
     note
-    |> Entries.Notes.ancestor_chain()
+    |> Entries.Conversations.ancestor_chain()
     |> root_viewable(conn.assigns[:current_scope])
   end
 
@@ -68,15 +68,15 @@ defmodule RevixWeb.NoteController do
 
   defp show_by_format(conn, note, "activity") do
     note
-    |> Entries.Notes.addressed_as_conversation()
-    |> to_note_activity(Entries.Notes.remote_parent(note))
+    |> Entries.Conversations.addressed_as_conversation()
+    |> to_note_activity(Entries.Conversations.remote_parent(note))
     |> then(&activity(conn, &1))
   end
 
   defp show_by_format(conn, note, _format) do
     scope = conn.assigns.current_scope
 
-    with {:ok, root, _ancestors} <- Entries.Notes.ancestor_chain(note),
+    with {:ok, root, _ancestors} <- Entries.Conversations.ancestor_chain(note),
          :ok <- Entries.authorize_view(root, scope) do
       render_note(conn, scope, note, root)
     end

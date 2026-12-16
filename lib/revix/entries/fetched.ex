@@ -10,8 +10,8 @@ defmodule Revix.Entries.Fetched do
 
   import Ecto.Query
 
+  alias Revix.Entries.Conversations
   alias Revix.Entries.Entry
-  alias Revix.Entries.Notes
   alias Revix.EntryPeople.EntryPerson
   alias Revix.EntryPlaces.EntryPlace
   alias Revix.Follows.Follow
@@ -39,7 +39,7 @@ defmodule Revix.Entries.Fetched do
     # After commit, so a file, broadcast or notification failure can't roll
     # back the deletion.
     Revix.Media.delete_orphaned_images(image_ids)
-    Enum.each(entries, &Notes.broadcast_to_conversation(&1, {:note_deleted, &1.id}))
+    Enum.each(entries, &Conversations.broadcast_to_conversation(&1, {:note_deleted, &1.id}))
     notifications().retract_entry_notifications(Enum.map(entries, & &1.uri))
     {:ok, length(entries)}
   end

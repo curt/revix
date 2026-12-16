@@ -1,9 +1,11 @@
-defmodule Revix.Entries.NotesAncestorChainTest do
+defmodule Revix.Entries.ConversationsAncestorChainTest do
   use Revix.DataCase, async: true
 
   import Revix.EntriesFixtures
   import Revix.PeopleFixtures
   import Revix.PlacesFixtures
+
+  alias Revix.Entries.Conversations
 
   alias Revix.Entries.Notes
 
@@ -42,7 +44,7 @@ defmodule Revix.Entries.NotesAncestorChainTest do
   } do
     note = comment_fixture(scope, checkin)
 
-    assert {:ok, root, []} = Notes.ancestor_chain(note)
+    assert {:ok, root, []} = Conversations.ancestor_chain(note)
     assert root.id == checkin.id
   end
 
@@ -51,7 +53,7 @@ defmodule Revix.Entries.NotesAncestorChainTest do
     second = reply_fixture(scope, first)
     third = reply_fixture(scope, second)
 
-    assert {:ok, root, ancestors} = Notes.ancestor_chain(third)
+    assert {:ok, root, ancestors} = Conversations.ancestor_chain(third)
     assert root.id == checkin.id
     assert Enum.map(ancestors, & &1.id) == [first.id, second.id]
   end
@@ -63,7 +65,7 @@ defmodule Revix.Entries.NotesAncestorChainTest do
     first = comment_fixture(scope, checkin)
     second = reply_fixture(scope, first)
 
-    assert {:ok, root, [ancestor]} = Notes.ancestor_chain(second)
+    assert {:ok, root, [ancestor]} = Conversations.ancestor_chain(second)
     assert root.place.uri == checkin.place_uri
     assert root.author.uri == checkin.author_uri
     assert ancestor.author.uri == scope.person.uri
@@ -74,14 +76,14 @@ defmodule Revix.Entries.NotesAncestorChainTest do
     post = post_fixture()
     note = comment_fixture(scope, post)
 
-    assert {:ok, root, []} = Notes.ancestor_chain(note)
+    assert {:ok, root, []} = Conversations.ancestor_chain(note)
     assert root.id == post.id
   end
 
   test "a remote note that replies to nothing is its own root" do
     note = remote_note("loose", nil)
 
-    assert {:ok, root, []} = Notes.ancestor_chain(note)
+    assert {:ok, root, []} = Conversations.ancestor_chain(note)
     assert root.id == note.id
     refute match?(%Ecto.Association.NotLoaded{}, root.author)
   end
@@ -89,7 +91,7 @@ defmodule Revix.Entries.NotesAncestorChainTest do
   test "a remote note whose parent is unknown is its own root" do
     note = remote_note("lost", "https://remote.example.com/notes/never-fetched")
 
-    assert {:ok, root, []} = Notes.ancestor_chain(note)
+    assert {:ok, root, []} = Conversations.ancestor_chain(note)
     assert root.id == note.id
   end
 
@@ -98,7 +100,7 @@ defmodule Revix.Entries.NotesAncestorChainTest do
     middle = remote_note("middle", top.uri)
     note = remote_note("bottom", middle.uri)
 
-    assert {:ok, root, [between]} = Notes.ancestor_chain(note)
+    assert {:ok, root, [between]} = Conversations.ancestor_chain(note)
     assert root.id == top.id
     assert between.id == middle.id
   end
@@ -117,7 +119,7 @@ defmodule Revix.Entries.NotesAncestorChainTest do
   end
 
   test "a checkin is its own root", %{checkin: checkin} do
-    assert {:ok, root, []} = Notes.ancestor_chain(checkin)
+    assert {:ok, root, []} = Conversations.ancestor_chain(checkin)
     assert root.id == checkin.id
     refute match?(%Ecto.Association.NotLoaded{}, root.place)
   end
@@ -126,7 +128,7 @@ defmodule Revix.Entries.NotesAncestorChainTest do
     note = comment_fixture(scope, checkin)
     {:ok, note} = note |> Ecto.Changeset.change(in_reply_to_uri: nil) |> Revix.Repo.update()
 
-    assert {:error, :not_found} = Notes.ancestor_chain(note)
+    assert {:error, :not_found} = Conversations.ancestor_chain(note)
   end
 
   test "is not found when a local note tops a broken chain", %{checkin: checkin, scope: scope} do
@@ -138,26 +140,26 @@ defmodule Revix.Entries.NotesAncestorChainTest do
       |> Ecto.Changeset.change(in_reply_to_uri: "https://example.com/gone")
       |> Revix.Repo.update()
 
-    assert {:error, :not_found} = Notes.ancestor_chain(note)
+    assert {:error, :not_found} = Conversations.ancestor_chain(note)
   end
 
   test "is not found for a note that replies to itself" do
     note = remote_note("loop", "https://remote.example.com/notes/loop")
 
-    assert {:error, :not_found} = Notes.ancestor_chain(note)
+    assert {:error, :not_found} = Conversations.ancestor_chain(note)
   end
 
   test "is not found for two notes that reply to each other" do
     a = remote_note("a", "https://remote.example.com/notes/b")
     remote_note("b", "https://remote.example.com/notes/a")
 
-    assert {:error, :not_found} = Notes.ancestor_chain(a)
+    assert {:error, :not_found} = Conversations.ancestor_chain(a)
   end
 
   test "follows a chain of 50 replies to its checkin", %{checkin: checkin} do
     leaf = reply_chain(checkin.uri, 50)
 
-    assert {:ok, root, ancestors} = Notes.ancestor_chain(leaf)
+    assert {:ok, root, ancestors} = Conversations.ancestor_chain(leaf)
     assert root.id == checkin.id
     assert length(ancestors) == 49
   end
@@ -165,14 +167,14 @@ defmodule Revix.Entries.NotesAncestorChainTest do
   test "gives up on a chain longer than 50 replies", %{checkin: checkin} do
     leaf = reply_chain(checkin.uri, 51)
 
-    assert {:error, :not_found} = Notes.ancestor_chain(leaf)
+    assert {:error, :not_found} = Conversations.ancestor_chain(leaf)
   end
 
   test "takes a smaller limit", %{scope: scope, checkin: checkin} do
     first = comment_fixture(scope, checkin)
     second = reply_fixture(scope, first)
 
-    assert {:error, :not_found} = Notes.ancestor_chain(second, 1)
-    assert {:ok, _root, [_]} = Notes.ancestor_chain(second, 2)
+    assert {:error, :not_found} = Conversations.ancestor_chain(second, 1)
+    assert {:ok, _root, [_]} = Conversations.ancestor_chain(second, 2)
   end
 end

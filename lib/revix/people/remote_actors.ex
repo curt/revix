@@ -7,8 +7,8 @@ defmodule Revix.People.RemoteActors do
   import Ecto.Query
 
   alias Revix.Ecto.LikePattern
+  alias Revix.Entries.Conversations
   alias Revix.Entries.Entry
-  alias Revix.Entries.Notes
   alias Revix.EntryPeople.EntryPerson
   alias Revix.Follows.Follow
   alias Revix.Likes.Like
@@ -87,7 +87,7 @@ defmodule Revix.People.RemoteActors do
     # After commit, so a file, broadcast or notification failure can't roll
     # back the deletion. Entry deletes already removed the images' entry links.
     Enum.each(images, &Revix.Media.delete_image/1)
-    Enum.each(entries, &Notes.broadcast_to_conversation(&1, {:note_deleted, &1.id}))
+    Enum.each(entries, &Conversations.broadcast_to_conversation(&1, {:note_deleted, &1.id}))
     notifications().retract_entry_notifications(Enum.map(entries, & &1.uri))
     notifications().retract_actor_notifications(uri)
     :ok

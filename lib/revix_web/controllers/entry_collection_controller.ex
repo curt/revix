@@ -41,7 +41,7 @@ defmodule RevixWeb.EntryCollectionController do
     with {:ok, entry} <- Entries.get_entry(id),
          :ok <- Entries.authorize_view(entry, scope) do
       entry
-      |> Entries.Notes.ancestor_chain()
+      |> Entries.Conversations.ancestor_chain()
       |> root_or(entry)
       |> Entries.can_view?(scope)
       |> found(entry)

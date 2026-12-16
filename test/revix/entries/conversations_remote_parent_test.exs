@@ -1,10 +1,11 @@
-defmodule Revix.Entries.NotesRemoteParentTest do
+defmodule Revix.Entries.ConversationsRemoteParentTest do
   use Revix.DataCase, async: true
 
   import Revix.EntriesFixtures
   import Revix.PeopleFixtures
 
-  alias Revix.Entries.Notes
+  alias Revix.Entries.Conversations
+
   alias Revix.People.Person
 
   @bob_uri "https://remote.example.com/users/bob"
@@ -26,7 +27,7 @@ defmodule Revix.Entries.NotesRemoteParentTest do
       reply = comment_fixture(person_scope_fixture(), parent)
 
       assert %{uri: uri, author: %Person{uri: @bob_uri, username: "bob"}} =
-               Notes.remote_parent(reply)
+               Conversations.remote_parent(reply)
 
       assert uri == parent.uri
     end
@@ -35,7 +36,7 @@ defmodule Revix.Entries.NotesRemoteParentTest do
       parent = checkin_fixture(%{origin: :remote, type: :note, author_uri: @bob_uri})
       reply = comment_fixture(person_scope_fixture(), parent)
 
-      assert %{uri: uri, author_uri: @bob_uri, author: nil} = Notes.remote_parent(reply)
+      assert %{uri: uri, author_uri: @bob_uri, author: nil} = Conversations.remote_parent(reply)
       assert uri == parent.uri
     end
 
@@ -44,7 +45,7 @@ defmodule Revix.Entries.NotesRemoteParentTest do
       reply = comment_fixture(person_scope_fixture(), parent)
       {:ok, _} = Revix.Blocks.create_block(%{"kind" => "user", "value" => @bob_uri})
 
-      assert Notes.remote_parent(reply) == nil
+      assert Conversations.remote_parent(reply) == nil
     end
 
     test "returns nil when the parent's author's domain is blocked" do
@@ -52,24 +53,24 @@ defmodule Revix.Entries.NotesRemoteParentTest do
       reply = comment_fixture(person_scope_fixture(), parent)
       {:ok, _} = Revix.Blocks.create_block(%{"kind" => "domain", "value" => "remote.example.com"})
 
-      assert Notes.remote_parent(reply) == nil
+      assert Conversations.remote_parent(reply) == nil
     end
 
     test "returns nil when the parent is local" do
       reply = comment_fixture(person_scope_fixture(), checkin_fixture())
 
-      assert Notes.remote_parent(reply) == nil
+      assert Conversations.remote_parent(reply) == nil
     end
 
     test "returns nil when the parent isn't stored here" do
       reply = comment_fixture(person_scope_fixture(), checkin_fixture())
       reply = %{reply | in_reply_to_uri: "https://remote.example.com/notes/gone"}
 
-      assert Notes.remote_parent(reply) == nil
+      assert Conversations.remote_parent(reply) == nil
     end
 
     test "returns nil for an entry that replies to nothing" do
-      assert Notes.remote_parent(checkin_fixture()) == nil
+      assert Conversations.remote_parent(checkin_fixture()) == nil
     end
   end
 end
