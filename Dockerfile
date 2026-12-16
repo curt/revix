@@ -52,7 +52,7 @@ FROM alpine:${ALPINE_VERSION} AS dist
 
 ARG MIX_ENV
 
-RUN apk --no-cache add postgresql-client libstdc++ openssl ncurses-libs imagemagick imagemagick-jpeg imagemagick-heic
+RUN apk --no-cache add postgresql-client libstdc++ openssl ncurses-libs imagemagick imagemagick-jpeg imagemagick-heic imagemagick-webp
 
 RUN addgroup -g 1000 revix && \
     adduser -u 1000 -G revix -D -h /opt/revix revix
