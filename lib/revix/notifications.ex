@@ -4,7 +4,7 @@ defmodule Revix.Notifications do
 
   Every local person with a verified email (`origin: :local`, `confirmed_at` set)
   is a subscriber. Their `notification_schedule` (`:hourly | :daily | :weekly |
-  :none`, default `:daily`) controls how often a digest is delivered.
+  :monthly | :none`, default `:daily`) controls how often a digest is delivered.
 
   Events are captured at emit time as `Notification` rows (write-on-emit); a
   per-cadence Oban cron job batches each subscriber's unsent rows into one digest
