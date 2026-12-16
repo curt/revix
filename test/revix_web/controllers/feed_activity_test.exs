@@ -92,4 +92,50 @@ defmodule RevixWeb.FeedActivityTest do
                "Thu, 01 Jan 2026 10:00:00 GMT"
     end
   end
+
+  describe "feed XML" do
+    import SweetXml
+
+    @url "https://example.com/posts/1"
+
+    defp post(content_html, url \\ @url) do
+      %Revix.Entries.Entry{
+        type: :post,
+        uri: url,
+        url: url,
+        name: "Trip",
+        content: "x",
+        content_html: content_html,
+        entry_images: [],
+        author: %Revix.People.Person{display_name: "Ann", url: url},
+        published_at_utc: ~U[2026-01-01 00:00:00Z]
+      }
+    end
+
+    defp render_feed(view, activities, url \\ @url) do
+      %{
+        feed_id: url,
+        feed_title: "Feed",
+        feed_subtitle: "Sub",
+        feed_self_url: url,
+        feed_alternate_url: url,
+        updated_at: ~U[2026-01-01 00:00:00Z],
+        activities: activities
+      }
+      |> view.index()
+      |> IO.iodata_to_binary()
+    end
+
+    test "Atom keeps content holding ]]> whole inside CDATA" do
+      xml = render_feed(FeedATOM, [{:post, post("<p>a ]]> b</p>")}])
+
+      assert xpath(xml, ~x"//entry/content/text()"s) == "<p>a ]]> b</p>"
+    end
+
+    test "RSS keeps content holding ]]> whole inside CDATA" do
+      xml = render_feed(FeedRSS, [{:post, post("<p>a ]]> b</p>")}])
+
+      assert xpath(xml, ~x"//item/description/text()"s) == "<p>a ]]> b</p>"
+    end
+  end
 end

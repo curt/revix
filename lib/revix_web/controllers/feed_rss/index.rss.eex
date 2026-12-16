@@ -12,7 +12,7 @@
       <%= if link = feed_entry_link(activity) do %><link><%= link %></link><% end %>
       <guid isPermaLink="<%= feed_entry_permalink?(activity) %>"><%= feed_entry_guid(activity) %></guid>
       <pubDate><%= format_rss_datetime(feed_entry_pub_datetime(activity)) %></pubDate>
-      <%= if content = feed_entry_content(activity) do %><description><![CDATA[<%= content %>]]></description><% end %>
+      <%= if content = feed_entry_content(activity) do %><description><![CDATA[<%= cdata(content) %>]]></description><% end %>
       <%= for enclosure <- feed_entry_enclosures(activity) do %><enclosure url="<%= enclosure.url %>" type="<%= enclosure.type %>"/><% end %>
     </item>
 <% end %>

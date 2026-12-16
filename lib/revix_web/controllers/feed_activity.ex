@@ -98,4 +98,10 @@ defmodule RevixWeb.FeedActivity do
     |> Phoenix.HTML.html_escape()
     |> Phoenix.HTML.safe_to_string()
   end
+
+  @doc """
+  Prepares HTML for a `<![CDATA[...]]>` section: any `]]>` inside would end
+  the section early, so it is split across two sections.
+  """
+  def cdata(html), do: String.replace(html, "]]>", "]]]]><![CDATA[>")
 end
