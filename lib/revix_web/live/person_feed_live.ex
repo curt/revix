@@ -24,7 +24,7 @@ defmodule RevixWeb.PersonFeedLive do
 
   defp mount_for_person(socket, person) do
     scope = socket.assigns.current_scope
-    limit = Application.get_env(:revix, :home)[:activity_limit] || 50
+    limit = ActivityFeed.activity_limit()
     can_follow = scope.person.uri != person.uri and person.origin == :local
 
     if connected?(socket) do

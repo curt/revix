@@ -14,7 +14,7 @@ defmodule RevixWeb.FeedController do
   def rss(conn, _params), do: render_site_feed(conn, :rss)
 
   defp render_site_feed(conn, format) do
-    limit = Application.get_env(:revix, :home)[:activity_limit] || 50
+    limit = ActivityFeed.activity_limit()
     activities = ActivityFeed.build_feed_activities(nil, limit)
     site = Sites.get_site_or_default(CanonicalRoutes.home_url())
 
@@ -24,12 +24,22 @@ defmodule RevixWeb.FeedController do
   defp site_feed_meta(site, format) do
     feed_url = RevixWeb.Endpoint.url() <> feed_path(format)
 
+    feed_meta(
+      "#{site.title} — activity",
+      "Posts, check-ins, and likes",
+      feed_url,
+      RevixWeb.Endpoint.url()
+    )
+  end
+
+  @doc "A feed's own assigns; its `id` is its URL."
+  def feed_meta(title, subtitle, feed_url, alternate_url) do
     %{
-      feed_title: "#{site.title} — activity",
-      feed_subtitle: "Posts, check-ins, and likes",
+      feed_title: title,
+      feed_subtitle: subtitle,
       feed_id: feed_url,
       feed_self_url: feed_url,
-      feed_alternate_url: RevixWeb.Endpoint.url()
+      feed_alternate_url: alternate_url
     }
   end
 

@@ -9,6 +9,9 @@ defmodule Revix.ActivityFeed do
   alias Revix.Likes
   alias Revix.People.Scope
 
+  @doc "How many activities a feed or first page shows: `config :revix, :home`."
+  def activity_limit, do: Application.get_env(:revix, :home)[:activity_limit] || 50
+
   @doc """
   Builds the home activity feed for the given scope and limit.
 

@@ -45,7 +45,7 @@ defmodule RevixWeb.PersonController do
         session: Map.put(LiveLocale.session(conn), "person_id", person.id)
       )
     else
-      limit = Application.get_env(:revix, :home)[:activity_limit] || 50
+      limit = ActivityFeed.activity_limit()
       activities = ActivityFeed.build_person_activities(person, nil, limit)
 
       name = person.display_name || person.username

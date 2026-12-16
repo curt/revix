@@ -26,7 +26,7 @@ defmodule RevixWeb.PageController do
     if conn.assigns.current_scope do
       Controller.live_render(conn, RevixWeb.HomeFeedLive, session: LiveLocale.session(conn))
     else
-      limit = Application.get_env(:revix, :home)[:activity_limit] || 50
+      limit = ActivityFeed.activity_limit()
       activities = ActivityFeed.build_feed_activities(nil, limit)
       site = conn.assigns.site
       og = StructuredData.home_og(site.title, site.description)

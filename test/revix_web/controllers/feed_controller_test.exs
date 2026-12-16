@@ -34,6 +34,11 @@ defmodule RevixWeb.FeedControllerTest do
       assert body =~ ~s(rel="alternate")
     end
 
+    test "is identified by its own URL", %{conn: conn} do
+      body = conn |> get("/feed.atom") |> response(200)
+      assert body =~ "<id>#{RevixWeb.Endpoint.url()}/feed.atom</id>"
+    end
+
     test "is accessible without authentication", %{conn: conn} do
       conn = get(conn, "/feed.atom")
       assert conn.status == 200

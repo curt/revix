@@ -29,7 +29,7 @@ defmodule RevixWeb.PersonFeedController do
   end
 
   defp render_for_person(conn, person, format) do
-    limit = Application.get_env(:revix, :home)[:activity_limit] || 50
+    limit = ActivityFeed.activity_limit()
     activities = ActivityFeed.build_person_activities(person, nil, limit)
     site = Sites.get_site_or_default(CanonicalRoutes.home_url())
 
@@ -40,13 +40,12 @@ defmodule RevixWeb.PersonFeedController do
     name = person.display_name || person.username
     feed_url = person_feed_url(person.id, format)
 
-    %{
-      feed_title: "#{name} — #{site.title}",
-      feed_subtitle: feed_subtitle(person.summary, name),
-      feed_id: feed_url,
-      feed_self_url: feed_url,
-      feed_alternate_url: CanonicalRoutes.person_url(person)
-    }
+    FeedController.feed_meta(
+      "#{name} — #{site.title}",
+      feed_subtitle(person.summary, name),
+      feed_url,
+      CanonicalRoutes.person_url(person)
+    )
   end
 
   defp person_feed_url(id, :atom), do: CanonicalRoutes.person_feed_atom_url(id)

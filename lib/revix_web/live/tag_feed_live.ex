@@ -22,7 +22,7 @@ defmodule RevixWeb.TagFeedLive do
   defp mount_tag({:error, :not_found}, socket), do: {:ok, push_navigate(socket, to: ~p"/")}
 
   defp mount_tag({:ok, tag}, socket) do
-    limit = Application.get_env(:revix, :home)[:activity_limit] || 50
+    limit = ActivityFeed.activity_limit()
 
     {activities, has_more} =
       ActivityFeed.build_tag_activities(tag, socket.assigns.current_scope, nil, limit)

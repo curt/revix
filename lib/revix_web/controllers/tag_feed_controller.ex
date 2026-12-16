@@ -20,7 +20,7 @@ defmodule RevixWeb.TagFeedController do
   defp render_for_tag({:error, :not_found}, conn, _format), do: send_resp(conn, 404, "Not Found")
 
   defp render_for_tag({:ok, tag}, conn, format) do
-    limit = Application.get_env(:revix, :home)[:activity_limit] || 50
+    limit = ActivityFeed.activity_limit()
     activities = ActivityFeed.build_tag_activities(tag, nil, limit)
     site = Sites.get_site_or_default(CanonicalRoutes.home_url())
 
@@ -30,13 +30,12 @@ defmodule RevixWeb.TagFeedController do
   defp tag_feed_meta(tag, site, format) do
     feed_url = tag_feed_url(tag.id, format)
 
-    %{
-      feed_title: "#{tag.name} — #{site.title}",
-      feed_subtitle: "Posts and check-ins tagged “#{tag.name}”",
-      feed_id: feed_url,
-      feed_self_url: feed_url,
-      feed_alternate_url: CanonicalRoutes.tag_url(tag)
-    }
+    FeedController.feed_meta(
+      "#{tag.name} — #{site.title}",
+      "Posts and check-ins tagged “#{tag.name}”",
+      feed_url,
+      CanonicalRoutes.tag_url(tag)
+    )
   end
 
   defp tag_feed_url(id, :atom), do: CanonicalRoutes.tag_feed_atom_url(id)

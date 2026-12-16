@@ -42,7 +42,7 @@ defmodule RevixWeb.TagController do
 
   # Signed-in people get the live page, which loads more as they scroll.
   defp render_page(conn, tag, nil) do
-    limit = Application.get_env(:revix, :home)[:activity_limit] || 50
+    limit = ActivityFeed.activity_limit()
 
     render(
       conn,
