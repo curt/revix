@@ -28,7 +28,8 @@ defmodule RevixWeb.InboxControllerTest do
   defp post_to_inbox(conn, person_id, body_map, opts \\ []) do
     signed_body = Jason.encode!(body_map)
     body = Keyword.get(opts, :sent_body, signed_body)
-    path = "/people/#{person_id}/inbox"
+    signed_path = "/people/#{person_id}/inbox" <> Keyword.get(opts, :query, "")
+    path = signed_path <> Keyword.get(opts, :unsigned_query, "")
 
     # Build a Plug.Test conn directly with the binary body so that
     # RawBodyReader stores the exact bytes for Digest verification.
@@ -47,7 +48,7 @@ defmodule RevixWeb.InboxControllerTest do
     key_id = Keyword.get(opts, :key_id, "#{remote_actor_uri()}#key")
 
     headers_to_sign = %{
-      "(request-target)" => "post #{path}",
+      "(request-target)" => "post #{signed_path}",
       "host" => "www.example.com",
       "date" => date,
       "digest" => digest
@@ -519,6 +520,22 @@ defmodule RevixWeb.InboxControllerTest do
     test "rejects a request signed too long ago", %{conn: conn, person: person} do
       old = DateTime.add(DateTime.utc_now(), -2, :hour)
       assert post_to_inbox(conn, person.id, ping(person), sent_at: old).status == 401
+    end
+  end
+
+  describe "query strings" do
+    test "verifies a signature that covers the query", %{conn: conn} do
+      person = person_fixture()
+      activity = build_ping_activity(remote_actor_uri(), person.uri)
+
+      assert post_to_inbox(conn, person.id, activity, query: "?shard=2").status == 202
+    end
+
+    test "rejects a query the signature doesn't cover", %{conn: conn} do
+      person = person_fixture()
+      activity = build_ping_activity(remote_actor_uri(), person.uri)
+
+      assert post_to_inbox(conn, person.id, activity, unsigned_query: "?shard=2").status == 401
     end
   end
 

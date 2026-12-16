@@ -67,12 +67,15 @@ defmodule RevixWeb.InboxController do
     # Inject the (request-target) pseudo-header so HTTPSignatures can verify it.
     # The library builds the signing string from conn.req_headers, which doesn't
     # include this pseudo-header — we must add it manually.
-    target = "post #{conn.request_path}"
+    target = "post #{conn.request_path}#{query_suffix(conn.query_string)}"
 
     conn
     |> Map.update!(:req_headers, &[{"(request-target)", target} | &1])
     |> SignatureVerifier.verify()
   end
+
+  defp query_suffix(""), do: ""
+  defp query_suffix(query), do: "?" <> query
 
   defp validate_activity(%{"type" => type, "actor" => actor, "id" => id})
        when is_binary(type) and is_binary(actor) and is_binary(id),

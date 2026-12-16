@@ -110,7 +110,7 @@ defmodule Revix.Federation do
     digest = "SHA-256=" <> (:crypto.hash(:sha256, body) |> Base.encode64())
 
     headers_to_sign = %{
-      "(request-target)" => "post #{uri.path}",
+      "(request-target)" => "post #{uri.path}#{query_suffix(uri.query)}",
       "host" => uri.host,
       "date" => date,
       "digest" => digest,
@@ -144,6 +144,9 @@ defmodule Revix.Federation do
       end
     end
   end
+
+  defp query_suffix(nil), do: ""
+  defp query_suffix(query), do: "?" <> query
 
   defp decode_private_key(pem) when is_binary(pem) do
     case X509.PrivateKey.from_pem(pem) do
