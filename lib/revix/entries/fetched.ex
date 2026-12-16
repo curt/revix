@@ -34,7 +34,7 @@ defmodule Revix.Entries.Fetched do
   def purge_unused(grace_hours, now \\ DateTime.utc_now())
       when is_integer(grace_hours) and grace_hours > 0 do
     cutoff = DateTime.add(now, -grace_hours * 3_600, :second)
-    {:ok, {entries, image_ids}} = Repo.transaction(fn -> delete_unused(cutoff) end)
+    {:ok, {entries, image_ids}} = Repo.transact(fn -> {:ok, delete_unused(cutoff)} end)
 
     # After commit, so a file, broadcast or notification failure can't roll
     # back the deletion.

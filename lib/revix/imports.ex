@@ -271,10 +271,9 @@ defmodule Revix.Imports do
     do: {:error, :conflict}
 
   defp write_entry(action, entry, write) when action in [:insert, :overwrite] do
-    Repo.transaction(fn ->
-      case entry_refs(write.type, write.attrs, write.scope) do
-        {:ok, refs} -> persist_entry(action, entry, Map.put(write, :refs, refs))
-        {:error, reason} -> Repo.rollback(reason)
+    Repo.transact(fn ->
+      with {:ok, refs} <- entry_refs(write.type, write.attrs, write.scope) do
+        {:ok, persist_entry(action, entry, Map.put(write, :refs, refs))}
       end
     end)
     |> committed()

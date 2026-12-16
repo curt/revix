@@ -66,7 +66,7 @@ defmodule Revix.People.RemoteActors do
     images = Repo.all(from i in Revix.Media.Image, where: i.author_uri == ^uri)
 
     {:ok, entries} =
-      Repo.transaction(fn ->
+      Repo.transact(fn ->
         {_count, entries} =
           Repo.delete_all(
             from e in Entry, where: e.author_uri == ^uri and e.origin == :remote, select: e
@@ -81,7 +81,7 @@ defmodule Revix.People.RemoteActors do
         Repo.delete_all(from ep in EntryPerson, where: ep.person_uri == ^uri)
         Repo.delete_all(from t in Revix.Tags.Tag, where: t.author_uri == ^uri)
         Repo.delete_all(from p in Person, where: p.uri == ^uri and p.origin == :remote)
-        entries
+        {:ok, entries}
       end)
 
     # After commit, so a file, broadcast or notification failure can't roll

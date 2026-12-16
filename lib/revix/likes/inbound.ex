@@ -71,11 +71,10 @@ defmodule Revix.Likes.Inbound do
       published_tz: "UTC"
     }
 
-    Repo.transaction(fn ->
+    Repo.transact(fn ->
       object_uri
       |> lock_entry()
       |> import_onto_entry(attrs)
-      |> value_or_rollback()
     end)
   end
 
@@ -92,9 +91,6 @@ defmodule Revix.Likes.Inbound do
     |> like_stored?(attrs.object_uri, attrs.like_uri)
     |> insert_unless_stored(attrs)
   end
-
-  defp value_or_rollback({:ok, value}), do: value
-  defp value_or_rollback({:error, reason}), do: Repo.rollback(reason)
 
   defp like_stored?(author_uri, object_uri, like_uri) do
     Repo.exists?(

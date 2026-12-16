@@ -216,13 +216,9 @@ defmodule Revix.Entries do
         companion_uris,
         opts \\ []
       ) do
-    Repo.transaction(fn ->
-      case create_local_checkin(scope, place, attrs, uri_fn, url_fn, opts) do
-        {:ok, checkin} ->
-          {checkin, insert_companions!(checkin, companion_uris)}
-
-        {:error, changeset} ->
-          Repo.rollback(changeset)
+    Repo.transact(fn ->
+      with {:ok, checkin} <- create_local_checkin(scope, place, attrs, uri_fn, url_fn, opts) do
+        {:ok, {checkin, insert_companions!(checkin, companion_uris)}}
       end
     end)
     |> notify_companions()
@@ -394,15 +390,11 @@ defmodule Revix.Entries do
         place_uris \\ [],
         opts \\ []
       ) do
-    Repo.transaction(fn ->
-      case create_local_post(scope, attrs, uri_fn, url_fn, opts) do
-        {:ok, post} ->
-          companions = insert_companions!(post, companion_uris)
-          Enum.each(place_uris, &insert_entry_place!(post, &1))
-          {post, companions}
-
-        {:error, changeset} ->
-          Repo.rollback(changeset)
+    Repo.transact(fn ->
+      with {:ok, post} <- create_local_post(scope, attrs, uri_fn, url_fn, opts) do
+        companions = insert_companions!(post, companion_uris)
+        Enum.each(place_uris, &insert_entry_place!(post, &1))
+        {:ok, {post, companions}}
       end
     end)
     |> notify_companions()
@@ -514,7 +506,7 @@ defmodule Revix.Entries do
   # Reads the row under lock, so two callers can't both publish one draft and
   # neither publishes what it held before a concurrent edit.
   defp update_draft(query, id, build_changeset) do
-    Repo.transaction(fn ->
+    Repo.transact(fn ->
       query
       |> where([e], e.id == ^id)
       |> lock("FOR UPDATE")
@@ -523,16 +515,16 @@ defmodule Revix.Entries do
     end)
   end
 
-  defp update_locked_draft(nil, _build), do: Repo.rollback(:not_found)
+  defp update_locked_draft(nil, _build), do: {:error, :not_found}
 
   defp update_locked_draft(%Entry{published_at_utc: %DateTime{}}, _build),
-    do: Repo.rollback(:not_draft)
+    do: {:error, :not_draft}
 
   defp update_locked_draft(draft, build),
-    do: draft |> build.() |> Repo.update() |> updated_or_rollback()
+    do: draft |> build.() |> Repo.update() |> invalid_on_error()
 
-  defp updated_or_rollback({:ok, entry}), do: entry
-  defp updated_or_rollback({:error, _changeset}), do: Repo.rollback(:invalid)
+  defp invalid_on_error({:ok, _entry} = ok), do: ok
+  defp invalid_on_error({:error, _changeset}), do: {:error, :invalid}
 
   def delete_entry(%Entry{} = entry) do
     # Read first: the image links cascade away with the entry.

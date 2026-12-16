@@ -47,9 +47,9 @@ defmodule Revix.Entries.TimezoneBackfill do
           where: st_dwithin_in_meters(p.coordinates, ^center, ^radius)
       )
 
-    Repo.transaction(fn ->
+    Repo.transact(fn ->
       Enum.each(entries, &backfill_entry!(&1, timezone))
-      length(entries)
+      {:ok, length(entries)}
     end)
   end
 

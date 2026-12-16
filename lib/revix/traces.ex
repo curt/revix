@@ -122,15 +122,13 @@ defmodule Revix.Traces do
     }
 
   defp insert_with_waypoints(changeset, waypoints) do
-    Repo.transaction(fn -> changeset |> Repo.insert() |> with_waypoints(waypoints) end)
+    Repo.transact(fn ->
+      with {:ok, trace} <- Repo.insert(changeset) do
+        Repo.insert_all(Waypoint, waypoint_rows(trace, Enum.map(waypoints, &new_waypoint/1)))
+        {:ok, Repo.preload(trace, waypoints: :place)}
+      end
+    end)
   end
-
-  defp with_waypoints({:ok, trace}, waypoints) do
-    Repo.insert_all(Waypoint, waypoint_rows(trace, Enum.map(waypoints, &new_waypoint/1)))
-    Repo.preload(trace, waypoints: :place)
-  end
-
-  defp with_waypoints({:error, changeset}, _waypoints), do: Repo.rollback(changeset)
 
   defp cleanup_on_error({:ok, _trace} = result, _data), do: result
 
@@ -343,7 +341,7 @@ defmodule Revix.Traces do
   # stored last, so a failure anywhere before it leaves both the rows and the
   # file as they were.
   defp change_waypoints(scope, %Waypoint{id: id, trace_id: trace_id}, change) do
-    Repo.transaction(fn ->
+    Repo.transact(fn ->
       with {:ok, trace} <- locked_trace(trace_id),
            :ok <- authorize(scope, trace),
            {:ok, waypoint} <- trace.waypoints |> Enum.find(&(&1.id == id)) |> found(),
@@ -351,9 +349,7 @@ defmodule Revix.Traces do
            {:ok, gpx} <- GpxParser.parse(stored),
            {:ok, result, waypoints} <- change.(waypoint, trace.waypoints),
            :ok <- store_gpx(trace, %{gpx | waypoints: Enum.map(waypoints, &gpx_waypoint/1)}) do
-        result
-      else
-        {:error, reason} -> Repo.rollback(reason)
+        {:ok, result}
       end
     end)
   end
@@ -464,7 +460,7 @@ defmodule Revix.Traces do
   defp replace_processed(scope, id, gpx, normalized) do
     file_names = Enum.map(gpx.waypoints, & &1.name)
 
-    Repo.transaction(fn ->
+    Repo.transact(fn ->
       with {:ok, trace} <- locked_trace(id),
            :ok <- authorize(scope, trace),
            waypoints = reconcile_waypoints(normalized.waypoints, trace.waypoints, file_names),
@@ -473,9 +469,7 @@ defmodule Revix.Traces do
            :ok <- replace_waypoints(updated, waypoints),
            :ok <-
              store_gpx(updated, %{normalized | waypoints: Enum.map(waypoints, &gpx_waypoint/1)}) do
-        Trace |> Repo.get!(id) |> Repo.preload([:author, waypoints: :place])
-      else
-        {:error, reason} -> Repo.rollback(reason)
+        {:ok, Trace |> Repo.get!(id) |> Repo.preload([:author, waypoints: :place])}
       end
     end)
   end

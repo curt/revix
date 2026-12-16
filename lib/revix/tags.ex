@@ -454,9 +454,9 @@ defmodule Revix.Tags do
   # from other advisory locks, like Oban's.
   defp with_author_lock(author_uri, fun) do
     {:ok, result} =
-      Repo.transaction(fn ->
+      Repo.transact(fn ->
         lock_author_tags(author_uri)
-        fun.()
+        {:ok, fun.()}
       end)
 
     result
@@ -467,14 +467,11 @@ defmodule Revix.Tags do
   # would abort an import's whole transaction. `fun` returns `{:ok, _}` or
   # `{:error, _}`; an error rolls back.
   defp with_own_tags_locked(author_uri, fun) do
-    Repo.transaction(fn ->
+    Repo.transact(fn ->
       lock_author_tags(author_uri)
-      fun.() |> ok_or_rollback()
+      fun.()
     end)
   end
-
-  defp ok_or_rollback({:ok, value}), do: value
-  defp ok_or_rollback({:error, reason}), do: Repo.rollback(reason)
 
   defp lock_author_tags(author_uri) do
     Repo.query!("SELECT pg_advisory_xact_lock(hashtext('revix.tags'), hashtext($1))", [author_uri])
