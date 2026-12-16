@@ -229,8 +229,19 @@ defmodule Revix.ActivityPub do
 
   defp maybe_add_coordinates(map, _), do: map
 
+  # `summary` is HTML; content without its rendering yet is escaped.
   defp maybe_add_content(map, %{content: nil}), do: map
-  defp maybe_add_content(map, %{content: content}), do: Map.put(map, "summary", content)
+
+  defp maybe_add_content(map, %{content_html: html}) when is_binary(html),
+    do: Map.put(map, "summary", html)
+
+  defp maybe_add_content(map, %{content: content}),
+    do:
+      Map.put(
+        map,
+        "summary",
+        content |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+      )
 
   # Checkins and posts fall back to a place-and-time line when they have no text.
   defp add_display_content(map, entry) do
