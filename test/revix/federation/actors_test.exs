@@ -57,6 +57,43 @@ defmodule Revix.Federation.ActorsTest do
       assert person.username == "noid"
     end
 
+    test "stores the key id the actor document claims" do
+      stub_actor()
+
+      assert {:ok, person} = Actors.get_or_fetch_person_by_uri(remote_actor_uri())
+      assert person.public_key_id == "#{remote_actor_uri()}#key"
+    end
+
+    test "records the key id when refreshing a stored actor" do
+      {:ok, _} =
+        Actors.upsert_remote_person(%{
+          uri: remote_actor_uri(),
+          public_key: public_key_pem(),
+          username: "alice"
+        })
+
+      stub_actor()
+
+      assert {:ok, person} =
+               Actors.get_or_fetch_person_by_uri(remote_actor_uri(), force_refresh: true)
+
+      assert person.public_key_id == "#{remote_actor_uri()}#key"
+    end
+
+    test "ignores a key id on another host" do
+      stub_actor(remote_actor_uri(), %{
+        "publicKey" => %{
+          "id" => "https://other.example/keys/1",
+          "owner" => remote_actor_uri(),
+          "publicKeyPem" => public_key_pem()
+        }
+      })
+
+      assert {:ok, person} = Actors.get_or_fetch_person_by_uri(remote_actor_uri())
+      assert person.public_key_id == nil
+      assert person.public_key == public_key_pem()
+    end
+
     test "stores the actor's summary HTML in summary_html, leaving summary nil" do
       uri = "https://remote.example.com/users/tagged"
 

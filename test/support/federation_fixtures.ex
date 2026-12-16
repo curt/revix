@@ -133,14 +133,14 @@ defmodule Revix.FederationFixtures do
     HTTPSignatures.sign(pk, key_id, headers)
   end
 
-  def signed_conn(conn, actor_uri \\ remote_actor_uri()) do
+  def signed_conn(conn, actor_uri \\ remote_actor_uri(), key_id \\ nil) do
     body = conn.assigns[:raw_body] || ""
     date = Calendar.strftime(DateTime.utc_now(), "%a, %d %b %Y %H:%M:%S GMT")
     digest = "SHA-256=" <> (:crypto.hash(:sha256, body) |> Base.encode64())
     # Use a fixed host so signing and verification agree; "host" req_header
     # overrides conn.host for Plug.Conn header map lookups.
     host = "www.example.com"
-    key_id = "#{actor_uri}#key"
+    key_id = key_id || "#{actor_uri}#key"
 
     headers = %{
       "(request-target)" => "post #{conn.request_path}",

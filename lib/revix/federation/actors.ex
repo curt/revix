@@ -60,6 +60,7 @@ defmodule Revix.Federation.Actors do
         display_name: actor["name"],
         summary_html: extract_summary(actor),
         public_key: extract_public_key(actor),
+        public_key_id: extract_public_key_id(actor, canonical_uri),
         icon_url: extract_icon_url(actor)
       }
 
@@ -81,6 +82,18 @@ defmodule Revix.Federation.Actors do
   defp extract_public_key(%{"publicKey" => %{"publicKeyPem" => pem}}), do: pem
   defp extract_public_key(_), do: nil
 
+  # Only a key on the actor's own host may speak for it.
+  defp extract_public_key_id(%{"publicKey" => %{"id" => key_id}}, actor_uri)
+       when is_binary(key_id) do
+    if Origin.same?(key_id, actor_uri), do: key_id
+  end
+
+  defp extract_public_key_id(_actor, _actor_uri), do: nil
+
+  @doc "The remote person whose actor document claims `key_id`, or nil."
+  def get_person_by_public_key_id(key_id) when is_binary(key_id),
+    do: Repo.one(from p in Person, where: p.public_key_id == ^key_id, limit: 1)
+
   # Inbound summaries arrive as HTML; keep them HTML but sanitize, the same
   # treatment entries give `content` → `content_html`. The Markdown source
   # (`summary`) stays local-only and is never populated for remote actors.
@@ -101,7 +114,16 @@ defmodule Revix.Federation.Actors do
       |> Person.remote_changeset(Map.put_new(attrs, :id, id))
       |> Repo.insert(
         on_conflict:
-          {:replace, [:display_name, :summary_html, :username, :public_key, :url, :updated_at]},
+          {:replace,
+           [
+             :display_name,
+             :summary_html,
+             :username,
+             :public_key,
+             :public_key_id,
+             :url,
+             :updated_at
+           ]},
         conflict_target: :uri,
         # Without it a refresh returns the attempted row, with an id never stored.
         returning: true

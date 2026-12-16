@@ -4,6 +4,7 @@ defmodule RevixWeb.InboxControllerTest do
   import Revix.PeopleFixtures
   import Revix.FederationFixtures
 
+  alias Revix.FederationFixtures
   alias Revix.People
 
   setup do
@@ -43,7 +44,7 @@ defmodule RevixWeb.InboxControllerTest do
     digest = "SHA-256=" <> (:crypto.hash(:sha256, signed_body) |> Base.encode64())
     sent_at = Keyword.get(opts, :sent_at, DateTime.utc_now())
     date = Calendar.strftime(sent_at, "%a, %d %b %Y %H:%M:%S GMT")
-    key_id = "#{remote_actor_uri()}#key"
+    key_id = Keyword.get(opts, :key_id, "#{remote_actor_uri()}#key")
 
     headers_to_sign = %{
       "(request-target)" => "post #{path}",
@@ -518,6 +519,52 @@ defmodule RevixWeb.InboxControllerTest do
     test "rejects a request signed too long ago", %{conn: conn, person: person} do
       old = DateTime.add(DateTime.utc_now(), -2, :hour)
       assert post_to_inbox(conn, person.id, ping(person), sent_at: old).status == 401
+    end
+  end
+
+  describe "path-style key ids" do
+    @path_key_id "#{FederationFixtures.remote_actor_uri()}/main-key"
+
+    setup do
+      actor =
+        Map.put(remote_actor_map(), "publicKey", %{
+          "id" => @path_key_id,
+          "owner" => remote_actor_uri(),
+          "publicKeyPem" => public_key_pem()
+        })
+
+      key = %{
+        "id" => @path_key_id,
+        "owner" => remote_actor_uri(),
+        "publicKeyPem" => public_key_pem()
+      }
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.request_path do
+          "/users/alice/main-key" -> Req.Test.json(conn, key)
+          "/users/alice" -> Req.Test.json(conn, actor)
+        end
+      end)
+
+      :ok
+    end
+
+    test "accepts an activity signed by the key's owner", %{conn: conn} do
+      person = person_fixture()
+
+      conn =
+        post_to_inbox(conn, person.id, build_ping_activity(remote_actor_uri(), person.uri),
+          key_id: @path_key_id
+        )
+
+      assert conn.status == 202
+    end
+
+    test "rejects an activity claiming another actor", %{conn: conn} do
+      person = person_fixture()
+      activity = build_ping_activity("https://remote.example.com/users/mallory", person.uri)
+
+      assert post_to_inbox(conn, person.id, activity, key_id: @path_key_id).status == 401
     end
   end
 

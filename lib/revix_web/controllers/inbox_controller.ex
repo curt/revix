@@ -69,15 +69,9 @@ defmodule RevixWeb.InboxController do
     # include this pseudo-header — we must add it manually.
     target = "post #{conn.request_path}"
 
-    conn_with_target =
-      Map.update!(conn, :req_headers, &[{"(request-target)", target} | &1])
-
-    with true <- HTTPSignatures.validate_conn(conn_with_target),
-         {:ok, _verified_actor_uri} = ok <- SignatureVerifier.verified_key_id(conn_with_target) do
-      ok
-    else
-      _ -> {:error, :invalid_signature}
-    end
+    conn
+    |> Map.update!(:req_headers, &[{"(request-target)", target} | &1])
+    |> SignatureVerifier.verify()
   end
 
   defp validate_activity(%{"type" => type, "actor" => actor, "id" => id})
