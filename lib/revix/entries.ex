@@ -314,16 +314,9 @@ defmodule Revix.Entries do
   end
 
   def update_local_post(%Entry{} = entry, attrs, role, url_fn, opts \\ []) do
-    changeset = Entry.update_post_changeset(entry, attrs, role)
-
-    post_pseudo = %{
-      id: entry.id,
-      published_at_local: Ecto.Changeset.get_field(changeset, :published_at_local),
-      name: Ecto.Changeset.get_field(changeset, :name)
-    }
-
-    changeset
-    |> Ecto.Changeset.put_change(:url, url_fn.(post_pseudo))
+    entry
+    |> Entry.update_post_changeset(attrs, role)
+    |> put_post_url(url_fn)
     |> Repo.update()
     |> maybe_enqueue_delivery("Update", opts)
   end
@@ -332,25 +325,9 @@ defmodule Revix.Entries do
     mode = Keyword.get(opts, :mode, :publish)
     id = Base58Id.autogenerate()
 
-    changeset =
-      %Entry{
-        id: id,
-        type: :post,
-        origin: :local,
-        uri: uri_fn.(id),
-        url: url_fn.(%{id: id}),
-        author_uri: scope.person.uri
-      }
-      |> build_create_post_changeset(attrs, scope.role, mode)
-
-    post_pseudo = %{
-      id: id,
-      published_at_local: Ecto.Changeset.get_field(changeset, :published_at_local),
-      name: Ecto.Changeset.get_field(changeset, :name)
-    }
-
-    changeset
-    |> Ecto.Changeset.put_change(:url, url_fn.(post_pseudo))
+    %Entry{id: id, type: :post, origin: :local, uri: uri_fn.(id), author_uri: scope.person.uri}
+    |> build_create_post_changeset(attrs, scope.role, mode)
+    |> put_post_url(url_fn)
     |> Repo.insert()
     |> maybe_enqueue_post_delivery(mode, opts)
   end
@@ -391,15 +368,21 @@ defmodule Revix.Entries do
   end
 
   defp publish_post_changeset(entry, attrs, role, url_fn) do
-    changeset = Entry.publish_draft_post_changeset(entry, attrs, role)
+    entry
+    |> Entry.publish_draft_post_changeset(attrs, role)
+    |> put_post_url(url_fn)
+  end
 
-    post_pseudo = %{
-      id: entry.id,
-      published_at_local: Ecto.Changeset.get_field(changeset, :published_at_local),
-      name: Ecto.Changeset.get_field(changeset, :name)
-    }
+  # A post's URL slugs its date and name, so it follows the changeset.
+  defp put_post_url(changeset, url_fn) do
+    url =
+      url_fn.(%{
+        id: Ecto.Changeset.get_field(changeset, :id),
+        published_at_local: Ecto.Changeset.get_field(changeset, :published_at_local),
+        name: Ecto.Changeset.get_field(changeset, :name)
+      })
 
-    Ecto.Changeset.put_change(changeset, :url, url_fn.(post_pseudo))
+    Ecto.Changeset.put_change(changeset, :url, url)
   end
 
   def create_local_post_with_companions(
