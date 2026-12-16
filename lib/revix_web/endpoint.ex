@@ -17,6 +17,14 @@ defmodule RevixWeb.Endpoint do
     websocket: [connect_info: [:peer_data, :user_agent, session: @session_options]],
     longpoll: [connect_info: [:peer_data, :user_agent, session: @session_options]]
 
+  # The scheme comes from a trusted proxy before Plug.SSL decides whether to
+  # redirect. Phoenix's own `force_ssl` runs first and would trust any peer.
+  plug RevixWeb.Plugs.ForwardedProto
+
+  if force_ssl = Application.compile_env(:revix, :force_ssl) do
+    plug Plug.SSL, Keyword.put_new(force_ssl, :host, {__MODULE__, :host, []})
+  end
+
   if Application.compile_env(:revix, :sql_sandbox) do
     plug Phoenix.Ecto.SQL.Sandbox
   end

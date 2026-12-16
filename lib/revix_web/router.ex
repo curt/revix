@@ -10,7 +10,6 @@ defmodule RevixWeb.Router do
                    else: []
 
   pipeline :browser do
-    plug RevixWeb.Plugs.ForwardedProto
     plug :accepts, ["html", "json", "activity", "geo"]
     plug RevixWeb.Plugs.PutLocale
     plug :fetch_session
@@ -24,13 +23,11 @@ defmodule RevixWeb.Router do
   end
 
   pipeline :api do
-    plug RevixWeb.Plugs.ForwardedProto
     plug :accepts, ["json"]
     plug RevixWeb.Plugs.RobotsHeader
   end
 
   pipeline :federation do
-    plug RevixWeb.Plugs.ForwardedProto
     plug :accepts, ["activity", "json"]
     plug RevixWeb.Plugs.RobotsHeader
   end

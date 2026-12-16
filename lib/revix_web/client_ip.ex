@@ -11,13 +11,22 @@ defmodule RevixWeb.ClientIp do
 
   @loopback [{127, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 0, 1}]
 
-  def get(conn, trusted_proxies \\ Application.get_env(:revix, :trusted_proxy_ips, @loopback))
+  def get(conn, trusted_proxies \\ trusted_proxies())
 
   def get(%Plug.Conn{remote_ip: peer} = conn, trusted_proxies) do
-    if Enum.any?(trusted_proxies, &(normalize(&1) == normalize(peer))),
+    if trusted_proxy?(peer, trusted_proxies),
       do: forwarded_ip(conn),
       else: normalize(peer)
   end
+
+  @doc """
+  Whether `peer` is one of the proxies allowed to supply forwarded headers:
+  `TRUSTED_PROXY_IPS`, or loopback when that isn't set.
+  """
+  def trusted_proxy?(peer, trusted_proxies \\ trusted_proxies()),
+    do: Enum.any?(trusted_proxies, &(normalize(&1) == normalize(peer)))
+
+  defp trusted_proxies, do: Application.get_env(:revix, :trusted_proxy_ips, @loopback)
 
   defp forwarded_ip(conn) do
     conn

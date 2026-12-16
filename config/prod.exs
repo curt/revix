@@ -8,8 +8,9 @@ import Config
 config :revix, RevixWeb.Endpoint, cache_static_manifest: "priv/static/cache_manifest.json"
 
 # Force using SSL in production. This also sets the "strict-security-transport" header,
-# also known as HSTS. `:force_ssl` is required to be set at compile-time.
-config :revix, RevixWeb.Endpoint, force_ssl: [rewrite_on: [:x_forwarded_proto]]
+# also known as HSTS. Plug.SSL options, read at compile time by RevixWeb.Endpoint,
+# which takes the scheme only from TRUSTED_PROXY_IPS first.
+config :revix, :force_ssl, []
 
 # Configure Swoosh API Client
 config :swoosh, api_client: Swoosh.ApiClient.Req

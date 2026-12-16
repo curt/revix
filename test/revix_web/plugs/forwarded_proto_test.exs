@@ -6,12 +6,12 @@ defmodule RevixWeb.Plugs.ForwardedProtoTest do
 
   alias RevixWeb.Plugs.ForwardedProto
 
-  defp call(remote_ip, headers) do
+  defp call(remote_ip, headers, opts \\ []) do
     conn = %{conn(:get, "http://app.example/") | remote_ip: remote_ip}
 
     headers
     |> Enum.reduce(conn, fn {k, v}, c -> put_req_header(c, k, v) end)
-    |> ForwardedProto.call(ForwardedProto.init([]))
+    |> ForwardedProto.call(ForwardedProto.init(opts))
   end
 
   test "takes the scheme from X-Forwarded-Proto sent by a local proxy" do
@@ -20,8 +20,13 @@ defmodule RevixWeb.Plugs.ForwardedProtoTest do
     assert conn.port == 443
   end
 
-  test "takes the scheme from X-Forwarded-Proto sent by a private-network proxy" do
-    assert call({10, 0, 0, 7}, [{"x-forwarded-proto", "https"}]).scheme == :https
+  test "takes the scheme from X-Forwarded-Proto sent by a configured proxy" do
+    conn = call({10, 0, 0, 7}, [{"x-forwarded-proto", "https"}], trusted_proxies: [{10, 0, 0, 7}])
+    assert conn.scheme == :https
+  end
+
+  test "ignores X-Forwarded-Proto from a private peer that isn't a trusted proxy" do
+    assert call({10, 0, 0, 7}, [{"x-forwarded-proto", "https"}]).scheme == :http
   end
 
   test "ignores X-Forwarded-Proto from a public client" do
