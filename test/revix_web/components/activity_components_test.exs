@@ -476,6 +476,22 @@ defmodule RevixWeb.ActivityComponentsTest do
       refute html =~ "&amp;amp;"
     end
 
+    test "snippet escapes markup that Markdown can't render" do
+      html =
+        render_component(&ActivityComponents.post_activity/1,
+          post: %{
+            author: nil,
+            url: "https://example.com/posts/1",
+            name: "My Trip",
+            content: ~s|\\` <img src=x onerror=alert(1)> <a href="https://evil.example">click</a>|
+          }
+        )
+
+      refute html =~ "<img src=x"
+      refute html =~ ~s(<a href="https://evil.example")
+      assert html =~ "&lt;img src=x onerror=alert(1)&gt;"
+    end
+
     test "long content is truncated with an ellipsis" do
       long_content = Enum.map_join(1..50, " ", fn i -> "word#{i}" end)
 

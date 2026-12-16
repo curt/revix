@@ -800,10 +800,11 @@ defmodule RevixWeb.ActivityComponents do
   # straight quotes) that `content_html` would already have converted to
   # typographic dashes/quotes. Round-trip it through Earmark the same way
   # `Entry.maybe_convert_content_to_html/1` does, then strip the wrapping tag.
+  # Text Earmark can't render is escaped, never shown raw.
   defp render_typography(text) do
     case Revix.Markdown.to_safe_html(text) do
       {:ok, html} -> html |> String.trim_leading("<p>") |> String.trim_trailing("</p>")
-      {:error, _} -> text
+      {:error, _} -> text |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
     end
   end
 
