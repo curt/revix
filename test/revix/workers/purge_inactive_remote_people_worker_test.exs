@@ -275,5 +275,40 @@ defmodule Revix.Workers.PurgeInactiveRemotePeopleWorkerTest do
       refute Repo.get(Person, inactive_old.id)
       assert Repo.get(Person, inactive_recent.id)
     end
+
+    test "runs the same queries however many people it checks" do
+      queries_for = fn count ->
+        for _ <- 1..count, do: create_remote_person() |> backdate_person(25)
+        count_queries(fn -> perform_job(PurgeInactiveRemotePeopleWorker, %{}) end)
+      end
+
+      assert queries_for.(1) == queries_for.(5)
+    end
+  end
+
+  defp count_queries(fun) do
+    test_pid = self()
+    handler = "count-queries-#{inspect(test_pid)}"
+
+    :telemetry.attach(
+      handler,
+      [:revix, :repo, :query],
+      fn _, _, _, _ ->
+        if self() == test_pid, do: send(test_pid, :query)
+      end,
+      nil
+    )
+
+    fun.()
+    :telemetry.detach(handler)
+    count_messages(:query, 0)
+  end
+
+  defp count_messages(message, count) do
+    receive do
+      ^message -> count_messages(message, count + 1)
+    after
+      0 -> count
+    end
   end
 end

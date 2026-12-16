@@ -719,66 +719,61 @@ defmodule Revix.People do
       when is_integer(grace_period_hours) and grace_period_hours > 0 do
     cutoff = DateTime.add(DateTime.utc_now(), -grace_period_hours * 3_600, :second)
 
-    candidate_uris =
-      Person
-      |> where([p], p.origin == :remote)
-      |> where([p], p.inserted_at < ^cutoff)
-      |> select([p], p.uri)
-      |> Repo.all()
+    # The DELETE itself checks for activity, so activity committed before it
+    # runs keeps its actor.
+    Repo.transact(fn ->
+      {count, uris} = Repo.delete_all(select(inactive_remote_people(cutoff), [p], p.uri))
 
-    inactive_uris = Enum.reject(candidate_uris, &has_any_activity?/1)
-
-    {:ok, count} =
-      Repo.transaction(fn ->
-        # Any likes left are on remote entries, which don't count as activity.
-        Repo.delete_all(from l in Like, where: l.author_uri in ^inactive_uris)
-
-        {count, _} = Repo.delete_all(from p in Person, where: p.uri in ^inactive_uris)
-        count
-      end)
-
-    {:ok, count}
+      # Any likes left are on remote entries, which don't count as activity.
+      Repo.delete_all(from l in Like, where: l.author_uri in ^uris)
+      {:ok, count}
+    end)
   end
 
-  defp has_any_activity?(person_uri),
-    do: Enum.any?(activity_checks(), fn check -> check.(person_uri) end)
+  defp inactive_remote_people(cutoff) do
+    remote = from p in Person, as: :person, where: p.origin == :remote and p.inserted_at < ^cutoff
 
+    Enum.reduce(activity_checks(), remote, fn activity, query ->
+      where(query, not exists(activity.()))
+    end)
+  end
+
+  # Each is a subquery for one kind of activity by `parent_as(:person)`.
   defp activity_checks do
     [
-      &authored_entry?/1,
-      &has_like?/1,
-      &entry_person?/1,
-      &ping_actor?/1,
-      &follow_actor?/1,
-      &authored_tag?/1
+      &authored_entries/0,
+      &likes/0,
+      &companion_rows/0,
+      &pings/0,
+      &follows/0,
+      &authored_tags/0
     ]
   end
 
   defp remote_entry_liked,
     do: from(e in Entry, where: e.uri == parent_as(:like).object_uri and e.origin == :remote)
 
-  defp authored_entry?(uri),
-    do: Repo.exists?(from e in Entry, where: e.author_uri == ^uri)
+  defp authored_entries,
+    do: from(e in Entry, where: e.author_uri == parent_as(:person).uri)
 
   # A like on a remote entry, as imported from its `likes` collection, isn't
   # activity here: it goes with its author.
-  defp has_like?(uri),
-    do:
-      Repo.exists?(
-        from l in Like,
-          as: :like,
-          where: l.author_uri == ^uri and not exists(remote_entry_liked())
-      )
+  defp likes do
+    from l in Like,
+      as: :like,
+      where: l.author_uri == parent_as(:person).uri and not exists(remote_entry_liked())
+  end
 
-  defp entry_person?(uri),
-    do: Repo.exists?(from ep in EntryPerson, where: ep.person_uri == ^uri)
+  defp companion_rows,
+    do: from(ep in EntryPerson, where: ep.person_uri == parent_as(:person).uri)
 
-  defp ping_actor?(uri),
-    do: Repo.exists?(from pi in Ping, where: pi.actor_uri == ^uri)
+  defp pings, do: from(pi in Ping, where: pi.actor_uri == parent_as(:person).uri)
 
-  defp follow_actor?(uri),
-    do: Repo.exists?(from f in Follow, where: f.follower_uri == ^uri or f.following_uri == ^uri)
+  defp follows do
+    from f in Follow,
+      where: f.follower_uri == parent_as(:person).uri or f.following_uri == parent_as(:person).uri
+  end
 
-  defp authored_tag?(uri),
-    do: Repo.exists?(from t in Revix.Tags.Tag, where: t.author_uri == ^uri)
+  defp authored_tags,
+    do: from(t in Revix.Tags.Tag, where: t.author_uri == parent_as(:person).uri)
 end
