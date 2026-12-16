@@ -9,16 +9,13 @@ defmodule Revix.Uploaders.Image do
 
   import Revix.Uploaders.Validation
 
+  alias Revix.Uploaders.Convert
+
   @versions [:original, :large, :medium, :thumb]
 
   # Versions whose dimensions are written as S3 metadata here and read back by
   # Revix.Media; ImageVersion is the single list of dimension-tracked versions.
   @dimension_versions Revix.Ecto.ImageVersion.values()
-
-  # These options go before the input so they apply during decoding.
-  @decode_limits ~w(-limit width 12000 -limit height 12000 -limit list-length 64
-                    -limit memory 64MiB -limit map 128MiB -limit disk 128MiB
-                    -limit thread 1 -limit time 8)
 
   @thumb_size 300
 
@@ -51,9 +48,7 @@ defmodule Revix.Uploaders.Image do
     )
   end
 
-  defp bounded_transform(options) do
-    {:convert, fn input, output -> @decode_limits ++ [input | options] ++ [output] end, :jpg}
-  end
+  defp bounded_transform(options), do: Convert.bounded(options, :jpg)
 
   @doc """
   The MIME type of the file served for `version`. Every transform converts to

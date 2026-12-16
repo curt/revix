@@ -54,4 +54,21 @@ defmodule Revix.Uploaders.AvatarTest do
       assert [content_type: "image/jpeg"] = Avatar.s3_object_headers(:thumb, {file, nil})
     end
   end
+
+  describe "transform/2" do
+    test ":thumb makes a 64-pixel square PNG" do
+      {:convert, args, :png} = Avatar.transform(:thumb, nil)
+      command = Enum.join(args.("input", "output"), " ")
+
+      assert command =~ "-strip -thumbnail 64x64^ -gravity center -extent 64x64 -format png"
+      assert String.ends_with?(command, "output")
+    end
+
+    test ":thumb applies resource limits before opening the input" do
+      {:convert, args, :png} = Avatar.transform(:thumb, nil)
+      {limits, ["input" | _]} = Enum.split_while(args.("input", "output"), &(&1 != "input"))
+
+      for limit <- ~w(time memory list-length width height), do: assert(limit in limits)
+    end
+  end
 end
