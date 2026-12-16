@@ -45,7 +45,9 @@ RUN mix phx.gen.release && \
 
 ### Distribute stage ###
 
-FROM alpine AS dist
+# Match the build image's Alpine release (`cat /etc/alpine-release` in it), or
+# the release's ERTS and NIFs may not load.
+FROM alpine:3.24 AS dist
 
 ARG MIX_ENV
 
