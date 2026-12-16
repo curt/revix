@@ -68,6 +68,19 @@ defmodule Revix.NotificationsTest do
       assert {:error, changeset} = Notifications.set_schedule(person, :yearly)
       assert %{notification_schedule: ["is invalid"]} = errors_on(changeset)
     end
+
+    test "accepts a schedule as a string, as a form sends it" do
+      person = person_fixture()
+
+      assert {:ok, %{notification_schedule: :weekly}} =
+               Notifications.set_schedule(person, "weekly")
+    end
+
+    test "rejects an unknown string" do
+      person = person_fixture()
+
+      assert {:error, %Ecto.Changeset{}} = Notifications.set_schedule(person, "zzq")
+    end
   end
 
   describe "get_schedule/1" do

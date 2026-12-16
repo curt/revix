@@ -46,7 +46,7 @@ defmodule Revix.Notifications do
   @doc """
   Sets the person's notification cadence. Mirrors `Revix.People.set_person_role/2`.
   """
-  def set_schedule(%Person{} = person, schedule) when is_atom(schedule) do
+  def set_schedule(%Person{} = person, schedule) when is_atom(schedule) or is_binary(schedule) do
     person
     |> Person.notification_changeset(%{notification_schedule: schedule})
     |> Repo.update()

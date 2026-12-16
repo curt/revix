@@ -13,6 +13,11 @@ defmodule Revix.Ecto.NotificationSchedule do
   def cast(:weekly), do: {:ok, :weekly}
   def cast(:monthly), do: {:ok, :monthly}
   def cast(:none), do: {:ok, :none}
+  def cast("hourly"), do: {:ok, :hourly}
+  def cast("daily"), do: {:ok, :daily}
+  def cast("weekly"), do: {:ok, :weekly}
+  def cast("monthly"), do: {:ok, :monthly}
+  def cast("none"), do: {:ok, :none}
   def cast(_), do: :error
 
   def load("hourly"), do: {:ok, :hourly}
