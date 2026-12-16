@@ -37,6 +37,7 @@ defmodule RevixWeb.ConversationLive do
   alias RevixWeb.EntryPhotoComponents
   alias RevixWeb.Live.BrowserTimezone
   alias RevixWeb.Live.PersonAuth
+  alias RevixWeb.Locale
 
   @max_images 4
   @row_action "btn btn-ghost btn-sm gap-1 max-sm:min-h-11 max-sm:min-w-11"
@@ -695,8 +696,10 @@ defmodule RevixWeb.ConversationLive do
     if MapSet.member?(set, value), do: MapSet.delete(set, value), else: MapSet.put(set, value)
   end
 
-  defp sign_in_path(nil), do: ~p"/people/signin"
-  defp sign_in_path(return_to), do: ~p"/people/signin?#{[return_to: return_to]}"
+  defp sign_in_path(nil), do: Locale.localize_path(~o"/people/signin")
+
+  defp sign_in_path(return_to),
+    do: Locale.localize_path(~o"/people/signin?#{[return_to: return_to]}")
 
   # A local checkin or post shows itself on its own page; here only its
   # replies. Everything else is shown in focus.
@@ -705,7 +708,7 @@ defmodule RevixWeb.ConversationLive do
 
   # A remote root has no page on its own server we want to send people to;
   # its local /notes page shows it with its replies.
-  defp root_href(%Entry{origin: :remote, id: id}), do: ~p"/notes/#{id}"
+  defp root_href(%Entry{origin: :remote, id: id}), do: Locale.localize_path(~o"/notes/#{id}")
   defp root_href(%Entry{url: url}), do: url
 
   defp unique_authors(notes) do

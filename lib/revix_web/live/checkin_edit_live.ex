@@ -3,6 +3,7 @@ defmodule RevixWeb.CheckinEditLive do
 
   alias RevixWeb.Live.EntryForm
   alias RevixWeb.Live.TagForm
+  alias RevixWeb.Locale
 
   alias Revix.People.Scope
 
@@ -271,7 +272,8 @@ defmodule RevixWeb.CheckinEditLive do
     end
   end
 
-  defp save_destination(false, :draft, checkin), do: ~p"/checkins/#{checkin.id}/edit"
+  defp save_destination(false, :draft, checkin),
+    do: Locale.localize_path(~o"/checkins/#{checkin.id}/edit")
 
   defp save_destination(_published, _after_save, checkin),
     do: checkin_path(checkin)

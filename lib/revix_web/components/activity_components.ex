@@ -15,6 +15,7 @@ defmodule RevixWeb.ActivityComponents do
 
   alias Revix.People.Scope
   alias Revix.Snippet
+  alias RevixWeb.Locale
 
   @snippet_max 120
 
@@ -824,7 +825,9 @@ defmodule RevixWeb.ActivityComponents do
   end
 
   # A remote entry's page here is where people can see it and its replies.
-  defp like_target_href(%{origin: :remote, id: id}) when is_binary(id), do: ~p"/notes/#{id}"
+  defp like_target_href(%{origin: :remote, id: id}) when is_binary(id),
+    do: Locale.localize_path(~o"/notes/#{id}")
+
   defp like_target_href(object), do: object |> Map.get(:url) |> localized_url()
 
   defp remote_target_label(%{type: :note, in_reply_to_uri: nil}), do: gettext("a remote note")

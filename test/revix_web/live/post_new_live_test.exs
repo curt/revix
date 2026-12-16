@@ -196,6 +196,16 @@ defmodule RevixWeb.PostNewLiveTest do
       assert is_nil(post.published_tz)
     end
 
+    test "keeps the page's language when redirecting to the draft", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/fr/posts/new")
+
+      render_submit(view, "submit", %{"post" => %{"content" => "Brouillon"}, "action" => "draft"})
+
+      [post] = Revix.Repo.all(Revix.Entries.Entry)
+      assert {path, _flash} = assert_redirect(view)
+      assert path == "/fr/posts/#{post.id}/edit"
+    end
+
     test "draft save does not enqueue Oban delivery", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/posts/new")
 

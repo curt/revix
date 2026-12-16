@@ -3,6 +3,7 @@ defmodule RevixWeb.PostEditLive do
 
   alias RevixWeb.Live.EntryForm
   alias RevixWeb.Live.TagForm
+  alias RevixWeb.Locale
 
   alias Revix.People.Scope
 
@@ -390,7 +391,7 @@ defmodule RevixWeb.PostEditLive do
     end
   end
 
-  defp draft_destination(:draft, post), do: ~p"/posts/#{post.id}/edit"
+  defp draft_destination(:draft, post), do: Locale.localize_path(~o"/posts/#{post.id}/edit")
   defp draft_destination(:view, post), do: post_path(post)
 
   defp track_pending_edits(socket) do

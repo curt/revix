@@ -3,6 +3,7 @@ defmodule RevixWeb.PostNewLive do
 
   alias RevixWeb.Live.EntryForm
   alias RevixWeb.Live.TagForm
+  alias RevixWeb.Locale
 
   import RevixWeb.Live.EntryHelpers
 
@@ -169,7 +170,7 @@ defmodule RevixWeb.PostNewLive do
     end
   end
 
-  defp save_destination(:draft, post), do: ~p"/posts/#{post.id}/edit"
+  defp save_destination(:draft, post), do: Locale.localize_path(~o"/posts/#{post.id}/edit")
   defp save_destination(_mode, post), do: post_path(post)
 
   # View saves a draft, then shows it.

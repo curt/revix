@@ -14,6 +14,7 @@ defmodule RevixWeb.TagPage do
   alias Revix.Tags
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.Controller.Helpers, as: ControllerHelpers
+  alias RevixWeb.Locale
 
   @doc "Everything the page shows except its entries."
   def page_assigns(tag, scope) do
@@ -72,7 +73,7 @@ defmodule RevixWeb.TagPage do
       Map.merge(waypoint.coordinates, %{
         properties: %{
           name: waypoint.name || kind_label(waypoint.kind),
-          url: ~p"/traces/#{waypoint.trace.id}",
+          url: Locale.localize_path(~o"/traces/#{waypoint.trace.id}"),
           link_text: waypoint.trace.name
         }
       })

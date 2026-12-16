@@ -13,6 +13,7 @@ defmodule RevixWeb.EntryPublishLive do
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.Live.BrowserTimezone
   alias RevixWeb.Live.PersonAuth
+  alias RevixWeb.Locale
 
   @impl true
   def mount(_params, session, socket) do
@@ -103,8 +104,8 @@ defmodule RevixWeb.EntryPublishLive do
   defp show_path(%Entry{type: :post} = post), do: post_path(post)
   defp show_path(checkin), do: checkin_path(checkin)
 
-  defp index_path(%Entry{type: :post}), do: ~p"/posts"
-  defp index_path(_checkin), do: ~p"/checkins"
+  defp index_path(%Entry{type: :post}), do: Locale.localize_path(~o"/posts")
+  defp index_path(_checkin), do: Locale.localize_path(~o"/checkins")
 
   @impl true
   def render(%{entry: nil} = assigns), do: ~H""

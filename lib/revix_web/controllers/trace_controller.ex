@@ -4,6 +4,7 @@ defmodule RevixWeb.TraceController do
   alias Revix.People.Scope
   alias Revix.Traces
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Locale
   alias RevixWeb.StructuredData
   alias RevixWeb.TraceComponents
 
@@ -76,7 +77,7 @@ defmodule RevixWeb.TraceController do
       Map.merge(waypoint.coordinates, %{
         properties: %{
           name: waypoint.name || TraceComponents.kind_label(waypoint.kind),
-          url: ~p"/traces/#{waypoint.trace.id}",
+          url: Locale.localize_path(~o"/traces/#{waypoint.trace.id}"),
           link_text: waypoint.trace.name
         }
       })
