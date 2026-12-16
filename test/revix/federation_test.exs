@@ -198,6 +198,19 @@ defmodule Revix.FederationTest do
       assert signature_valid?(conn)
     end
 
+    test "signs a Host header with the inbox's non-default port" do
+      conn = deliver_and_capture("https://remote.example.com:8443/users/alice/inbox")
+
+      assert Plug.Conn.get_req_header(conn, "host") == ["remote.example.com:8443"]
+      assert signature_valid?(conn)
+    end
+
+    test "signs a bare Host header for the default port" do
+      conn = deliver_and_capture("https://remote.example.com/users/alice/inbox")
+
+      assert Plug.Conn.get_req_header(conn, "host") == ["remote.example.com"]
+    end
+
     test "posts activity to inbox and returns :ok" do
       person = Revix.PeopleFixtures.person_fixture()
 

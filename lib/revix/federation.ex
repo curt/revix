@@ -108,10 +108,11 @@ defmodule Revix.Federation do
     uri = URI.parse(inbox_url)
     date = format_date()
     digest = "SHA-256=" <> (:crypto.hash(:sha256, body) |> Base.encode64())
+    host = host_header(uri)
 
     headers_to_sign = %{
       "(request-target)" => "post #{uri.path}#{query_suffix(uri.query)}",
-      "host" => uri.host,
+      "host" => host,
       "date" => date,
       "digest" => digest,
       "content-type" => "application/activity+json"
@@ -123,7 +124,7 @@ defmodule Revix.Federation do
       signature = HTTPSignatures.sign(private_key, key_id, headers_to_sign)
 
       req_headers = [
-        {"host", uri.host},
+        {"host", host},
         {"date", date},
         {"digest", digest},
         {"content-type", "application/activity+json"},
@@ -143,6 +144,10 @@ defmodule Revix.Federation do
           {:error, reason}
       end
     end
+  end
+
+  defp host_header(%URI{scheme: scheme, host: host, port: port}) do
+    if port == URI.default_port(scheme), do: host, else: "#{host}:#{port}"
   end
 
   defp query_suffix(nil), do: ""
