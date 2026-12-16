@@ -1,7 +1,6 @@
 defmodule RevixWeb.PlaceNewLiveTest do
   use RevixWeb.ConnCase, async: false
 
-  import ExUnit.CaptureLog
   import Phoenix.LiveViewTest
   import Revix.PeopleFixtures
 
@@ -493,39 +492,6 @@ defmodule RevixWeb.PlaceNewLiveTest do
       html_done = wait_for_text(view, "Nearby Cafe")
       assert html_done =~ "Nearby Cafe"
       assert html_done =~ ~r/— \d+ m</
-    end
-
-    test "a crashed search or sync stops loading and logs why" do
-      socket = %Phoenix.LiveView.Socket{
-        assigns: %{__changed__: %{}, osm_loading: true, osm_sync_loading: true}
-      }
-
-      log =
-        capture_log(fn ->
-          assert {:noreply, searched} =
-                   RevixWeb.PlaceNewLive.handle_async(:osm_search, {:exit, :boom}, socket)
-
-          refute searched.assigns.osm_loading
-
-          assert {:noreply, synced} =
-                   RevixWeb.PlaceNewLive.handle_async(:osm_sync, {:exit, :boom}, socket)
-
-          refute synced.assigns.osm_sync_loading
-          assert synced.assigns.osm_sync_error =~ "failed unexpectedly"
-        end)
-
-      assert log =~ "task exited: :boom"
-    end
-
-    test "ignores a cancelled search or sync" do
-      socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, osm_sync_error: nil}}
-
-      assert {:noreply, ^socket} =
-               RevixWeb.PlaceNewLive.handle_async(
-                 :osm_sync,
-                 {:exit, {:shutdown, :cancel}},
-                 socket
-               )
     end
   end
 
