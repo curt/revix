@@ -13,8 +13,8 @@ defmodule RevixWeb.PostEditLive do
   alias Revix.EntryPeople
   alias Revix.EntryPlaces
   alias Revix.Media
-  alias Revix.Places
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.PostPlaces
 
   @editable_fields [:content, :name, :published_tz]
 
@@ -99,35 +99,12 @@ defmodule RevixWeb.PostEditLive do
   end
 
   @impl true
-  def handle_event("search_places", %{"place_query" => query}, socket) do
-    results = if String.trim(query) == "", do: [], else: Places.search_local_places(query)
-    {:noreply, assign(socket, place_results: results, place_query: query)}
-  end
+  def handle_event("search_places", %{"place_query" => query}, socket),
+    do: {:noreply, PostPlaces.search(socket, query)}
 
   # Only a place from the last search can be added, as on the new-post page.
-  def handle_event("add_place", %{"uri" => uri}, socket) do
-    post = socket.assigns.post
-    selected = socket.assigns.selected_places
-    already = Enum.any?(selected, &(&1.uri == uri))
-    found = Enum.any?(socket.assigns.place_results, &(&1.uri == uri))
-
-    if already or not found do
-      {:noreply, assign(socket, place_results: [], place_query: "")}
-    else
-      case EntryPlaces.add_place(post.uri, uri) do
-        {:ok, _} ->
-          places =
-            EntryPlaces.get_places_for_entry(post.uri)
-            |> Enum.map(& &1.place)
-            |> Enum.filter(& &1)
-
-          {:noreply, assign(socket, selected_places: places, place_results: [], place_query: "")}
-
-        {:error, _} ->
-          {:noreply, socket}
-      end
-    end
-  end
+  def handle_event("add_place", %{"uri" => uri}, socket),
+    do: socket |> PostPlaces.pick(uri) |> add_place(socket)
 
   def handle_event("remove_place", %{"uri" => uri}, socket) do
     post = socket.assigns.post
@@ -407,5 +384,24 @@ defmodule RevixWeb.PostEditLive do
     Map.new(entry_images, fn ei ->
       {ei.image.id, %{caption: ei.image.caption || "", alt: ei.image.alt || ""}}
     end)
+  end
+
+  defp add_place(:error, socket), do: {:noreply, PostPlaces.clear_search(socket)}
+
+  defp add_place({:ok, place}, socket) do
+    post = socket.assigns.post
+
+    case EntryPlaces.add_place(post.uri, place.uri) do
+      {:ok, _} ->
+        places =
+          EntryPlaces.get_places_for_entry(post.uri)
+          |> Enum.map(& &1.place)
+          |> Enum.filter(& &1)
+
+        {:noreply, socket |> assign(:selected_places, places) |> PostPlaces.clear_search()}
+
+      {:error, _} ->
+        {:noreply, socket}
+    end
   end
 end
