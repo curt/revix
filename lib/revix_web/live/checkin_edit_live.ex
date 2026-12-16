@@ -12,6 +12,7 @@ defmodule RevixWeb.CheckinEditLive do
   alias Revix.Entries
   alias Revix.EntryPeople
   alias Revix.Media
+  alias RevixWeb.Live.EntryDeletion
 
   @editable_fields [:content, :starts_at_local, :starts_tz]
 
@@ -203,42 +204,12 @@ defmodule RevixWeb.CheckinEditLive do
     end
   end
 
-  def handle_event("confirm_delete", _params, %{assigns: %{checkin_published: true}} = socket) do
-    checkin = socket.assigns.checkin
-    person = socket.assigns.current_scope.person
-
-    case Entries.tombstone_entry(checkin) do
-      {:ok, _tombstoned} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, gettext("Check-in deleted."))
-         |> redirect(to: person_path(person))}
-
-      {:error, _} ->
-        {:noreply,
-         socket
-         |> assign(:pending_delete, false)
-         |> put_flash(:error, gettext("Could not delete check-in."))}
-    end
-  end
-
   def handle_event("confirm_delete", _params, socket) do
-    checkin = socket.assigns.checkin
-    person = socket.assigns.current_scope.person
-
-    case Entries.delete_entry(checkin) do
-      {:ok, _deleted} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, gettext("Check-in deleted."))
-         |> redirect(to: person_path(person))}
-
-      {:error, _} ->
-        {:noreply,
-         socket
-         |> assign(:pending_delete, false)
-         |> put_flash(:error, gettext("Could not delete check-in."))}
-    end
+    {:noreply,
+     EntryDeletion.confirm(socket, socket.assigns.checkin, socket.assigns.checkin_published, %{
+       deleted: gettext("Check-in deleted."),
+       failed: gettext("Could not delete check-in.")
+     })}
   end
 
   defp do_update_checkin(socket, checkin_params, after_save) do

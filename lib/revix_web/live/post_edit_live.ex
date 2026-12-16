@@ -14,6 +14,7 @@ defmodule RevixWeb.PostEditLive do
   alias Revix.EntryPlaces
   alias Revix.Media
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.EntryDeletion
   alias RevixWeb.Live.PostPlaces
 
   @editable_fields [:content, :name, :published_tz]
@@ -221,42 +222,12 @@ defmodule RevixWeb.PostEditLive do
     end
   end
 
-  def handle_event("confirm_delete", _params, %{assigns: %{post_published: true}} = socket) do
-    post = socket.assigns.post
-    person = socket.assigns.current_scope.person
-
-    case Entries.tombstone_entry(post) do
-      {:ok, _tombstoned} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, gettext("Post deleted."))
-         |> redirect(to: person_path(person))}
-
-      {:error, _} ->
-        {:noreply,
-         socket
-         |> assign(:pending_delete, false)
-         |> put_flash(:error, gettext("Could not delete post."))}
-    end
-  end
-
   def handle_event("confirm_delete", _params, socket) do
-    post = socket.assigns.post
-    person = socket.assigns.current_scope.person
-
-    case Entries.delete_entry(post) do
-      {:ok, _deleted} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, gettext("Post deleted."))
-         |> redirect(to: person_path(person))}
-
-      {:error, _} ->
-        {:noreply,
-         socket
-         |> assign(:pending_delete, false)
-         |> put_flash(:error, gettext("Could not delete post."))}
-    end
+    {:noreply,
+     EntryDeletion.confirm(socket, socket.assigns.post, socket.assigns.post_published, %{
+       deleted: gettext("Post deleted."),
+       failed: gettext("Could not delete post.")
+     })}
   end
 
   defp apply_default_timezone(%{assigns: %{post_published: true}} = socket, _tz), do: socket
