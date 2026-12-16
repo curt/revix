@@ -30,29 +30,8 @@ defmodule Revix.ActivityFeed do
     )
   end
 
-  def build_feed_activities(scope, limit) do
-    checkins = Entries.get_recent_checkins(limit, scope: scope)
-    posts = Entries.get_recent_posts(limit, scope: scope)
-    likes = likes_for(&Likes.get_recent_likes(&1, include_remote: true, before: &2), scope, limit)
-
-    comments =
-      comments_for(&Entries.Notes.get_recent_notes_for_feed(&1, before: &2), scope, limit)
-
-    {remote_replies, remote_notes} = followed_remote_notes(scope, limit, [])
-    drafts = get_drafts_for_scope(scope)
-
-    assemble(
-      [
-        checkin: checkins,
-        post: posts,
-        like: likes,
-        comment: comments ++ remote_replies,
-        note: remote_notes,
-        draft: drafts
-      ],
-      limit
-    )
-  end
+  def build_feed_activities(scope, limit),
+    do: scope |> feed_sources(nil, limit) |> assemble(limit)
 
   @doc """
   Builds one cursor-paginated page of the home activity feed.
@@ -62,36 +41,33 @@ defmodule Revix.ActivityFeed do
   only included on the first page (`cursor == nil`) since they are not a
   realistic pagination target and would otherwise be re-fetched on every page.
   """
-  def build_feed_activities(scope, cursor, page_size) do
-    probe = page_size + 1
-    checkins = Entries.get_recent_checkins(probe, before: cursor, scope: scope)
-    posts = Entries.get_recent_posts(probe, before: cursor, scope: scope)
+  def build_feed_activities(scope, cursor, page_size),
+    do: scope |> feed_sources(cursor, page_size + 1) |> assemble_page(page_size)
 
-    likes =
-      likes_for(
-        &Likes.get_recent_likes(&1, include_remote: true, before: &2),
-        scope,
-        probe,
-        cursor
-      )
+  # Drafts lead the first page only.
+  defp feed_sources(scope, cursor, limit) do
+    {remote_replies, remote_notes} = followed_remote_notes(scope, limit, before: cursor)
 
-    comments =
-      comments_for(&Entries.Notes.get_recent_notes_for_feed(&1, before: &2), scope, probe, cursor)
-
-    {remote_replies, remote_notes} = followed_remote_notes(scope, probe, before: cursor)
-    drafts = if is_nil(cursor), do: get_drafts_for_scope(scope), else: []
-
-    assemble_page(
-      [
-        checkin: checkins,
-        post: posts,
-        like: likes,
-        comment: comments ++ remote_replies,
-        note: remote_notes,
-        draft: drafts
-      ],
-      page_size
-    )
+    [
+      checkin: Entries.get_recent_checkins(limit, before: cursor, scope: scope),
+      post: Entries.get_recent_posts(limit, before: cursor, scope: scope),
+      like:
+        likes_for(
+          &Likes.get_recent_likes(&1, include_remote: true, before: &2),
+          scope,
+          limit,
+          cursor
+        ),
+      comment:
+        comments_for(
+          &Entries.Notes.get_recent_notes_for_feed(&1, before: &2),
+          scope,
+          limit,
+          cursor
+        ) ++ remote_replies,
+      note: remote_notes,
+      draft: if(is_nil(cursor), do: get_drafts_for_scope(scope), else: [])
+    ]
   end
 
   @doc """
@@ -127,59 +103,39 @@ defmodule Revix.ActivityFeed do
     )
   end
 
-  def build_person_activities(person, scope, limit) do
-    checkins = Entries.get_recent_checkins_for_person(person, limit, scope: scope)
-    posts = Entries.get_recent_posts_for_person(person, limit, scope: scope)
-
-    likes = likes_for(&Likes.get_recent_likes_for_person(person, &1, before: &2), scope, limit)
-
-    comments =
-      comments_for(
-        &Entries.Notes.get_recent_notes_for_person_feed(person, &1, before: &2),
-        scope,
-        limit
-      )
-
-    drafts = get_person_drafts_for_scope(person, scope)
-
-    assemble(
-      [checkin: checkins, post: posts, like: likes, comment: comments, draft: drafts],
-      limit
-    )
-  end
+  def build_person_activities(person, scope, limit),
+    do: person |> person_sources(scope, nil, limit) |> assemble(limit)
 
   @doc """
   Builds one cursor-paginated page of a person's activity feed.
 
   See `build_feed_activities/3` for the cursor/return-value contract.
   """
-  def build_person_activities(person, scope, cursor, page_size) do
-    probe = page_size + 1
-    checkins = Entries.get_recent_checkins_for_person(person, probe, before: cursor, scope: scope)
-    posts = Entries.get_recent_posts_for_person(person, probe, before: cursor, scope: scope)
+  def build_person_activities(person, scope, cursor, page_size),
+    do: person |> person_sources(scope, cursor, page_size + 1) |> assemble_page(page_size)
 
-    likes =
-      likes_for(
-        &Likes.get_recent_likes_for_person(person, &1, before: &2),
-        scope,
-        probe,
-        cursor
-      )
+  defp person_sources(person, scope, cursor, limit) do
+    opts = [before: cursor, scope: scope]
 
-    comments =
-      comments_for(
-        &Entries.Notes.get_recent_notes_for_person_feed(person, &1, before: &2),
-        scope,
-        probe,
-        cursor
-      )
-
-    drafts = if is_nil(cursor), do: get_person_drafts_for_scope(person, scope), else: []
-
-    assemble_page(
-      [checkin: checkins, post: posts, like: likes, comment: comments, draft: drafts],
-      page_size
-    )
+    [
+      checkin: Entries.get_recent_checkins_for_person(person, limit, opts),
+      post: Entries.get_recent_posts_for_person(person, limit, opts),
+      like:
+        likes_for(
+          &Likes.get_recent_likes_for_person(person, &1, before: &2),
+          scope,
+          limit,
+          cursor
+        ),
+      comment:
+        comments_for(
+          &Entries.Notes.get_recent_notes_for_person_feed(person, &1, before: &2),
+          scope,
+          limit,
+          cursor
+        ),
+      draft: if(is_nil(cursor), do: get_person_drafts_for_scope(person, scope), else: [])
+    ]
   end
 
   @doc """
@@ -187,34 +143,24 @@ defmodule Revix.ActivityFeed do
   recent first. Remote ones appear only to a signed-in person who follows their
   author.
   """
-  def build_tag_activities(tag, scope, limit) do
-    opts = [viewer_uri: viewer_uri(scope), scope: scope]
-
-    assemble(
-      [
-        checkin: Entries.get_recent_checkins_for_tag(tag, limit, opts),
-        post: Entries.get_recent_posts_for_tag(tag, limit, opts)
-      ],
-      limit
-    )
-  end
+  def build_tag_activities(tag, scope, limit),
+    do: tag |> tag_sources(scope, nil, limit) |> assemble(limit)
 
   @doc """
   Builds one cursor-paginated page of a tag's entries.
 
   See `build_feed_activities/3` for the cursor/return-value contract.
   """
-  def build_tag_activities(tag, scope, cursor, page_size) do
-    probe = page_size + 1
+  def build_tag_activities(tag, scope, cursor, page_size),
+    do: tag |> tag_sources(scope, cursor, page_size + 1) |> assemble_page(page_size)
+
+  defp tag_sources(tag, scope, cursor, limit) do
     opts = [before: cursor, viewer_uri: viewer_uri(scope), scope: scope]
 
-    assemble_page(
-      [
-        checkin: Entries.get_recent_checkins_for_tag(tag, probe, opts),
-        post: Entries.get_recent_posts_for_tag(tag, probe, opts)
-      ],
-      page_size
-    )
+    [
+      checkin: Entries.get_recent_checkins_for_tag(tag, limit, opts),
+      post: Entries.get_recent_posts_for_tag(tag, limit, opts)
+    ]
   end
 
   @doc """
@@ -349,10 +295,10 @@ defmodule Revix.ActivityFeed do
     )
   end
 
-  defp likes_for(fetch, scope, limit, before \\ nil),
+  defp likes_for(fetch, scope, limit, before),
     do: fill_visible(fetch, &visible_likes(&1, scope), limit, before)
 
-  defp comments_for(fetch, scope, limit, before \\ nil),
+  defp comments_for(fetch, scope, limit, before),
     do: fill_visible(fetch, &visible_comments(&1, scope), limit, before)
 
   @max_refills 5

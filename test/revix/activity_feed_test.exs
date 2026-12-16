@@ -836,6 +836,30 @@ defmodule Revix.ActivityFeedTest do
       post_ids = for {:post, p} <- page1, do: p.id
       assert post.id in post_ids
     end
+
+    test "the person's own drafts lead the first page only" do
+      scope = person_scope_fixture()
+      place = place_fixture()
+      draft = draft_post_fixture(%{author_uri: scope.person.uri})
+
+      for i <- 1..3 do
+        time = DateTime.add(DateTime.utc_now(:second), -i, :second)
+
+        checkin_fixture(%{
+          place_uri: place.uri,
+          author_uri: scope.person.uri,
+          starts_at_utc: time,
+          published_at_utc: time
+        })
+      end
+
+      {page1, true} = ActivityFeed.build_person_activities(scope.person, scope, nil, 2)
+      cursor = page1 |> List.last() |> ActivityFeed.activity_timestamp()
+      {page2, _has_more} = ActivityFeed.build_person_activities(scope.person, scope, cursor, 2)
+
+      assert draft.id in for({:draft, d} <- page1, do: d.id)
+      assert for({:draft, d} <- page2, do: d.id) == []
+    end
   end
 
   # ── take_page/2 ────────────────────────────────────────────────────────────
