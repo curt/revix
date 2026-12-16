@@ -660,7 +660,7 @@ defmodule Revix.NotificationsWiringTest do
         :ok
       end)
 
-      assert :ok = People.delete_remote_person(person)
+      assert :ok = Revix.People.RemoteActors.delete_remote_person(person)
 
       actor_uri = person.uri
       assert_receive {:retracted_actor, ^actor_uri}
@@ -675,7 +675,7 @@ defmodule Revix.NotificationsWiringTest do
       expect(Revix.NotificationsMock, :retract_entry_notifications, 0, fn _ -> :ok end)
       expect(Revix.NotificationsMock, :retract_actor_notifications, 0, fn _ -> :ok end)
 
-      assert {:error, :local_person} = People.delete_remote_person(local)
+      assert {:error, :local_person} = Revix.People.RemoteActors.delete_remote_person(local)
     end
   end
 

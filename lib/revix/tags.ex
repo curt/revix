@@ -14,6 +14,7 @@ defmodule Revix.Tags do
   import Ecto.Query
 
   alias Revix.Ecto.Base58Id
+  alias Revix.Ecto.LikePattern
   alias Revix.Entries.Entry
   alias Revix.EntryPlaces.EntryPlace
   alias Revix.People.Scope
@@ -63,8 +64,8 @@ defmodule Revix.Tags do
 
   # The hashtag pattern is the query's own key, so "Coffee W" finds "coffeewalks".
   defp search_own(query, author_uri) do
-    pattern = like_pattern(query)
-    hashtag_pattern = like_pattern(Tag.hashtag_key(query) || query)
+    pattern = LikePattern.contains(query)
+    hashtag_pattern = LikePattern.contains(Tag.hashtag_key(query) || query)
 
     Repo.all(
       from t in Tag,
@@ -76,10 +77,6 @@ defmodule Revix.Tags do
         limit: @search_limit
     )
   end
-
-  defp like_pattern(text), do: "%" <> escape_like(text) <> "%"
-
-  defp escape_like(text), do: String.replace(text, ~r/[\\%_]/, "\\\\\\0")
 
   defp by_name, do: [asc: dynamic([t], fragment("lower(?)", t.name)), asc: :id]
 

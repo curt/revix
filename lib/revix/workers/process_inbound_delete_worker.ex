@@ -7,6 +7,7 @@ defmodule Revix.Workers.ProcessInboundDeleteWorker do
 
   alias Revix.{Entries, People}
   alias Revix.People.Person
+  alias Revix.People.RemoteActors
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"activity" => activity, "person_id" => _person_id}}) do
@@ -29,7 +30,7 @@ defmodule Revix.Workers.ProcessInboundDeleteWorker do
   end
 
   defp delete_person(%Person{origin: :remote, uri: uri} = person, uri),
-    do: People.delete_remote_person(person)
+    do: RemoteActors.delete_remote_person(person)
 
   defp delete_person(_, _), do: :ok
 

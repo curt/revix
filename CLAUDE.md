@@ -78,7 +78,7 @@ English is unprefixed, French is `/fr/...`; the path alone sets the locale (`Plu
 
 ## Oban
 
-Cron workers live in `lib/revix/workers/`, registered in `config/config.exs`. New remote-person activity types need a subquery on `parent_as(:person).uri` in `activity_checks/0` (`lib/revix/people.ex`), plus a case in `test/revix/workers/purge_inactive_remote_people_worker_test.exs`.
+Cron workers live in `lib/revix/workers/`, registered in `config/config.exs`. New remote-person activity types need a subquery on `parent_as(:person).uri` in `activity_checks/0` (`lib/revix/people/remote_actors.ex`), plus a case in `test/revix/workers/purge_inactive_remote_people_worker_test.exs`.
 
 ## Auth and security
 
