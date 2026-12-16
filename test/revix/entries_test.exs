@@ -978,6 +978,28 @@ defmodule Revix.EntriesTest do
       assert {:error, :not_found} = Entries.get_local_post(post.id)
     end
 
+    test "deletes the entry's place links and likes" do
+      post = post_fixture()
+      place = Revix.PlacesFixtures.place_fixture()
+      {:ok, _} = Revix.EntryPlaces.add_place(post.uri, place.uri)
+      like = Revix.LikesFixtures.like_fixture(%{object_uri: post.uri})
+
+      assert {:ok, _} = Entries.delete_entry(post)
+
+      assert Revix.EntryPlaces.get_places_for_entry(post.uri) == []
+      refute Repo.get(Revix.Likes.Like, like.id)
+      assert Repo.get(Revix.Places.Place, place.id)
+    end
+
+    test "retracts pending notifications, even for a private entry" do
+      post = post_fixture(%{visibility: :private})
+      notification = Revix.NotificationsFixtures.notification_fixture(%{subject_uri: post.uri})
+
+      assert {:ok, _} = Entries.delete_entry(post)
+
+      refute Repo.get(Revix.Notifications.Notification, notification.id)
+    end
+
     test "does not enqueue Delete activity for a draft" do
       person = Revix.PeopleFixtures.person_fixture()
       scope = Revix.People.Scope.for_person(person)

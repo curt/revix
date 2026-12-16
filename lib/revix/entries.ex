@@ -552,19 +552,23 @@ defmodule Revix.Entries do
   defp updated_or_rollback({:error, _changeset}), do: Repo.rollback(:invalid)
 
   def delete_entry(%Entry{} = entry) do
-    detach_all_images(entry)
+    # Read first: the image links cascade away with the entry.
+    image_ids = entry.id |> Revix.Media.get_images_for_entry() |> Enum.map(& &1.id)
 
-    Repo.delete_all(from(ep in EntryPerson, where: ep.entry_uri == ^entry.uri))
-
-    result = Repo.delete(entry)
-
-    with {:ok, deleted} <- result do
-      if not is_nil(deleted.published_at_utc) do
-        enqueue_deliver_entry(deleted, "Delete")
-      end
-
+    with {:ok, deleted} <- Repo.transact(fn -> delete_entry_rows(entry) end) do
+      # After commit, so a file failure can't undo the deletion.
+      Revix.Media.delete_orphaned_images(image_ids)
+      if deleted.published_at_utc, do: enqueue_deliver_entry(deleted, "Delete")
       {:ok, deleted}
     end
+  end
+
+  # Rows that point at the entry by URI, which no foreign key cascades.
+  defp delete_entry_rows(%Entry{uri: uri} = entry) do
+    Repo.delete_all(from ep in EntryPerson, where: ep.entry_uri == ^uri)
+    Repo.delete_all(from ep in EntryPlace, where: ep.entry_uri == ^uri)
+    Repo.delete_all(from l in Revix.Likes.Like, where: l.object_uri == ^uri)
+    Repo.delete(entry)
   end
 
   def tombstone_entry(%Entry{type: :note} = entry), do: do_tombstone_entry(entry)
