@@ -9,7 +9,7 @@ config :revix, RevixWeb.Endpoint, cache_static_manifest: "priv/static/cache_mani
 
 # Force using SSL in production. This also sets the "strict-security-transport" header,
 # also known as HSTS. Plug.SSL options, read at compile time by RevixWeb.Endpoint,
-# which takes the scheme only from TRUSTED_PROXY_IPS first.
+# which first takes the scheme only from TRUSTED_PROXY_IPS or, unset, private peers.
 config :revix, :force_ssl, []
 
 # Configure Swoosh API Client

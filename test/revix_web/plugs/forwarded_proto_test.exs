@@ -25,8 +25,44 @@ defmodule RevixWeb.Plugs.ForwardedProtoTest do
     assert conn.scheme == :https
   end
 
-  test "ignores X-Forwarded-Proto from a private peer that isn't a trusted proxy" do
-    assert call({10, 0, 0, 7}, [{"x-forwarded-proto", "https"}]).scheme == :http
+  test "ignores a private peer missing from the configured proxies" do
+    conn = call({10, 0, 0, 7}, [{"x-forwarded-proto", "https"}], trusted_proxies: [{10, 0, 0, 8}])
+    assert conn.scheme == :http
+  end
+
+  test "without configured proxies, trusts loopback and private peers, as a Docker gateway is" do
+    for peer <- [
+          {172, 16, 0, 1},
+          {172, 17, 0, 1},
+          {172, 31, 255, 254},
+          {10, 0, 0, 7},
+          {192, 168, 1, 2},
+          {0, 0, 0, 0, 0, 0, 0, 1},
+          {0xFD00, 0, 0, 0, 0, 0, 0, 1},
+          {0, 0, 0, 0, 0, 0xFFFF, 0xAC11, 0x0001}
+        ] do
+      conn = call(peer, [{"x-forwarded-proto", "https"}], trusted_proxies: nil)
+      assert conn.scheme == :https, inspect(peer)
+    end
+  end
+
+  test "without configured proxies, ignores public and other special-use peers" do
+    for peer <- [
+          {93, 184, 216, 34},
+          {172, 15, 255, 255},
+          {172, 32, 0, 1},
+          {100, 64, 0, 1},
+          {169, 254, 0, 1},
+          {0x2002, 0x0A00, 0x0007, 0, 0, 0, 0, 1},
+          {0x2606, 0x4700, 0, 0, 0, 0, 0, 1}
+        ] do
+      conn = call(peer, [{"x-forwarded-proto", "https"}], trusted_proxies: nil)
+      assert conn.scheme == :http, inspect(peer)
+    end
+  end
+
+  test "reads the configured proxies when given none, trusting private peers if unset" do
+    assert call({172, 17, 0, 1}, [{"x-forwarded-proto", "https"}]).scheme == :https
   end
 
   test "ignores X-Forwarded-Proto from a public client" do

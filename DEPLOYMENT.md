@@ -91,7 +91,7 @@ docker compose up -d
 
 The container entrypoint waits for Postgres to be ready, runs migrations automatically, then starts the server. Logs: `docker compose logs -f app`.
 
-**Reverse proxy:** the app listens on `127.0.0.1:${REVIX_PORT}`. Point your proxy at that address and forward `X-Forwarded-For` and `X-Forwarded-Proto` headers so Phoenix generates correct URLs and redirects. Phoenix reads both headers only from the peers in `TRUSTED_PROXY_IPS` (default `127.0.0.1,::1`). If the proxy reaches the app from any other address, such as a Docker bridge gateway, list it there, or every request is redirected to HTTPS in a loop.
+**Reverse proxy:** the app listens on `127.0.0.1:${REVIX_PORT}`. Point your proxy at that address and forward `X-Forwarded-For` and `X-Forwarded-Proto` headers so Phoenix generates correct URLs and redirects. `TRUSTED_PROXY_IPS` lists the proxy addresses allowed to send them. Unset, the scheme is read from any loopback or private peer, such as a Docker bridge gateway, and client addresses only from `127.0.0.1` and `::1`. Set it to your proxy's address as the app sees it so per-client limits see real clients; doing so also stops other private peers from setting the scheme.
 
 For the **import API**, configure the proxy to reject request bodies over 8 MB (including multipart overhead) and throttle requests to `/api/import/` before buffering their bodies. Set `TRUSTED_PROXY_IPS` as above. The proxy must replace `X-Forwarded-For` with its immediate client's address or append that address as the final value. Keep the application listener private to the proxy. The application allows two concurrent import writes per node and returns `503` with `Retry-After` when both are busy. Each entry accepts up to 64 photo IDs and 64 place IDs.
 
