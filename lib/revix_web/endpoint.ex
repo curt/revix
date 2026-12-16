@@ -41,9 +41,10 @@ defmodule RevixWeb.Endpoint do
     only: RevixWeb.static_paths(),
     raise_on_missing_only: code_reloading?
 
+  # Resolved per request, like Waffle's local writes, not where the build ran.
   plug Plug.Static,
     at: "/uploads",
-    from: Path.expand("./priv/waffle/public/uploads"),
+    from: {__MODULE__, :uploads_dir, []},
     gzip: false
 
   # Code reloading can be explicitly enabled under the
@@ -78,4 +79,8 @@ defmodule RevixWeb.Endpoint do
 
   defp authenticate_import(conn, opts),
     do: ApiTokenAuth.before_parsing(conn, opts)
+
+  @doc "Where Waffle's local storage keeps uploads."
+  def uploads_dir,
+    do: Path.expand(Path.join(Application.get_env(:waffle, :storage_dir_prefix), "uploads"))
 end
