@@ -705,7 +705,7 @@ defmodule Revix.NotificationsWiringTest do
       assert {:error, :self_like} = Likes.like_entry(author, own_checkin.uri, "UTC")
     end
 
-    test "upsert_inbound_like fires notify_like for a remote like" do
+    test "Inbound.upsert_like fires notify_like for a remote like" do
       test_pid = self()
       checkin = checkin_fixture()
 
@@ -715,7 +715,7 @@ defmodule Revix.NotificationsWiringTest do
       end)
 
       {:ok, _like} =
-        Likes.upsert_inbound_like(%{
+        Likes.Inbound.upsert_like(%{
           author_uri: "https://remote.example.com/users/rae",
           object_uri: checkin.uri,
           like_uri: "https://remote.example.com/likes/1"
@@ -725,12 +725,12 @@ defmodule Revix.NotificationsWiringTest do
       assert object_uri == checkin.uri
     end
 
-    test "import_remote_like notifies no one" do
+    test "Inbound.import_like notifies no one" do
       checkin = checkin_fixture()
       expect(Revix.NotificationsMock, :notify_like, 0, fn _like -> :ok end)
 
       assert {:ok, %Revix.Likes.Like{}} =
-               Likes.import_remote_like(%{
+               Likes.Inbound.import_like(%{
                  author_uri: "https://remote.example.com/users/rae",
                  object_uri: checkin.uri,
                  like_uri: "https://remote.example.com/likes/1",

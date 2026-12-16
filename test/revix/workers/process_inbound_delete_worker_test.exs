@@ -83,7 +83,7 @@ defmodule Revix.Workers.ProcessInboundDeleteWorkerTest do
     test "cascade: likes authored by person are deleted" do
       insert_remote_person()
 
-      Likes.upsert_inbound_like(%{
+      Likes.Inbound.upsert_like(%{
         author_uri: @actor_uri,
         object_uri: "https://example.com/entries/xyz",
         like_uri: "#{@actor_uri}/likes/1"

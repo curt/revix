@@ -14,7 +14,7 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorkerTest do
 
   defp create_remote_like do
     {:ok, like} =
-      Likes.upsert_inbound_like(%{
+      Likes.Inbound.upsert_like(%{
         author_uri: @actor_uri,
         object_uri: @object_uri,
         like_uri: @like_uri
@@ -107,7 +107,7 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorkerTest do
       checkin = checkin_fixture()
 
       {:ok, _like} =
-        Likes.upsert_inbound_like(%{
+        Likes.Inbound.upsert_like(%{
           author_uri: @actor_uri,
           object_uri: checkin.uri,
           like_uri: @like_uri
@@ -237,7 +237,7 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorkerTest do
     test "returns ok when like was already unliked" do
       person = person_fixture()
       like = create_remote_like()
-      {:ok, _} = Likes.undo_inbound_like_by_uri(@actor_uri, like.like_uri)
+      {:ok, _} = Likes.Inbound.undo_like_by_uri(@actor_uri, like.like_uri)
 
       activity = %{
         "type" => "Undo",

@@ -198,7 +198,7 @@ defmodule RevixWeb.HomeFeedLiveTest do
 
     test "hides remote likes from unauthenticated visitors", %{conn: conn, checkin: checkin} do
       {:ok, _like} =
-        Likes.upsert_inbound_like(%{
+        Likes.Inbound.upsert_like(%{
           author_uri: "https://remote.example/users/alice",
           object_uri: checkin.uri,
           like_uri: "https://remote.example/likes/1"
@@ -249,7 +249,7 @@ defmodule RevixWeb.HomeFeedLiveTest do
       checkin = checkin_fixture(%{place_uri: place.uri})
 
       {:ok, _like} =
-        Likes.upsert_inbound_like(%{
+        Likes.Inbound.upsert_like(%{
           author_uri: "https://remote.example/users/alice",
           object_uri: checkin.uri,
           like_uri: "https://remote.example/likes/2"

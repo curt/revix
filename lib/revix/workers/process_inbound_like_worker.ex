@@ -20,7 +20,7 @@ defmodule Revix.Workers.ProcessInboundLikeWorker do
     actor_uri = activity["actor"]
     object_uri = LocalUriResolver.resolve(raw_object)
 
-    case Likes.upsert_inbound_like(%{
+    case Likes.Inbound.upsert_like(%{
            author_uri: actor_uri,
            object_uri: object_uri,
            like_uri: like_uri(activity["id"])

@@ -165,7 +165,7 @@ defmodule RevixWeb.FeedRSSControllerTest do
       checkin = checkin_fixture(%{place_uri: place.uri})
 
       {:ok, _like} =
-        Revix.Likes.upsert_inbound_like(%{
+        Revix.Likes.Inbound.upsert_like(%{
           author_uri: "https://remote.example/users/bob",
           object_uri: checkin.uri,
           like_uri: "https://remote.example/likes/3"

@@ -345,7 +345,7 @@ defmodule RevixWeb.FeedControllerTest do
 
     test "excludes remote likes from feed", %{conn: conn, checkin: checkin} do
       {:ok, _like} =
-        Revix.Likes.upsert_inbound_like(%{
+        Revix.Likes.Inbound.upsert_like(%{
           author_uri: "https://remote.example/users/bob",
           object_uri: checkin.uri,
           like_uri: "https://remote.example/likes/3"

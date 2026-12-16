@@ -177,7 +177,7 @@ defmodule RevixWeb.EntryLikeLiveTest do
         })
 
       {:ok, remote_like} =
-        Likes.upsert_inbound_like(%{
+        Likes.Inbound.upsert_like(%{
           author_uri: @liker_uri,
           object_uri: checkin.uri,
           like_uri: "#{@liker_uri}/likes/1"
@@ -237,7 +237,7 @@ defmodule RevixWeb.EntryLikeLiveTest do
           })
 
         {:ok, _} =
-          Likes.upsert_inbound_like(%{
+          Likes.Inbound.upsert_like(%{
             author_uri: uri,
             object_uri: checkin.uri,
             like_uri: "#{uri}/likes/1"

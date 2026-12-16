@@ -46,7 +46,7 @@ defmodule Revix.People.RemoteActorsTest do
     test "cascades to likes authored by the person" do
       person = insert_remote_person()
 
-      Revix.Likes.upsert_inbound_like(%{
+      Revix.Likes.Inbound.upsert_like(%{
         author_uri: @remote_uri,
         object_uri: "https://example.com/entries/abc",
         like_uri: "#{@remote_uri}/likes/1"
@@ -125,13 +125,13 @@ defmodule Revix.People.RemoteActorsTest do
           username: "p"
         })
 
-      Revix.Likes.upsert_inbound_like(%{
+      Revix.Likes.Inbound.upsert_like(%{
         author_uri: "https://a.blocked.test/users/l",
         object_uri: "https://example.com/entries/abc",
         like_uri: "https://a.blocked.test/likes/1"
       })
 
-      Revix.Likes.upsert_inbound_like(%{
+      Revix.Likes.Inbound.upsert_like(%{
         author_uri: "https://ok.test/users/l",
         object_uri: "https://example.com/entries/abc",
         like_uri: "https://ok.test/likes/1"
@@ -142,7 +142,7 @@ defmodule Revix.People.RemoteActorsTest do
     end
 
     test "treats LIKE wildcards in the term literally" do
-      Revix.Likes.upsert_inbound_like(%{
+      Revix.Likes.Inbound.upsert_like(%{
         author_uri: "https://ok.test/users/l",
         object_uri: "https://example.com/entries/abc",
         like_uri: "https://ok.test/likes/1"
@@ -177,7 +177,7 @@ defmodule Revix.People.RemoteActorsTest do
     test "purges an actor's data even when no person record exists" do
       entry = remote_note(@purge_uri, 1)
 
-      Revix.Likes.upsert_inbound_like(%{
+      Revix.Likes.Inbound.upsert_like(%{
         author_uri: @purge_uri,
         object_uri: "https://example.com/entries/abc",
         like_uri: "#{@purge_uri}/likes/1"

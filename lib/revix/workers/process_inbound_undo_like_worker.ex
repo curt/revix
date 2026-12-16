@@ -15,13 +15,13 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorker do
     result =
       case activity["object"] do
         uri when is_binary(uri) ->
-          Likes.undo_inbound_like_by_uri(actor_uri, uri)
+          Likes.Inbound.undo_like_by_uri(actor_uri, uri)
 
         %{"id" => like_uri} when is_binary(like_uri) ->
-          Likes.undo_inbound_like_by_uri(actor_uri, like_uri)
+          Likes.Inbound.undo_like_by_uri(actor_uri, like_uri)
 
         %{"actor" => ^actor_uri, "object" => object_uri} when is_binary(object_uri) ->
-          Likes.undo_inbound_like(actor_uri, object_uri)
+          Likes.Inbound.undo_like(actor_uri, object_uri)
 
         _ ->
           :ok
