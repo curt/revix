@@ -495,6 +495,23 @@ defmodule RevixWeb.ActivityComponentsTest do
       refute html =~ "onerror"
     end
 
+    test "snippet shows entity-encoded markup as text" do
+      html =
+        render_component(&ActivityComponents.post_activity/1,
+          post: %{
+            author: nil,
+            url: "https://example.com/posts/1",
+            name: "My Trip",
+            content:
+              ~s|Hi &lt;a href="https://evil.example"&gt;click&lt;/a&gt; &lt;img src="https://t.example/p.gif"&gt;|
+          }
+        )
+
+      refute html =~ ~s(<a href="https://evil.example")
+      refute html =~ "<img"
+      assert html =~ "&lt;a href="
+    end
+
     test "long content is truncated with an ellipsis" do
       long_content = Enum.map_join(1..50, " ", fn i -> "word#{i}" end)
 

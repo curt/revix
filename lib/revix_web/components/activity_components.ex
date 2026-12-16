@@ -509,15 +509,14 @@ defmodule RevixWeb.ActivityComponents do
 
   defp entry_snippet_text(_entry), do: ""
 
-  # The snippet is plain text without smart punctuation (raw "---", straight
-  # quotes) that `content_html` already has. Round-trip it through
-  # `Revix.Markdown` as `Entry.maybe_convert_content_to_html/1` does, then strip
-  # the wrapping tag.
+  # The snippet is plain text, with entities already decoded, but without the
+  # smart punctuation `content_html` has. Add that, then escape: parsing it as
+  # Markdown again would turn decoded entities into tags.
   defp render_typography(text) do
     text
-    |> Revix.Markdown.to_safe_html()
-    |> String.trim_leading("<p>")
-    |> String.trim_trailing("</p>")
+    |> Snippet.smarten()
+    |> Phoenix.HTML.html_escape()
+    |> Phoenix.HTML.safe_to_string()
   end
 
   attr :local, :any, required: true
