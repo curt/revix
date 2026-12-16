@@ -84,9 +84,9 @@ defmodule Revix.SnippetTest do
       assert Snippet.snippify("", 100) == ""
     end
 
-    test "returns text for markdown the parser warns about" do
+    test "keeps unbalanced markup as text and drops raw HTML" do
       assert Snippet.snippify("I love `code", 100) == "I love `code"
-      assert Snippet.snippify("Hi <div>open", 100) == "Hi <div>open"
+      assert Snippet.snippify("Hi <div>open", 100) == "Hi open"
     end
 
     test "extracts text from allowed content tags" do
@@ -110,6 +110,18 @@ defmodule Revix.SnippetTest do
       ```
 
       > Hidden quote
+
+      Visible paragraph
+      """
+
+      assert Snippet.snippify(markdown, 300) == "Visible paragraph"
+    end
+
+    test "drops tables" do
+      markdown = """
+      | Hidden | table |
+      |--------|-------|
+      | 1      | 2     |
 
       Visible paragraph
       """

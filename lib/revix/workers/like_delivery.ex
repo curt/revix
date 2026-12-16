@@ -24,7 +24,7 @@ defmodule Revix.Workers.LikeDelivery do
 
   defp deliver_for_object({:ok, %Entry{origin: :local} = entry}, _like, activity, actor) do
     entry
-    |> Entries.Notes.addressed_as_conversation()
+    |> Entries.Conversations.addressed_as_conversation()
     |> deliver_to_followers(activity, actor)
   end
 

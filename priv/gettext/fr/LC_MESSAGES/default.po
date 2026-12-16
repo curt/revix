@@ -464,8 +464,8 @@ msgstr "Copiez-le maintenant. Il ne sera plus affiché."
 msgid "Could not delete check-in."
 msgstr "Impossible de supprimer le check-in."
 
-#: lib/revix_web/live/post_edit_live.ex:259
-#: lib/revix_web/live/post_edit_live.ex:278
+#: lib/revix_web/live/post_edit_live.ex:261
+#: lib/revix_web/live/post_edit_live.ex:280
 #, elixir-autogen, elixir-format
 msgid "Could not delete post."
 msgstr "Impossible de supprimer la publication."
@@ -753,7 +753,7 @@ msgstr "Brouillon"
 #: lib/revix_web/live/checkin_edit_live.ex:261
 #: lib/revix_web/live/checkin_from_place_live.ex:146
 #: lib/revix_web/live/checkin_new_live.ex:249
-#: lib/revix_web/live/post_edit_live.ex:351
+#: lib/revix_web/live/post_edit_live.ex:353
 #: lib/revix_web/live/post_new_live.ex:157
 #, elixir-autogen, elixir-format
 msgid "Draft saved."
@@ -765,7 +765,7 @@ msgstr "Brouillon enregistré."
 msgid "Drafts"
 msgstr "Brouillons"
 
-#: lib/revix_web/components/activity_components.ex:1000
+#: lib/revix_web/components/activity_components.ex:1001
 #: lib/revix_web/controllers/place_html/show.html.heex:22
 #: lib/revix_web/controllers/trace_html/show.html.heex:28
 #: lib/revix_web/tag_page.ex:107
@@ -774,7 +774,7 @@ msgid "Edit"
 msgstr "Modifier"
 
 #: lib/revix_web/live/place_edit_live.ex:23
-#: lib/revix_web/live/post_edit_live.ex:399
+#: lib/revix_web/live/post_edit_live.ex:401
 #: lib/revix_web/live/tag_edit_live.ex:38
 #: lib/revix_web/live/trace_edit_live.ex:49
 #, elixir-autogen, elixir-format
@@ -1661,8 +1661,8 @@ msgstr "Position le long de la trace"
 msgid "Post Details"
 msgstr "Détails de la publication"
 
-#: lib/revix_web/live/post_edit_live.ex:252
-#: lib/revix_web/live/post_edit_live.ex:271
+#: lib/revix_web/live/post_edit_live.ex:254
+#: lib/revix_web/live/post_edit_live.ex:273
 #, elixir-autogen, elixir-format
 msgid "Post deleted."
 msgstr "Publication supprimée."
@@ -1679,13 +1679,13 @@ msgid "Post not found."
 msgstr "Publication introuvable."
 
 #: lib/revix_web/live/entry_publish_live.ex:76
-#: lib/revix_web/live/post_edit_live.ex:233
+#: lib/revix_web/live/post_edit_live.ex:235
 #: lib/revix_web/live/post_new_live.ex:157
 #, elixir-autogen, elixir-format
 msgid "Post published."
 msgstr "Publication mise en ligne."
 
-#: lib/revix_web/live/post_edit_live.ex:382
+#: lib/revix_web/live/post_edit_live.ex:384
 #, elixir-autogen, elixir-format
 msgid "Post saved."
 msgstr "Publication enregistrée."
@@ -1777,17 +1777,17 @@ msgstr "Publier…"
 msgid "Re-confirm to change"
 msgstr "Confirmez de nouveau pour modifier"
 
-#: lib/revix_web/components/activity_components.ex:1016
+#: lib/revix_web/components/activity_components.ex:1017
 #, elixir-autogen, elixir-format
 msgid "Re-transform all photos in this check-in? This regenerates large, medium, and thumb versions from the originals."
 msgstr "Retraiter toutes les photos de ce check-in ? Les versions grande, moyenne et miniature sont régénérées à partir des originaux."
 
-#: lib/revix_web/components/activity_components.ex:1022
+#: lib/revix_web/components/activity_components.ex:1023
 #, elixir-autogen, elixir-format
 msgid "Re-transform all photos in this post? This regenerates large, medium, and thumb versions from the originals."
 msgstr "Retraiter toutes les photos de cette publication ? Les versions grande, moyenne et miniature sont régénérées à partir des originaux."
 
-#: lib/revix_web/components/activity_components.ex:1009
+#: lib/revix_web/components/activity_components.ex:1010
 #, elixir-autogen, elixir-format
 msgid "Re-transform photos"
 msgstr "Retraiter les photos"
@@ -1813,7 +1813,7 @@ msgstr "Récupérer à nouveau"
 msgid "Refetch this from its original server? The copy here is updated with its current text, attachments, tags and likes."
 msgstr "Récupérer à nouveau depuis le serveur d’origine ? La copie ici est mise à jour avec son texte, ses pièces jointes, ses étiquettes et ses mentions j’aime actuels."
 
-#: lib/revix_web/controllers/person_registration_controller.ex:8
+#: lib/revix_web/controllers/person_registration_controller.ex:10
 #, elixir-autogen, elixir-format
 msgid "Register"
 msgstr "S’inscrire"
@@ -1959,7 +1959,7 @@ msgid "Save or discard your changes before viewing."
 msgstr "Enregistrez ou abandonnez vos modifications avant d’afficher."
 
 #: lib/revix_web/live/checkin_edit_live.ex:162
-#: lib/revix_web/live/post_edit_live.ex:203
+#: lib/revix_web/live/post_edit_live.ex:205
 #, elixir-autogen, elixir-format
 msgid "Save or discard your changes first."
 msgstr "Enregistrez ou abandonnez d’abord vos modifications."
@@ -2471,7 +2471,7 @@ msgstr "Jeton « %{name} » créé."
 msgid "Tokens let tools such as revix-import add content to this site as you. Treat one like a password."
 msgstr "Les jetons permettent à des outils comme revix-import d’ajouter du contenu à ce site en votre nom. Traitez-les comme des mots de passe."
 
-#: lib/revix_web/controllers/person_registration_controller.ex:37
+#: lib/revix_web/controllers/person_registration_controller.ex:39
 #, elixir-autogen, elixir-format
 msgid "Too many attempts. Please wait a few minutes and try again."
 msgstr "Trop de tentatives. Patientez quelques minutes et réessayez."
@@ -2592,7 +2592,7 @@ msgstr "Dissocier"
 msgid "Until"
 msgstr "Jusqu’à"
 
-#: lib/revix_web/components/activity_components.ex:885
+#: lib/revix_web/components/activity_components.ex:886
 #, elixir-autogen, elixir-format
 msgid "Updated"
 msgstr "Mis à jour"
@@ -2860,8 +2860,8 @@ msgid "Your profile and sign-in details"
 msgstr "Votre profil et vos informations de connexion"
 
 #: lib/revix_web/components/activity_components.ex:457
-#: lib/revix_web/components/activity_components.ex:848
-#: lib/revix_web/components/activity_components.ex:860
+#: lib/revix_web/components/activity_components.ex:849
+#: lib/revix_web/components/activity_components.ex:861
 #, elixir-autogen, elixir-format
 msgid "a check-in"
 msgstr "un check-in"
@@ -2878,38 +2878,38 @@ msgstr "un lieu"
 
 #: lib/revix_web/components/activity_components.ex:289
 #: lib/revix_web/components/activity_components.ex:393
-#: lib/revix_web/components/activity_components.ex:847
-#: lib/revix_web/components/activity_components.ex:865
+#: lib/revix_web/components/activity_components.ex:848
+#: lib/revix_web/components/activity_components.ex:866
 #, elixir-autogen, elixir-format
 msgid "a post"
 msgstr "une publication"
 
-#: lib/revix_web/components/activity_components.ex:839
+#: lib/revix_web/components/activity_components.ex:840
 #, elixir-autogen, elixir-format
 msgid "a remote check-in"
 msgstr "un check-in distant"
 
-#: lib/revix_web/components/activity_components.ex:840
+#: lib/revix_web/components/activity_components.ex:841
 #, elixir-autogen, elixir-format
 msgid "a remote check-in at %{name}"
 msgstr "un check-in distant à %{name}"
 
-#: lib/revix_web/components/activity_components.ex:829
+#: lib/revix_web/components/activity_components.ex:830
 #, elixir-autogen, elixir-format
 msgid "a remote note"
 msgstr "une note distante"
 
-#: lib/revix_web/components/activity_components.ex:835
+#: lib/revix_web/components/activity_components.ex:836
 #, elixir-autogen, elixir-format
 msgid "a remote post"
 msgstr "une publication distante"
 
-#: lib/revix_web/components/activity_components.ex:833
+#: lib/revix_web/components/activity_components.ex:834
 #, elixir-autogen, elixir-format
 msgid "a remote post, %{name}"
 msgstr "une publication distante, %{name}"
 
-#: lib/revix_web/components/activity_components.ex:830
+#: lib/revix_web/components/activity_components.ex:831
 #, elixir-autogen, elixir-format
 msgid "a remote reply"
 msgstr "une réponse distante"
@@ -2925,7 +2925,7 @@ msgstr "une réponse"
 msgid "about"
 msgstr "à propos de"
 
-#: lib/revix_web/components/activity_components.ex:866
+#: lib/revix_web/components/activity_components.ex:867
 #, elixir-autogen, elixir-format
 msgid "an entry"
 msgstr "un contenu"
@@ -3175,7 +3175,7 @@ msgstr "Replier la liste des lieux"
 msgid "Delete %{name}"
 msgstr "Supprimer %{name}"
 
-#: lib/revix_web/live/post_edit_live.ex:401
+#: lib/revix_web/live/post_edit_live.ex:403
 #, elixir-autogen, elixir-format
 msgid "Edit post"
 msgstr "Modifier la publication"
@@ -3700,3 +3700,8 @@ msgstr "Vous n'avez plus le droit de changer les rôles."
 #, elixir-autogen, elixir-format
 msgid "Local or remote people"
 msgstr "Personnes locales ou distantes"
+
+#: lib/revix_web/controllers/person_registration_controller.ex:66
+#, elixir-autogen, elixir-format
+msgid "We couldn't send the email. Please try again."
+msgstr "L’e-mail n’a pas pu être envoyé. Veuillez réessayer."

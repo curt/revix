@@ -53,6 +53,21 @@ defmodule Revix.EntriesCheckinDisplayContentTest do
                "Checked into Test Cafe 2026-02-19 12:00 UTC."
     end
 
+    test "escapes a place name in the default line" do
+      place = %Place{name: "Bob's <Bar> & Grill", uri: nil, url: nil, coordinates: nil}
+      checkin = %{@base | place: place}
+
+      assert Entries.Display.checkin_display_content(checkin) ==
+               "Checked into Bob&#39;s &lt;Bar&gt; &amp; Grill."
+    end
+
+    test "escapes plain content that has no HTML yet" do
+      checkin = %{@base | content: "<img src=x onerror=alert(1)>", content_html: nil}
+
+      assert Entries.Display.checkin_display_content(checkin) ==
+               "&lt;img src=x onerror=alert(1)&gt;"
+    end
+
     test "falls back to 'somewhere' when no name is available" do
       assert Entries.Display.checkin_display_content(@base) == "Checked into somewhere."
     end
@@ -67,6 +82,29 @@ defmodule Revix.EntriesCheckinDisplayContentTest do
 
       assert Entries.Display.checkin_display_content(checkin) ==
                "Checked into somewhere 2026-02-19 05:00 MST."
+    end
+
+    test "shows a repeated wall time by its UTC instant" do
+      checkin = %{
+        @base
+        | starts_at_local: ~N[2026-11-01 01:30:00],
+          starts_tz: "America/New_York",
+          starts_at_utc: ~U[2026-11-01 06:30:00Z]
+      }
+
+      assert Entries.Display.checkin_display_content(checkin) ==
+               "Checked into somewhere 2026-11-01 01:30 EST."
+    end
+
+    test "shows a repeated wall time without UTC as its earlier instant" do
+      checkin = %{
+        @base
+        | starts_at_local: ~N[2026-11-01 01:30:00],
+          starts_tz: "America/New_York"
+      }
+
+      assert Entries.Display.checkin_display_content(checkin) ==
+               "Checked into somewhere 2026-11-01 01:30 EDT."
     end
 
     test "falls back to UTC when local time is unavailable" do
@@ -784,7 +822,7 @@ defmodule Revix.EntriesTest do
 
   describe "publish_draft_post/4" do
     defp publish_post(post, tz),
-      do: Entries.publish_draft_post(post, %{"published_tz" => tz}, :user, &post_url/1)
+      do: Entries.publish_draft_post(post, %{"published_tz" => tz}, &post_url/1)
 
     test "publishes the draft in the given zone and delivers it once" do
       draft = draft_post_fixture(%{name: "Hello"})
@@ -938,6 +976,28 @@ defmodule Revix.EntriesTest do
 
       assert {:ok, _} = Entries.delete_entry(post)
       assert {:error, :not_found} = Entries.get_local_post(post.id)
+    end
+
+    test "deletes the entry's place links and likes" do
+      post = post_fixture()
+      place = Revix.PlacesFixtures.place_fixture()
+      {:ok, _} = Revix.EntryPlaces.add_place(post.uri, place.uri)
+      like = Revix.LikesFixtures.like_fixture(%{object_uri: post.uri})
+
+      assert {:ok, _} = Entries.delete_entry(post)
+
+      assert Revix.EntryPlaces.get_places_for_entry(post.uri) == []
+      refute Repo.get(Revix.Likes.Like, like.id)
+      assert Repo.get(Revix.Places.Place, place.id)
+    end
+
+    test "retracts pending notifications, even for a private entry" do
+      post = post_fixture(%{visibility: :private})
+      notification = Revix.NotificationsFixtures.notification_fixture(%{subject_uri: post.uri})
+
+      assert {:ok, _} = Entries.delete_entry(post)
+
+      refute Repo.get(Revix.Notifications.Notification, notification.id)
     end
 
     test "does not enqueue Delete activity for a draft" do
@@ -1162,7 +1222,7 @@ defmodule Revix.EntriesTest do
 
       {:ok, _tombstoned} = Entries.tombstone_entry(parent)
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       assert length(tree) == 2
 
       top_level = Enum.find(tree, &(&1.id == parent.id))
@@ -1719,135 +1779,6 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  describe "change_note_for_update/1" do
-    test "returns a changeset for the given comment" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      {:ok, comment} =
-        create_comment(scope, checkin, %{"content" => "Hi", "published_tz" => "UTC"})
-
-      assert %Ecto.Changeset{data: %Entry{}} = Entries.Notes.change_note_for_update(comment)
-    end
-
-    test "changeset data matches the provided comment" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      {:ok, comment} =
-        create_comment(scope, checkin, %{"content" => "Hi", "published_tz" => "UTC"})
-
-      changeset = Entries.Notes.change_note_for_update(comment)
-      assert changeset.data.id == comment.id
-    end
-  end
-
-  describe "get_recent_notes_for_person/2" do
-    test "returns only comments by the given person" do
-      scope = person_scope_fixture()
-      other_scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      {:ok, _} =
-        create_comment(scope, checkin, %{"content" => "Mine", "published_tz" => "UTC"})
-
-      {:ok, _} =
-        create_comment(other_scope, checkin, %{
-          "content" => "Theirs",
-          "published_tz" => "UTC"
-        })
-
-      comments = Entries.Notes.get_recent_notes_for_person(scope.person)
-      assert length(comments) == 1
-      assert hd(comments).author_uri == scope.person.uri
-    end
-
-    test "returns empty list when person has no comments" do
-      scope = person_scope_fixture()
-      assert [] = Entries.Notes.get_recent_notes_for_person(scope.person)
-    end
-
-    test "orders most recent first" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      {:ok, first} =
-        create_comment(scope, checkin, %{"content" => "First", "published_tz" => "UTC"})
-
-      {:ok, second} =
-        create_comment(scope, checkin, %{"content" => "Second", "published_tz" => "UTC"})
-
-      t1 = ~U[2024-01-01 10:00:00Z]
-      t2 = ~U[2024-01-01 11:00:00Z]
-      Revix.Repo.update!(Ecto.Changeset.change(first, published_at_utc: t1))
-      Revix.Repo.update!(Ecto.Changeset.change(second, published_at_utc: t2))
-
-      [newest, oldest] = Entries.Notes.get_recent_notes_for_person(scope.person)
-      assert newest.id == second.id
-      assert oldest.id == first.id
-    end
-
-    test "defaults to a limit of 50" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      for i <- 1..51 do
-        create_comment(scope, checkin, %{
-          "content" => "Comment #{i}",
-          "published_tz" => "UTC"
-        })
-      end
-
-      comments = Entries.Notes.get_recent_notes_for_person(scope.person)
-      assert length(comments) == 50
-    end
-
-    test "respects custom limit in opts" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      for i <- 1..5 do
-        create_comment(scope, checkin, %{
-          "content" => "Comment #{i}",
-          "published_tz" => "UTC"
-        })
-      end
-
-      comments = Entries.Notes.get_recent_notes_for_person(scope.person, limit: 3)
-      assert length(comments) == 3
-    end
-
-    test "excludes non-note entry types authored by the person" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin_fixture(%{place_uri: place.uri, author_uri: scope.person.uri})
-
-      comments = Entries.Notes.get_recent_notes_for_person(scope.person)
-      assert comments == []
-    end
-
-    test "preloads author and in_reply_to with place" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      {:ok, _} =
-        create_comment(scope, checkin, %{"content" => "Hi", "published_tz" => "UTC"})
-
-      [comment] = Entries.Notes.get_recent_notes_for_person(scope.person)
-      assert %Revix.People.Person{} = comment.author
-      assert comment.author.id == scope.person.id
-      assert %Revix.Entries.Entry{} = comment.in_reply_to
-      assert %Revix.Places.Place{} = comment.in_reply_to.place
-    end
-  end
-
   describe "backfill_timezone/3" do
     # Denver, CO coordinates used as the default place in fixtures
     @denver_coords %Geo.Point{coordinates: {-104.9903, 39.7392}, srid: 4326}
@@ -2280,7 +2211,7 @@ defmodule Revix.EntriesTest do
     end
 
     test "returns empty list when no comments exist", %{checkin: checkin} do
-      assert [] = Entries.Notes.get_conversation(checkin)
+      assert [] = Entries.Conversations.get_conversation(checkin)
     end
 
     test "returns a flat list of comments", %{scope: scope, checkin: checkin} do
@@ -2289,7 +2220,7 @@ defmodule Revix.EntriesTest do
       {:ok, c2} =
         create_comment(scope, checkin, %{"content" => "Second", "published_tz" => "UTC"})
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       assert length(tree) == 2
 
       ids = Enum.map(tree, & &1.id)
@@ -2312,7 +2243,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       ids = Enum.map(tree, & &1.id)
       assert comment.id in ids
       assert reply.id in ids
@@ -2336,7 +2267,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       loaded_reply = Enum.find(tree, &(&1.id == reply.id))
       assert loaded_reply.in_reply_to_uri == comment.uri
     end
@@ -2356,7 +2287,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       Enum.each(tree, fn entry -> assert %Revix.People.Person{} = entry.author end)
     end
 
@@ -2375,7 +2306,7 @@ defmodule Revix.EntriesTest do
           uri_fn
         )
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       loaded_reply = Enum.find(tree, &(&1.id == reply.id))
 
       assert %Revix.Entries.Entry{} = loaded_reply.in_reply_to
@@ -2396,7 +2327,7 @@ defmodule Revix.EntriesTest do
       Revix.Repo.update!(Ecto.Changeset.change(first, published_at_utc: t1))
       Revix.Repo.update!(Ecto.Changeset.change(second, published_at_utc: t2))
 
-      [c1, c2] = Entries.Notes.get_conversation(checkin)
+      [c1, c2] = Entries.Conversations.get_conversation(checkin)
       assert c1.id == first.id
       assert c2.id == second.id
     end
@@ -2437,7 +2368,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 12:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       ids = Enum.map(tree, & &1.id)
       assert ids == [n1.id, n2.id, n3.id]
     end
@@ -2454,7 +2385,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
       assert comment.origin == :remote
@@ -2476,7 +2407,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 11:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       loaded_reply = Enum.find(tree, &(&1.id == remote_reply.id))
       assert loaded_reply.origin == :remote
       assert loaded_reply.in_reply_to_uri == parent.uri
@@ -2494,7 +2425,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 12:00:00Z]
         })
 
-      [comment] = Entries.Notes.get_conversation(checkin)
+      [comment] = Entries.Conversations.get_conversation(checkin)
       assert is_nil(comment.author)
       assert comment.author_uri == "https://remote.example.com/users/carol"
     end
@@ -2513,7 +2444,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
       assert comment.content_html == "Nil context comment"
@@ -2533,7 +2464,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 10:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       assert length(tree) == 1
       [comment] = tree
       assert comment.content_html == "Foreign context comment"
@@ -2562,7 +2493,7 @@ defmodule Revix.EntriesTest do
           published_at_utc: ~U[2024-01-01 11:00:00Z]
         })
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       ids = Enum.map(tree, & &1.id)
       assert ids == [remote_parent.id, remote_reply.id]
     end
@@ -2574,7 +2505,7 @@ defmodule Revix.EntriesTest do
       image = Revix.MediaFixtures.image_fixture(%{author_uri: scope.person.uri})
       Revix.MediaFixtures.entry_image_fixture(%{entry_id: comment.id, image_id: image.id})
 
-      tree = Entries.Notes.get_conversation(checkin)
+      tree = Entries.Conversations.get_conversation(checkin)
       [loaded] = tree
       assert length(loaded.entry_images) == 1
       assert hd(loaded.entry_images).image_id == image.id
@@ -2585,7 +2516,7 @@ defmodule Revix.EntriesTest do
       below = stray_note("below", stray.uri)
       further = stray_note("further", below.uri)
 
-      uris = checkin |> Entries.Notes.get_conversation() |> Enum.map(& &1.uri)
+      uris = checkin |> Entries.Conversations.get_conversation() |> Enum.map(& &1.uri)
 
       assert Enum.sort(uris) == Enum.sort([stray.uri, below.uri, further.uri])
     end
@@ -2594,7 +2525,7 @@ defmodule Revix.EntriesTest do
       stray = stray_note("stray-a", checkin.uri)
       stray_note("below-a", stray.uri)
 
-      notes = Entries.Notes.get_conversation(checkin)
+      notes = Entries.Conversations.get_conversation(checkin)
 
       assert length(notes) == 2
       refute Enum.any?(notes, &match?(%Ecto.Association.NotLoaded{}, &1.in_reply_to))
@@ -2607,7 +2538,7 @@ defmodule Revix.EntriesTest do
           stray_note("deep-#{n}", parent_uri).uri
         end)
 
-      uris = checkin |> Entries.Notes.get_conversation() |> Enum.map(& &1.uri)
+      uris = checkin |> Entries.Conversations.get_conversation() |> Enum.map(& &1.uri)
 
       assert length(uris) == 51
       refute leaf in uris
@@ -2618,7 +2549,7 @@ defmodule Revix.EntriesTest do
       stray_note("loop-a", "https://remote.example.com/notes/loop-b")
       stray_note("loop-b", "https://remote.example.com/notes/loop-a")
 
-      assert [only] = Entries.Notes.get_conversation(checkin)
+      assert [only] = Entries.Conversations.get_conversation(checkin)
       assert only.uri == top.uri
     end
   end
@@ -3232,11 +3163,11 @@ defmodule Revix.EntriesTest do
 
   describe "change_post/2" do
     test "returns a changeset" do
-      assert %Ecto.Changeset{} = Entries.change_post(:owner)
+      assert %Ecto.Changeset{} = Entries.change_post()
     end
 
     test "returns changeset without timezone validation (draft mode)" do
-      cs = Entries.change_post(:owner, %{"published_tz" => "Bad/Zone"})
+      cs = Entries.change_post(%{"published_tz" => "Bad/Zone"})
       assert %Ecto.Changeset{} = cs
     end
   end
@@ -3553,7 +3484,7 @@ defmodule Revix.EntriesTest do
       Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
 
       {:ok, _} =
-        Entries.publish_local_post(draft, %{"published_tz" => "UTC"}, :user, &post_url_fn/1)
+        Entries.publish_local_post(draft, %{"published_tz" => "UTC"}, &post_url_fn/1)
 
       assert_receive {:post_created, %Entry{id: ^id}}
     end
@@ -3574,7 +3505,6 @@ defmodule Revix.EntriesTest do
         Entries.publish_local_post(
           draft,
           %{"content" => "Now published", "published_tz" => "UTC"},
-          scope.role,
           &post_url_fn/1,
           enqueue_delivery: false
         )
@@ -4136,7 +4066,7 @@ defmodule Revix.EntriesTest do
       Repo.delete!(post)
 
       reply = reply |> Ecto.Changeset.change(visibility: :followers) |> Repo.update!()
-      assert Entries.Notes.conversation_visibility(reply) == :followers
+      assert Entries.Conversations.addressed_as_conversation(reply).visibility == :followers
     end
   end
 

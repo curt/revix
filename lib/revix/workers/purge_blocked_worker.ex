@@ -5,8 +5,9 @@ defmodule Revix.Workers.PurgeBlockedWorker do
   """
   use Oban.Worker, queue: :federation, max_attempts: 3
 
-  alias Revix.{Blocks, People}
+  alias Revix.Blocks
   alias Revix.Blocks.Block
+  alias Revix.People.RemoteActors
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"block_id" => block_id}}),
@@ -18,9 +19,9 @@ defmodule Revix.Workers.PurgeBlockedWorker do
   defp purge(%Block{} = block) do
     block
     |> search_term()
-    |> People.remote_actor_uris()
+    |> RemoteActors.remote_actor_uris()
     |> Enum.filter(&Blocks.matches?(block, &1))
-    |> Enum.each(&People.purge_remote_actor/1)
+    |> Enum.each(&RemoteActors.purge_remote_actor/1)
 
     {:ok, _} = Blocks.mark_purged(block)
     :ok

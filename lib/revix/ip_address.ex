@@ -4,7 +4,8 @@ defmodule Revix.IpAddress do
 
   `public?/1` is false for addresses that aren't reachable on the public
   internet: private, loopback, link-local, carrier-grade NAT, reserved and
-  multicast ranges, and IPv4-mapped IPv6 forms of those.
+  multicast ranges, and the IPv6 forms that embed one of those (IPv4-mapped,
+  IPv4-compatible, NAT64 and 6to4).
   """
 
   import Bitwise
@@ -23,15 +24,18 @@ defmodule Revix.IpAddress do
   def public?({a, _, _, _}) when a >= 224, do: false
   def public?({_, _, _, _}), do: true
 
-  # IPv6: unspecified, loopback, IPv4-mapped (checked as IPv4), unique-local,
-  # link-local, and multicast.
+  # IPv6: unspecified, loopback, forms embedding an IPv4 address (checked as
+  # IPv4), local-use NAT64, unique-local, link-local, site-local, and multicast.
   def public?({0, 0, 0, 0, 0, 0, 0, a}) when a in 0..1, do: false
-
-  def public?({0, 0, 0, 0, 0, 0xFFFF, hi, lo}),
-    do: public?({hi >>> 8, hi &&& 0xFF, lo >>> 8, lo &&& 0xFF})
-
+  def public?({0, 0, 0, 0, 0, 0xFFFF, hi, lo}), do: public?(ipv4(hi, lo))
+  def public?({0, 0, 0, 0, 0, 0, hi, lo}), do: public?(ipv4(hi, lo))
+  def public?({0x64, 0xFF9B, 0, 0, 0, 0, hi, lo}), do: public?(ipv4(hi, lo))
+  def public?({0x64, 0xFF9B, 1, _, _, _, _, _}), do: false
+  def public?({0x2002, hi, lo, _, _, _, _, _}), do: public?(ipv4(hi, lo))
   def public?({a, _, _, _, _, _, _, _}) when a in 0xFC00..0xFDFF, do: false
-  def public?({a, _, _, _, _, _, _, _}) when a in 0xFE80..0xFEBF, do: false
+  def public?({a, _, _, _, _, _, _, _}) when a in 0xFE80..0xFEFF, do: false
   def public?({a, _, _, _, _, _, _, _}) when a >= 0xFF00, do: false
   def public?({_, _, _, _, _, _, _, _}), do: true
+
+  defp ipv4(hi, lo), do: {hi >>> 8, hi &&& 0xFF, lo >>> 8, lo &&& 0xFF}
 end

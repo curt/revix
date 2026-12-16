@@ -35,7 +35,7 @@ defmodule Revix.Entries.Entry do
     field :visibility, Visibility, default: :public
 
     # Set on a reply under a non-public root: that root's author, whose
-    # followers the reply is addressed to. See `Notes.addressed_as_conversation/1`.
+    # followers the reply is addressed to. See `Entries.Conversations.addressed_as_conversation/1`.
     field :audience_author, :any, virtual: true
 
     # Published datetime - all three components
@@ -86,14 +86,14 @@ defmodule Revix.Entries.Entry do
     timestamps()
   end
 
-  def draft_post_changeset(entry, attrs, _role) do
+  def draft_post_changeset(entry, attrs) do
     entry
     |> cast(attrs, [:content, :name, :visibility])
     |> maybe_convert_content_to_html()
     |> set_context()
   end
 
-  def publish_post_changeset(entry, attrs, _role) do
+  def publish_post_changeset(entry, attrs) do
     entry
     |> cast(attrs, [:content, :name, :published_tz, :visibility])
     |> validate_required([:published_tz])
@@ -148,7 +148,7 @@ defmodule Revix.Entries.Entry do
   defp ensure_context(changeset, nil), do: set_context(changeset)
   defp ensure_context(changeset, _context), do: changeset
 
-  def publish_draft_post_changeset(entry, attrs, _role) do
+  def publish_draft_post_changeset(entry, attrs) do
     entry
     |> cast(attrs, [:content, :name, :published_tz, :visibility])
     |> validate_required([:published_tz])
@@ -375,19 +375,14 @@ defmodule Revix.Entries.Entry do
   defp convert_content(changeset, {:ok, nil}), do: put_change(changeset, :content_html, nil)
 
   defp convert_content(changeset, {:ok, content}),
-    do: put_content_html(changeset, Revix.Markdown.to_entry_html(content))
-
-  defp put_content_html(changeset, {:ok, html}), do: put_change(changeset, :content_html, html)
-
-  defp put_content_html(changeset, {:error, _}),
-    do: add_error(changeset, :content, "could not be converted to HTML")
+    do: put_change(changeset, :content_html, Revix.Markdown.to_entry_html(content))
 
   defp compute_starts_at_utc(%{valid?: false} = changeset), do: changeset
 
   defp compute_starts_at_utc(changeset) do
     case {get_field(changeset, :starts_at_local), get_field(changeset, :starts_tz)} do
       {local, tz} when not is_nil(local) and not is_nil(tz) ->
-        utc = local |> DateTime.from_naive!(tz) |> DateTime.shift_zone!("Etc/UTC")
+        utc = local |> Revix.LocalTime.to_datetime(tz) |> DateTime.shift_zone!("Etc/UTC")
         put_change(changeset, :starts_at_utc, utc)
 
       _ ->
@@ -408,6 +403,16 @@ defmodule Revix.Entries.Entry do
 
   def top_level?(%__MODULE__{in_reply_to_uri: nil}), do: true
   def top_level?(_), do: false
+
+  @doc """
+  When `entry` was last edited, if that came after publishing (or it was never
+  published); otherwise nil.
+  """
+  def edited_at(%{modified_at_utc: nil}), do: nil
+  def edited_at(%{modified_at_utc: modified, published_at_utc: nil}), do: modified
+
+  def edited_at(%{modified_at_utc: modified, published_at_utc: published}),
+    do: if(DateTime.after?(modified, published), do: modified)
 
   defp set_modified_at(%{valid?: false} = changeset), do: changeset
 

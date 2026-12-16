@@ -148,10 +148,6 @@ defmodule Revix.Places do
     Ecto.Query.CastError -> {:error, :not_found}
   end
 
-  def get_local_place_by_uri(uri) do
-    place_ok_or_not_found(Repo.get_by(Place, uri: uri, origin: :local))
-  end
-
   def change_place(attrs \\ %{}) do
     Place.create_changeset(%Place{}, attrs)
   end
@@ -269,23 +265,19 @@ defmodule Revix.Places do
         checkin_uri_fn,
         checkin_url_fn
       ) do
-    Repo.transaction(fn ->
-      case Repo.update(changeset) do
-        {:ok, updated} ->
-          rebuild_entry_urls(
-            previous,
-            Map.take(updated, [:slug, :country, :city, :secondary]),
-            updated,
-            updated.uri != previous.uri,
-            updated.url != previous.url,
-            checkin_uri_fn,
-            checkin_url_fn
-          )
+    Repo.transact(fn ->
+      with {:ok, updated} <- Repo.update(changeset) do
+        rebuild_entry_urls(
+          previous,
+          Map.take(updated, [:slug, :country, :city, :secondary]),
+          updated,
+          updated.uri != previous.uri,
+          updated.url != previous.url,
+          checkin_uri_fn,
+          checkin_url_fn
+        )
 
-          updated
-
-        {:error, changeset} ->
-          Repo.rollback(changeset)
+        {:ok, updated}
       end
     end)
   end
@@ -503,7 +495,7 @@ defmodule Revix.Places do
     with {:ok, sources} <- fetch_valid_sources(target, source_ids) do
       source_uris = Enum.map(sources, & &1.uri)
 
-      Repo.transaction(fn ->
+      Repo.transact(fn ->
         {checkin_count, _} =
           Repo.update_all(
             from(e in Entry, where: e.place_uri in ^source_uris),
@@ -520,7 +512,7 @@ defmodule Revix.Places do
 
         Repo.delete_all(from(p in Place, where: p.id in ^source_ids))
 
-        {checkin_count, post_place_count, waypoint_count}
+        {:ok, {checkin_count, post_place_count, waypoint_count}}
       end)
     end
   end

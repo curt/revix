@@ -402,11 +402,30 @@ defmodule Revix.FollowsTest do
       }
 
       {:ok, original} = Follows.upsert_inbound_follow(attrs)
-      Follows.undo_inbound_follow(attrs.uri)
+      Follows.undo_inbound_follow_by_uri(attrs.follower_uri, attrs.uri)
       {:ok, refollowed} = Follows.upsert_inbound_follow(attrs)
       assert refollowed.id == original.id
       assert refollowed.accepted_at != nil
       assert is_nil(refollowed.unfollowed_at)
+    end
+
+    test "a follow reusing someone else's id can't revive theirs", %{scope: scope} do
+      attrs = %{
+        uri: "https://remote.example.com/follows/1",
+        follower_uri: "https://remote.example.com/users/alice",
+        following_uri: scope.person.uri
+      }
+
+      {:ok, original} = Follows.upsert_inbound_follow(attrs)
+      {:ok, _} = Follows.undo_inbound_follow_by_uri(attrs.follower_uri, attrs.uri)
+
+      assert {:error, %Ecto.Changeset{}} =
+               Follows.upsert_inbound_follow(%{
+                 attrs
+                 | follower_uri: "https://evil.example/users/mallory"
+               })
+
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get!(Follow, original.id)
     end
   end
 
@@ -440,7 +459,7 @@ defmodule Revix.FollowsTest do
     end
   end
 
-  describe "undo_inbound_follow/1 by URI" do
+  describe "undo_inbound_follow_by_uri/2" do
     test "sets unfollowed_at on an active follow", %{scope: scope} do
       {:ok, follow} =
         Follows.upsert_inbound_follow(%{
@@ -449,13 +468,32 @@ defmodule Revix.FollowsTest do
           following_uri: scope.person.uri
         })
 
-      assert {:ok, undone} = Follows.undo_inbound_follow(follow.uri)
+      assert {:ok, undone} = Follows.undo_inbound_follow_by_uri(follow.follower_uri, follow.uri)
       assert undone.unfollowed_at != nil
     end
 
     test "returns {:error, :not_found} for unknown URI" do
       assert {:error, :not_found} =
-               Follows.undo_inbound_follow("https://remote.example.com/follows/unknown")
+               Follows.undo_inbound_follow_by_uri(
+                 "https://remote.example.com/users/alice",
+                 "https://remote.example.com/follows/unknown"
+               )
+    end
+  end
+
+  describe "undo_inbound_follow_by_uri/2 for someone else's follow" do
+    test "leaves it active and finds nothing", %{scope: scope} do
+      {:ok, follow} =
+        Follows.upsert_inbound_follow(%{
+          uri: "https://remote.example.com/follows/2",
+          follower_uri: "https://remote.example.com/users/alice",
+          following_uri: scope.person.uri
+        })
+
+      assert {:error, :not_found} =
+               Follows.undo_inbound_follow_by_uri("https://evil.example/users/m", follow.uri)
+
+      assert %Follow{unfollowed_at: nil} = Repo.get!(Follow, follow.id)
     end
   end
 
@@ -519,7 +557,7 @@ defmodule Revix.FollowsTest do
           following_uri: scope.person.uri
         })
 
-      Follows.undo_inbound_follow(follow.uri)
+      Follows.undo_inbound_follow_by_uri(follow.follower_uri, follow.uri)
       assert Follows.get_followers_for_person(scope.person.uri) == []
     end
   end
@@ -612,7 +650,7 @@ defmodule Revix.FollowsTest do
           following_uri: scope.person.uri
         })
 
-      Follows.undo_inbound_follow(follow.uri)
+      Follows.undo_inbound_follow_by_uri(follow.follower_uri, follow.uri)
       refute Follows.follower_of?("https://remote.example.com/users/alice", scope.person.uri)
     end
   end
@@ -640,34 +678,6 @@ defmodule Revix.FollowsTest do
       {:ok, follow} = Follows.follow(scope, target_uri)
       {:ok, _} = Follows.reject_outbound_follow(follow.uri, target_uri)
       refute Follows.following?(scope.person.uri, target_uri)
-    end
-  end
-
-  describe "count_followers/1 and count_following/1" do
-    test "counts accepted followers correctly", %{scope: scope} do
-      assert Follows.count_followers(scope.person.uri) == 0
-
-      {:ok, _} =
-        Follows.upsert_inbound_follow(%{
-          uri: "https://remote.example.com/follows/1",
-          follower_uri: "https://remote.example.com/users/alice",
-          following_uri: scope.person.uri
-        })
-
-      assert Follows.count_followers(scope.person.uri) == 1
-    end
-
-    test "counts active following correctly", %{scope: scope} do
-      assert Follows.count_following(scope.person.uri) == 0
-      {:ok, _} = Follows.follow(scope, "https://remote.example.com/users/alice")
-      assert Follows.count_following(scope.person.uri) == 1
-    end
-
-    test "excludes rejected follows from count_following", %{scope: scope} do
-      target_uri = "https://remote.example.com/users/alice"
-      {:ok, follow} = Follows.follow(scope, target_uri)
-      {:ok, _} = Follows.reject_outbound_follow(follow.uri, target_uri)
-      assert Follows.count_following(scope.person.uri) == 0
     end
   end
 

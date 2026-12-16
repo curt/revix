@@ -1,21 +1,16 @@
 defmodule Revix.People do
   @moduledoc """
   Local and remote people: accounts, sign-in tokens, roles, and email
-  confirmation, plus lookup and purging of remote actors.
+  confirmation. Purging remote actors is `People.RemoteActors`.
   """
 
   import Ecto.Query, warn: false
+  alias Revix.Ecto.LikePattern
   alias Revix.Ecto.Role
-  alias Revix.Entries.Notes
   alias Revix.Repo
   alias Revix.Workers.DeliverUpdateActorWorker
 
-  alias Revix.Entries.Entry
-  alias Revix.EntryPeople.EntryPerson
-  alias Revix.Follows.Follow
-  alias Revix.Likes.Like
   alias Revix.People.{Person, PersonNotifier, PersonToken, Scope}
-  alias Revix.Pings.Ping
 
   ## Database getters
 
@@ -121,7 +116,7 @@ defmodule Revix.People do
   which is used to prevent a user from searching for themselves.
   """
   def search_people(query, exclude_uri) when is_binary(query) and is_binary(exclude_uri) do
-    pattern = "%#{escape_like(query)}%"
+    pattern = LikePattern.contains(query)
 
     Repo.all(
       from p in Person,
@@ -135,8 +130,6 @@ defmodule Revix.People do
   end
 
   # Backslash is Postgres's default LIKE escape, so it goes first.
-  defp escape_like(query), do: String.replace(query, ["\\", "%", "_"], &("\\" <> &1))
-
   ## Person registration
 
   @doc """
@@ -391,33 +384,40 @@ defmodule Revix.People do
      `mix help phx.gen.auth`.
   """
   def login_person_by_magic_link(token) do
-    {:ok, query} = PersonToken.verify_magic_link_token_query(token)
-
-    case Repo.one(query) do
-      # Prevent session fixation attacks by disallowing magic links for unconfirmed users with password
-      {%Person{confirmed_at: nil, hashed_password: hash}, _token} when not is_nil(hash) ->
-        raise """
-        magic link sign in is not allowed for unconfirmed users with a password set!
-
-        This cannot happen with the default implementation, which indicates that you
-        might have adapted the code to a different use case. Please make sure to read the
-        "Mixing magic link and password registration" section of `mix help phx.gen.auth`.
-        """
-
-      {%Person{confirmed_at: nil} = person, _token} ->
-        person
-        |> Person.confirm_changeset()
-        |> update_person_and_delete_all_tokens()
-        |> notify_registration()
-
-      {person, token} ->
-        Repo.delete!(token)
-        {:ok, {person, []}}
-
-      nil ->
-        {:error, :not_found}
-    end
+    token
+    |> PersonToken.verify_magic_link_token_query()
+    |> find_magic_link_person()
+    |> login_magic_link_person()
   end
+
+  defp find_magic_link_person({:ok, query}), do: Repo.one(query)
+  defp find_magic_link_person(:error), do: nil
+
+  # Prevent session fixation attacks by disallowing magic links for unconfirmed users with password
+  defp login_magic_link_person({%Person{confirmed_at: nil, hashed_password: hash}, _token})
+       when not is_nil(hash) do
+    raise """
+    magic link sign in is not allowed for unconfirmed users with a password set!
+
+    This cannot happen with the default implementation, which indicates that you
+    might have adapted the code to a different use case. Please make sure to read the
+    "Mixing magic link and password registration" section of `mix help phx.gen.auth`.
+    """
+  end
+
+  defp login_magic_link_person({%Person{confirmed_at: nil} = person, _token}) do
+    person
+    |> Person.confirm_changeset()
+    |> update_person_and_delete_all_tokens()
+    |> notify_registration()
+  end
+
+  defp login_magic_link_person({person, token}) do
+    Repo.delete!(token)
+    {:ok, {person, []}}
+  end
+
+  defp login_magic_link_person(nil), do: {:error, :not_found}
 
   @doc ~S"""
   Delivers the update email instructions to the given person.
@@ -564,7 +564,7 @@ defmodule Revix.People do
   defp matching(query, ""), do: query
 
   defp matching(query, term) do
-    pattern = "%" <> escape_like(term) <> "%"
+    pattern = LikePattern.contains(term)
 
     where(
       query,
@@ -632,146 +632,4 @@ defmodule Revix.People do
 
     {:ok, count}
   end
-
-  def delete_remote_person(%Person{origin: :remote, uri: uri}), do: purge_remote_actor(uri)
-  def delete_remote_person(%Person{origin: :local}), do: {:error, :local_person}
-
-  @doc """
-  The remote actor URIs that contain `term` (case-insensitively), from every
-  place one can appear: a person, or the author of an entry, like or tag, or
-  the follower in a follow. A superset for the caller to filter exactly; the
-  database does the narrowing so no caller loads every remote URI.
-  """
-  def remote_actor_uris(term) when is_binary(term) do
-    pattern = "%" <> escape_like(term) <> "%"
-
-    [
-      from(p in Person, where: p.origin == :remote and ilike(p.uri, ^pattern), select: p.uri),
-      from(e in Entry,
-        where: e.origin == :remote and ilike(e.author_uri, ^pattern),
-        select: e.author_uri
-      ),
-      from(l in Like,
-        where: l.origin == :remote and ilike(l.author_uri, ^pattern),
-        select: l.author_uri
-      ),
-      from(f in Follow,
-        where: f.origin == :remote and ilike(f.follower_uri, ^pattern),
-        select: f.follower_uri
-      ),
-      from(t in Revix.Tags.Tag,
-        where: t.origin == :remote and ilike(t.author_uri, ^pattern),
-        select: t.author_uri
-      )
-    ]
-    |> Enum.reduce(&union(&2, ^&1))
-    |> Repo.all()
-  end
-
-  @doc """
-  Deletes everything stored for a remote actor: their entries, likes, follows,
-  companion rows, tags, images and person record. Works whether or not the
-  person record exists. Sends nothing to other servers.
-  """
-  def purge_remote_actor(uri) when is_binary(uri), do: purge_actor(uri, get_person_by_uri(uri))
-
-  defp purge_actor(_uri, {:ok, %Person{origin: :local}}), do: {:error, :local_person}
-
-  defp purge_actor(uri, _lookup) do
-    images = Repo.all(from i in Revix.Media.Image, where: i.author_uri == ^uri)
-
-    {:ok, entries} =
-      Repo.transaction(fn ->
-        {_count, entries} =
-          Repo.delete_all(
-            from e in Entry, where: e.author_uri == ^uri and e.origin == :remote, select: e
-          )
-
-        Repo.delete_all(from l in Like, where: l.author_uri == ^uri)
-
-        Repo.delete_all(
-          from f in Follow, where: f.follower_uri == ^uri or f.following_uri == ^uri
-        )
-
-        Repo.delete_all(from ep in EntryPerson, where: ep.person_uri == ^uri)
-        Repo.delete_all(from t in Revix.Tags.Tag, where: t.author_uri == ^uri)
-        Repo.delete_all(from p in Person, where: p.uri == ^uri and p.origin == :remote)
-        entries
-      end)
-
-    # After commit, so a file, broadcast or notification failure can't roll
-    # back the deletion. Entry deletes already removed the images' entry links.
-    Enum.each(images, &Revix.Media.delete_image/1)
-    Enum.each(entries, &Notes.broadcast_to_conversation(&1, {:note_deleted, &1.id}))
-    notifications().retract_entry_notifications(Enum.map(entries, & &1.uri))
-    notifications().retract_actor_notifications(uri)
-    :ok
-  end
-
-  def purge_inactive_remote_people(grace_period_hours)
-      when is_integer(grace_period_hours) and grace_period_hours > 0 do
-    cutoff = DateTime.add(DateTime.utc_now(), -grace_period_hours * 3_600, :second)
-
-    candidate_uris =
-      Person
-      |> where([p], p.origin == :remote)
-      |> where([p], p.inserted_at < ^cutoff)
-      |> select([p], p.uri)
-      |> Repo.all()
-
-    inactive_uris = Enum.reject(candidate_uris, &has_any_activity?/1)
-
-    {:ok, count} =
-      Repo.transaction(fn ->
-        # Any likes left are on remote entries, which don't count as activity.
-        Repo.delete_all(from l in Like, where: l.author_uri in ^inactive_uris)
-
-        {count, _} = Repo.delete_all(from p in Person, where: p.uri in ^inactive_uris)
-        count
-      end)
-
-    {:ok, count}
-  end
-
-  defp has_any_activity?(person_uri),
-    do: Enum.any?(activity_checks(), fn check -> check.(person_uri) end)
-
-  defp activity_checks do
-    [
-      &authored_entry?/1,
-      &has_like?/1,
-      &entry_person?/1,
-      &ping_actor?/1,
-      &follow_actor?/1,
-      &authored_tag?/1
-    ]
-  end
-
-  defp remote_entry_liked,
-    do: from(e in Entry, where: e.uri == parent_as(:like).object_uri and e.origin == :remote)
-
-  defp authored_entry?(uri),
-    do: Repo.exists?(from e in Entry, where: e.author_uri == ^uri)
-
-  # A like on a remote entry, as imported from its `likes` collection, isn't
-  # activity here: it goes with its author.
-  defp has_like?(uri),
-    do:
-      Repo.exists?(
-        from l in Like,
-          as: :like,
-          where: l.author_uri == ^uri and not exists(remote_entry_liked())
-      )
-
-  defp entry_person?(uri),
-    do: Repo.exists?(from ep in EntryPerson, where: ep.person_uri == ^uri)
-
-  defp ping_actor?(uri),
-    do: Repo.exists?(from pi in Ping, where: pi.actor_uri == ^uri)
-
-  defp follow_actor?(uri),
-    do: Repo.exists?(from f in Follow, where: f.follower_uri == ^uri or f.following_uri == ^uri)
-
-  defp authored_tag?(uri),
-    do: Repo.exists?(from t in Revix.Tags.Tag, where: t.author_uri == ^uri)
 end

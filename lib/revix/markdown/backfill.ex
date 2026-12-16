@@ -1,8 +1,8 @@
 defmodule Revix.Markdown.Backfill do
   @moduledoc """
-  Re-sanitizes HTML stored before `Revix.Markdown` sanitized its output. Local
-  entries are re-rendered from their Markdown instead, which keeps their inline
-  photo markers.
+  Brings stored HTML up to date with `Revix.Markdown`: local entries are
+  re-rendered from their Markdown, keeping their inline photo markers; HTML
+  with no stored source is re-sanitized.
 
   Called from a data migration. It works on table names rather than schemas so
   later schema changes can't break the migration. Only rows whose HTML actually
@@ -57,10 +57,7 @@ defmodule Revix.Markdown.Backfill do
   end
 
   defp safe_html(html, nil), do: Markdown.sanitize(html)
-  defp safe_html(html, markdown), do: markdown |> Markdown.to_entry_html() |> rendered(html)
-
-  defp rendered({:ok, rendered}, _html), do: rendered
-  defp rendered({:error, _messages}, html), do: Markdown.sanitize(html)
+  defp safe_html(_html, markdown), do: Markdown.to_entry_html(markdown)
 
   defp rewrite(_table, _field, _id, html, html), do: false
 

@@ -31,7 +31,7 @@ defmodule Revix.Federation.RemoteLikes do
 
   @doc """
   Stores the verified Likes in `likes_ref`, an entry's `likes` value (a URL, an
-  inline collection or anything else), with `Likes.import_remote_like/1`.
+  inline collection or anything else), with `Likes.Inbound.import_like/1`.
 
   Returns the likes it stored; Likes already stored here are left as they
   are and aren't returned.
@@ -49,7 +49,7 @@ defmodule Revix.Federation.RemoteLikes do
     |> Stream.take(Keyword.get(opts, :max_items, @max_items))
     |> Stream.flat_map(&verified(&1, entry_uri, host))
     |> Stream.map(&Map.put(&1, :published_at_utc, &1.published_at_utc || now))
-    |> Stream.map(&Likes.import_remote_like/1)
+    |> Stream.map(&Likes.Inbound.import_like/1)
     |> Enum.flat_map(&stored/1)
   end
 

@@ -38,7 +38,7 @@ defmodule Revix.Workers.PurgeBlockedWorkerTest do
 
   defp remote_like(author_uri) do
     {:ok, like} =
-      Revix.Likes.upsert_inbound_like(%{
+      Revix.Likes.Inbound.upsert_like(%{
         author_uri: author_uri,
         object_uri: "https://example.com/entries/abc",
         like_uri: "#{author_uri}/likes/1"

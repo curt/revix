@@ -20,7 +20,7 @@ defmodule RevixWeb.NodeInfoController do
 
   defp well_known_map(version) do
     %{
-      href: url(~p"/nodeinfo/#{version}"),
+      href: CanonicalRoutes.absolute_url(~o"/nodeinfo/#{version}"),
       rel: "http://nodeinfo.diaspora.software/ns/schema/#{version}"
     }
   end

@@ -17,6 +17,14 @@ defmodule RevixWeb.Endpoint do
     websocket: [connect_info: [:peer_data, :user_agent, session: @session_options]],
     longpoll: [connect_info: [:peer_data, :user_agent, session: @session_options]]
 
+  # The scheme comes from a trusted proxy before Plug.SSL decides whether to
+  # redirect. Phoenix's own `force_ssl` runs first and would trust any peer.
+  plug RevixWeb.Plugs.ForwardedProto
+
+  if force_ssl = Application.compile_env(:revix, :force_ssl) do
+    plug Plug.SSL, Keyword.put_new(force_ssl, :host, {__MODULE__, :host, []})
+  end
+
   if Application.compile_env(:revix, :sql_sandbox) do
     plug Phoenix.Ecto.SQL.Sandbox
   end
@@ -33,9 +41,10 @@ defmodule RevixWeb.Endpoint do
     only: RevixWeb.static_paths(),
     raise_on_missing_only: code_reloading?
 
+  # Resolved per request, like Waffle's local writes, not where the build ran.
   plug Plug.Static,
     at: "/uploads",
-    from: Path.expand("./priv/waffle/public/uploads"),
+    from: {__MODULE__, :uploads_dir, []},
     gzip: false
 
   # Code reloading can be explicitly enabled under the
@@ -70,4 +79,8 @@ defmodule RevixWeb.Endpoint do
 
   defp authenticate_import(conn, opts),
     do: ApiTokenAuth.before_parsing(conn, opts)
+
+  @doc "Where Waffle's local storage keeps uploads."
+  def uploads_dir,
+    do: Path.expand(Path.join(Application.get_env(:waffle, :storage_dir_prefix), "uploads"))
 end

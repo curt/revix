@@ -92,4 +92,100 @@ defmodule RevixWeb.FeedActivityTest do
                "Thu, 01 Jan 2026 10:00:00 GMT"
     end
   end
+
+  describe "like titles" do
+    defp like_of(object),
+      do:
+        {:like,
+         %Revix.Likes.Like{author: %Revix.People.Person{display_name: "Ann"}, object: object}}
+
+    test "name the liked check-in's place" do
+      checkin = %Revix.Entries.Entry{type: :checkin, place: %Revix.Places.Place{name: "Cafe"}}
+
+      assert FeedActivity.feed_entry_title(like_of(checkin)) == "Ann liked Cafe"
+    end
+
+    test "name the liked post" do
+      post = %Revix.Entries.Entry{type: :post, name: "Trip report"}
+
+      assert FeedActivity.feed_entry_title(like_of(post)) == "Ann liked Trip report"
+    end
+
+    test "call an untitled post a post" do
+      post = %Revix.Entries.Entry{type: :post, name: nil}
+
+      assert FeedActivity.feed_entry_title(like_of(post)) == "Ann liked a post"
+    end
+
+    test "fall back when the liked entry isn't stored" do
+      assert FeedActivity.feed_entry_title(like_of(nil)) == "Ann liked something"
+    end
+  end
+
+  describe "feed XML" do
+    import SweetXml
+
+    @url "https://example.com/posts/1"
+
+    defp post(content_html, url \\ @url) do
+      %Revix.Entries.Entry{
+        type: :post,
+        uri: url,
+        url: url,
+        name: "Trip",
+        content: "x",
+        content_html: content_html,
+        entry_images: [],
+        author: %Revix.People.Person{display_name: "Ann", url: url},
+        published_at_utc: ~U[2026-01-01 00:00:00Z]
+      }
+    end
+
+    defp render_feed(view, activities, url \\ @url) do
+      %{
+        feed_id: url,
+        feed_title: "Feed",
+        feed_subtitle: "Sub",
+        feed_self_url: url,
+        feed_alternate_url: url,
+        updated_at: ~U[2026-01-01 00:00:00Z],
+        activities: activities
+      }
+      |> view.index()
+      |> IO.iodata_to_binary()
+    end
+
+    test "Atom keeps content holding ]]> whole inside CDATA" do
+      xml = render_feed(FeedATOM, [{:post, post("<p>a ]]> b</p>")}])
+
+      assert xpath(xml, ~x"//entry/content/text()"s) == "<p>a ]]> b</p>"
+    end
+
+    test "Atom escapes ids, author URIs and links" do
+      url = "https://example.com/posts/1?a=1&b=<2>"
+      xml = render_feed(FeedATOM, [{:post, post("<p>x</p>", url)}], url)
+
+      assert xpath(xml, ~x"/feed/id/text()"s) == url
+      assert xpath(xml, ~x"/feed/link[@rel='self']/@href"s) == url
+      assert xpath(xml, ~x"/feed/link[@rel='alternate']/@href"s) == url
+      assert xpath(xml, ~x"//entry/id/text()"s) == url
+      assert xpath(xml, ~x"//entry/author/uri/text()"s) == url
+      assert xpath(xml, ~x"//entry/link[@rel='alternate']/@href"s) == url
+    end
+
+    test "RSS escapes links and guids" do
+      url = "https://example.com/posts/1?a=1&b=<2>"
+      xml = render_feed(FeedRSS, [{:post, post("<p>x</p>", url)}], url)
+
+      assert xpath(xml, ~x"/rss/channel/link/text()"s) == url
+      assert xpath(xml, ~x"//item/link/text()"s) == url
+      assert xpath(xml, ~x"//item/guid/text()"s) == url
+    end
+
+    test "RSS keeps content holding ]]> whole inside CDATA" do
+      xml = render_feed(FeedRSS, [{:post, post("<p>a ]]> b</p>")}])
+
+      assert xpath(xml, ~x"//item/description/text()"s) == "<p>a ]]> b</p>"
+    end
+  end
 end

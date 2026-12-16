@@ -1,7 +1,6 @@
 defmodule RevixWeb.PlaceNewLiveTest do
   use RevixWeb.ConnCase, async: false
 
-  import ExUnit.CaptureLog
   import Phoenix.LiveViewTest
   import Revix.PeopleFixtures
 
@@ -466,7 +465,7 @@ defmodule RevixWeb.PlaceNewLiveTest do
       refute html =~ "loading-spinner loading-xs"
     end
 
-    test "ignores stale refs for task result and DOWN messages", %{conn: conn} do
+    test "lists nearby OSM results with their distance", %{conn: conn} do
       Req.Test.stub(:overpass, fn conn ->
         Req.Test.json(conn, %{
           "elements" => [
@@ -490,33 +489,9 @@ defmodule RevixWeb.PlaceNewLiveTest do
 
       render_click(view, "search_nearby")
 
-      stale_ref = make_ref()
-      send(view.pid, {stale_ref, {:osm_results, []}})
-      send(view.pid, {:DOWN, stale_ref, :process, self(), :normal})
-
       html_done = wait_for_text(view, "Nearby Cafe")
       assert html_done =~ "Nearby Cafe"
       assert html_done =~ ~r/— \d+ m</
-    end
-
-    test "logs abnormal task exits but not normal ones", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/places/new")
-
-      log =
-        capture_log(fn ->
-          send(view.pid, {:DOWN, make_ref(), :process, self(), :boom})
-          render(view)
-        end)
-
-      assert log =~ "task exited: :boom"
-
-      log =
-        capture_log(fn ->
-          send(view.pid, {:DOWN, make_ref(), :process, self(), :normal})
-          render(view)
-        end)
-
-      refute log =~ "task exited"
     end
   end
 

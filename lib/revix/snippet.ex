@@ -55,7 +55,10 @@ defmodule Revix.Snippet do
   end
 
   def snippify(markdown, max) when is_binary(markdown) and is_integer(max) and max > 0 do
-    markdown |> preprocess() |> Earmark.as_ast() |> ast_snippet(max)
+    {:ok, html} = MDEx.to_html(markdown, extension: [strikethrough: true, table: true])
+    {_tag, _attrs, children} = :mochiweb_html.parse("<div>" <> html <> "</div>")
+
+    children |> reduce() |> Enum.reverse() |> take(max) |> postprocess()
   end
 
   def snippify(markdown, _max) when is_binary(markdown), do: ""
@@ -64,15 +67,9 @@ defmodule Revix.Snippet do
     snippify(to_string(markdown), max)
   end
 
-  # Earmark returns :error alongside a usable AST when it only warns, as for
-  # an unclosed backquote, so the status is ignored.
-  defp ast_snippet({_status, ast, _messages}, max) do
-    ast |> reduce() |> Enum.reverse() |> take(max) |> postprocess()
-  end
-
-  # Plain-text equivalent of Earmark's smartypants, which only runs in its HTML
-  # renderer: `snippify/2` reads AST text nodes, so its output still carries raw
-  # "---", "--", "..." and straight quotes. Opening quotes must be resolved
+  # Plain-text equivalent of MDEx's smart punctuation, which `snippify/2`
+  # leaves off: its output still carries raw "---", "--", "..." and straight
+  # quotes. Opening quotes must be resolved
   # before the blanket closing-quote rules, and "---" before "--".
   @smartypants [
     {~r{(^|[-–—/\(\[\{"”“\s])'}u, "\\1‘"},
@@ -88,10 +85,6 @@ defmodule Revix.Snippet do
     Enum.reduce(@smartypants, text, fn {pattern, replacement}, acc ->
       String.replace(acc, pattern, replacement)
     end)
-  end
-
-  defp preprocess(markdown) do
-    String.replace(markdown, ~r/\n{2,}/, " \n\n")
   end
 
   defp postprocess(markdown) do
@@ -145,12 +138,13 @@ defmodule Revix.Snippet do
     Enum.reverse(String.split(text), acc)
   end
 
-  defp reduce({tag, _attrs, inner, _}, acc) when tag in @tags do
+  defp reduce({tag, _attrs, inner}, acc) when tag in @tags do
     # Maintainer note: we intentionally drop text from block tags (e.g. code
     # blocks, headings, quotes) to keep short snippets clean; inline tags keep
     # their text so sentences stay whole.
     reduce(inner, acc)
   end
 
-  defp reduce({_tag, _attrs, _inner, _meta}, acc), do: acc
+  # Other elements, and comments such as MDEx's "raw HTML omitted".
+  defp reduce(_node, acc), do: acc
 end

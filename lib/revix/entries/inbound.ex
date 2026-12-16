@@ -3,8 +3,8 @@ defmodule Revix.Entries.Inbound do
   Notes and checkins received from other servers over ActivityPub: creating,
   updating, and deleting them on behalf of their remote author.
   """
+  alias Revix.Entries.Conversations
   alias Revix.Entries.Entry
-  alias Revix.Entries.Notes
   alias Revix.EntryPlaces
   alias Revix.Federation.SafeHttp
   alias Revix.Media
@@ -17,6 +17,8 @@ defmodule Revix.Entries.Inbound do
   # Attachments download one after another, inside an owner's fetch too, so a
   # slow image server gets the same bound as an ActivityPub object.
   @attachment_timeout 10_000
+  # The size a local upload may be.
+  @attachment_max_bytes 20_000_000
 
   @doc """
   Stores an ActivityPub note by `actor_uri` as a remote entry, whether it was
@@ -136,6 +138,7 @@ defmodule Revix.Entries.Inbound do
            SafeHttp.get(att["url"],
              retry: false,
              decode_body: false,
+             max_body: @attachment_max_bytes,
              receive_timeout: @attachment_timeout,
              stub: :inbound_attachment_req_plug
            ),
@@ -161,7 +164,7 @@ defmodule Revix.Entries.Inbound do
   # A note with no context still reaches the thread it hangs off (or its own,
   # as a root) and the home feed, where followers of its author see it.
   defp broadcast_note(note, feed?) do
-    Notes.broadcast_to_conversation(note, {:note_created, note})
+    Conversations.broadcast_to_conversation(note, {:note_created, note})
     broadcast_feed(note, feed?)
   end
 
@@ -191,14 +194,14 @@ defmodule Revix.Entries.Inbound do
         entry
         |> Entry.inbound_note_changeset(attrs)
         |> Repo.update()
-        |> tap_ok(&Notes.broadcast_to_conversation(&1, {:note_updated, &1}))
+        |> tap_ok(&Conversations.broadcast_to_conversation(&1, {:note_updated, &1}))
 
       {:ok, %Entry{origin: :remote}} ->
         {:error, :not_owner}
 
       {:error, :not_found} ->
         create_inbound_note(attrs)
-        |> tap_ok(&Notes.broadcast_to_conversation(&1, {:note_created, &1}))
+        |> tap_ok(&Conversations.broadcast_to_conversation(&1, {:note_created, &1}))
 
       {:ok, %Entry{origin: :local}} ->
         {:error, :not_remote}
@@ -216,7 +219,7 @@ defmodule Revix.Entries.Inbound do
          actor_uri
        ) do
     with {:ok, deleted} <- Repo.delete(entry) do
-      Notes.broadcast_to_conversation(deleted, {:note_deleted, deleted.id})
+      Conversations.broadcast_to_conversation(deleted, {:note_deleted, deleted.id})
       notifications().retract_entry_notifications([deleted.uri])
       {:ok, deleted}
     end

@@ -56,6 +56,15 @@ defmodule RevixWeb.NotificationSettingsLiveTest do
       assert People.get_person_by_email(person.email).notification_schedule == :weekly
     end
 
+    test "refuses an unknown cadence without crashing", %{conn: conn, person: person} do
+      {:ok, view, _html} = live(conn, ~p"/settings/notifications")
+
+      html = render_submit(view, "save", %{"notification" => %{"notification_schedule" => "zzq"}})
+
+      refute html =~ "Notification frequency updated."
+      assert People.get_person_by_email(person.email).notification_schedule == :daily
+    end
+
     test "selecting Off persists :none", %{conn: conn, person: person} do
       {:ok, view, _html} = live(conn, ~p"/settings/notifications")
 

@@ -50,7 +50,7 @@ defmodule RevixWeb.OwnerVisibilityTest do
       assigns = %{scope: scope, author: author_uri}
 
       ~H"""
-      <RevixWeb.ActivityComponents.entry_owner_actions
+      <RevixWeb.EntryActionComponents.entry_owner_actions
         current_scope={@scope}
         entry_author_uri={@author}
         has_images={true}
@@ -95,7 +95,7 @@ defmodule RevixWeb.OwnerVisibilityTest do
       }
 
       ~H"""
-      <RevixWeb.ActivityComponents.visibility_badge
+      <RevixWeb.EntryActionComponents.visibility_badge
         visibility={@visibility}
         author_uri={@author_uri}
         current_scope={@scope}
@@ -144,7 +144,7 @@ defmodule RevixWeb.OwnerVisibilityTest do
   end
 
   describe "entry_owner_actions?/3" do
-    import RevixWeb.ActivityComponents, only: [entry_owner_actions?: 3]
+    import RevixWeb.EntryActionComponents, only: [entry_owner_actions?: 3]
 
     @me "https://example.com/people/me"
     @other "https://example.com/people/someone-else"
@@ -166,7 +166,7 @@ defmodule RevixWeb.OwnerVisibilityTest do
   end
 
   describe "own_draft?/2" do
-    import RevixWeb.ActivityComponents, only: [own_draft?: 2]
+    import RevixWeb.EntryActionComponents, only: [own_draft?: 2]
 
     @me "https://example.com/people/me"
     @other "https://example.com/people/someone-else"

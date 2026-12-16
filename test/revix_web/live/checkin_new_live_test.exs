@@ -432,41 +432,18 @@ defmodule RevixWeb.CheckinNewLiveTest do
       refute html =~ "No places found nearby"
     end
 
-    test "ignores stale task messages from unrelated refs", %{conn: conn} do
-      Req.Test.stub(:overpass, fn conn ->
-        Req.Test.json(conn, %{"elements" => []})
-      end)
-
-      {:ok, view, _html} = live(conn, ~p"/checkins/new")
-      Req.Test.allow(:overpass, self(), view.pid)
-      render_hook(view, "locate", %{lat: 0.0, lon: 0.0, accuracy: 5.0})
-
-      stale_ref = make_ref()
-      send(view.pid, {stale_ref, {:osm_results, [], []}})
-      send(view.pid, {:DOWN, stale_ref, :process, self(), :normal})
-
-      html_done = wait_for_place_search(view)
-      refute html_done =~ "loading-spinner"
-    end
-
-    test "logs abnormal task exits but not normal ones", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/checkins/new")
+    test "a crashed search stops loading and logs why" do
+      socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, place_loading: true}}
 
       log =
         capture_log(fn ->
-          send(view.pid, {:DOWN, make_ref(), :process, self(), :boom})
-          render(view)
+          assert {:noreply, socket} =
+                   RevixWeb.CheckinNewLive.handle_async(:place_search, {:exit, :boom}, socket)
+
+          refute socket.assigns.place_loading
         end)
 
-      assert log =~ "task exited: :boom"
-
-      log =
-        capture_log(fn ->
-          send(view.pid, {:DOWN, make_ref(), :process, self(), :normal})
-          render(view)
-        end)
-
-      refute log =~ "task exited"
+      assert log =~ "place search exited: :boom"
     end
   end
 

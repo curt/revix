@@ -3,21 +3,20 @@ defmodule RevixWeb.PostNewLive do
 
   alias RevixWeb.Live.EntryForm
   alias RevixWeb.Live.TagForm
+  alias RevixWeb.Locale
 
   import RevixWeb.Live.EntryHelpers
 
   alias Revix.Entries
-  alias Revix.Places
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.PostPlaces
 
   @impl true
   def mount(_params, _session, socket) do
-    scope = socket.assigns.current_scope
-
     socket =
       socket
       |> assign(:page_title, gettext("New post"))
-      |> assign(:post_form, Entries.change_post(scope.role) |> to_form(as: :post))
+      |> assign(:post_form, Entries.change_post() |> to_form(as: :post))
       |> assign(:companions, [])
       |> assign(:companion_query, "")
       |> assign(:companion_results, [])
@@ -46,47 +45,27 @@ defmodule RevixWeb.PostNewLive do
 
   @impl true
   def handle_event("set_timezone", %{"timezone" => tz}, socket) do
-    role = socket.assigns.current_scope.role
-
     form =
-      Entries.change_post(role, %{"published_tz" => tz})
+      Entries.change_post(%{"published_tz" => tz})
       |> to_form(as: :post)
 
     {:noreply, assign(socket, :post_form, form)}
   end
 
   def handle_event("validate", params, socket) do
-    role = socket.assigns.current_scope.role
-
     post_form =
-      Entries.change_post(role, params["post"] || %{})
+      Entries.change_post(params["post"] || %{})
       |> Map.put(:action, :validate)
       |> to_form(as: :post)
 
     {:noreply, assign(socket, :post_form, post_form)}
   end
 
-  def handle_event("search_places", %{"place_query" => query}, socket) do
-    results = if String.trim(query) == "", do: [], else: Places.search_local_places(query)
-    {:noreply, assign(socket, place_results: results, place_query: query)}
-  end
+  def handle_event("search_places", %{"place_query" => query}, socket),
+    do: {:noreply, PostPlaces.search(socket, query)}
 
-  def handle_event("add_place", %{"uri" => uri}, socket) do
-    selected = socket.assigns.selected_places
-    already = Enum.any?(selected, &(&1.uri == uri))
-    place = Enum.find(socket.assigns.place_results, &(&1.uri == uri))
-
-    if already || is_nil(place) do
-      {:noreply, assign(socket, place_results: [], place_query: "")}
-    else
-      {:noreply,
-       assign(socket,
-         selected_places: selected ++ [place],
-         place_results: [],
-         place_query: ""
-       )}
-    end
-  end
+  def handle_event("add_place", %{"uri" => uri}, socket),
+    do: {:noreply, socket |> add_place(PostPlaces.pick(socket, uri)) |> PostPlaces.clear_search()}
 
   def handle_event("remove_place", %{"uri" => uri}, socket) do
     selected = Enum.reject(socket.assigns.selected_places, &(&1.uri == uri))
@@ -169,10 +148,15 @@ defmodule RevixWeb.PostNewLive do
     end
   end
 
-  defp save_destination(:draft, post), do: ~p"/posts/#{post.id}/edit"
+  defp save_destination(:draft, post), do: Locale.localize_path(~o"/posts/#{post.id}/edit")
   defp save_destination(_mode, post), do: post_path(post)
 
   # View saves a draft, then shows it.
   defp entries_mode(:view), do: :draft
   defp entries_mode(mode), do: mode
+
+  defp add_place(socket, {:ok, place}),
+    do: assign(socket, :selected_places, socket.assigns.selected_places ++ [place])
+
+  defp add_place(socket, :error), do: socket
 end

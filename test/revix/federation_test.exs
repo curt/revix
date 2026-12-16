@@ -191,6 +191,26 @@ defmodule Revix.FederationTest do
                {:error, :unsafe_url}
     end
 
+    test "signs the inbox's query string in (request-target)" do
+      conn = deliver_and_capture("https://remote.example.com/users/alice/inbox?shard=2")
+
+      assert conn.query_string == "shard=2"
+      assert signature_valid?(conn)
+    end
+
+    test "signs a Host header with the inbox's non-default port" do
+      conn = deliver_and_capture("https://remote.example.com:8443/users/alice/inbox")
+
+      assert Plug.Conn.get_req_header(conn, "host") == ["remote.example.com:8443"]
+      assert signature_valid?(conn)
+    end
+
+    test "signs a bare Host header for the default port" do
+      conn = deliver_and_capture("https://remote.example.com/users/alice/inbox")
+
+      assert Plug.Conn.get_req_header(conn, "host") == ["remote.example.com"]
+    end
+
     test "posts activity to inbox and returns :ok" do
       person = Revix.PeopleFixtures.person_fixture()
 
@@ -211,5 +231,38 @@ defmodule Revix.FederationTest do
                  person_with_keys
                )
     end
+  end
+
+  defp deliver_and_capture(inbox_url) do
+    test_pid = self()
+
+    Req.Test.stub(:federation, fn conn ->
+      send(test_pid, {:delivered, conn})
+      Plug.Conn.send_resp(conn, 202, "")
+    end)
+
+    person = %{
+      Revix.PeopleFixtures.person_fixture()
+      | private_key: FederationFixtures.private_key_pem()
+    }
+
+    assert :ok = Federation.deliver(%{"type" => "Ping"}, inbox_url, person)
+    assert_received {:delivered, conn}
+    conn
+  end
+
+  # Verifies as a receiving server would, from what arrived on the wire.
+  defp signature_valid?(conn) do
+    query = if conn.query_string == "", do: "", else: "?" <> conn.query_string
+
+    headers =
+      conn.req_headers
+      |> Map.new()
+      |> Map.put("(request-target)", "post #{conn.request_path}#{query}")
+
+    signature = HTTPSignatures.split_signature(headers["signature"])
+    public_key = X509.PublicKey.derive(FederationFixtures.private_key())
+
+    HTTPSignatures.validate(headers, signature, public_key)
   end
 end

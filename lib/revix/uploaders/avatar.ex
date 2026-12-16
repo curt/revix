@@ -8,6 +8,8 @@ defmodule Revix.Uploaders.Avatar do
 
   import Revix.Uploaders.Validation
 
+  alias Revix.Uploaders.Convert
+
   @versions [:thumb]
 
   def validate({file, _}) do
@@ -18,9 +20,11 @@ defmodule Revix.Uploaders.Avatar do
     )
   end
 
-  # Define a thumbnail transformation:
   def transform(:thumb, _) do
-    {:convert, "-strip -thumbnail 64x64^ -gravity center -extent 64x64 -format png", :png}
+    Convert.bounded(
+      ~w(-strip -thumbnail 64x64^ -gravity center -extent 64x64 -format png),
+      :png
+    )
   end
 
   # Override the persisted filenames:

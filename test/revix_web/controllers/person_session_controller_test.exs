@@ -10,6 +10,18 @@ defmodule RevixWeb.PersonSessionControllerTest do
     %{unconfirmed_person: unconfirmed_person_fixture(), person: person_fixture()}
   end
 
+  test "titles the page in the request's language", %{conn: conn} do
+    title =
+      conn
+      |> get("/fr/people/signin")
+      |> html_response(200)
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("title")
+      |> LazyHTML.text()
+
+    assert title =~ "Se connecter ·"
+  end
+
   describe "sign-in password reveal" do
     test "the password field can be revealed", %{conn: conn} do
       doc = conn |> get(~p"/people/signin") |> html_response(200) |> LazyHTML.from_document()
@@ -443,6 +455,13 @@ defmodule RevixWeb.PersonSessionControllerTest do
       assert response =~ ~s(href="/people/signout")
       assert response =~ ~p"/people/settings"
       assert response =~ ~p"/people/signout"
+    end
+
+    test "rejects a malformed token without crashing", %{conn: conn} do
+      conn = post(conn, ~p"/people/signin", %{"person" => %{"token" => "not*base64!"}})
+
+      refute get_session(conn, :person_token)
+      assert html_response(conn, 200) =~ "The link is invalid or it has expired."
     end
 
     test "confirms unconfirmed person", %{conn: conn, unconfirmed_person: person} do

@@ -1,7 +1,6 @@
 defmodule RevixWeb.PlaceEditLiveTest do
   use RevixWeb.ConnCase, async: false
 
-  import ExUnit.CaptureLog
   import Phoenix.LiveViewTest
   import Revix.PlacesFixtures
 
@@ -870,7 +869,7 @@ defmodule RevixWeb.PlaceEditLiveTest do
       assert html =~ "-105.5"
     end
 
-    test "ignores stale refs for sync task result and DOWN messages", %{conn: conn, place: place} do
+    test "shows a synced element", %{conn: conn, place: place} do
       Req.Test.stub(:overpass, fn conn ->
         Req.Test.json(conn, %{
           "elements" => [
@@ -888,33 +887,9 @@ defmodule RevixWeb.PlaceEditLiveTest do
       {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
       Req.Test.allow(:overpass, self(), view.pid)
 
-      stale_ref = make_ref()
-      send(view.pid, {stale_ref, {:osm_sync, {:error, :not_found}}})
-      send(view.pid, {:DOWN, stale_ref, :process, self(), :normal})
-
       render_click(view, "sync_osm")
       html_done = wait_for_osm_sync(view)
       assert html_done =~ "Nearby Cafe"
-    end
-
-    test "logs abnormal task exits but not normal ones", %{conn: conn, place: place} do
-      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
-
-      log =
-        capture_log(fn ->
-          send(view.pid, {:DOWN, make_ref(), :process, self(), :boom})
-          render(view)
-        end)
-
-      assert log =~ "task exited: :boom"
-
-      log =
-        capture_log(fn ->
-          send(view.pid, {:DOWN, make_ref(), :process, self(), :normal})
-          render(view)
-        end)
-
-      refute log =~ "task exited"
     end
   end
 

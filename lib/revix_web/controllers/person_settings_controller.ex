@@ -27,8 +27,8 @@ defmodule RevixWeb.PersonSettingsController do
     render(conn, :edit)
   end
 
-  def update(conn, %{"action" => "update_display_name"} = params) do
-    %{"person" => person_params} = params
+  def update(conn, %{"action" => "update_display_name", "person" => params}) do
+    person_params = Map.take(params, ["display_name"])
     person = conn.assigns.current_scope.person
 
     case People.update_person_display_name(person, person_params) do
@@ -42,8 +42,8 @@ defmodule RevixWeb.PersonSettingsController do
     end
   end
 
-  def update(conn, %{"action" => "update_summary"} = params) do
-    %{"person" => person_params} = params
+  def update(conn, %{"action" => "update_summary", "person" => params}) do
+    person_params = Map.take(params, ["summary"])
     person = conn.assigns.current_scope.person
 
     case People.update_person_summary(person, person_params) do
@@ -57,8 +57,8 @@ defmodule RevixWeb.PersonSettingsController do
     end
   end
 
-  def update(conn, %{"action" => "update_email"} = params) do
-    %{"person" => person_params} = params
+  def update(conn, %{"action" => "update_email", "person" => params}) do
+    person_params = Map.take(params, ["email"])
     person = conn.assigns.current_scope.person
 
     case People.change_person_email(person, person_params) do
@@ -82,8 +82,8 @@ defmodule RevixWeb.PersonSettingsController do
     end
   end
 
-  def update(conn, %{"action" => "update_password"} = params) do
-    %{"person" => person_params} = params
+  def update(conn, %{"action" => "update_password", "person" => params}) do
+    person_params = Map.take(params, ["password", "password_confirmation"])
     person = conn.assigns.current_scope.person
 
     case People.update_person_password(person, person_params) do
@@ -100,8 +100,8 @@ defmodule RevixWeb.PersonSettingsController do
     end
   end
 
-  def update(conn, %{"action" => "update_avatar"} = params) do
-    %{"person" => person_params} = params
+  def update(conn, %{"action" => "update_avatar", "person" => params}) do
+    person_params = Map.take(params, ["avatar"])
     person = conn.assigns.current_scope.person
 
     case People.update_person_avatar(person, person_params) do
@@ -139,13 +139,5 @@ defmodule RevixWeb.PersonSettingsController do
     |> assign(:email_changeset, People.change_person_email(person))
     |> assign(:password_changeset, People.change_person_password(person))
     |> assign(:avatar_changeset, People.change_person_avatar(person, %{avatar: nil}))
-  end
-
-  defp put_page_title(conn, title) do
-    assign(
-      conn,
-      :page_title,
-      page_title(Gettext.gettext(RevixWeb.Gettext, title), conn.assigns.site.title)
-    )
   end
 end

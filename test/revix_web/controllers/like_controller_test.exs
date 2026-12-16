@@ -39,7 +39,7 @@ defmodule RevixWeb.LikeControllerTest do
 
     test "returns 404 for a remote like", %{conn: conn} do
       {:ok, like} =
-        Likes.upsert_inbound_like(%{
+        Likes.Inbound.upsert_like(%{
           author_uri: "https://remote.example.com/users/alice",
           object_uri: "https://example.com/entries/remote",
           like_uri: "https://remote.example.com/likes/1"

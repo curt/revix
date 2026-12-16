@@ -99,7 +99,7 @@ defmodule Revix.MixProject do
       {:geo_postgis, "~> 3.7"},
       {:timex, "~> 3.7"},
       {:routex, "~> 1.3"},
-      {:earmark, "~> 1.4"},
+      {:mdex, "~> 0.15.2"},
       {:html_sanitize_ex, "~> 1.5"},
       {:slugify, "~> 1.3"},
       {:ex_image_info, "~> 0.2"},

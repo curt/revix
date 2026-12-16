@@ -13,7 +13,7 @@ defmodule RevixWeb.HomeFeedLive do
   @impl true
   def mount(_params, _session, socket) do
     scope = socket.assigns.current_scope
-    limit = Application.get_env(:revix, :home)[:activity_limit] || 50
+    limit = ActivityFeed.activity_limit()
 
     if connected?(socket) do
       Entries.subscribe_to_feed()

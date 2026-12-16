@@ -224,7 +224,6 @@ defmodule RevixWeb.EntryPublishLiveTest do
         Entries.publish_draft_post(
           post,
           %{"published_tz" => "Etc/UTC"},
-          :user,
           &RevixWeb.CanonicalRoutes.post_url/1
         )
 

@@ -19,7 +19,7 @@ defmodule RevixWeb.NotificationSettingsLive do
   def handle_event("save", %{"notification" => %{"notification_schedule" => value}}, socket) do
     person = current_person(socket)
 
-    case Notifications.set_schedule(person, String.to_existing_atom(value)) do
+    case Notifications.set_schedule(person, value) do
       {:ok, updated} ->
         {:noreply,
          socket

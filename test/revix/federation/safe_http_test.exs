@@ -43,9 +43,22 @@ defmodule Revix.Federation.SafeHttpTest do
       end
     end
 
+    test "rejects IPv6 forms that embed a private IPv4 address, and site-local IPv6" do
+      for ip <- ~w(::127.0.0.1 ::10.0.0.1 64:ff9b::10.0.0.1 64:ff9b::7f00:1
+                   2002:a00:1:: 2002:7f00:1::1 64:ff9b:1::1 fec0::1 feff::1) do
+        assert SafeHttp.check_url("https://[#{ip}]/x") == {:error, :unsafe_url}, ip
+      end
+    end
+
     test "allows a public IPv6 address and a mapped public IPv4 one" do
       assert SafeHttp.check_url("https://[2606:4700::1111]/x") == :ok
       assert SafeHttp.check_url("https://[::ffff:93.184.216.34]/x") == :ok
+    end
+
+    test "allows the embedded forms of a public IPv4 address" do
+      for ip <- ~w(::93.184.216.34 64:ff9b::93.184.216.34 2002:5db8:d822::1) do
+        assert SafeHttp.check_url("https://[#{ip}]/x") == :ok, ip
+      end
     end
 
     test "rejects hostnames that resolve to a private address" do
@@ -181,6 +194,47 @@ defmodule Revix.Federation.SafeHttpTest do
 
       assert {:ok, %{status: 307}} =
                SafeHttp.post("https://remote.example.com/inbox", plug: plug, body: "{}")
+    end
+  end
+
+  describe "max_body option" do
+    test "returns a body within the limit" do
+      plug = fn conn -> Plug.Conn.send_resp(conn, 200, "12345") end
+
+      assert {:ok, %{status: 200, body: "12345"}} =
+               SafeHttp.get("https://remote.example.com/x", plug: plug, max_body: 5)
+    end
+
+    test "refuses a body over the limit" do
+      plug = fn conn -> Plug.Conn.send_resp(conn, 200, "123456") end
+
+      assert SafeHttp.get("https://remote.example.com/x", plug: plug, max_body: 5) ==
+               {:error, :too_large}
+    end
+
+    test "counts a body sent in chunks" do
+      plug = fn conn ->
+        conn = Plug.Conn.send_chunked(conn, 200)
+        {:ok, conn} = Plug.Conn.chunk(conn, "1234")
+        {:ok, conn} = Plug.Conn.chunk(conn, "5678")
+        conn
+      end
+
+      assert SafeHttp.get("https://remote.example.com/x", plug: plug, max_body: 5) ==
+               {:error, :too_large}
+    end
+
+    test "applies to the response at the end of a redirect" do
+      plug = fn
+        %{request_path: "/start"} = conn ->
+          conn |> Plug.Conn.put_resp_header("location", "/end") |> Plug.Conn.send_resp(302, "")
+
+        conn ->
+          Plug.Conn.send_resp(conn, 200, "123456")
+      end
+
+      assert SafeHttp.get("https://remote.example.com/start", plug: plug, max_body: 5) ==
+               {:error, :too_large}
     end
   end
 

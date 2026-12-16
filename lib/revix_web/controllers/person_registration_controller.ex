@@ -1,6 +1,8 @@
 defmodule RevixWeb.PersonRegistrationController do
   use RevixWeb, :controller
 
+  require Logger
+
   alias Revix.People
   alias Revix.People.Person
   alias RevixWeb.SignInThrottle
@@ -15,7 +17,8 @@ defmodule RevixWeb.PersonRegistrationController do
   # A registered email gets the same response as a new one, and its owner gets
   # a sign-in link, so the form doesn't reveal which emails have accounts.
   # Both cases send email, so they share the magic-link rate limit.
-  def create(conn, %{"person" => person_params}) do
+  def create(conn, %{"person" => params}) do
+    person_params = Map.take(params, ["email"])
     email = to_string(person_params["email"])
 
     conn
@@ -43,23 +46,25 @@ defmodule RevixWeb.PersonRegistrationController do
   end
 
   defp respond({_new_or_existing, person}, conn, _person_params, email) do
-    {:ok, _} =
-      People.deliver_login_instructions(
-        person,
-        &url(~p"/people/signin/#{&1}"),
-        endpoint: RevixWeb.CanonicalRoutes.home_url()
-      )
+    person
+    |> People.deliver_login_instructions(
+      &url(~p"/people/signin/#{&1}"),
+      endpoint: RevixWeb.CanonicalRoutes.home_url()
+    )
+    |> link_sent(conn, email)
+  end
 
+  defp link_sent({:ok, _}, conn, email) do
     conn
     |> put_flash(:sign_up_link_sent, email)
     |> redirect(to: ~p"/people/signin")
   end
 
-  defp put_page_title(conn, title) do
-    assign(
-      conn,
-      :page_title,
-      page_title(Gettext.gettext(RevixWeb.Gettext, title), conn.assigns.site.title)
-    )
+  defp link_sent({:error, reason}, conn, _email) do
+    Logger.error("Sign-up email failed: #{inspect(reason)}")
+
+    conn
+    |> put_flash(:error, gettext("We couldn't send the email. Please try again."))
+    |> redirect(to: ~p"/people/signin")
   end
 end

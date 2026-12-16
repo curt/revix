@@ -25,6 +25,17 @@ defmodule RevixWeb.ClientIpTest do
     assert ClientIp.get(conn, [peer]) == {203, 0, 113, 7}
   end
 
+  test "trusted_proxy?/2 matches a configured peer, IPv4-mapped forms included" do
+    assert ClientIp.trusted_proxy?({172, 18, 0, 1}, [{172, 18, 0, 1}])
+    assert ClientIp.trusted_proxy?({0, 0, 0, 0, 0, 0xFFFF, 0xAC12, 0x0001}, [{172, 18, 0, 1}])
+    refute ClientIp.trusted_proxy?({172, 18, 0, 2}, [{172, 18, 0, 1}])
+  end
+
+  test "trusted_proxy?/1 trusts only loopback by default" do
+    assert ClientIp.trusted_proxy?({127, 0, 0, 1})
+    refute ClientIp.trusted_proxy?({10, 0, 0, 7})
+  end
+
   test "reads the last of several X-Forwarded-For headers" do
     conn = conn_from({127, 0, 0, 1}, ["198.51.100.9", "203.0.113.7"])
     assert ClientIp.get(conn) == {203, 0, 113, 7}

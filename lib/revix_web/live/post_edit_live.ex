@@ -3,6 +3,7 @@ defmodule RevixWeb.PostEditLive do
 
   alias RevixWeb.Live.EntryForm
   alias RevixWeb.Live.TagForm
+  alias RevixWeb.Locale
 
   alias Revix.People.Scope
 
@@ -12,8 +13,9 @@ defmodule RevixWeb.PostEditLive do
   alias Revix.EntryPeople
   alias Revix.EntryPlaces
   alias Revix.Media
-  alias Revix.Places
   alias RevixWeb.CanonicalRoutes
+  alias RevixWeb.Live.EntryDeletion
+  alias RevixWeb.Live.PostPlaces
 
   @editable_fields [:content, :name, :published_tz]
 
@@ -98,33 +100,12 @@ defmodule RevixWeb.PostEditLive do
   end
 
   @impl true
-  def handle_event("search_places", %{"place_query" => query}, socket) do
-    results = if String.trim(query) == "", do: [], else: Places.search_local_places(query)
-    {:noreply, assign(socket, place_results: results, place_query: query)}
-  end
+  def handle_event("search_places", %{"place_query" => query}, socket),
+    do: {:noreply, PostPlaces.search(socket, query)}
 
-  def handle_event("add_place", %{"uri" => uri}, socket) do
-    post = socket.assigns.post
-    selected = socket.assigns.selected_places
-    already = Enum.any?(selected, &(&1.uri == uri))
-
-    if already do
-      {:noreply, assign(socket, place_results: [], place_query: "")}
-    else
-      case EntryPlaces.add_place(post.uri, uri) do
-        {:ok, _} ->
-          places =
-            EntryPlaces.get_places_for_entry(post.uri)
-            |> Enum.map(& &1.place)
-            |> Enum.filter(& &1)
-
-          {:noreply, assign(socket, selected_places: places, place_results: [], place_query: "")}
-
-        {:error, _} ->
-          {:noreply, socket}
-      end
-    end
-  end
+  # Only a place from the last search can be added, as on the new-post page.
+  def handle_event("add_place", %{"uri" => uri}, socket),
+    do: socket |> PostPlaces.pick(uri) |> add_place(socket)
 
   def handle_event("remove_place", %{"uri" => uri}, socket) do
     post = socket.assigns.post
@@ -213,7 +194,7 @@ defmodule RevixWeb.PostEditLive do
     post_params = socket.assigns.pending_publish_params
     next_position = run_image_side_effects(socket)
 
-    case Entries.publish_local_post(post, post_params, scope.role, &CanonicalRoutes.post_url/1,
+    case Entries.publish_local_post(post, post_params, &CanonicalRoutes.post_url/1,
            enqueue_delivery: false
          ) do
       {:ok, updated} ->
@@ -241,42 +222,12 @@ defmodule RevixWeb.PostEditLive do
     end
   end
 
-  def handle_event("confirm_delete", _params, %{assigns: %{post_published: true}} = socket) do
-    post = socket.assigns.post
-    person = socket.assigns.current_scope.person
-
-    case Entries.tombstone_entry(post) do
-      {:ok, _tombstoned} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, gettext("Post deleted."))
-         |> redirect(to: person_path(person))}
-
-      {:error, _} ->
-        {:noreply,
-         socket
-         |> assign(:pending_delete, false)
-         |> put_flash(:error, gettext("Could not delete post."))}
-    end
-  end
-
   def handle_event("confirm_delete", _params, socket) do
-    post = socket.assigns.post
-    person = socket.assigns.current_scope.person
-
-    case Entries.delete_entry(post) do
-      {:ok, _deleted} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, gettext("Post deleted."))
-         |> redirect(to: person_path(person))}
-
-      {:error, _} ->
-        {:noreply,
-         socket
-         |> assign(:pending_delete, false)
-         |> put_flash(:error, gettext("Could not delete post."))}
-    end
+    {:noreply,
+     EntryDeletion.confirm(socket, socket.assigns.post, socket.assigns.post_published, %{
+       deleted: gettext("Post deleted."),
+       failed: gettext("Could not delete post.")
+     })}
   end
 
   defp apply_default_timezone(%{assigns: %{post_published: true}} = socket, _tz), do: socket
@@ -388,7 +339,7 @@ defmodule RevixWeb.PostEditLive do
     end
   end
 
-  defp draft_destination(:draft, post), do: ~p"/posts/#{post.id}/edit"
+  defp draft_destination(:draft, post), do: Locale.localize_path(~o"/posts/#{post.id}/edit")
   defp draft_destination(:view, post), do: post_path(post)
 
   defp track_pending_edits(socket) do
@@ -404,5 +355,24 @@ defmodule RevixWeb.PostEditLive do
     Map.new(entry_images, fn ei ->
       {ei.image.id, %{caption: ei.image.caption || "", alt: ei.image.alt || ""}}
     end)
+  end
+
+  defp add_place(:error, socket), do: {:noreply, PostPlaces.clear_search(socket)}
+
+  defp add_place({:ok, place}, socket) do
+    post = socket.assigns.post
+
+    case EntryPlaces.add_place(post.uri, place.uri) do
+      {:ok, _} ->
+        places =
+          EntryPlaces.get_places_for_entry(post.uri)
+          |> Enum.map(& &1.place)
+          |> Enum.filter(& &1)
+
+        {:noreply, socket |> assign(:selected_places, places) |> PostPlaces.clear_search()}
+
+      {:error, _} ->
+        {:noreply, socket}
+    end
   end
 end

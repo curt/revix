@@ -101,6 +101,9 @@ defmodule RevixWeb do
       import RevixWeb.CoreComponents
       # Activity feed components
       import RevixWeb.ActivityComponents
+      import RevixWeb.EntryActionComponents
+      import RevixWeb.PersonComponents
+      import RevixWeb.PlaceComponents
       # Image dimension helpers
       import RevixWeb.ImageHelpers
       # View helpers
@@ -120,7 +123,27 @@ defmodule RevixWeb do
     end
   end
 
-  defp canonical_import_opts, do: [except: RevixWeb.LocalizedPaths.paths()]
+  # `RevixWeb.LocalizedPaths` wraps these `CanonicalRoutes` builders. Kept here,
+  # not there, so `use RevixWeb` (the router's too) runs without loading the
+  # route modules, which would make every module compile-depend on all others.
+  @localized_paths [
+    place_path: 1,
+    place_path: 2,
+    place_path: 5,
+    checkin_path: 1,
+    checkin_path: 2,
+    checkin_path: 5,
+    post_path: 1,
+    person_path: 1,
+    person_path: 2,
+    tag_path: 1,
+    note_path: 1
+  ]
+
+  @doc false
+  def localized_paths, do: @localized_paths
+
+  defp canonical_import_opts, do: [except: @localized_paths]
 
   # `~p` builds links in the current locale's branch; `~o` and
   # `verified_routes/0` build unlocalized paths, as canonical URIs need.

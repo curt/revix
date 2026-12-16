@@ -4,6 +4,7 @@ defmodule RevixWeb.InboxControllerTest do
   import Revix.PeopleFixtures
   import Revix.FederationFixtures
 
+  alias Revix.FederationFixtures
   alias Revix.People
 
   setup do
@@ -27,7 +28,8 @@ defmodule RevixWeb.InboxControllerTest do
   defp post_to_inbox(conn, person_id, body_map, opts \\ []) do
     signed_body = Jason.encode!(body_map)
     body = Keyword.get(opts, :sent_body, signed_body)
-    path = "/people/#{person_id}/inbox"
+    signed_path = "/people/#{person_id}/inbox" <> Keyword.get(opts, :query, "")
+    path = signed_path <> Keyword.get(opts, :unsigned_query, "")
 
     # Build a Plug.Test conn directly with the binary body so that
     # RawBodyReader stores the exact bytes for Digest verification.
@@ -43,10 +45,10 @@ defmodule RevixWeb.InboxControllerTest do
     digest = "SHA-256=" <> (:crypto.hash(:sha256, signed_body) |> Base.encode64())
     sent_at = Keyword.get(opts, :sent_at, DateTime.utc_now())
     date = Calendar.strftime(sent_at, "%a, %d %b %Y %H:%M:%S GMT")
-    key_id = "#{remote_actor_uri()}#key"
+    key_id = Keyword.get(opts, :key_id, "#{remote_actor_uri()}#key")
 
     headers_to_sign = %{
-      "(request-target)" => "post #{path}",
+      "(request-target)" => "post #{signed_path}",
       "host" => "www.example.com",
       "date" => date,
       "digest" => digest
@@ -518,6 +520,68 @@ defmodule RevixWeb.InboxControllerTest do
     test "rejects a request signed too long ago", %{conn: conn, person: person} do
       old = DateTime.add(DateTime.utc_now(), -2, :hour)
       assert post_to_inbox(conn, person.id, ping(person), sent_at: old).status == 401
+    end
+  end
+
+  describe "query strings" do
+    test "verifies a signature that covers the query", %{conn: conn} do
+      person = person_fixture()
+      activity = build_ping_activity(remote_actor_uri(), person.uri)
+
+      assert post_to_inbox(conn, person.id, activity, query: "?shard=2").status == 202
+    end
+
+    test "rejects a query the signature doesn't cover", %{conn: conn} do
+      person = person_fixture()
+      activity = build_ping_activity(remote_actor_uri(), person.uri)
+
+      assert post_to_inbox(conn, person.id, activity, unsigned_query: "?shard=2").status == 401
+    end
+  end
+
+  describe "path-style key ids" do
+    @path_key_id "#{FederationFixtures.remote_actor_uri()}/main-key"
+
+    setup do
+      actor =
+        Map.put(remote_actor_map(), "publicKey", %{
+          "id" => @path_key_id,
+          "owner" => remote_actor_uri(),
+          "publicKeyPem" => public_key_pem()
+        })
+
+      key = %{
+        "id" => @path_key_id,
+        "owner" => remote_actor_uri(),
+        "publicKeyPem" => public_key_pem()
+      }
+
+      Req.Test.stub(:federation, fn conn ->
+        case conn.request_path do
+          "/users/alice/main-key" -> Req.Test.json(conn, key)
+          "/users/alice" -> Req.Test.json(conn, actor)
+        end
+      end)
+
+      :ok
+    end
+
+    test "accepts an activity signed by the key's owner", %{conn: conn} do
+      person = person_fixture()
+
+      conn =
+        post_to_inbox(conn, person.id, build_ping_activity(remote_actor_uri(), person.uri),
+          key_id: @path_key_id
+        )
+
+      assert conn.status == 202
+    end
+
+    test "rejects an activity claiming another actor", %{conn: conn} do
+      person = person_fixture()
+      activity = build_ping_activity("https://remote.example.com/users/mallory", person.uri)
+
+      assert post_to_inbox(conn, person.id, activity, key_id: @path_key_id).status == 401
     end
   end
 

@@ -5,13 +5,16 @@ defmodule RevixWeb.ActivityComponentsTest do
   import Revix.PeopleFixtures
 
   alias RevixWeb.ActivityComponents
+  alias RevixWeb.EntryActionComponents
+  alias RevixWeb.PersonComponents
+  alias RevixWeb.PlaceComponents
 
   describe "visibility_toggle/1" do
     test "is a labelled group, not a label, so caption clicks pick nothing" do
       form = Phoenix.Component.to_form(%{"visibility" => "followers"}, as: :post)
 
       html =
-        render_component(&ActivityComponents.visibility_toggle/1,
+        render_component(&EntryActionComponents.visibility_toggle/1,
           field: form[:visibility],
           options: RevixWeb.Live.EntryHelpers.visibility_options()
         )
@@ -476,6 +479,39 @@ defmodule RevixWeb.ActivityComponentsTest do
       refute html =~ "&amp;amp;"
     end
 
+    test "snippet never renders raw markup" do
+      html =
+        render_component(&ActivityComponents.post_activity/1,
+          post: %{
+            author: nil,
+            url: "https://example.com/posts/1",
+            name: "My Trip",
+            content: ~s|\\` <img src=x onerror=alert(1)> <a href="https://evil.example">click</a>|
+          }
+        )
+
+      refute html =~ "<img src=x"
+      refute html =~ ~s(<a href="https://evil.example")
+      refute html =~ "onerror"
+    end
+
+    test "snippet shows entity-encoded markup as text" do
+      html =
+        render_component(&ActivityComponents.post_activity/1,
+          post: %{
+            author: nil,
+            url: "https://example.com/posts/1",
+            name: "My Trip",
+            content:
+              ~s|Hi &lt;a href="https://evil.example"&gt;click&lt;/a&gt; &lt;img src="https://t.example/p.gif"&gt;|
+          }
+        )
+
+      refute html =~ ~s(<a href="https://evil.example")
+      refute html =~ "<img"
+      assert html =~ "&lt;a href="
+    end
+
     test "long content is truncated with an ellipsis" do
       long_content = Enum.map_join(1..50, " ", fn i -> "word#{i}" end)
 
@@ -571,7 +607,7 @@ defmodule RevixWeb.ActivityComponentsTest do
   describe "place_result_name/1" do
     test "shows the preferred name first with the local name in parentheses" do
       html =
-        render_component(&ActivityComponents.place_result_name/1,
+        render_component(&PlaceComponents.place_result_name/1,
           place: %{name: "Staroměstské náměstí", preferred_name: "Old Town Square"}
         )
 
@@ -581,7 +617,7 @@ defmodule RevixWeb.ActivityComponentsTest do
 
     test "shows only the name when there is no preferred name" do
       html =
-        render_component(&ActivityComponents.place_result_name/1,
+        render_component(&PlaceComponents.place_result_name/1,
           place: %{name: "Corner Cafe", preferred_name: nil}
         )
 
@@ -593,7 +629,7 @@ defmodule RevixWeb.ActivityComponentsTest do
   describe "avatar_image/1" do
     test "renders a 64x64 img with the person's avatar" do
       person = person_fixture()
-      html = render_component(&ActivityComponents.avatar_image/1, person: person)
+      html = render_component(&PersonComponents.avatar_image/1, person: person)
 
       assert html =~ ~s(width="64")
       assert html =~ ~s(height="64")
@@ -603,7 +639,7 @@ defmodule RevixWeb.ActivityComponentsTest do
       {:ok, person} =
         person_fixture() |> Revix.People.update_person_display_name(%{display_name: "Erin"})
 
-      html = render_component(&ActivityComponents.avatar_image/1, person: person)
+      html = render_component(&PersonComponents.avatar_image/1, person: person)
       assert html =~ ~s(alt="Erin")
     end
 
@@ -613,19 +649,19 @@ defmodule RevixWeb.ActivityComponentsTest do
         |> Ecto.Changeset.change(username: "frank")
         |> Revix.Repo.update!()
 
-      html = render_component(&ActivityComponents.avatar_image/1, person: person)
+      html = render_component(&PersonComponents.avatar_image/1, person: person)
       assert html =~ ~s(alt="frank")
     end
 
     test "defaults alt to empty string when display name and username are both blank" do
       person = person_fixture()
-      html = render_component(&ActivityComponents.avatar_image/1, person: person)
+      html = render_component(&PersonComponents.avatar_image/1, person: person)
       assert html =~ ~s(alt="")
     end
 
     test "explicit alt attr overrides the default" do
       person = person_fixture()
-      html = render_component(&ActivityComponents.avatar_image/1, person: person, alt: "Custom")
+      html = render_component(&PersonComponents.avatar_image/1, person: person, alt: "Custom")
 
       assert html =~ ~s(alt="Custom")
     end
@@ -633,7 +669,7 @@ defmodule RevixWeb.ActivityComponentsTest do
 
   describe "avatar helpers" do
     test "activity_avatar renders nothing for nil author" do
-      html = render_component(&ActivityComponents.activity_avatar/1, author: nil)
+      html = render_component(&PersonComponents.activity_avatar/1, author: nil)
       assert html == ""
     end
 
@@ -641,7 +677,7 @@ defmodule RevixWeb.ActivityComponentsTest do
       {:ok, author} =
         person_fixture() |> Revix.People.update_person_display_name(%{display_name: "Erin"})
 
-      html = render_component(&ActivityComponents.activity_avatar/1, author: author)
+      html = render_component(&PersonComponents.activity_avatar/1, author: author)
       assert html =~ ~s(alt="Erin")
     end
 
@@ -651,7 +687,7 @@ defmodule RevixWeb.ActivityComponentsTest do
         |> Ecto.Changeset.change(username: "frank")
         |> Revix.Repo.update!()
 
-      html = render_component(&ActivityComponents.activity_avatar/1, author: author)
+      html = render_component(&PersonComponents.activity_avatar/1, author: author)
       assert html =~ ~s(alt="frank")
     end
   end
@@ -659,7 +695,7 @@ defmodule RevixWeb.ActivityComponentsTest do
   describe "avatar_stack/1" do
     defp stack(authors, opts \\ []) do
       render_component(
-        &ActivityComponents.avatar_stack/1,
+        &PersonComponents.avatar_stack/1,
         Keyword.merge([id: "stack", authors: authors], opts)
       )
       |> LazyHTML.from_fragment()
@@ -1191,7 +1227,7 @@ defmodule RevixWeb.ActivityComponentsTest do
 
     test "avatars outside the feed's author column stay round and unshaded" do
       [class] =
-        render_component(&ActivityComponents.activity_avatar/1, author: person_fixture())
+        render_component(&PersonComponents.activity_avatar/1, author: person_fixture())
         |> LazyHTML.from_fragment()
         |> LazyHTML.query("a")
         |> LazyHTML.attribute("class")

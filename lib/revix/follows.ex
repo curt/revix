@@ -146,7 +146,7 @@ defmodule Revix.Follows do
   def upsert_inbound_follow(%{uri: uri, follower_uri: follower_uri, following_uri: following_uri}) do
     auto_accept = Application.get_env(:revix, :follows)[:auto_accept] != false
 
-    (get_follow_by_uri(uri) || get_follow_by_pair(follower_uri, following_uri))
+    (get_own_follow_by_uri(uri, follower_uri) || get_follow_by_pair(follower_uri, following_uri))
     |> upsert_follow(uri, follower_uri, following_uri, auto_accept)
     |> tap_ok(&maybe_accept_and_broadcast(&1, auto_accept))
   end
@@ -185,8 +185,17 @@ defmodule Revix.Follows do
     broadcast_follow_update(follow.following_uri)
   end
 
-  def undo_inbound_follow(follow_uri) when is_binary(follow_uri) do
-    Repo.one(from f in Follow, where: f.uri == ^follow_uri and is_nil(f.unfollowed_at))
+  @doc """
+  Ends `follower_uri`'s follow looked up by its URI. A follow by anyone else
+  is left alone.
+  """
+  def undo_inbound_follow_by_uri(follower_uri, follow_uri)
+      when is_binary(follower_uri) and is_binary(follow_uri) do
+    Repo.one(
+      from f in Follow,
+        where:
+          f.uri == ^follow_uri and f.follower_uri == ^follower_uri and is_nil(f.unfollowed_at)
+    )
     |> undo_follow()
   end
 
@@ -310,28 +319,6 @@ defmodule Revix.Follows do
     )
   end
 
-  def count_followers(person_uri) do
-    Repo.one(
-      from f in Follow,
-        where:
-          f.following_uri == ^person_uri and
-            is_nil(f.unfollowed_at) and
-            not is_nil(f.accepted_at),
-        select: count()
-    )
-  end
-
-  def count_following(person_uri) do
-    Repo.one(
-      from f in Follow,
-        where:
-          f.follower_uri == ^person_uri and
-            is_nil(f.unfollowed_at) and
-            is_nil(f.rejected_at),
-        select: count()
-    )
-  end
-
   ## PubSub
 
   def subscribe_to_follows(person_uri) do
@@ -345,6 +332,11 @@ defmodule Revix.Follows do
 
   defp get_follow_by_uri(uri) do
     Repo.one(from f in Follow, where: f.uri == ^uri)
+  end
+
+  # Only the follower's own follow: an id is the sender's claim, not proof.
+  defp get_own_follow_by_uri(uri, follower_uri) do
+    Repo.one(from f in Follow, where: f.uri == ^uri and f.follower_uri == ^follower_uri)
   end
 
   defp get_follow_by_pair(follower_uri, following_uri) do

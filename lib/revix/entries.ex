@@ -7,8 +7,8 @@ defmodule Revix.Entries do
 
   import Ecto.Query
   alias Revix.Ecto.Base58Id
+  alias Revix.Entries.Conversations
   alias Revix.Entries.Entry
-  alias Revix.Entries.Notes
   alias Revix.EntryPeople.EntryPerson
   alias Revix.EntryPlaces.EntryPlace
   alias Revix.People.Person
@@ -216,13 +216,9 @@ defmodule Revix.Entries do
         companion_uris,
         opts \\ []
       ) do
-    Repo.transaction(fn ->
-      case create_local_checkin(scope, place, attrs, uri_fn, url_fn, opts) do
-        {:ok, checkin} ->
-          {checkin, insert_companions!(checkin, companion_uris)}
-
-        {:error, changeset} ->
-          Repo.rollback(changeset)
+    Repo.transact(fn ->
+      with {:ok, checkin} <- create_local_checkin(scope, place, attrs, uri_fn, url_fn, opts) do
+        {:ok, {checkin, insert_companions!(checkin, companion_uris)}}
       end
     end)
     |> notify_companions()
@@ -291,8 +287,8 @@ defmodule Revix.Entries do
     Ecto.Query.CastError -> nil
   end
 
-  def change_post(role, attrs \\ %{}) do
-    Entry.draft_post_changeset(%Entry{}, attrs, role)
+  def change_post(attrs \\ %{}) do
+    Entry.draft_post_changeset(%Entry{}, attrs)
   end
 
   def change_post_for_update(%Entry{} = entry, role \\ :user) do
@@ -304,26 +300,19 @@ defmodule Revix.Entries do
   end
 
   def change_post_for_draft_update(%Entry{} = entry, attrs \\ %{}) do
-    Entry.draft_post_changeset(entry, attrs, :user)
+    Entry.draft_post_changeset(entry, attrs)
   end
 
   def update_draft_post(%Entry{} = entry, attrs) do
     entry
-    |> Entry.draft_post_changeset(attrs, :user)
+    |> Entry.draft_post_changeset(attrs)
     |> Repo.update()
   end
 
   def update_local_post(%Entry{} = entry, attrs, role, url_fn, opts \\ []) do
-    changeset = Entry.update_post_changeset(entry, attrs, role)
-
-    post_pseudo = %{
-      id: entry.id,
-      published_at_local: Ecto.Changeset.get_field(changeset, :published_at_local),
-      name: Ecto.Changeset.get_field(changeset, :name)
-    }
-
-    changeset
-    |> Ecto.Changeset.put_change(:url, url_fn.(post_pseudo))
+    entry
+    |> Entry.update_post_changeset(attrs, role)
+    |> put_post_url(url_fn)
     |> Repo.update()
     |> maybe_enqueue_delivery("Update", opts)
   end
@@ -332,46 +321,30 @@ defmodule Revix.Entries do
     mode = Keyword.get(opts, :mode, :publish)
     id = Base58Id.autogenerate()
 
-    changeset =
-      %Entry{
-        id: id,
-        type: :post,
-        origin: :local,
-        uri: uri_fn.(id),
-        url: url_fn.(%{id: id}),
-        author_uri: scope.person.uri
-      }
-      |> build_create_post_changeset(attrs, scope.role, mode)
-
-    post_pseudo = %{
-      id: id,
-      published_at_local: Ecto.Changeset.get_field(changeset, :published_at_local),
-      name: Ecto.Changeset.get_field(changeset, :name)
-    }
-
-    changeset
-    |> Ecto.Changeset.put_change(:url, url_fn.(post_pseudo))
+    %Entry{id: id, type: :post, origin: :local, uri: uri_fn.(id), author_uri: scope.person.uri}
+    |> build_create_post_changeset(attrs, mode)
+    |> put_post_url(url_fn)
     |> Repo.insert()
     |> maybe_enqueue_post_delivery(mode, opts)
   end
 
-  defp build_create_post_changeset(entry, attrs, role, :draft),
-    do: Entry.draft_post_changeset(entry, attrs, role)
+  defp build_create_post_changeset(entry, attrs, :draft),
+    do: Entry.draft_post_changeset(entry, attrs)
 
-  defp build_create_post_changeset(entry, attrs, role, :publish),
-    do: Entry.publish_post_changeset(entry, attrs, role)
+  defp build_create_post_changeset(entry, attrs, :publish),
+    do: Entry.publish_post_changeset(entry, attrs)
 
   defp maybe_enqueue_post_delivery({:ok, post} = result, :publish, opts) do
     broadcast_feed({:post_created, post})
-    maybe_enqueue_create(post, opts)
+    maybe_deliver(post, "Create", opts)
     result
   end
 
   defp maybe_enqueue_post_delivery(result, _mode, _opts), do: result
 
-  def publish_local_post(%Entry{} = entry, attrs, role, url_fn, opts \\ []) do
+  def publish_local_post(%Entry{} = entry, attrs, url_fn, opts \\ []) do
     entry
-    |> publish_post_changeset(attrs, role, url_fn)
+    |> publish_post_changeset(attrs, url_fn)
     |> Repo.update()
     |> tap_ok(&broadcast_feed({:post_created, &1}))
     |> maybe_enqueue_delivery("Create", opts)
@@ -382,24 +355,30 @@ defmodule Revix.Entries do
   and delivers it. Errors: `:not_found` (deleted), `:not_draft` (published
   meanwhile), `:invalid` (bad `published_tz`).
   """
-  def publish_draft_post(%Entry{id: id}, attrs, role, url_fn) do
+  def publish_draft_post(%Entry{id: id}, attrs, url_fn) do
     Entry
     |> local_posts()
-    |> update_draft(id, &publish_post_changeset(&1, attrs, role, url_fn))
+    |> update_draft(id, &publish_post_changeset(&1, attrs, url_fn))
     |> tap_ok(&broadcast_feed({:post_created, &1}))
     |> tap_ok(&enqueue_deliver_entry(&1, "Create"))
   end
 
-  defp publish_post_changeset(entry, attrs, role, url_fn) do
-    changeset = Entry.publish_draft_post_changeset(entry, attrs, role)
+  defp publish_post_changeset(entry, attrs, url_fn) do
+    entry
+    |> Entry.publish_draft_post_changeset(attrs)
+    |> put_post_url(url_fn)
+  end
 
-    post_pseudo = %{
-      id: entry.id,
-      published_at_local: Ecto.Changeset.get_field(changeset, :published_at_local),
-      name: Ecto.Changeset.get_field(changeset, :name)
-    }
+  # A post's URL slugs its date and name, so it follows the changeset.
+  defp put_post_url(changeset, url_fn) do
+    url =
+      url_fn.(%{
+        id: Ecto.Changeset.get_field(changeset, :id),
+        published_at_local: Ecto.Changeset.get_field(changeset, :published_at_local),
+        name: Ecto.Changeset.get_field(changeset, :name)
+      })
 
-    Ecto.Changeset.put_change(changeset, :url, url_fn.(post_pseudo))
+    Ecto.Changeset.put_change(changeset, :url, url)
   end
 
   def create_local_post_with_companions(
@@ -411,15 +390,11 @@ defmodule Revix.Entries do
         place_uris \\ [],
         opts \\ []
       ) do
-    Repo.transaction(fn ->
-      case create_local_post(scope, attrs, uri_fn, url_fn, opts) do
-        {:ok, post} ->
-          companions = insert_companions!(post, companion_uris)
-          Enum.each(place_uris, &insert_entry_place!(post, &1))
-          {post, companions}
-
-        {:error, changeset} ->
-          Repo.rollback(changeset)
+    Repo.transact(fn ->
+      with {:ok, post} <- create_local_post(scope, attrs, uri_fn, url_fn, opts) do
+        companions = insert_companions!(post, companion_uris)
+        Enum.each(place_uris, &insert_entry_place!(post, &1))
+        {:ok, {post, companions}}
       end
     end)
     |> notify_companions()
@@ -531,7 +506,7 @@ defmodule Revix.Entries do
   # Reads the row under lock, so two callers can't both publish one draft and
   # neither publishes what it held before a concurrent edit.
   defp update_draft(query, id, build_changeset) do
-    Repo.transaction(fn ->
+    Repo.transact(fn ->
       query
       |> where([e], e.id == ^id)
       |> lock("FOR UPDATE")
@@ -540,31 +515,35 @@ defmodule Revix.Entries do
     end)
   end
 
-  defp update_locked_draft(nil, _build), do: Repo.rollback(:not_found)
+  defp update_locked_draft(nil, _build), do: {:error, :not_found}
 
   defp update_locked_draft(%Entry{published_at_utc: %DateTime{}}, _build),
-    do: Repo.rollback(:not_draft)
+    do: {:error, :not_draft}
 
   defp update_locked_draft(draft, build),
-    do: draft |> build.() |> Repo.update() |> updated_or_rollback()
+    do: draft |> build.() |> Repo.update() |> invalid_on_error()
 
-  defp updated_or_rollback({:ok, entry}), do: entry
-  defp updated_or_rollback({:error, _changeset}), do: Repo.rollback(:invalid)
+  defp invalid_on_error({:ok, _entry} = ok), do: ok
+  defp invalid_on_error({:error, _changeset}), do: {:error, :invalid}
 
   def delete_entry(%Entry{} = entry) do
-    detach_all_images(entry)
+    # Read first: the image links cascade away with the entry.
+    image_ids = entry.id |> Revix.Media.get_images_for_entry() |> Enum.map(& &1.id)
 
-    Repo.delete_all(from(ep in EntryPerson, where: ep.entry_uri == ^entry.uri))
-
-    result = Repo.delete(entry)
-
-    with {:ok, deleted} <- result do
-      if not is_nil(deleted.published_at_utc) do
-        enqueue_deliver_entry(deleted, "Delete")
-      end
-
+    with {:ok, deleted} <- Repo.transact(fn -> delete_entry_rows(entry) end) do
+      # After commit, so a file failure can't undo the deletion.
+      Revix.Media.delete_orphaned_images(image_ids)
+      if deleted.published_at_utc, do: enqueue_deliver_entry(deleted, "Delete")
       {:ok, deleted}
     end
+  end
+
+  # Rows that point at the entry by URI, which no foreign key cascades.
+  defp delete_entry_rows(%Entry{uri: uri} = entry) do
+    Repo.delete_all(from ep in EntryPerson, where: ep.entry_uri == ^uri)
+    Repo.delete_all(from ep in EntryPlace, where: ep.entry_uri == ^uri)
+    Repo.delete_all(from l in Revix.Likes.Like, where: l.object_uri == ^uri)
+    Repo.delete(entry)
   end
 
   def tombstone_entry(%Entry{type: :note} = entry), do: do_tombstone_entry(entry)
@@ -581,7 +560,7 @@ defmodule Revix.Entries do
 
     with {:ok, tombstoned} <- result do
       detach_all_images(tombstoned)
-      Notes.broadcast_to_conversation(tombstoned, {:note_tombstoned, tombstoned.id})
+      Conversations.broadcast_to_conversation(tombstoned, {:note_tombstoned, tombstoned.id})
       enqueue_deliver_entry(tombstoned, "Delete")
       {:ok, tombstoned}
     end
@@ -667,13 +646,14 @@ defmodule Revix.Entries do
   def enqueue_delivery(%Entry{} = entry, type), do: enqueue_deliver_entry(entry, type)
 
   defp maybe_enqueue_delivery({:ok, entry} = result, type, opts) do
-    maybe_enqueue_create(entry, opts, type)
+    maybe_deliver(entry, type, opts)
     result
   end
 
   defp maybe_enqueue_delivery(result, _type, _opts), do: result
 
-  defp maybe_enqueue_create(entry, opts, type \\ "Create") do
+  # Callers that attach images first pass `enqueue_delivery: false`.
+  defp maybe_deliver(entry, type, opts) do
     if Keyword.get(opts, :enqueue_delivery, true), do: enqueue_deliver_entry(entry, type)
   end
 end

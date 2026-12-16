@@ -57,7 +57,7 @@ Phoenix 1.8, `phx.gen.auth`, built for ActivityPub federation. Each context's mo
 
 - **IDs**: 11-char Base58 (`lib/revix/ecto/base58_id.ex`), not UUIDs.
 - **Migrations**: `:text` strings, `:char, size: 11` ids. No FKs on URI references; id-keyed local join tables (`entry_traces`, `entry_tags`, `trace_tags`) use `on_delete: :delete_all`.
-- **Enum-like Ecto types**: follow `Revix.Ecto.Origin` (atom ↔ string).
+- **Enum-like Ecto types**: `use Revix.Ecto.Enum, values: [...]` (atom ↔ string).
 - **Datetimes**: user-facing ones are three fields, `*_utc`, `*_local`, `*_tz` (from the browser's `Intl.DateTimeFormat`). Internal timestamps are UTC only.
 - **References**: `author_uri`, `place_uri`, `entry_uri`, `in_reply_to_uri` hold canonical URLs, not FKs.
 - **Moduledocs**: every module states what it owns in a sentence or two. Needing "and" for unrelated jobs means split the module. Update when responsibility changes.
@@ -78,7 +78,7 @@ English is unprefixed, French is `/fr/...`; the path alone sets the locale (`Plu
 
 ## Oban
 
-Cron workers live in `lib/revix/workers/`, registered in `config/config.exs`. New remote-person activity types need a `Repo.exists?` predicate in `activity_checks/0` (`lib/revix/people.ex`), named `foo?` (not `is_foo?`), plus a case in `test/revix/workers/purge_inactive_remote_people_worker_test.exs`.
+Cron workers live in `lib/revix/workers/`, registered in `config/config.exs`. New remote-person activity types need a subquery on `parent_as(:person).uri` in `activity_checks/0` (`lib/revix/people/remote_actors.ex`), plus a case in `test/revix/workers/purge_inactive_remote_people_worker_test.exs`.
 
 ## Auth and security
 

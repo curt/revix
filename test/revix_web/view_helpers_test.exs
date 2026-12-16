@@ -62,12 +62,14 @@ defmodule RevixWeb.View.HelpersTest do
       assert format_local_datetime(~N[2026-01-15 00:00:00], "America/Denver") == "00:00 MST"
     end
 
-    test "raises on ambiguous wall clock time without UTC hint" do
+    test "takes the earlier offset for a repeated wall time without a UTC hint" do
       # Europe/Paris falls back on 2026-10-25: 3:00 CEST -> 2:00 CET
-      # 2:30 AM local occurs twice, so from_naive! raises
-      assert_raise ArgumentError, fn ->
-        format_local_datetime(~N[2026-10-25 02:30:00], "Europe/Paris")
-      end
+      assert format_local_datetime(~N[2026-10-25 02:30:00], "Europe/Paris") == "02:30 CEST"
+    end
+
+    test "moves a skipped wall time forward" do
+      # Europe/Paris springs forward on 2026-03-29: 2:00 CET -> 3:00 CEST
+      assert format_local_datetime(~N[2026-03-29 02:30:00], "Europe/Paris") == "03:30 CEST"
     end
   end
 

@@ -3,6 +3,28 @@ defmodule Revix.Entries.EntryTest do
 
   alias Revix.Entries.Entry
 
+  describe "edited_at/1" do
+    @published ~U[2026-01-01 10:00:00Z]
+    @later ~U[2026-01-02 10:00:00Z]
+
+    test "is the edit time when it follows publishing" do
+      assert Entry.edited_at(%{modified_at_utc: @later, published_at_utc: @published}) == @later
+    end
+
+    test "is nil for an edit at or before publishing" do
+      refute Entry.edited_at(%{modified_at_utc: @published, published_at_utc: @published})
+      refute Entry.edited_at(%{modified_at_utc: @published, published_at_utc: @later})
+    end
+
+    test "is the edit time when never published" do
+      assert Entry.edited_at(%{modified_at_utc: @later, published_at_utc: nil}) == @later
+    end
+
+    test "is nil when never edited" do
+      refute Entry.edited_at(%{modified_at_utc: nil, published_at_utc: @published})
+    end
+  end
+
   describe "checkin_changeset/3" do
     test "valid changeset with required fields" do
       changeset =
@@ -20,6 +42,30 @@ defmodule Revix.Entries.EntryTest do
       assert %DateTime{} = Ecto.Changeset.get_field(changeset, :published_at_utc)
       assert %NaiveDateTime{} = Ecto.Changeset.get_field(changeset, :published_at_local)
       assert Ecto.Changeset.get_field(changeset, :published_tz) == "America/New_York"
+    end
+
+    test "saves a wall time that happens twice as its earlier instant" do
+      changeset =
+        Entry.checkin_changeset(
+          %Entry{},
+          %{starts_at_local: ~N[2026-11-01 01:30:00], starts_tz: "America/New_York"},
+          :owner
+        )
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_field(changeset, :starts_at_utc) == ~U[2026-11-01 05:30:00Z]
+    end
+
+    test "saves a skipped wall time moved forward by the gap" do
+      changeset =
+        Entry.checkin_changeset(
+          %Entry{},
+          %{starts_at_local: ~N[2026-03-08 02:30:00], starts_tz: "America/New_York"},
+          :owner
+        )
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_field(changeset, :starts_at_utc) == ~U[2026-03-08 07:30:00Z]
     end
 
     test "sets context to a tag URI" do
@@ -394,40 +440,40 @@ defmodule Revix.Entries.EntryTest do
     end
   end
 
-  describe "draft_post_changeset/3" do
+  describe "draft_post_changeset/2" do
     test "valid without published_tz" do
-      changeset = Entry.draft_post_changeset(%Entry{}, %{"content" => "hello"}, :user)
+      changeset = Entry.draft_post_changeset(%Entry{}, %{"content" => "hello"})
       assert changeset.valid?
     end
 
     test "does not set published_at fields" do
-      changeset = Entry.draft_post_changeset(%Entry{}, %{"content" => "hello"}, :user)
+      changeset = Entry.draft_post_changeset(%Entry{}, %{"content" => "hello"})
       refute Ecto.Changeset.get_change(changeset, :published_at_utc)
       refute Ecto.Changeset.get_change(changeset, :published_at_local)
       refute Ecto.Changeset.get_change(changeset, :published_tz)
     end
 
     test "sets context to a tag URI" do
-      changeset = Entry.draft_post_changeset(%Entry{}, %{"content" => "hello"}, :user)
+      changeset = Entry.draft_post_changeset(%Entry{}, %{"content" => "hello"})
       context = Ecto.Changeset.get_change(changeset, :context)
       assert is_binary(context)
       assert String.starts_with?(context, "tag:")
     end
 
     test "converts content to HTML" do
-      changeset = Entry.draft_post_changeset(%Entry{}, %{"content" => "**bold**"}, :user)
+      changeset = Entry.draft_post_changeset(%Entry{}, %{"content" => "**bold**"})
       assert Ecto.Changeset.get_change(changeset, :content_html) =~ "<strong>"
     end
 
     test "valid without content" do
-      changeset = Entry.draft_post_changeset(%Entry{}, %{}, :user)
+      changeset = Entry.draft_post_changeset(%Entry{}, %{})
       assert changeset.valid?
     end
   end
 
-  describe "publish_post_changeset/3" do
+  describe "publish_post_changeset/2" do
     test "requires published_tz" do
-      changeset = Entry.publish_post_changeset(%Entry{}, %{"content" => "hello"}, :user)
+      changeset = Entry.publish_post_changeset(%Entry{}, %{"content" => "hello"})
       refute changeset.valid?
       assert errors_on(changeset)[:published_tz]
     end
@@ -436,8 +482,7 @@ defmodule Revix.Entries.EntryTest do
       changeset =
         Entry.publish_post_changeset(
           %Entry{},
-          %{"content" => "hello", "published_tz" => "America/New_York"},
-          :user
+          %{"content" => "hello", "published_tz" => "America/New_York"}
         )
 
       assert changeset.valid?
@@ -450,8 +495,7 @@ defmodule Revix.Entries.EntryTest do
       changeset =
         Entry.publish_post_changeset(
           %Entry{},
-          %{"content" => "hello", "published_tz" => "Not/AZone"},
-          :user
+          %{"content" => "hello", "published_tz" => "Not/AZone"}
         )
 
       refute changeset.valid?
@@ -462,8 +506,7 @@ defmodule Revix.Entries.EntryTest do
       changeset =
         Entry.publish_post_changeset(
           %Entry{},
-          %{"content" => "hello", "published_tz" => "UTC"},
-          :user
+          %{"content" => "hello", "published_tz" => "UTC"}
         )
 
       context = Ecto.Changeset.get_change(changeset, :context)
@@ -472,9 +515,9 @@ defmodule Revix.Entries.EntryTest do
     end
   end
 
-  describe "publish_draft_post_changeset/3" do
+  describe "publish_draft_post_changeset/2" do
     test "requires published_tz" do
-      changeset = Entry.publish_draft_post_changeset(%Entry{}, %{"content" => "hello"}, :user)
+      changeset = Entry.publish_draft_post_changeset(%Entry{}, %{"content" => "hello"})
       refute changeset.valid?
       assert errors_on(changeset)[:published_tz]
     end
@@ -483,8 +526,7 @@ defmodule Revix.Entries.EntryTest do
       changeset =
         Entry.publish_draft_post_changeset(
           %Entry{},
-          %{"content" => "hello", "published_tz" => "America/Chicago"},
-          :user
+          %{"content" => "hello", "published_tz" => "America/Chicago"}
         )
 
       assert changeset.valid?
@@ -500,8 +542,7 @@ defmodule Revix.Entries.EntryTest do
       changeset =
         Entry.publish_draft_post_changeset(
           entry,
-          %{"content" => "hello", "published_tz" => "UTC"},
-          :user
+          %{"content" => "hello", "published_tz" => "UTC"}
         )
 
       assert changeset.valid?

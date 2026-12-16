@@ -1,6 +1,7 @@
 defmodule Revix.Workers.ProcessInboundUndoLikeWorker do
   @moduledoc """
-  Handles an inbound Undo of a like and announces the unlike.
+  Handles an inbound Undo of a like and announces the unlike. Only the like's
+  own author can undo it.
   """
 
   use Oban.Worker, queue: :federation, max_attempts: 1
@@ -14,13 +15,13 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorker do
     result =
       case activity["object"] do
         uri when is_binary(uri) ->
-          Likes.undo_inbound_like(uri)
+          Likes.Inbound.undo_like_by_uri(actor_uri, uri)
 
         %{"id" => like_uri} when is_binary(like_uri) ->
-          Likes.undo_inbound_like(like_uri)
+          Likes.Inbound.undo_like_by_uri(actor_uri, like_uri)
 
         %{"actor" => ^actor_uri, "object" => object_uri} when is_binary(object_uri) ->
-          Likes.undo_inbound_like(actor_uri, object_uri)
+          Likes.Inbound.undo_like(actor_uri, object_uri)
 
         _ ->
           :ok

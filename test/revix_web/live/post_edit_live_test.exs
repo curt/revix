@@ -50,6 +50,7 @@ defmodule RevixWeb.PostEditLiveTest do
       {:ok, view, _html} = live(conn, ~p"/posts/#{post.id}/edit")
       render_click(view, "add_companion", %{"uri" => other.uri})
       render_click(view, "remove_companion", %{"uri" => other.uri})
+      render_change(view, "search_places", %{place_query: place.name})
       render_click(view, "add_place", %{"uri" => place.uri})
       render_click(view, "remove_place", %{"uri" => place.uri})
       render_click(view, "add_trace", %{"id" => trace.id})
@@ -539,10 +540,20 @@ defmodule RevixWeb.PostEditLiveTest do
       place = place_fixture()
 
       {:ok, view, _html} = live(conn, ~p"/posts/#{post.id}/edit")
-      render_change(view, "search_places", %{place_query: ""})
+      render_change(view, "search_places", %{place_query: place.name})
       render_click(view, "add_place", %{"uri" => place.uri})
 
       assert EntryPlaces.place_of?(place.uri, post.uri)
+    end
+
+    test "add_place ignores a place that wasn't a search result", %{conn: conn, post: post} do
+      place = place_fixture(%{name: "Elsewhere"})
+
+      {:ok, view, _html} = live(conn, ~p"/posts/#{post.id}/edit")
+      render_click(view, "add_place", %{"uri" => place.uri})
+      render_click(view, "add_place", %{"uri" => "https://evil.example/places/1"})
+
+      assert EntryPlaces.get_places_for_entry(post.uri) == []
     end
 
     test "add_place shows chip in UI", %{conn: conn, post: post} do
@@ -559,8 +570,9 @@ defmodule RevixWeb.PostEditLiveTest do
       place = place_fixture()
 
       {:ok, view, _html} = live(conn, ~p"/posts/#{post.id}/edit")
-      render_change(view, "search_places", %{place_query: ""})
+      render_change(view, "search_places", %{place_query: place.name})
       render_click(view, "add_place", %{"uri" => place.uri})
+      render_change(view, "search_places", %{place_query: place.name})
       render_click(view, "add_place", %{"uri" => place.uri})
 
       assigns = :sys.get_state(view.pid).socket.assigns

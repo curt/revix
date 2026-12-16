@@ -6,6 +6,7 @@ defmodule Revix.ActivityPub do
 
   alias Revix.Ecto.Base58Id
   alias Revix.Entries.Display
+  alias Revix.Entries.Entry
   alias Revix.Entries.InlineImages
   alias Revix.People.Person
   alias Revix.Snippet
@@ -126,7 +127,7 @@ defmodule Revix.ActivityPub do
 
   @doc """
   The Note for a local reply. `remote_parent`, from
-  `Revix.Entries.Notes.remote_parent/1`, is the entry it replies to when that
+  `Revix.Entries.Conversations.remote_parent/1`, is the entry it replies to when that
   came from another server: its author is then cc'd and mentioned, so their
   server takes the reply in and tells them about it.
   """
@@ -229,8 +230,19 @@ defmodule Revix.ActivityPub do
 
   defp maybe_add_coordinates(map, _), do: map
 
+  # `summary` is HTML; content without its rendering yet is escaped.
   defp maybe_add_content(map, %{content: nil}), do: map
-  defp maybe_add_content(map, %{content: content}), do: Map.put(map, "summary", content)
+
+  defp maybe_add_content(map, %{content_html: html}) when is_binary(html),
+    do: Map.put(map, "summary", html)
+
+  defp maybe_add_content(map, %{content: content}),
+    do:
+      Map.put(
+        map,
+        "summary",
+        content |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+      )
 
   # Checkins and posts fall back to a place-and-time line when they have no text.
   defp add_display_content(map, entry) do
@@ -291,15 +303,10 @@ defmodule Revix.ActivityPub do
   defp maybe_add_in_reply_to(map, %{in_reply_to_uri: nil}), do: map
   defp maybe_add_in_reply_to(map, %{in_reply_to_uri: uri}), do: Map.put(map, "inReplyTo", uri)
 
-  defp maybe_add_updated(map, %{modified_at_utc: nil}), do: map
+  defp maybe_add_updated(map, entry), do: put_updated(map, Entry.edited_at(entry))
 
-  defp maybe_add_updated(map, %{modified_at_utc: modified, published_at_utc: published}) do
-    if is_nil(published) or DateTime.compare(modified, published) == :gt do
-      Map.put(map, "updated", format_datetime(modified))
-    else
-      map
-    end
-  end
+  defp put_updated(map, nil), do: map
+  defp put_updated(map, edited), do: Map.put(map, "updated", format_datetime(edited))
 
   defp maybe_add_attachments(map, %{entry_images: []}), do: map
 

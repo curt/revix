@@ -6,7 +6,9 @@ defmodule RevixWeb.TagPage do
   """
   use RevixWeb, :html
 
-  import RevixWeb.ActivityComponents, only: [activity_feed: 1, author_hcard: 1]
+  import RevixWeb.ActivityComponents, only: [activity_feed: 1]
+
+  import RevixWeb.PersonComponents, only: [author_hcard: 1]
   import RevixWeb.TraceComponents, only: [map_traces: 1, trace_list: 1, kind_label: 1]
 
   alias Revix.People.Scope
@@ -14,6 +16,7 @@ defmodule RevixWeb.TagPage do
   alias Revix.Tags
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.Controller.Helpers, as: ControllerHelpers
+  alias RevixWeb.Locale
 
   @doc "Everything the page shows except its entries."
   def page_assigns(tag, scope) do
@@ -72,7 +75,7 @@ defmodule RevixWeb.TagPage do
       Map.merge(waypoint.coordinates, %{
         properties: %{
           name: waypoint.name || kind_label(waypoint.kind),
-          url: ~p"/traces/#{waypoint.trace.id}",
+          url: Locale.localize_path(~o"/traces/#{waypoint.trace.id}"),
           link_text: waypoint.trace.name
         }
       })

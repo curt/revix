@@ -165,11 +165,11 @@ defmodule Revix.Media do
 
   defp maybe_delete_orphaned_image(image_id) do
     {:ok, deleted} =
-      Repo.transaction(fn ->
+      Repo.transact(fn ->
         # A foreign-key insert takes a key-share lock on the image. Wait for
         # pending inserts before deciding whether the image has any references.
         image = Repo.one(from i in Image, where: i.id == ^image_id, lock: "FOR UPDATE")
-        delete_if_unattached(image)
+        {:ok, delete_if_unattached(image)}
       end)
 
     if deleted, do: Revix.Uploaders.Image.delete({deleted.file, deleted})

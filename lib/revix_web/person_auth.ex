@@ -242,15 +242,16 @@ defmodule RevixWeb.PersonAuth do
 
       plug :require_role, :owner
   """
-  def require_role(conn, role) when is_atom(role) do
-    if conn.assigns.current_scope && conn.assigns.current_scope.role == role do
-      conn
-    else
-      conn
-      |> put_flash(:error, gettext("You do not have permission to access this page."))
-      |> redirect(to: signed_in_path(conn))
-      |> halt()
-    end
+  def require_role(conn, role) when is_atom(role),
+    do: permit_role(conn, role, conn.assigns.current_scope)
+
+  defp permit_role(conn, role, %Scope{role: role}), do: conn
+
+  defp permit_role(conn, _role, _scope) do
+    conn
+    |> put_flash(:error, gettext("You do not have permission to access this page."))
+    |> redirect(to: signed_in_path(conn))
+    |> halt()
   end
 
   @doc """

@@ -105,6 +105,48 @@ defmodule Revix.Workers.ProcessInboundUndoFollowWorkerTest do
     end
   end
 
+  describe "perform/1 with someone else's follow" do
+    test "leaves the follow active when the object is its URI" do
+      person = person_fixture()
+      insert_active_follow(person.uri)
+
+      activity = %{
+        "type" => "Undo",
+        "id" => "https://evil.example.com/undo/1",
+        "actor" => "https://evil.example.com/users/mallory",
+        "object" => @follow_uri
+      }
+
+      assert :ok =
+               perform_job(ProcessInboundUndoFollowWorker, %{
+                 "activity" => activity,
+                 "person_id" => person.id
+               })
+
+      assert %Follow{unfollowed_at: nil} = Repo.get_by!(Follow, uri: @follow_uri)
+    end
+
+    test "leaves the follow active when the object is a Follow with its id" do
+      person = person_fixture()
+      insert_active_follow(person.uri)
+
+      activity = %{
+        "type" => "Undo",
+        "id" => "https://evil.example.com/undo/2",
+        "actor" => "https://evil.example.com/users/mallory",
+        "object" => %{"type" => "Follow", "id" => @follow_uri, "object" => person.uri}
+      }
+
+      assert :ok =
+               perform_job(ProcessInboundUndoFollowWorker, %{
+                 "activity" => activity,
+                 "person_id" => person.id
+               })
+
+      assert %Follow{unfollowed_at: nil} = Repo.get_by!(Follow, uri: @follow_uri)
+    end
+  end
+
   describe "perform/1 idempotency" do
     test "returns :ok when follow is not found (already undone or never existed)" do
       person = person_fixture()
@@ -144,13 +186,13 @@ defmodule Revix.Workers.ProcessInboundUndoFollowWorkerTest do
   end
 
   describe "perform/1 normalize_result error propagation" do
-    test "returns {:error, reason} when undo_inbound_follow returns an unexpected error" do
+    test "returns {:error, reason} when the undo returns an unexpected error" do
       Application.put_env(:revix, :follows_impl, Revix.FollowsMock)
       on_exit(fn -> Application.delete_env(:revix, :follows_impl) end)
 
       person = person_fixture()
 
-      expect(Revix.FollowsMock, :undo_inbound_follow, fn _uri ->
+      expect(Revix.FollowsMock, :undo_inbound_follow_by_uri, fn _actor_uri, _uri ->
         {:error, :constraint_violation}
       end)
 

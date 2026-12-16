@@ -126,18 +126,32 @@ defmodule Revix.ActivityPubTest do
       refute Map.has_key?(result, "latitude")
     end
 
-    test "includes summary when content is present" do
+    test "sends the rendered HTML as the summary" do
       place = %Revix.Places.Place{
         uri: "https://example.com/places/abc",
         url: "https://example.com/places/abc",
         name: "Described Place",
         coordinates: nil,
-        content: "A great little cafe."
+        content: "A *great* little cafe.",
+        content_html: "<p>A <em>great</em> little cafe.</p>"
       }
 
       result = to_place_activity(place)
 
-      assert result["summary"] == "A great little cafe."
+      assert result["summary"] == "<p>A <em>great</em> little cafe.</p>"
+    end
+
+    test "escapes content that has no HTML yet" do
+      place = %Revix.Places.Place{
+        uri: "https://example.com/places/abc",
+        url: "https://example.com/places/abc",
+        name: "Described Place",
+        coordinates: nil,
+        content: "Fish & <chips>",
+        content_html: nil
+      }
+
+      assert to_place_activity(place)["summary"] == "Fish &amp; &lt;chips&gt;"
     end
 
     test "omits summary when content is nil" do

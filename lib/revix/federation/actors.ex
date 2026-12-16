@@ -10,6 +10,10 @@ defmodule Revix.Federation.Actors do
   alias Revix.Federation.SafeHttp
   alias Revix.People.Person
   alias Revix.Repo
+  alias Revix.Workers.FetchRemoteAvatarWorker
+
+  @avatar_max_bytes 2 * 1024 * 1024
+  @avatar_timeout 10_000
 
   def get_or_fetch_person_by_uri(uri, opts \\ []) when is_binary(uri) do
     uri
@@ -56,6 +60,7 @@ defmodule Revix.Federation.Actors do
         display_name: actor["name"],
         summary_html: extract_summary(actor),
         public_key: extract_public_key(actor),
+        public_key_id: extract_public_key_id(actor, canonical_uri),
         icon_url: extract_icon_url(actor)
       }
 
@@ -77,6 +82,18 @@ defmodule Revix.Federation.Actors do
   defp extract_public_key(%{"publicKey" => %{"publicKeyPem" => pem}}), do: pem
   defp extract_public_key(_), do: nil
 
+  # Only a key on the actor's own host may speak for it.
+  defp extract_public_key_id(%{"publicKey" => %{"id" => key_id}}, actor_uri)
+       when is_binary(key_id) do
+    if Origin.same?(key_id, actor_uri), do: key_id
+  end
+
+  defp extract_public_key_id(_actor, _actor_uri), do: nil
+
+  @doc "The remote person whose actor document claims `key_id`, or nil."
+  def get_person_by_public_key_id(key_id) when is_binary(key_id),
+    do: Repo.one(from p in Person, where: p.public_key_id == ^key_id, limit: 1)
+
   # Inbound summaries arrive as HTML; keep them HTML but sanitize, the same
   # treatment entries give `content` → `content_html`. The Markdown source
   # (`summary`) stays local-only and is never populated for remote actors.
@@ -97,8 +114,19 @@ defmodule Revix.Federation.Actors do
       |> Person.remote_changeset(Map.put_new(attrs, :id, id))
       |> Repo.insert(
         on_conflict:
-          {:replace, [:display_name, :summary_html, :username, :public_key, :url, :updated_at]},
-        conflict_target: :uri
+          {:replace,
+           [
+             :display_name,
+             :summary_html,
+             :username,
+             :public_key,
+             :public_key_id,
+             :url,
+             :updated_at
+           ]},
+        conflict_target: :uri,
+        # Without it a refresh returns the attempted row, with an id never stored.
+        returning: true
       )
 
     case result do
@@ -109,25 +137,52 @@ defmodule Revix.Federation.Actors do
       {:error, _} ->
         Revix.People.get_person_by_uri(attrs.uri)
     end
-  rescue
-    Ecto.StaleEntryError -> Revix.People.get_person_by_uri(attrs.uri)
   end
 
+  @doc """
+  Downloads `icon_url` and stores it as `person`'s avatar. Returns `:ok`, or
+  `{:error, reason}` for a failed download, a body over the size limit, or
+  one that isn't a JPEG, GIF or PNG.
+  """
+  def store_remote_avatar(%Person{} = person, icon_url) when is_binary(icon_url) do
+    with {:ok, body} <- download_avatar(icon_url),
+         {:ok, upload} <- avatar_upload(ExImageInfo.seems?(body), body),
+         {:ok, _} <- person |> Person.avatar_changeset(%{avatar: upload}) |> Repo.update() do
+      :ok
+    end
+  end
+
+  defp download_avatar(icon_url) do
+    icon_url
+    |> SafeHttp.get(
+      retry: false,
+      decode_body: false,
+      max_body: @avatar_max_bytes,
+      receive_timeout: @avatar_timeout,
+      stub: :federation_req_plug
+    )
+    |> avatar_body()
+  end
+
+  defp avatar_body({:ok, %{status: 200, body: body}}), do: {:ok, body}
+  defp avatar_body({:ok, %{status: status}}), do: {:error, {:http_status, status}}
+  defp avatar_body({:error, _reason} = error), do: error
+
+  defp avatar_upload(:jpeg, body), do: {:ok, %{filename: "avatar.jpg", binary: body}}
+
+  defp avatar_upload(type, body) when type in [:gif, :png],
+    do: {:ok, %{filename: "avatar.#{type}", binary: body}}
+
+  defp avatar_upload(_type, _body), do: {:error, :not_an_image}
+
+  # Downloaded by a job, so an inbox request never waits on an image server.
   defp maybe_fetch_remote_avatar(_person, nil), do: :ok
 
   defp maybe_fetch_remote_avatar(person, icon_url) do
-    with {:ok, %{status: 200, body: body}} <-
-           SafeHttp.get(icon_url, retry: false, decode_body: false, stub: :federation_req_plug),
-         type when type in [:jpeg, :gif, :png] <- ExImageInfo.seems?(body),
-         ext = Atom.to_string(if type == :jpeg, do: :jpg, else: type),
-         upload = %{filename: "avatar.#{ext}", binary: body},
-         {:ok, _} <-
-           person
-           |> Person.avatar_changeset(%{avatar: upload})
-           |> Repo.update() do
-      :ok
-    else
-      _ -> :ok
-    end
+    %{person_id: person.id, icon_url: icon_url}
+    |> FetchRemoteAvatarWorker.new()
+    |> Oban.insert()
+
+    :ok
   end
 end

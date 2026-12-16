@@ -70,7 +70,11 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
-  host = System.get_env("REVIX_HOST") || "example.com"
+  # Every federated URI is minted on this host, so a wrong default would be
+  # permanent.
+  host =
+    System.get_env("REVIX_HOST") ||
+      raise "environment variable REVIX_HOST is missing. Set it to the site's public host name."
 
   if proxies = System.get_env("TRUSTED_PROXY_IPS") do
     ips =

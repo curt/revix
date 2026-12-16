@@ -52,10 +52,8 @@ defmodule Revix.Sites do
   """
   def description_html(%Site{description: nil}), do: nil
 
-  def description_html(%Site{description: description}) do
-    {:ok, html} = Revix.Markdown.to_safe_html(description)
-    html
-  end
+  def description_html(%Site{description: description}),
+    do: Revix.Markdown.to_safe_html(description)
 
   @doc """
   Builds the `<title>` tag content for the home page: the site title, plus a

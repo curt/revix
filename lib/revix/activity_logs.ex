@@ -28,17 +28,6 @@ defmodule Revix.ActivityLogs do
   defp object_type(%{"type" => type}), do: type
   defp object_type(_), do: nil
 
-  def recent_inbound(opts \\ []) do
-    limit = Keyword.get(opts, :limit, 100)
-
-    Repo.all(
-      from l in ActivityLog,
-        where: l.direction == :inbound,
-        order_by: [desc: l.inserted_at],
-        limit: ^limit
-    )
-  end
-
   def purge_older_than_hours(hours) when is_integer(hours) do
     cutoff = DateTime.utc_now() |> DateTime.add(-hours * 3600, :second)
     {count, _} = Repo.delete_all(from l in ActivityLog, where: l.inserted_at < ^cutoff)

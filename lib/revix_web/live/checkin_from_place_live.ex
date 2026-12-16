@@ -3,6 +3,7 @@ defmodule RevixWeb.CheckinFromPlaceLive do
 
   alias RevixWeb.Live.EntryForm
   alias RevixWeb.Live.TagForm
+  alias RevixWeb.Locale
 
   alias Revix.People.Scope
 
@@ -158,7 +159,9 @@ defmodule RevixWeb.CheckinFromPlaceLive do
     end
   end
 
-  defp save_destination(:draft, checkin), do: ~p"/checkins/#{checkin.id}/edit"
+  defp save_destination(:draft, checkin),
+    do: Locale.localize_path(~o"/checkins/#{checkin.id}/edit")
+
   defp save_destination(_mode, checkin), do: checkin_path(checkin)
 
   # View saves a draft, then shows it.

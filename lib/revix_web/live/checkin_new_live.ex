@@ -3,6 +3,7 @@ defmodule RevixWeb.CheckinNewLive do
 
   alias RevixWeb.Live.EntryForm
   alias RevixWeb.Live.TagForm
+  alias RevixWeb.Locale
 
   alias Revix.People.Scope
 
@@ -28,7 +29,6 @@ defmodule RevixWeb.CheckinNewLive do
       |> assign(:place_searched, false)
       |> assign(:place_loading, false)
       |> assign(:place_search_error, false)
-      |> assign(:place_task_ref, nil)
       |> assign(:place_list_open, true)
       |> assign(:selected_place, nil)
       |> assign(:place_mode, :none)
@@ -64,11 +64,6 @@ defmodule RevixWeb.CheckinNewLive do
 
     db_results = Places.search_nearby_db(lat, lon, accuracy)
 
-    task =
-      Task.async(fn ->
-        {:osm_results, Places.search_nearby_osm(lat, lon, accuracy), db_results}
-      end)
-
     existing = socket.assigns.place_changeset.changes
 
     place_changeset =
@@ -85,9 +80,11 @@ defmodule RevixWeb.CheckinNewLive do
      |> assign(:place_results, db_results)
      |> assign(:place_searched, true)
      |> assign(:place_loading, true)
-     |> assign(:place_task_ref, task.ref)
      |> assign(:place_list_open, true)
-     |> assign(:place_changeset, place_changeset)}
+     |> assign(:place_changeset, place_changeset)
+     |> start_async(:place_search, fn ->
+       {Places.search_nearby_osm(lat, lon, accuracy), db_results}
+     end)}
   end
 
   def handle_event("set_defaults", %{"local_datetime" => dt, "timezone" => tz}, socket) do
@@ -322,7 +319,9 @@ defmodule RevixWeb.CheckinNewLive do
   defp focus_checkin_error(socket, nil), do: socket
   defp focus_checkin_error(socket, id), do: push_event(socket, "focus-element", %{id: id})
 
-  defp save_destination(:draft, checkin), do: ~p"/checkins/#{checkin.id}/edit"
+  defp save_destination(:draft, checkin),
+    do: Locale.localize_path(~o"/checkins/#{checkin.id}/edit")
+
   defp save_destination(_mode, checkin), do: checkin_path(checkin)
 
   # View saves a draft, then shows it.
@@ -351,47 +350,25 @@ defmodule RevixWeb.CheckinNewLive do
     do: assign(socket, place_mode: :none, selected_place: nil, place_list_open: true)
 
   @impl true
-  def handle_info({ref, {:osm_results, osm_result, db_results}}, socket)
-      when is_reference(ref) do
-    if socket.assigns.place_task_ref == ref do
-      Process.demonitor(ref, [:flush])
-      {osm_results, search_error} = osm_results_and_error(osm_result)
-      merged = Places.merge_place_results(db_results, osm_results)
+  def handle_async(:place_search, {:ok, {osm_result, db_results}}, socket) do
+    {osm_results, search_error} = osm_results_and_error(osm_result)
 
-      socket =
-        socket
-        |> assign(:place_results, merged)
-        |> assign(:place_loading, false)
-        |> assign(:place_search_error, search_error)
-        |> assign(:place_task_ref, nil)
+    socket =
+      socket
+      |> assign(:place_results, Places.merge_place_results(db_results, osm_results))
+      |> assign(:place_loading, false)
+      |> assign(:place_search_error, search_error)
 
-      {:noreply, revalidate_selected_place(socket, db_results, osm_results)}
-    else
-      {:noreply, socket}
-    end
+    {:noreply, revalidate_selected_place(socket, db_results, osm_results)}
   end
 
-  def handle_info({:DOWN, ref, :process, _pid, reason}, socket) do
-    log_task_exit(reason)
-
-    if socket.assigns.place_task_ref == ref do
-      {:noreply,
-       socket
-       |> assign(:place_loading, false)
-       |> assign(:place_task_ref, nil)}
-    else
-      {:noreply, socket}
-    end
+  def handle_async(:place_search, {:exit, reason}, socket) do
+    Logger.warning("[#{inspect(__MODULE__)}] place search exited: #{inspect(reason)}")
+    {:noreply, assign(socket, :place_loading, false)}
   end
 
   defp osm_results_and_error({:ok, results}), do: {results, false}
   defp osm_results_and_error({:error, _reason}), do: {[], true}
-
-  defp log_task_exit(:normal), do: :ok
-
-  defp log_task_exit(reason) do
-    Logger.warning("[#{inspect(__MODULE__)}] task exited: #{inspect(reason)}")
-  end
 
   attr :changeset, Ecto.Changeset, required: true
   attr :can_edit_coords, :boolean, required: true

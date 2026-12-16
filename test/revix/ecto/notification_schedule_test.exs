@@ -10,9 +10,15 @@ defmodule Revix.Ecto.NotificationScheduleTest do
       end
     end
 
+    test "casts valid strings, as a form sends them" do
+      for value <- [:hourly, :daily, :weekly, :monthly, :none] do
+        assert NotificationSchedule.cast(Atom.to_string(value)) == {:ok, value}
+      end
+    end
+
     test "rejects invalid values" do
       assert NotificationSchedule.cast(:yearly) == :error
-      assert NotificationSchedule.cast("daily") == :error
+      assert NotificationSchedule.cast("yearly") == :error
       assert NotificationSchedule.cast(nil) == :error
     end
   end

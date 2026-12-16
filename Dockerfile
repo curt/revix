@@ -1,8 +1,11 @@
 ARG MIX_ENV="prod"
+# Both stages use this Alpine release: the release's ERTS and NIFs load only
+# on the libraries they were built against. hexpm/elixir must publish it.
+ARG ALPINE_VERSION="3.24.1"
 
 ### Build stage ###
 
-FROM elixir:1.19-otp-28-alpine AS build
+FROM hexpm/elixir:1.19.5-erlang-28.5.0.5-alpine-${ALPINE_VERSION} AS build
 
 RUN apk add --no-cache git gcc g++ musl-dev make cmake postgresql-client nodejs npm
 
@@ -45,11 +48,11 @@ RUN mix phx.gen.release && \
 
 ### Distribute stage ###
 
-FROM alpine AS dist
+FROM alpine:${ALPINE_VERSION} AS dist
 
 ARG MIX_ENV
 
-RUN apk --no-cache add postgresql-client libstdc++ openssl ncurses-libs imagemagick imagemagick-jpeg imagemagick-heic
+RUN apk --no-cache add postgresql-client libstdc++ openssl ncurses-libs imagemagick imagemagick-jpeg imagemagick-heic imagemagick-webp
 
 RUN addgroup -g 1000 revix && \
     adduser -u 1000 -G revix -D -h /opt/revix revix

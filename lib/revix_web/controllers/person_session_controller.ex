@@ -141,12 +141,4 @@ defmodule RevixWeb.PersonSessionController do
     |> put_flash(:info, gettext("Logged out successfully."))
     |> PersonAuth.log_out_person()
   end
-
-  defp put_page_title(conn, title) do
-    assign(
-      conn,
-      :page_title,
-      page_title(Gettext.gettext(RevixWeb.Gettext, title), conn.assigns.site.title)
-    )
-  end
 end

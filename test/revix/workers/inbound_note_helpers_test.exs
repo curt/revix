@@ -357,6 +357,16 @@ defmodule Revix.Workers.InboundNoteHelpersTest do
       assert [^a1, ^a2] = InboundNoteHelpers.extract_attachments(note)
     end
 
+    test "keeps at most as many attachments as a local entry takes" do
+      atts =
+        for i <- 1..12,
+            do: %{"type" => "Image", "url" => "https://ex.com/#{i}.jpg"}
+
+      kept = InboundNoteHelpers.extract_attachments(%{"attachment" => atts})
+
+      assert kept == Enum.take(atts, 10)
+    end
+
     test "filters out attachments with unsupported type" do
       att = %{"type" => "Video", "mediaType" => "video/mp4", "url" => "https://ex.com/v.mp4"}
       assert [] = InboundNoteHelpers.extract_attachments(%{"attachment" => att})
