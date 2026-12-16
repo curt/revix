@@ -185,8 +185,17 @@ defmodule Revix.Follows do
     broadcast_follow_update(follow.following_uri)
   end
 
-  def undo_inbound_follow(follow_uri) when is_binary(follow_uri) do
-    Repo.one(from f in Follow, where: f.uri == ^follow_uri and is_nil(f.unfollowed_at))
+  @doc """
+  Ends `follower_uri`'s follow looked up by its URI. A follow by anyone else
+  is left alone.
+  """
+  def undo_inbound_follow_by_uri(follower_uri, follow_uri)
+      when is_binary(follower_uri) and is_binary(follow_uri) do
+    Repo.one(
+      from f in Follow,
+        where:
+          f.uri == ^follow_uri and f.follower_uri == ^follower_uri and is_nil(f.unfollowed_at)
+    )
     |> undo_follow()
   end
 

@@ -1,6 +1,6 @@
 defmodule Revix.Workers.ProcessInboundUndoFollowWorker do
   @moduledoc """
-  Handles an inbound Undo of a follow.
+  Handles an inbound Undo of a follow. Only the follower can undo it.
   """
 
   use Oban.Worker, queue: :federation, max_attempts: 1
@@ -14,10 +14,11 @@ defmodule Revix.Workers.ProcessInboundUndoFollowWorker do
     |> normalize_result()
   end
 
-  defp undo(_actor_uri, uri) when is_binary(uri), do: follows().undo_inbound_follow(uri)
+  defp undo(actor_uri, uri) when is_binary(uri),
+    do: follows().undo_inbound_follow_by_uri(actor_uri, uri)
 
-  defp undo(_actor_uri, %{"id" => follow_uri}) when is_binary(follow_uri),
-    do: follows().undo_inbound_follow(follow_uri)
+  defp undo(actor_uri, %{"id" => follow_uri}) when is_binary(follow_uri),
+    do: follows().undo_inbound_follow_by_uri(actor_uri, follow_uri)
 
   defp undo(actor_uri, %{"actor" => actor_uri, "object" => following_uri})
        when is_binary(following_uri),
