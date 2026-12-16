@@ -144,10 +144,6 @@ defmodule Revix.Entries.Notes do
     Ecto.Query.CastError -> {:error, :not_found}
   end
 
-  def change_note_for_update(%Entry{} = entry) do
-    Entry.update_comment_changeset(entry, %{})
-  end
-
   @doc """
   Saves an edit to a local comment. `allow_empty_content: true` lets the text
   be blank, for a comment that keeps at least one image. `announce: false`
@@ -169,16 +165,6 @@ defmodule Revix.Entries.Notes do
     Conversations.broadcast_to_conversation(updated, {:note_updated, updated})
     enqueue_deliver_entry(updated, "Update")
     {:ok, updated}
-  end
-
-  def get_recent_notes_for_person(%Person{} = person, opts \\ []) do
-    Entry
-    |> local_comments()
-    |> where([e], e.author_uri == ^person.uri)
-    |> order_by_published()
-    |> maybe_limit(Keyword.get(opts, :limit, 50))
-    |> with_comment_preloads()
-    |> Repo.all()
   end
 
   def get_recent_notes_for_feed(limit \\ 50, opts \\ []) do

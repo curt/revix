@@ -113,22 +113,6 @@ defmodule Revix.Likes do
   end
 
   @doc """
-  Returns a map of %{object_uri => [like, ...]} for active likes, given a list of object URIs.
-  Likes have :author preloaded. URIs with zero likes are not included in the map.
-  """
-  def get_active_likes_by_object_uris([]), do: %{}
-
-  def get_active_likes_by_object_uris(uris) do
-    Repo.all(
-      from l in Like,
-        where: l.object_uri in ^uris and is_nil(l.unliked_at),
-        order_by: [desc: l.published_at_utc],
-        preload: [:author]
-    )
-    |> Enum.group_by(& &1.object_uri)
-  end
-
-  @doc """
   Returns the distinct author URIs of active likes on any of the given object URIs.
   """
   def liker_uris_for_objects([]), do: []

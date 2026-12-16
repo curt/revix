@@ -1146,26 +1146,6 @@ defmodule Revix.PlacesTest do
     end
   end
 
-  describe "get_local_place_by_uri/1" do
-    test "returns ok with the place for a valid uri" do
-      place = place_fixture()
-
-      assert {:ok, %Place{} = found} = Places.get_local_place_by_uri(place.uri)
-      assert found.id == place.id
-    end
-
-    test "returns error not_found for nonexistent uri" do
-      assert {:error, :not_found} =
-               Places.get_local_place_by_uri("https://example.com/places/nope")
-    end
-
-    test "returns error not_found for a remote place uri" do
-      place = place_fixture(%{origin: :remote})
-
-      assert {:error, :not_found} = Places.get_local_place_by_uri(place.uri)
-    end
-  end
-
   describe "get_places_for_person/2" do
     test "returns only places the person checked in to" do
       person = person_fixture()

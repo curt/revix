@@ -38,9 +38,6 @@ defmodule Revix.Notifications do
 
   ## Preferences
 
-  @doc "Returns the person's current notification cadence."
-  def get_schedule(%Person{notification_schedule: schedule}), do: schedule
-
   @doc """
   Sets the person's notification cadence. Mirrors `Revix.People.set_person_role/2`.
   """

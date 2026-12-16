@@ -83,13 +83,6 @@ defmodule Revix.NotificationsTest do
     end
   end
 
-  describe "get_schedule/1" do
-    test "reads the cadence off the struct" do
-      person = person_fixture()
-      assert Notifications.get_schedule(person) == :daily
-    end
-  end
-
   describe "notify_new_entry/1 - owner posts" do
     test "notifies every eligible subscriber except the author" do
       owner = owner_fixture()

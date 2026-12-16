@@ -13,12 +13,10 @@ defmodule Revix.ActivityFeed do
   def activity_limit, do: Application.get_env(:revix, :home)[:activity_limit] || 50
 
   @doc """
-  Builds the home activity feed for the given scope and limit.
-
-  When scope is nil (unauthenticated), comments are excluded entirely and likes
-  on notes (comments/replies) or remote entries are filtered out. Remote likes
-  are also excluded. Signed in, remote notes by authors the person follows are
-  included: replies as `:comment`, top-level notes as `:note`.
+  The signed-out home feed (pages and public feeds): no comments, and no likes
+  of notes, of remote entries, or by remote people. Signed-in pages use
+  `build_feed_activities/3`, which adds followed remote notes: replies as
+  `:comment`, top-level notes as `:note`.
   """
   def build_feed_activities(nil, limit) do
     checkins = Entries.get_recent_checkins(limit)
@@ -32,9 +30,6 @@ defmodule Revix.ActivityFeed do
       limit
     )
   end
-
-  def build_feed_activities(scope, limit),
-    do: scope |> feed_sources(nil, limit) |> assemble(limit)
 
   @doc """
   Builds one cursor-paginated page of the home activity feed.
@@ -89,10 +84,8 @@ defmodule Revix.ActivityFeed do
   defp followed_remote_notes(_scope, _limit, _opts), do: {[], []}
 
   @doc """
-  Builds the activity feed for a specific person and scope.
-
-  When scope is nil (unauthenticated), comments are excluded entirely and likes
-  on notes are filtered out. When authenticated, all activity is included.
+  A person's signed-out feed: no comments, and no likes of notes. Signed-in
+  pages use `build_person_activities/4`.
   """
   def build_person_activities(person, nil, limit) do
     checkins = Entries.get_recent_checkins_for_person(person, limit)
@@ -105,9 +98,6 @@ defmodule Revix.ActivityFeed do
       limit
     )
   end
-
-  def build_person_activities(person, scope, limit),
-    do: person |> person_sources(scope, nil, limit) |> assemble(limit)
 
   @doc """
   Builds one cursor-paginated page of a person's activity feed.

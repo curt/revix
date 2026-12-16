@@ -67,13 +67,6 @@ defmodule Revix.Entries.Conversations do
   end
 
   @doc """
-  The visibility of the checkin or post `entry`'s conversation hangs off; an
-  entry whose root can't be found keeps its own.
-  """
-  def conversation_visibility(%Entry{} = entry),
-    do: addressed_as_conversation(entry).visibility
-
-  @doc """
   `entry` as its conversation addresses it: a reply takes its root checkin or
   post's visibility and, under a non-public root, goes to the root author's
   followers (`:audience_author`). Other entries, and replies whose root can't

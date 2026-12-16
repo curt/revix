@@ -1779,135 +1779,6 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  describe "change_note_for_update/1" do
-    test "returns a changeset for the given comment" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      {:ok, comment} =
-        create_comment(scope, checkin, %{"content" => "Hi", "published_tz" => "UTC"})
-
-      assert %Ecto.Changeset{data: %Entry{}} = Entries.Notes.change_note_for_update(comment)
-    end
-
-    test "changeset data matches the provided comment" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      {:ok, comment} =
-        create_comment(scope, checkin, %{"content" => "Hi", "published_tz" => "UTC"})
-
-      changeset = Entries.Notes.change_note_for_update(comment)
-      assert changeset.data.id == comment.id
-    end
-  end
-
-  describe "get_recent_notes_for_person/2" do
-    test "returns only comments by the given person" do
-      scope = person_scope_fixture()
-      other_scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      {:ok, _} =
-        create_comment(scope, checkin, %{"content" => "Mine", "published_tz" => "UTC"})
-
-      {:ok, _} =
-        create_comment(other_scope, checkin, %{
-          "content" => "Theirs",
-          "published_tz" => "UTC"
-        })
-
-      comments = Entries.Notes.get_recent_notes_for_person(scope.person)
-      assert length(comments) == 1
-      assert hd(comments).author_uri == scope.person.uri
-    end
-
-    test "returns empty list when person has no comments" do
-      scope = person_scope_fixture()
-      assert [] = Entries.Notes.get_recent_notes_for_person(scope.person)
-    end
-
-    test "orders most recent first" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      {:ok, first} =
-        create_comment(scope, checkin, %{"content" => "First", "published_tz" => "UTC"})
-
-      {:ok, second} =
-        create_comment(scope, checkin, %{"content" => "Second", "published_tz" => "UTC"})
-
-      t1 = ~U[2024-01-01 10:00:00Z]
-      t2 = ~U[2024-01-01 11:00:00Z]
-      Revix.Repo.update!(Ecto.Changeset.change(first, published_at_utc: t1))
-      Revix.Repo.update!(Ecto.Changeset.change(second, published_at_utc: t2))
-
-      [newest, oldest] = Entries.Notes.get_recent_notes_for_person(scope.person)
-      assert newest.id == second.id
-      assert oldest.id == first.id
-    end
-
-    test "defaults to a limit of 50" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      for i <- 1..51 do
-        create_comment(scope, checkin, %{
-          "content" => "Comment #{i}",
-          "published_tz" => "UTC"
-        })
-      end
-
-      comments = Entries.Notes.get_recent_notes_for_person(scope.person)
-      assert length(comments) == 50
-    end
-
-    test "respects custom limit in opts" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      for i <- 1..5 do
-        create_comment(scope, checkin, %{
-          "content" => "Comment #{i}",
-          "published_tz" => "UTC"
-        })
-      end
-
-      comments = Entries.Notes.get_recent_notes_for_person(scope.person, limit: 3)
-      assert length(comments) == 3
-    end
-
-    test "excludes non-note entry types authored by the person" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin_fixture(%{place_uri: place.uri, author_uri: scope.person.uri})
-
-      comments = Entries.Notes.get_recent_notes_for_person(scope.person)
-      assert comments == []
-    end
-
-    test "preloads author and in_reply_to with place" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      checkin = checkin_fixture(%{place_uri: place.uri})
-
-      {:ok, _} =
-        create_comment(scope, checkin, %{"content" => "Hi", "published_tz" => "UTC"})
-
-      [comment] = Entries.Notes.get_recent_notes_for_person(scope.person)
-      assert %Revix.People.Person{} = comment.author
-      assert comment.author.id == scope.person.id
-      assert %Revix.Entries.Entry{} = comment.in_reply_to
-      assert %Revix.Places.Place{} = comment.in_reply_to.place
-    end
-  end
-
   describe "backfill_timezone/3" do
     # Denver, CO coordinates used as the default place in fixtures
     @denver_coords %Geo.Point{coordinates: {-104.9903, 39.7392}, srid: 4326}
@@ -4196,7 +4067,7 @@ defmodule Revix.EntriesTest do
       Repo.delete!(post)
 
       reply = reply |> Ecto.Changeset.change(visibility: :followers) |> Repo.update!()
-      assert Entries.Conversations.conversation_visibility(reply) == :followers
+      assert Entries.Conversations.addressed_as_conversation(reply).visibility == :followers
     end
   end
 

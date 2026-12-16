@@ -148,10 +148,6 @@ defmodule Revix.Places do
     Ecto.Query.CastError -> {:error, :not_found}
   end
 
-  def get_local_place_by_uri(uri) do
-    place_ok_or_not_found(Repo.get_by(Place, uri: uri, origin: :local))
-  end
-
   def change_place(attrs \\ %{}) do
     Place.create_changeset(%Place{}, attrs)
   end

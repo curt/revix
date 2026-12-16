@@ -187,7 +187,7 @@ defmodule Revix.ActivityFeedTest do
           like_uri: "https://remote.example/likes/2"
         })
 
-      activities = ActivityFeed.build_feed_activities(scope, 50)
+      activities = ActivityFeed.build_feed_activities(scope, nil, 50) |> elem(0)
       assert Enum.any?(activities, fn {type, _} -> type == :like end)
     end
 
@@ -210,7 +210,7 @@ defmodule Revix.ActivityFeedTest do
       comment = create_comment(scope, checkin, %{"content" => "Top comment"})
       reply = create_reply(scope, comment, %{"content" => "A reply"})
 
-      activities = ActivityFeed.build_feed_activities(scope, 50)
+      activities = ActivityFeed.build_feed_activities(scope, nil, 50) |> elem(0)
       comment_ids = for {:comment, c} <- activities, do: c.id
       assert comment.id in comment_ids
       assert reply.id in comment_ids
@@ -239,7 +239,7 @@ defmodule Revix.ActivityFeedTest do
       create_comment(scope1, checkin, %{"content" => "First"})
       create_comment(scope2, checkin, %{"content" => "Second"})
 
-      activities = ActivityFeed.build_feed_activities(scope1, 50)
+      activities = ActivityFeed.build_feed_activities(scope1, nil, 50) |> elem(0)
 
       comments = for {:comment, c} <- activities, c.in_reply_to_uri == checkin.uri, do: c
 
@@ -298,7 +298,7 @@ defmodule Revix.ActivityFeedTest do
       comment = create_comment(scope, checkin, %{"content" => "a comment"})
       like_fixture(%{object_uri: comment.uri})
 
-      activities = ActivityFeed.build_feed_activities(scope, 50)
+      activities = ActivityFeed.build_feed_activities(scope, nil, 50) |> elem(0)
       assert Enum.any?(activities, fn {type, _} -> type == :comment end)
       assert Enum.any?(activities, fn {type, _} -> type == :like end)
     end
@@ -310,7 +310,7 @@ defmodule Revix.ActivityFeedTest do
       comment = create_comment(scope, checkin, %{"content" => "a comment"})
       like_fixture(%{object_uri: comment.uri})
 
-      activities = ActivityFeed.build_feed_activities(scope, 50)
+      activities = ActivityFeed.build_feed_activities(scope, nil, 50) |> elem(0)
       likes = for {:like, l} <- activities, do: l
       assert length(likes) == 1
       like = hd(likes)
@@ -365,7 +365,7 @@ defmodule Revix.ActivityFeedTest do
       other_comment = create_comment(other_scope, checkin, %{"content" => "other comment"})
       like_fixture(%{author_uri: scope.person.uri, object_uri: other_comment.uri})
 
-      activities = ActivityFeed.build_person_activities(scope.person, scope, 50)
+      activities = ActivityFeed.build_person_activities(scope.person, scope, nil, 50) |> elem(0)
       assert Enum.any?(activities, fn {type, _} -> type == :comment end)
       assert Enum.any?(activities, fn {type, _} -> type == :like end)
     end
@@ -498,7 +498,9 @@ defmodule Revix.ActivityFeedTest do
       other_scope = person_scope_fixture()
       _draft = draft_post_fixture(%{author_uri: other_scope.person.uri})
 
-      activities = ActivityFeed.build_person_activities(other_scope.person, scope, 50)
+      activities =
+        ActivityFeed.build_person_activities(other_scope.person, scope, nil, 50) |> elem(0)
+
       assert Enum.all?(activities, fn {type, _} -> type != :draft end)
     end
 
@@ -506,7 +508,7 @@ defmodule Revix.ActivityFeedTest do
       scope = person_scope_fixture()
       draft = draft_post_fixture(%{author_uri: scope.person.uri})
 
-      activities = ActivityFeed.build_person_activities(scope.person, scope, 50)
+      activities = ActivityFeed.build_person_activities(scope.person, scope, nil, 50) |> elem(0)
       draft_ids = for {:draft, d} <- activities, do: d.id
       assert draft.id in draft_ids
     end
@@ -559,7 +561,7 @@ defmodule Revix.ActivityFeedTest do
       comment = create_comment(scope, checkin, %{"content" => "Top comment"})
       reply = create_reply(scope, comment, %{"content" => "A reply"})
 
-      activities = ActivityFeed.build_person_activities(scope.person, scope, 50)
+      activities = ActivityFeed.build_person_activities(scope.person, scope, nil, 50) |> elem(0)
       comment_ids = for {:comment, c} <- activities, do: c.id
 
       assert comment.id in comment_ids
@@ -589,7 +591,7 @@ defmodule Revix.ActivityFeedTest do
       create_comment(scope, checkin1, %{"content" => "Second on checkin1"})
       create_comment(scope, checkin2, %{"content" => "Only on checkin2"})
 
-      activities = ActivityFeed.build_person_activities(scope.person, scope, 50)
+      activities = ActivityFeed.build_person_activities(scope.person, scope, nil, 50) |> elem(0)
       comments = for {:comment, c} <- activities, do: c
 
       assert length(comments) == 3
@@ -915,11 +917,13 @@ defmodule Revix.ActivityFeedTest do
       like_fixture(%{author_uri: liker.uri, object_uri: followers_checkin.uri})
 
       refute followers_checkin.uri in like_uris(
-               ActivityFeed.build_feed_activities(Scope.for_person(other), 50)
+               ActivityFeed.build_feed_activities(Scope.for_person(other), nil, 50)
+               |> elem(0)
              )
 
       assert followers_checkin.uri in like_uris(
-               ActivityFeed.build_feed_activities(Scope.for_person(follower), 50)
+               ActivityFeed.build_feed_activities(Scope.for_person(follower), nil, 50)
+               |> elem(0)
              )
     end
 
@@ -935,11 +939,13 @@ defmodule Revix.ActivityFeedTest do
       other = person_fixture()
 
       refute comment.uri in comment_uris(
-               ActivityFeed.build_feed_activities(Scope.for_person(other), 50)
+               ActivityFeed.build_feed_activities(Scope.for_person(other), nil, 50)
+               |> elem(0)
              )
 
       assert comment.uri in comment_uris(
-               ActivityFeed.build_feed_activities(Scope.for_person(author), 50)
+               ActivityFeed.build_feed_activities(Scope.for_person(author), nil, 50)
+               |> elem(0)
              )
     end
 

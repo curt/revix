@@ -681,34 +681,6 @@ defmodule Revix.FollowsTest do
     end
   end
 
-  describe "count_followers/1 and count_following/1" do
-    test "counts accepted followers correctly", %{scope: scope} do
-      assert Follows.count_followers(scope.person.uri) == 0
-
-      {:ok, _} =
-        Follows.upsert_inbound_follow(%{
-          uri: "https://remote.example.com/follows/1",
-          follower_uri: "https://remote.example.com/users/alice",
-          following_uri: scope.person.uri
-        })
-
-      assert Follows.count_followers(scope.person.uri) == 1
-    end
-
-    test "counts active following correctly", %{scope: scope} do
-      assert Follows.count_following(scope.person.uri) == 0
-      {:ok, _} = Follows.follow(scope, "https://remote.example.com/users/alice")
-      assert Follows.count_following(scope.person.uri) == 1
-    end
-
-    test "excludes rejected follows from count_following", %{scope: scope} do
-      target_uri = "https://remote.example.com/users/alice"
-      {:ok, follow} = Follows.follow(scope, target_uri)
-      {:ok, _} = Follows.reject_outbound_follow(follow.uri, target_uri)
-      assert Follows.count_following(scope.person.uri) == 0
-    end
-  end
-
   defp token(uri), do: uri |> URI.parse() |> Map.fetch!(:path) |> Path.basename()
 
   defp insert_follow(attrs) do

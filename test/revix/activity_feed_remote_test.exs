@@ -148,7 +148,7 @@ defmodule Revix.ActivityFeedRemoteTest do
           published_at_utc: ~U[2026-12-01 11:00:00Z]
         })
 
-      activities = ActivityFeed.build_feed_activities(scope, 10)
+      activities = ActivityFeed.build_feed_activities(scope, nil, 10) |> elem(0)
       assert {:comment, reply.id} in ids(activities)
       assert {:note, top.id} in ids(activities)
 
@@ -161,7 +161,7 @@ defmodule Revix.ActivityFeedRemoteTest do
       follow(person_fixture())
       remote_note("unfollowed")
 
-      assert ActivityFeed.build_feed_activities(scope, 10) == []
+      assert ActivityFeed.build_feed_activities(scope, nil, 10) |> elem(0) == []
       assert {[], false} = ActivityFeed.build_feed_activities(scope, nil, 10)
     end
 
@@ -172,7 +172,7 @@ defmodule Revix.ActivityFeedRemoteTest do
       |> Ecto.Changeset.change(tombstoned_at: ~U[2026-12-02 00:00:00Z])
       |> Repo.update!()
 
-      assert ActivityFeed.build_feed_activities(scope, 10) == []
+      assert ActivityFeed.build_feed_activities(scope, nil, 10) |> elem(0) == []
     end
 
     test "never shows remote notes signed out", %{viewer: viewer} do
@@ -190,7 +190,7 @@ defmodule Revix.ActivityFeedRemoteTest do
       like = local_like(checkin.uri, viewer.uri)
 
       assert ActivityFeed.build_feed_activities(nil, 10) == []
-      assert [{:like, %{id: id}}] = ActivityFeed.build_feed_activities(scope, 10)
+      assert [{:like, %{id: id}}] = ActivityFeed.build_feed_activities(scope, nil, 10) |> elem(0)
       assert id == like.id
     end
 

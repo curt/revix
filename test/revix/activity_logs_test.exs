@@ -77,57 +77,6 @@ defmodule Revix.ActivityLogsTest do
     end
   end
 
-  describe "recent_inbound/1" do
-    test "returns inbound logs ordered by inserted_at descending" do
-      {:ok, first} =
-        ActivityLogs.log_inbound(create_activity(id: "#{@activity_uri}/1"), true, nil)
-
-      Revix.Repo.update_all(
-        from(l in ActivityLog, where: l.id == ^first.id),
-        set: [inserted_at: ~U[2026-01-01 00:00:00Z]]
-      )
-
-      {:ok, second} =
-        ActivityLogs.log_inbound(create_activity(id: "#{@activity_uri}/2"), true, nil)
-
-      logs = ActivityLogs.recent_inbound()
-      ids = Enum.map(logs, & &1.id)
-      assert Enum.find_index(ids, &(&1 == second.id)) < Enum.find_index(ids, &(&1 == first.id))
-    end
-
-    test "only returns inbound direction rows" do
-      {:ok, _log} = ActivityLogs.log_inbound(create_activity(), true, nil)
-
-      # Insert a fake outbound row directly to verify filtering
-      %ActivityLog{}
-      |> ActivityLog.create_changeset(%{
-        direction: :outbound,
-        activity_type: "Create",
-        actor_uri: @actor_uri,
-        activity_uri: "#{@activity_uri}/out",
-        body: "{}",
-        status: "enqueued"
-      })
-      |> Repo.insert!()
-
-      logs = ActivityLogs.recent_inbound()
-      assert Enum.all?(logs, &(&1.direction == :inbound))
-    end
-
-    test "respects limit option" do
-      for i <- 1..5 do
-        ActivityLogs.log_inbound(create_activity(id: "#{@activity_uri}/#{i}"), true, nil)
-      end
-
-      logs = ActivityLogs.recent_inbound(limit: 3)
-      assert length(logs) == 3
-    end
-
-    test "returns empty list when no inbound logs exist" do
-      assert [] = ActivityLogs.recent_inbound()
-    end
-  end
-
   describe "purge_older_than_hours/1" do
     test "deletes rows older than the given number of hours" do
       {:ok, old} =

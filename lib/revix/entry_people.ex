@@ -133,22 +133,6 @@ defmodule Revix.EntryPeople do
     |> MapSet.new()
   end
 
-  @doc """
-  Returns a map of %{entry_uri => count} for companions, given a list of entry URIs.
-  URIs with zero companions are not included in the map.
-  """
-  def count_companions_by_entry_uris([]), do: %{}
-
-  def count_companions_by_entry_uris(uris) do
-    Repo.all(
-      from ep in EntryPerson,
-        where: ep.entry_uri in ^uris and ep.type == ^:companion,
-        group_by: ep.entry_uri,
-        select: {ep.entry_uri, count()}
-    )
-    |> Map.new()
-  end
-
   # Private helpers
 
   defp get_entry_person(entry_uri, person_uri) do

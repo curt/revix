@@ -319,28 +319,6 @@ defmodule Revix.Follows do
     )
   end
 
-  def count_followers(person_uri) do
-    Repo.one(
-      from f in Follow,
-        where:
-          f.following_uri == ^person_uri and
-            is_nil(f.unfollowed_at) and
-            not is_nil(f.accepted_at),
-        select: count()
-    )
-  end
-
-  def count_following(person_uri) do
-    Repo.one(
-      from f in Follow,
-        where:
-          f.follower_uri == ^person_uri and
-            is_nil(f.unfollowed_at) and
-            is_nil(f.rejected_at),
-        select: count()
-    )
-  end
-
   ## PubSub
 
   def subscribe_to_follows(person_uri) do
