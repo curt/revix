@@ -340,7 +340,7 @@ defmodule Revix.Entries do
 
   defp maybe_enqueue_post_delivery({:ok, post} = result, :publish, opts) do
     broadcast_feed({:post_created, post})
-    maybe_enqueue_create(post, opts)
+    maybe_deliver(post, "Create", opts)
     result
   end
 
@@ -654,13 +654,14 @@ defmodule Revix.Entries do
   def enqueue_delivery(%Entry{} = entry, type), do: enqueue_deliver_entry(entry, type)
 
   defp maybe_enqueue_delivery({:ok, entry} = result, type, opts) do
-    maybe_enqueue_create(entry, opts, type)
+    maybe_deliver(entry, type, opts)
     result
   end
 
   defp maybe_enqueue_delivery(result, _type, _opts), do: result
 
-  defp maybe_enqueue_create(entry, opts, type \\ "Create") do
+  # Callers that attach images first pass `enqueue_delivery: false`.
+  defp maybe_deliver(entry, type, opts) do
     if Keyword.get(opts, :enqueue_delivery, true), do: enqueue_deliver_entry(entry, type)
   end
 end

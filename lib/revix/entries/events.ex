@@ -15,7 +15,7 @@ defmodule Revix.Entries.Events do
 
   # Single chokepoint for outbound federation delivery. Every publish path lands
   # here exactly once (LiveView flows call it after their transaction commits via
-  # `enqueue_delivery/2`; simpler flows via `maybe_enqueue_create/3`), so the
+  # `enqueue_delivery/2`; simpler flows via `Entries.maybe_deliver/3`), so the
   # subscriber-notification trigger lives here too.
   # Private entries are never federated nor announced to subscribers, but a
   # deleted one's pending notifications still go.
