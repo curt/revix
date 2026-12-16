@@ -57,7 +57,7 @@ Phoenix 1.8, `phx.gen.auth`, built for ActivityPub federation. Each context's mo
 
 - **IDs**: 11-char Base58 (`lib/revix/ecto/base58_id.ex`), not UUIDs.
 - **Migrations**: `:text` strings, `:char, size: 11` ids. No FKs on URI references; id-keyed local join tables (`entry_traces`, `entry_tags`, `trace_tags`) use `on_delete: :delete_all`.
-- **Enum-like Ecto types**: follow `Revix.Ecto.Origin` (atom ↔ string).
+- **Enum-like Ecto types**: `use Revix.Ecto.Enum, values: [...]` (atom ↔ string).
 - **Datetimes**: user-facing ones are three fields, `*_utc`, `*_local`, `*_tz` (from the browser's `Intl.DateTimeFormat`). Internal timestamps are UTC only.
 - **References**: `author_uri`, `place_uri`, `entry_uri`, `in_reply_to_uri` hold canonical URLs, not FKs.
 - **Moduledocs**: every module states what it owns in a sentence or two. Needing "and" for unrelated jobs means split the module. Update when responsibility changes.
