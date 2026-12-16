@@ -133,14 +133,15 @@ defmodule RevixWeb.TraceEditLive do
     do: delete_waypoint(socket.assigns.pending_waypoint, socket)
 
   @impl true
-  def handle_info({ref, {:osm_results, result, db_results}}, socket) when is_reference(ref) do
-    Process.demonitor(ref, [:flush])
-    {:noreply, osm_results(socket, ref == socket.assigns.lookup_ref, result, db_results)}
-  end
+  def handle_async(:place_search, {:ok, {result, db_results}}, socket),
+    do: {:noreply, osm_results(socket, result, db_results)}
 
-  def handle_info({:DOWN, ref, :process, _pid, reason}, socket) do
+  # A closed lookup cancels its search.
+  def handle_async(:place_search, {:exit, {:shutdown, :cancel}}, socket), do: {:noreply, socket}
+
+  def handle_async(:place_search, {:exit, reason}, socket) do
     Logger.warning("Trace waypoint place search crashed: #{inspect(reason)}")
-    {:noreply, osm_failed(socket, ref == socket.assigns.lookup_ref)}
+    {:noreply, osm_results(socket, {:error, :osm_unavailable}, [])}
   end
 
   defp after_save({:ok, trace}, socket) do
@@ -225,42 +226,33 @@ defmodule RevixWeb.TraceEditLive do
     {lat, lon} = Waypoint.lat_lon(waypoint)
     db_results = Places.search_nearby_db(lat, lon, @search_accuracy)
 
-    task =
-      Task.async(fn ->
-        {:osm_results, Places.search_nearby_osm(lat, lon, @search_accuracy), db_results}
-      end)
-
     {:noreply,
-     assign(socket,
+     socket
+     |> assign(
        lookup_waypoint: waypoint,
-       lookup_ref: task.ref,
        place_results: db_results,
        place_loading: true,
        place_search_error: nil
-     )}
+     )
+     |> start_async(:place_search, fn ->
+       {Places.search_nearby_osm(lat, lon, @search_accuracy), db_results}
+     end)}
   end
 
-  defp osm_results(socket, false, _result, _db_results), do: socket
-
-  defp osm_results(socket, true, {:ok, osm_results}, db_results) do
+  defp osm_results(socket, {:ok, osm_results}, db_results) do
     assign(socket,
       place_results: Places.merge_place_results(db_results, osm_results),
-      place_loading: false,
-      lookup_ref: nil
+      place_loading: false
     )
   end
 
-  defp osm_results(socket, true, {:error, :osm_unavailable}, _db_results) do
+  defp osm_results(socket, {:error, :osm_unavailable}, _db_results) do
     assign(socket,
       place_loading: false,
-      lookup_ref: nil,
       place_search_error:
         gettext("OpenStreetMap couldn't be reached, so only places already here are listed.")
     )
   end
-
-  defp osm_failed(socket, false), do: socket
-  defp osm_failed(socket, true), do: osm_results(socket, true, {:error, :osm_unavailable}, [])
 
   defp unlink(nil, socket), do: {:noreply, socket}
 
@@ -287,9 +279,10 @@ defmodule RevixWeb.TraceEditLive do
   end
 
   defp clear_lookup(socket) do
-    assign(socket,
+    socket
+    |> cancel_async(:place_search)
+    |> assign(
       lookup_waypoint: nil,
-      lookup_ref: nil,
       place_results: [],
       place_loading: false,
       place_search_error: nil

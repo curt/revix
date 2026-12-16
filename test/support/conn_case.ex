@@ -87,7 +87,7 @@ defmodule RevixWeb.ConnCase do
   end
 
   @doc """
-  Waits for the place-search Task.async result to be delivered to the LiveView,
+  Waits for the place-search result to be delivered to the LiveView,
   indicated by the loading spinner disappearing from the rendered output.
 
   Retries up to 10 times with 20 ms between attempts. Use this instead of
@@ -107,8 +107,8 @@ defmodule RevixWeb.ConnCase do
   end
 
   @doc """
-  Waits for the OSM nearby-search Task.async result to arrive in PlaceEditLive.
-  Polls until the "Searching for nearby places" spinner disappears. If the Task
+  Waits for the OSM nearby-search result to arrive in PlaceEditLive.
+  Polls until the "Searching for nearby places" spinner disappears. If the search
   finishes before the first poll, returns the current HTML immediately.
   """
   def wait_for_osm_search(view) do
@@ -125,7 +125,7 @@ defmodule RevixWeb.ConnCase do
   end
 
   @doc """
-  Waits for the OSM sync Task.async result to arrive in PlaceEditLive,
+  Waits for the OSM sync result to arrive in PlaceEditLive,
   indicated by the osm_sync_loading spinner disappearing.
   """
   def wait_for_osm_sync(view) do

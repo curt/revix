@@ -21,8 +21,6 @@ defmodule RevixWeb.PlaceNewLive do
      |> assign(:form, form)
      |> assign(:osm_form_type, nil)
      |> assign(:osm_form_id, nil)
-     |> assign(:osm_search_task_ref, nil)
-     |> assign(:osm_sync_task_ref, nil)
      |> assign(:osm_results, [])
      |> assign(:osm_searched, false)
      |> assign(:osm_search_error, false)
@@ -87,16 +85,13 @@ defmodule RevixWeb.PlaceNewLive do
     lon = parse_float(current_params["longitude"])
 
     if lat && lon do
-      task =
-        Task.async(fn -> {:osm_results, Places.search_nearby_osm(lat, lon, @search_radius)} end)
-
       {:noreply,
        socket
        |> assign(:osm_results, [])
        |> assign(:osm_searched, true)
        |> assign(:osm_loading, true)
-       |> assign(:osm_search_task_ref, task.ref)
-       |> assign(:osm_list_open, true)}
+       |> assign(:osm_list_open, true)
+       |> start_async(:osm_search, fn -> Places.search_nearby_osm(lat, lon, @search_radius) end)}
     else
       {:noreply, socket}
     end
@@ -138,100 +133,60 @@ defmodule RevixWeb.PlaceNewLive do
          true <- osm_id_str not in [nil, ""],
          {:ok, osm_type} <- parse_osm_type(osm_type_str),
          {osm_id, ""} <- Integer.parse(osm_id_str) do
-      task = Task.async(fn -> {:osm_sync, Overpass.fetch_element(osm_type, osm_id)} end)
-
       {:noreply,
        socket
        |> assign(:osm_sync_loading, true)
-       |> assign(:osm_sync_task_ref, task.ref)
-       |> assign(:osm_sync_error, nil)}
+       |> assign(:osm_sync_error, nil)
+       |> start_async(:osm_sync, fn -> Overpass.fetch_element(osm_type, osm_id) end)}
     else
       _ -> {:noreply, socket}
     end
   end
 
   @impl true
-  def handle_info({ref, {:osm_results, osm_result}}, socket) when is_reference(ref) do
-    if socket.assigns.osm_search_task_ref == ref do
-      Process.demonitor(ref, [:flush])
-      {osm_results, search_error} = osm_results_and_error(osm_result)
+  # Unlinking cancels any search or sync still running for the old link.
+  def handle_async(_name, {:exit, {:shutdown, :cancel}}, socket), do: {:noreply, socket}
 
-      {:noreply,
-       socket
-       |> assign(:osm_results, osm_results)
-       |> assign(:osm_search_error, search_error)
-       |> assign(:osm_loading, false)
-       |> assign(:osm_search_task_ref, nil)}
-    else
-      {:noreply, socket}
-    end
+  def handle_async(:osm_search, {:ok, osm_result}, socket) do
+    {osm_results, search_error} = osm_results_and_error(osm_result)
+
+    {:noreply,
+     socket
+     |> assign(:osm_results, osm_results)
+     |> assign(:osm_search_error, search_error)
+     |> assign(:osm_loading, false)}
   end
 
-  def handle_info({ref, {:osm_sync, result}}, socket) when is_reference(ref) do
-    if socket.assigns.osm_sync_task_ref == ref do
-      Process.demonitor(ref, [:flush])
-
-      case result do
-        {:ok, osm} ->
-          params = socket.assigns.form |> form_params() |> Places.merge_osm_sync(osm)
-          form = Place.create_changeset(%Place{}, params) |> to_form(as: :place)
-
-          {:noreply,
-           socket
-           |> assign(:form, form)
-           |> assign(:osm_sync_loading, false)
-           |> assign(:osm_sync_task_ref, nil)
-           |> assign(:osm_sync_error, nil)}
-
-        {:error, :not_found} ->
-          {:noreply,
-           socket
-           |> assign(:osm_sync_loading, false)
-           |> assign(:osm_sync_task_ref, nil)
-           |> assign(:osm_sync_error, gettext("OSM element not found. Check the type and ID."))}
-
-        {:error, _} ->
-          {:noreply,
-           socket
-           |> assign(:osm_sync_loading, false)
-           |> assign(:osm_sync_task_ref, nil)
-           |> assign(:osm_sync_error, gettext("Failed to fetch from OSM. Try again later."))}
-      end
-    else
-      {:noreply, socket}
-    end
-  end
-
-  def handle_info({:DOWN, ref, :process, _pid, reason}, socket) do
+  def handle_async(:osm_search, {:exit, reason}, socket) do
     log_task_exit(reason)
-
-    cond do
-      socket.assigns.osm_search_task_ref == ref ->
-        {:noreply,
-         socket
-         |> assign(:osm_loading, false)
-         |> assign(:osm_search_task_ref, nil)}
-
-      socket.assigns.osm_sync_task_ref == ref ->
-        {:noreply,
-         socket
-         |> assign(:osm_sync_loading, false)
-         |> assign(:osm_sync_task_ref, nil)
-         |> assign(:osm_sync_error, "OSM request failed unexpectedly.")}
-
-      true ->
-        {:noreply, socket}
-    end
+    {:noreply, assign(socket, :osm_loading, false)}
   end
+
+  def handle_async(:osm_sync, {:ok, {:ok, osm}}, socket) do
+    params = socket.assigns.form |> form_params() |> Places.merge_osm_sync(osm)
+    form = %Place{} |> Place.create_changeset(params) |> to_form(as: :place)
+    {:noreply, socket |> assign(:form, form) |> osm_synced(nil)}
+  end
+
+  def handle_async(:osm_sync, {:ok, {:error, :not_found}}, socket),
+    do: {:noreply, osm_synced(socket, gettext("OSM element not found. Check the type and ID."))}
+
+  def handle_async(:osm_sync, {:ok, {:error, _}}, socket),
+    do: {:noreply, osm_synced(socket, gettext("Failed to fetch from OSM. Try again later."))}
+
+  def handle_async(:osm_sync, {:exit, reason}, socket) do
+    log_task_exit(reason)
+    {:noreply, osm_synced(socket, "OSM request failed unexpectedly.")}
+  end
+
+  defp osm_synced(socket, error),
+    do: assign(socket, osm_sync_loading: false, osm_sync_error: error)
 
   defp osm_results_and_error({:ok, results}), do: {results, false}
   defp osm_results_and_error({:error, _reason}), do: {[], true}
 
-  defp log_task_exit(:normal), do: :ok
-
-  defp log_task_exit(reason) do
-    Logger.warning("[#{inspect(__MODULE__)}] task exited: #{inspect(reason)}")
-  end
+  defp log_task_exit(reason),
+    do: Logger.warning("[#{inspect(__MODULE__)}] task exited: #{inspect(reason)}")
 
   defp parse_float(""), do: nil
   defp parse_float(nil), do: nil

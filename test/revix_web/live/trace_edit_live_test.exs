@@ -325,13 +325,36 @@ defmodule RevixWeb.TraceEditLiveTest do
       assert Repo.get!(Waypoint, other.id).place_uri == place.uri
     end
 
-    test "ignores a stray place search reply", %{conn: conn, trace: trace} do
+    test "closing the lookup drops its running search", %{conn: conn, trace: trace, stop: stop} do
+      test_pid = self()
+
+      Req.Test.stub(:overpass, fn conn ->
+        send(test_pid, {:searching, self()})
+        receive do: (:answer -> Req.Test.transport_error(conn, :timeout))
+      end)
+
       {view, _html} = mount_edit(conn, trace)
+      view |> element("#waypoint-#{stop.id} button", "Find place") |> render_click()
+      assert_receive {:searching, stub}
+      ref = Process.monitor(stub)
+      render_click(view, "close_lookup", %{})
 
-      send(view.pid, {make_ref(), {:osm_results, {:ok, []}, []}})
-      send(view.pid, {:DOWN, make_ref(), :process, self(), :boom})
-
+      assert_receive {:DOWN, ^ref, :process, _, _}
       refute render(view) =~ "be reached"
+    end
+
+    test "a crashed search reports OpenStreetMap unreachable" do
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{__changed__: %{}, place_loading: true, place_results: []}
+      }
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:noreply, socket} =
+                 RevixWeb.TraceEditLive.handle_async(:place_search, {:exit, :boom}, socket)
+
+        refute socket.assigns.place_loading
+        assert socket.assigns.place_search_error =~ "be reached"
+      end)
     end
 
     test "deletes the trace after confirming", %{conn: conn, trace: trace} do

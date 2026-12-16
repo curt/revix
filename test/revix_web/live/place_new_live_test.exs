@@ -466,7 +466,7 @@ defmodule RevixWeb.PlaceNewLiveTest do
       refute html =~ "loading-spinner loading-xs"
     end
 
-    test "ignores stale refs for task result and DOWN messages", %{conn: conn} do
+    test "lists nearby OSM results with their distance", %{conn: conn} do
       Req.Test.stub(:overpass, fn conn ->
         Req.Test.json(conn, %{
           "elements" => [
@@ -490,33 +490,42 @@ defmodule RevixWeb.PlaceNewLiveTest do
 
       render_click(view, "search_nearby")
 
-      stale_ref = make_ref()
-      send(view.pid, {stale_ref, {:osm_results, []}})
-      send(view.pid, {:DOWN, stale_ref, :process, self(), :normal})
-
       html_done = wait_for_text(view, "Nearby Cafe")
       assert html_done =~ "Nearby Cafe"
       assert html_done =~ ~r/— \d+ m</
     end
 
-    test "logs abnormal task exits but not normal ones", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/places/new")
+    test "a crashed search or sync stops loading and logs why" do
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{__changed__: %{}, osm_loading: true, osm_sync_loading: true}
+      }
 
       log =
         capture_log(fn ->
-          send(view.pid, {:DOWN, make_ref(), :process, self(), :boom})
-          render(view)
+          assert {:noreply, searched} =
+                   RevixWeb.PlaceNewLive.handle_async(:osm_search, {:exit, :boom}, socket)
+
+          refute searched.assigns.osm_loading
+
+          assert {:noreply, synced} =
+                   RevixWeb.PlaceNewLive.handle_async(:osm_sync, {:exit, :boom}, socket)
+
+          refute synced.assigns.osm_sync_loading
+          assert synced.assigns.osm_sync_error =~ "failed unexpectedly"
         end)
 
       assert log =~ "task exited: :boom"
+    end
 
-      log =
-        capture_log(fn ->
-          send(view.pid, {:DOWN, make_ref(), :process, self(), :normal})
-          render(view)
-        end)
+    test "ignores a cancelled search or sync" do
+      socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, osm_sync_error: nil}}
 
-      refute log =~ "task exited"
+      assert {:noreply, ^socket} =
+               RevixWeb.PlaceNewLive.handle_async(
+                 :osm_sync,
+                 {:exit, {:shutdown, :cancel}},
+                 socket
+               )
     end
   end
 

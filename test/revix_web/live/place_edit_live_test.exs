@@ -870,7 +870,7 @@ defmodule RevixWeb.PlaceEditLiveTest do
       assert html =~ "-105.5"
     end
 
-    test "ignores stale refs for sync task result and DOWN messages", %{conn: conn, place: place} do
+    test "shows a synced element", %{conn: conn, place: place} do
       Req.Test.stub(:overpass, fn conn ->
         Req.Test.json(conn, %{
           "elements" => [
@@ -888,33 +888,42 @@ defmodule RevixWeb.PlaceEditLiveTest do
       {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
       Req.Test.allow(:overpass, self(), view.pid)
 
-      stale_ref = make_ref()
-      send(view.pid, {stale_ref, {:osm_sync, {:error, :not_found}}})
-      send(view.pid, {:DOWN, stale_ref, :process, self(), :normal})
-
       render_click(view, "sync_osm")
       html_done = wait_for_osm_sync(view)
       assert html_done =~ "Nearby Cafe"
     end
 
-    test "logs abnormal task exits but not normal ones", %{conn: conn, place: place} do
-      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/edit")
+    test "a crashed search or sync stops loading and logs why" do
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{__changed__: %{}, osm_loading: true, osm_sync_loading: true}
+      }
 
       log =
         capture_log(fn ->
-          send(view.pid, {:DOWN, make_ref(), :process, self(), :boom})
-          render(view)
+          assert {:noreply, searched} =
+                   RevixWeb.PlaceEditLive.handle_async(:osm_search, {:exit, :boom}, socket)
+
+          refute searched.assigns.osm_loading
+
+          assert {:noreply, synced} =
+                   RevixWeb.PlaceEditLive.handle_async(:osm_sync, {:exit, :boom}, socket)
+
+          refute synced.assigns.osm_sync_loading
+          assert synced.assigns.osm_sync_error =~ "failed unexpectedly"
         end)
 
       assert log =~ "task exited: :boom"
+    end
 
-      log =
-        capture_log(fn ->
-          send(view.pid, {:DOWN, make_ref(), :process, self(), :normal})
-          render(view)
-        end)
+    test "ignores a cancelled search or sync" do
+      socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, osm_sync_error: nil}}
 
-      refute log =~ "task exited"
+      assert {:noreply, ^socket} =
+               RevixWeb.PlaceEditLive.handle_async(
+                 :osm_sync,
+                 {:exit, {:shutdown, :cancel}},
+                 socket
+               )
     end
   end
 
