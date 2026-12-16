@@ -96,88 +96,44 @@ defmodule RevixWeb.InboxController do
     end
   end
 
-  defp enqueue_activity(%{"type" => "Ping"} = activity, person) do
-    job_args(activity, person)
-    |> ProcessInboundPingWorker.new()
-    |> Oban.insert()
-  end
+  defp enqueue_activity(activity, person),
+    do: activity |> worker_for() |> enqueue(activity, person)
 
-  defp enqueue_activity(%{"type" => "Pong"} = activity, person) do
-    job_args(activity, person)
-    |> ProcessInboundPongWorker.new()
-    |> Oban.insert()
-  end
+  @note_types ["Note", "Article", "Event"]
 
-  defp enqueue_activity(%{"type" => "Follow"} = activity, person) do
-    job_args(activity, person)
-    |> ProcessInboundFollowWorker.new()
-    |> Oban.insert()
-  end
+  defp worker_for(%{"type" => "Ping"}), do: ProcessInboundPingWorker
+  defp worker_for(%{"type" => "Pong"}), do: ProcessInboundPongWorker
+  defp worker_for(%{"type" => "Follow"}), do: ProcessInboundFollowWorker
+  defp worker_for(%{"type" => "Like"}), do: ProcessInboundLikeWorker
 
-  defp enqueue_activity(%{"type" => "Like"} = activity, person) do
-    job_args(activity, person)
-    |> ProcessInboundLikeWorker.new()
-    |> Oban.insert()
-  end
+  defp worker_for(%{"type" => "Undo", "object" => %{"type" => "Follow"}}),
+    do: ProcessInboundUndoFollowWorker
 
-  defp enqueue_activity(%{"type" => "Undo", "object" => %{"type" => "Follow"}} = activity, person) do
-    job_args(activity, person)
-    |> ProcessInboundUndoFollowWorker.new()
-    |> Oban.insert()
-  end
+  defp worker_for(%{"type" => "Accept", "object" => %{"type" => "Follow"}}),
+    do: ProcessInboundAcceptFollowWorker
 
-  defp enqueue_activity(
-         %{"type" => "Accept", "object" => %{"type" => "Follow"}} = activity,
-         person
-       ) do
-    job_args(activity, person)
-    |> ProcessInboundAcceptFollowWorker.new()
-    |> Oban.insert()
-  end
+  defp worker_for(%{"type" => "Reject", "object" => %{"type" => "Follow"}}),
+    do: ProcessInboundRejectFollowWorker
 
-  defp enqueue_activity(
-         %{"type" => "Reject", "object" => %{"type" => "Follow"}} = activity,
-         person
-       ) do
-    job_args(activity, person)
-    |> ProcessInboundRejectFollowWorker.new()
-    |> Oban.insert()
-  end
+  defp worker_for(%{"type" => "Undo"}), do: ProcessInboundUndoLikeWorker
 
-  defp enqueue_activity(%{"type" => "Undo"} = activity, person) do
-    job_args(activity, person)
-    |> ProcessInboundUndoLikeWorker.new()
-    |> Oban.insert()
-  end
+  defp worker_for(%{"type" => "Update", "object" => %{"type" => type}}) when type in @note_types,
+    do: ProcessInboundUpdateNoteWorker
 
-  defp enqueue_activity(%{"type" => "Update", "object" => %{"type" => type}} = activity, person)
-       when type in ["Note", "Article", "Event"] do
-    job_args(activity, person)
-    |> ProcessInboundUpdateNoteWorker.new()
-    |> Oban.insert()
-  end
+  defp worker_for(%{"type" => "Update", "object" => %{"type" => "Person"}}),
+    do: ProcessInboundUpdateActorWorker
 
-  defp enqueue_activity(%{"type" => "Update", "object" => %{"type" => type}} = activity, person)
-       when type in ["Person"] do
-    job_args(activity, person)
-    |> ProcessInboundUpdateActorWorker.new()
-    |> Oban.insert()
-  end
+  defp worker_for(%{"type" => "Delete"}), do: ProcessInboundDeleteWorker
 
-  defp enqueue_activity(%{"type" => "Delete"} = activity, person) do
-    job_args(activity, person)
-    |> ProcessInboundDeleteWorker.new()
-    |> Oban.insert()
-  end
+  defp worker_for(%{"type" => "Create", "object" => %{"type" => type}}) when type in @note_types,
+    do: ProcessInboundCreateNoteWorker
 
-  defp enqueue_activity(%{"type" => "Create", "object" => %{"type" => type}} = activity, person)
-       when type in ["Note", "Article", "Event"] do
-    job_args(activity, person)
-    |> ProcessInboundCreateNoteWorker.new()
-    |> Oban.insert()
-  end
+  defp worker_for(_activity), do: nil
 
-  defp enqueue_activity(_activity, _person), do: :ok
+  defp enqueue(nil, _activity, _person), do: :ok
+
+  defp enqueue(worker, activity, person),
+    do: activity |> job_args(person) |> worker.new() |> Oban.insert()
 
   defp job_args(activity, person) do
     %{"activity" => activity, "person_id" => person.id}
