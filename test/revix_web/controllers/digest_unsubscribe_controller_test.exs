@@ -71,6 +71,18 @@ defmodule RevixWeb.DigestUnsubscribeControllerTest do
       assert schedule(person) == :none
     end
 
+    test "one-click: works whatever the client's Accept header says",
+         %{conn: conn, person: person, path: path} do
+      conn =
+        conn
+        |> enforce_csrf()
+        |> put_req_header("accept", "application/json")
+        |> post(path, %{"List-Unsubscribe" => "One-Click"})
+
+      assert conn.status == 200
+      assert schedule(person) == :none
+    end
+
     test "rejects a bad token", %{conn: conn, person: person} do
       conn = conn |> enforce_csrf() |> post("/notifications/unsubscribe/nope")
 

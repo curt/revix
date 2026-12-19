@@ -22,10 +22,11 @@ defmodule RevixWeb.Router do
     plug RevixWeb.Plugs.LoadSite
   end
 
-  # :browser without CSRF protection, for RFC 8058 one-click POSTs from mail
-  # clients; the signed token in the path is the credential.
+  # :browser without CSRF protection or content negotiation, for RFC 8058
+  # one-click POSTs from mail clients, whatever their Accept header; the signed
+  # token in the path is the credential.
   pipeline :browser_without_csrf do
-    plug :accepts, ["html"]
+    plug :put_format, "html"
     plug RevixWeb.Plugs.PutLocale
     plug :fetch_session
     plug :fetch_live_flash
