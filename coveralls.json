@@ -4,6 +4,7 @@
     "test/",
     "lib/revix.ex",
     "lib/revix/application.ex",
+    "lib/revix/email_domain/inet_resolver.ex",
     "lib/revix/mailer.ex",
     "lib/revix/repo.ex",
     "lib/revix/schema.ex",

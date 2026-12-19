@@ -96,18 +96,26 @@ defmodule RevixWeb.PersonSessionController do
     do: rate_limited(conn, person_params)
 
   defp request_magic_link(:ok, conn, email, _person_params) do
-    if person = People.get_person_by_email(email) do
-      People.deliver_login_instructions(
-        person,
-        &url(~p"/people/signin/#{&1}"),
-        endpoint: RevixWeb.CanonicalRoutes.home_url()
-      )
-    end
+    email
+    |> People.get_local_person_by_email()
+    |> deliver_magic_link()
 
     conn
     |> put_flash(:sign_in_link_sent, email)
     |> redirect(to: ~p"/people/signin")
   end
+
+  # Unknown addresses get no email but the same response, so the form doesn't
+  # reveal which emails have accounts.
+  defp deliver_magic_link({:ok, person}) do
+    People.deliver_login_instructions(
+      person,
+      &url(~p"/people/signin/#{&1}"),
+      endpoint: RevixWeb.CanonicalRoutes.home_url()
+    )
+  end
+
+  defp deliver_magic_link({:error, :not_found}), do: :ok
 
   defp rate_limited(conn, person_params) do
     form = Phoenix.Component.to_form(Map.take(person_params, ["email"]), as: "person")

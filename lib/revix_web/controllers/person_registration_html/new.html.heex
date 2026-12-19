@@ -31,6 +31,29 @@
         phx-mounted={JS.focus()}
       />
 
+      <div class="sr-only" aria-hidden="true">
+        <label for="person_website">{gettext("Leave this field empty")}</label>
+        <input
+          type="text"
+          id="person_website"
+          name="person[website]"
+          tabindex="-1"
+          autocomplete="off"
+        />
+      </div>
+
+      <altcha-widget
+        name="altcha"
+        class="my-4 block"
+        challengejson={@altcha_challenge}
+        workerurl={@altcha_worker_url}
+        strings={altcha_strings()}
+        auto="onload"
+        hidelogo
+        hidefooter
+      >
+      </altcha-widget>
+
       <.button phx-disable-with={gettext("Creating account...")} class="btn btn-primary w-full">
         {gettext("Create an account")}
       </.button>

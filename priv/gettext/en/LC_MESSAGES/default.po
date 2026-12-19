@@ -559,7 +559,7 @@ msgstr ""
 msgid "Create Place"
 msgstr ""
 
-#: lib/revix_web/controllers/person_registration_html/new.html.heex:35
+#: lib/revix_web/controllers/person_registration_html/new.html.heex:58
 #, elixir-autogen, elixir-format
 msgid "Create an account"
 msgstr ""
@@ -579,7 +579,7 @@ msgstr ""
 msgid "Created %{date}"
 msgstr ""
 
-#: lib/revix_web/controllers/person_registration_html/new.html.heex:34
+#: lib/revix_web/controllers/person_registration_html/new.html.heex:57
 #, elixir-autogen, elixir-format
 msgid "Creating account..."
 msgstr ""
@@ -1156,7 +1156,7 @@ msgstr ""
 msgid "Log me in only this time"
 msgstr ""
 
-#: lib/revix_web/controllers/person_session_controller.ex:141
+#: lib/revix_web/controllers/person_session_controller.ex:149
 #, elixir-autogen, elixir-format
 msgid "Logged out successfully."
 msgstr ""
@@ -1175,7 +1175,7 @@ msgstr ""
 msgid "Longitude"
 msgstr ""
 
-#: lib/revix_web/controllers/person_session_controller.ex:134
+#: lib/revix_web/controllers/person_session_controller.ex:142
 #, elixir-autogen, elixir-format
 msgid "Magic link is invalid or it has expired."
 msgstr ""
@@ -1809,7 +1809,7 @@ msgstr ""
 msgid "Refetch this from its original server? The copy here is updated with its current text, attachments, tags and likes."
 msgstr ""
 
-#: lib/revix_web/controllers/person_registration_controller.ex:10
+#: lib/revix_web/controllers/person_registration_controller.ex:19
 #, elixir-autogen, elixir-format
 msgid "Register"
 msgstr ""
@@ -2467,7 +2467,7 @@ msgstr ""
 msgid "Tokens let tools such as revix-import add content to this site as you. Treat one like a password."
 msgstr ""
 
-#: lib/revix_web/controllers/person_registration_controller.ex:40
+#: lib/revix_web/controllers/person_registration_controller.ex:63
 #, elixir-autogen, elixir-format
 msgid "Too many attempts. Please wait a few minutes and try again."
 msgstr ""
@@ -2477,7 +2477,7 @@ msgstr ""
 msgid "Too many files (max 4)"
 msgstr ""
 
-#: lib/revix_web/controllers/person_session_controller.ex:119
+#: lib/revix_web/controllers/person_session_controller.ex:127
 #, elixir-autogen, elixir-format
 msgid "Too many sign-in attempts. Please wait a few minutes and try again."
 msgstr ""
@@ -3695,7 +3695,7 @@ msgstr ""
 msgid "Local or remote people"
 msgstr ""
 
-#: lib/revix_web/controllers/person_registration_controller.ex:67
+#: lib/revix_web/controllers/person_registration_controller.ex:113
 #, elixir-autogen, elixir-format
 msgid "We couldn't send the email. Please try again."
 msgstr ""
@@ -3742,4 +3742,64 @@ msgstr ""
 #: lib/revix_web/controllers/digest_unsubscribe_html/show.html.heex:11
 #, elixir-autogen, elixir-format
 msgid "You'll stop getting activity digests from %{site}."
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_controller.ex:70
+#, elixir-autogen, elixir-format
+msgid "Couldn't verify you're not a bot. Please try again."
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_html.ex:11
+#, elixir-autogen, elixir-format
+msgid "I'm not a robot"
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_html/new.html.heex:35
+#, elixir-autogen, elixir-format
+msgid "Leave this field empty"
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_html.ex:19
+#, elixir-autogen, elixir-format, fuzzy
+msgid "Loading…"
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_html.ex:18
+#, elixir-autogen, elixir-format
+msgid "Reload"
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_controller.ex:80
+#, elixir-autogen, elixir-format
+msgid "This domain can't receive email. Check the address."
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_html.ex:17
+#, elixir-autogen, elixir-format
+msgid "Verification expired. Try again."
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_html.ex:16
+#, elixir-autogen, elixir-format
+msgid "Verification failed. Try again later."
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_html.ex:15
+#, elixir-autogen, elixir-format
+msgid "Verification required."
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_html.ex:13
+#, elixir-autogen, elixir-format, fuzzy
+msgid "Verified"
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_html.ex:12
+#, elixir-autogen, elixir-format
+msgid "Verifying…"
+msgstr ""
+
+#: lib/revix_web/controllers/person_registration_html.ex:14
+#, elixir-autogen, elixir-format
+msgid "Verifying… please wait."
 msgstr ""

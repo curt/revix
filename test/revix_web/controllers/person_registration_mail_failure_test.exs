@@ -24,7 +24,10 @@ defmodule RevixWeb.PersonRegistrationMailFailureTest do
     log =
       capture_log(fn ->
         conn =
-          post(conn, ~p"/people/register", %{"person" => valid_person_attributes(email: email)})
+          post(conn, ~p"/people/register", %{
+            "person" => valid_person_attributes(email: email),
+            "altcha" => RevixWeb.AltchaHelpers.solved_payload()
+          })
 
         assert redirected_to(conn) == ~p"/people/signin"
 

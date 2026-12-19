@@ -17,6 +17,29 @@ defmodule Revix.PeopleTest do
     end
   end
 
+  describe "get_local_person_by_email/1" do
+    test "returns a local person by email" do
+      %{id: id} = person = person_fixture()
+      assert {:ok, %Person{id: ^id}} = People.get_local_person_by_email(person.email)
+    end
+
+    test "ignores a remote person's placeholder email" do
+      remote =
+        %Person{}
+        |> Person.remote_changeset(%{
+          id: Revix.Ecto.Base58Id.autogenerate(),
+          uri: "https://remote.example.com/users/bob"
+        })
+        |> Repo.insert!()
+
+      assert {:error, :not_found} = People.get_local_person_by_email(remote.email)
+    end
+
+    test "is not found for an unknown email" do
+      assert {:error, :not_found} = People.get_local_person_by_email("unknown@example.com")
+    end
+  end
+
   describe "search_people/2" do
     defp named(display_name) do
       person = person_fixture()

@@ -1,13 +1,14 @@
 defmodule Revix.RateLimiter do
   @moduledoc """
-  A fixed-window request counter kept in ETS.
+  Fixed-window request counters and one-time claims, kept in ETS.
 
   `hit/4` counts one request against `key` in the current window and says
-  whether it is within `limit`. The table is owned by this process and swept
+  whether it is within `limit`. `claim/3` succeeds once per key until its
+  time-to-live passes, for single-use tokens. The table is owned by this process and swept
   every minute so finished windows don't accumulate. Counts live on one node
   only, which matches how Revix is deployed.
 
-  Options for `hit/4` and `sweep/1`: `:table` (default `#{inspect(__MODULE__)}`)
+  Options for `hit/4`, `claim/3` and `sweep/1`: `:table` (default `#{inspect(__MODULE__)}`)
   and `:now` in milliseconds (default: the system clock), so tests can control
   both.
   """
@@ -29,6 +30,18 @@ defmodule Revix.RateLimiter do
     |> :ets.update_counter(bucket, {2, 1}, {bucket, 0, expires_at})
     |> within(limit)
   end
+
+  def claim(key, ttl_ms, opts \\ []) do
+    now = Keyword.get_lazy(opts, :now, &now/0)
+
+    opts
+    |> table()
+    |> :ets.insert_new({{:claim, key}, 1, now + ttl_ms})
+    |> claimed()
+  end
+
+  defp claimed(true), do: :ok
+  defp claimed(false), do: {:error, :used}
 
   def sweep(opts \\ []) do
     now = Keyword.get_lazy(opts, :now, &now/0)
