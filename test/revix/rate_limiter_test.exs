@@ -58,4 +58,22 @@ defmodule Revix.RateLimiterTest do
   test "the application starts the default limiter" do
     assert RateLimiter.hit("default-#{System.unique_integer()}", 1, @window) == :ok
   end
+
+  describe "claim/3" do
+    test "succeeds once per key until the claim expires and is swept", %{table: t} do
+      assert RateLimiter.claim("sig", 10_000, table: t, now: 1_000) == :ok
+      assert RateLimiter.claim("sig", 10_000, table: t, now: 2_000) == {:error, :used}
+      assert RateLimiter.claim("other", 10_000, table: t, now: 2_000) == :ok
+
+      assert RateLimiter.sweep(table: t, now: 10_999) == 0
+      assert RateLimiter.sweep(table: t, now: 11_000) == 1
+      assert RateLimiter.claim("sig", 10_000, table: t, now: 11_000) == :ok
+    end
+
+    test "never collides with a hit counter of the same key", %{table: t} do
+      assert hit("k", 1_000, t) == :ok
+      assert RateLimiter.claim("k", 10_000, table: t, now: 1_000) == :ok
+      assert hit("k", 2_000, t) == :ok
+    end
+  end
 end

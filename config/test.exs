@@ -52,6 +52,10 @@ config :revix, :federation_req_plug, {Req.Test, :federation}
 
 # Resolve federation hosts without DNS; see test/support/test_resolver.ex
 config :revix, :dns_resolver, Revix.TestResolver
+config :revix, :email_domain_resolver, Revix.EmailDomain.TestResolver
+
+# Small puzzles and no minimum fill time keep signup tests fast.
+config :revix, RevixWeb.Altcha, max_number: 1_000, min_age_ms: 0
 
 # Stub inbound attachment downloads in tests via Req.Test
 config :revix, :inbound_attachment_req_plug, {Req.Test, :inbound_attachment}

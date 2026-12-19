@@ -85,6 +85,11 @@ defmodule Revix.People do
     |> Repo.aggregate(:count)
   end
 
+  @doc "The local person with `email`; remote people's placeholder emails never match."
+  def get_local_person_by_email(email) when is_binary(email) do
+    person_ok_or_not_found(Repo.get_by(Person, email: email, origin: :local))
+  end
+
   def get_local_person_by_username(username) do
     person_ok_or_not_found(Repo.get_by(Person, username: username, origin: :local))
   end

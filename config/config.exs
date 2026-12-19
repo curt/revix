@@ -25,6 +25,9 @@ config :revix, :person, display_name_max_length: 20, summary_max_length: 160
 # The domain builds absolute URLs through Revix.URLs, implemented by the web layer.
 config :revix, :urls, RevixWeb.CanonicalRoutes
 
+# Signup proof-of-work: puzzle size and the minimum time to fill in the form.
+config :revix, RevixWeb.Altcha, max_number: 100_000, min_age_ms: 2_000
+
 config :revix, :home, activity_limit: 50
 
 config :revix, :entry, comment_max_length: 2000, checkin_lookback_hours: 24
@@ -104,7 +107,7 @@ config :esbuild,
   version: "0.25.4",
   revix: [
     args:
-      ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js --external:/fonts/* --external:/images/* --loader:.png=file --alias:@=.),
+      ~w(js/app.js altcha_worker=node_modules/altcha/dist_external/worker.js --bundle --target=es2022 --outdir=../priv/static/assets/js --external:/fonts/* --external:/images/* --loader:.png=file --alias:@=.),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
   ]

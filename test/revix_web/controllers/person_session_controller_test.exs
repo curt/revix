@@ -368,6 +368,23 @@ defmodule RevixWeb.PersonSessionControllerTest do
       assert Revix.Repo.get_by!(People.PersonToken, person_id: person.id).context == "login"
     end
 
+    test "sends nothing for a remote person's placeholder email", %{conn: conn} do
+      remote =
+        %People.Person{}
+        |> People.Person.remote_changeset(%{
+          id: Revix.Ecto.Base58Id.autogenerate(),
+          uri: "https://remote.example.com/users/bob"
+        })
+        |> Revix.Repo.insert!()
+
+      conn = post(conn, ~p"/people/signin", %{"person" => %{"email" => remote.email}})
+
+      assert redirected_to(conn) == ~p"/people/signin"
+      refute Revix.Repo.get_by(People.PersonToken, person_id: remote.id)
+      remote_email = remote.email
+      refute_received {:email, %Swoosh.Email{to: [{_, ^remote_email}]}}
+    end
+
     test "the link button sends a link even when a password manager filled the password", %{
       conn: conn,
       person: person

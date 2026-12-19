@@ -2,6 +2,8 @@
    https://tailwindcss.com/docs/configuration */
 
 @import "tailwindcss" source(none);
+/* The signup ALTCHA widget's styles, kept out of its script for the CSP. */
+@import "../node_modules/altcha/dist_external/altcha.css";
 @source "../css";
 @source "../js";
 @source "../../lib/revix_web";

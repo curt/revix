@@ -23,6 +23,9 @@ import "phoenix_html";
 import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import topbar from "../vendor/topbar"
+// <altcha-widget> for signup; the external build keeps styles and its worker
+// out of inline code, so the CSP stays strict.
+import "altcha/external"
 import { createImageSortHook } from "./image_sort.js"
 import { createPlaceSearchHook } from "./place_search.js"
 import { installFocusElement } from "./focus_element.js"
