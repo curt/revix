@@ -1,0 +1,17 @@
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
+  <div class="mx-auto max-w-sm space-y-4 text-center">
+    <.header>
+      {gettext("Unsubscribed")}
+      <:subtitle>{gettext("You won't get digest emails anymore.")}</:subtitle>
+    </.header>
+
+    <.link href={~p"/settings/notifications"} class="link">
+      {gettext("Change notification settings")}
+    </.link>
+  </div>
+</Layouts.app>

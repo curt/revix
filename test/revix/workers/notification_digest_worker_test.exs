@@ -31,6 +31,14 @@ defmodule Revix.Workers.NotificationDigestWorkerTest do
       assert_email_sent(fn email ->
         assert email.subject =~ "activity"
         assert email.text_body =~ "Ada liked your post"
+
+        assert {:ok, "<" <> unsubscribe} = Map.fetch(email.headers, "List-Unsubscribe")
+        url = String.trim_trailing(unsubscribe, ">")
+        prefix = RevixWeb.CanonicalRoutes.absolute_url("/notifications/unsubscribe/")
+        assert String.starts_with?(url, prefix)
+
+        assert RevixWeb.DigestUnsubscribeToken.verify(String.replace_prefix(url, prefix, "")) ==
+                 {:ok, sub.id}
       end)
 
       assert Repo.get!(Notification, n.id).sent_at != nil

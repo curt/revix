@@ -21,6 +21,7 @@ defmodule Revix.URLs do
   @callback accept_uri(id :: String.t()) :: String.t()
   @callback home_url() :: String.t()
   @callback notification_settings_url() :: String.t()
+  @callback digest_unsubscribe_url(person_id :: String.t()) :: String.t()
   @callback absolute_url(path :: String.t()) :: String.t()
   @callback local_host() :: String.t()
 
@@ -37,6 +38,9 @@ defmodule Revix.URLs do
   def accept_uri(id), do: impl().accept_uri(id)
   def home_url, do: impl().home_url()
   def notification_settings_url, do: impl().notification_settings_url()
+
+  @doc "A signed one-click URL that turns the person's digest emails off."
+  def digest_unsubscribe_url(person_id), do: impl().digest_unsubscribe_url(person_id)
 
   @doc "A path on this site, as an absolute URL."
   def absolute_url(path), do: impl().absolute_url(path)

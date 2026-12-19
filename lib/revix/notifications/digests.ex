@@ -24,6 +24,7 @@ defmodule Revix.Notifications.Digests do
     * `:notifier` - module with `build/3` (default `DigestNotifier`)
     * `:mailer` - module with `deliver/1` (default `Revix.Mailer`)
     * `:settings_url` - absolute URL to the notification settings page
+    * `:unsubscribe_url_fn` - person id -> signed one-click unsubscribe URL
     * `:site_title` - display name for the subject line
     * `:send_offset_minutes` - override the configured settling lag
       (`config :revix, :notifications, send_offset_minutes:`)
@@ -54,7 +55,7 @@ defmodule Revix.Notifications.Digests do
 
   defp deliver_one(subscriber, pending, now, notifier, mailer, deps, acc) do
     notifications = pending |> dedupe_by_subject() |> sort_for_digest()
-    email = notifier.build(subscriber, notifications, run_context(now, deps))
+    email = notifier.build(subscriber, notifications, run_context(deps))
 
     case mailer.deliver(email) do
       {:ok, _} ->
@@ -129,10 +130,10 @@ defmodule Revix.Notifications.Digests do
   defp type_priority(:like), do: 4
   defp type_priority(:registration), do: 5
 
-  defp run_context(now, deps) do
+  defp run_context(deps) do
     %{
-      run_at: now,
       settings_url: Keyword.get(deps, :settings_url),
+      unsubscribe_url_fn: Keyword.get(deps, :unsubscribe_url_fn),
       site_title: Keyword.get(deps, :site_title, "Revix")
     }
   end

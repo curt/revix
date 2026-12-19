@@ -22,6 +22,21 @@ defmodule RevixWeb.Router do
     plug RevixWeb.Plugs.LoadSite
   end
 
+  # :browser without CSRF protection or content negotiation, for RFC 8058
+  # one-click POSTs from mail clients, whatever their Accept header; the signed
+  # token in the path is the credential.
+  pipeline :browser_without_csrf do
+    plug :put_format, "html"
+    plug RevixWeb.Plugs.PutLocale
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {RevixWeb.Layouts, :root}
+    plug :put_secure_browser_headers
+    plug RevixWeb.Plugs.ContentSecurityPolicy
+    plug :fetch_current_scope_for_person
+    plug RevixWeb.Plugs.LoadSite
+  end
+
   pipeline :api do
     plug :accepts, ["json"]
     plug RevixWeb.Plugs.RobotsHeader
@@ -204,6 +219,13 @@ defmodule RevixWeb.Router do
       pipe_through [:browser, :robots_noindex]
 
       get "/notes/:id", NoteController, :show
+    end
+
+    scope "/", RevixWeb do
+      pipe_through [:browser_without_csrf, :robots_noindex]
+
+      get "/notifications/unsubscribe/:token", DigestUnsubscribeController, :show
+      post "/notifications/unsubscribe/:token", DigestUnsubscribeController, :create
     end
   end
 

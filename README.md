@@ -21,7 +21,7 @@ A personal location journal with ActivityPub federation. Check in to places, wri
 - **Companions** — tag other users who were present at a check-in
 - **Follows** — follow remote ActivityPub actors by URI
 - **Pings** — peer-to-peer ActivityPub ping/pong between instances (owner-only)
-- **Email notifications** — hourly, daily (default), weekly, or monthly digests of new posts, replies, likes, and companion tags on threads you follow
+- **Email notifications** — hourly, daily (default), weekly, or monthly digests of new posts, replies, likes, and companion tags on threads you follow, with one-click unsubscribe
 - **Magic-link auth** — passwordless sign-in via email
 - **People** — the owner lists local people under Admin, makes them users, contributors, or owners, and confirms unverified emails; remote people are searchable there too
 - **Languages** — the interface is in English and French. The language is in the path (`/fr/places` is French; unprefixed pages are English), so caches key on the URL alone. A menu switches languages and remembers the choice, and the home page follows that choice or the browser's languages. Content and federated URIs aren't translated
