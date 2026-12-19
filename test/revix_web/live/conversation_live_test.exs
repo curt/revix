@@ -146,6 +146,14 @@ defmodule RevixWeb.ConversationLiveTest do
         mount_conversation(conn, checkin, nil, %{"return_to" => "/checkins/x/y"})
 
       assert html =~ ~s(href="/people/signin?return_to=%2Fcheckins%2Fx%2Fy")
+
+      assert [{"a", _, _} = link] =
+               html
+               |> LazyHTML.from_fragment()
+               |> LazyHTML.query("#conversation-sign-in")
+               |> LazyHTML.to_tree()
+
+      assert {"rel", "nofollow"} in elem(link, 1)
     end
 
     test "links to plain sign-in when no return path is given", %{conn: conn, checkin: checkin} do
