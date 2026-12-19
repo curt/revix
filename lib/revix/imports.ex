@@ -126,8 +126,8 @@ defmodule Revix.Imports do
   @doc """
   Creates a local person, given `"email"`, `"display_name"`, and optionally
   an `"avatar"` upload: confirmed, getting no digests, with keys. A local
-  person who already has the email is returned as `:skipped`, under their
-  own id, which may differ from `id`. People are never overwritten.
+  person who already has the email or the id is returned as `:skipped`,
+  under their own id and email. People are never overwritten.
   """
   def put_person(%Scope{role: :owner}, id, attrs, opts) do
     with :ok <- valid_id(id),
@@ -156,14 +156,16 @@ defmodule Revix.Imports do
 
   defp write_person(%Person{}, _id, _attrs, _opts), do: {:error, :conflict}
 
+  # Someone imported earlier may have changed their email since.
   defp write_person(nil, id, attrs, opts),
-    do: id |> person_id_taken?() |> insert_person(id, attrs, opts)
+    do: Person |> Repo.get(id) |> insert_person(id, attrs, opts)
 
-  defp person_id_taken?(id), do: Repo.exists?(from p in Person, where: p.id == ^id)
+  defp insert_person(%Person{origin: :local} = person, _id, _attrs, _opts),
+    do: {:ok, :skipped, person}
 
-  defp insert_person(true, _id, _attrs, _opts), do: {:error, :conflict}
+  defp insert_person(%Person{}, _id, _attrs, _opts), do: {:error, :conflict}
 
-  defp insert_person(false, id, attrs, opts) do
+  defp insert_person(nil, id, attrs, opts) do
     id
     |> Person.import_changeset(attrs, opts)
     |> Repo.insert()
@@ -199,7 +201,8 @@ defmodule Revix.Imports do
   as local people, and parents as live local entries; the first that doesn't
   is returned as `{:error, {:missing, :place | :image | :person | :entry, id}}`.
   A note joins its parent's thread and visibility, and takes no tags,
-  places, or photos (`{:error, {:not_for_notes, field}}`).
+  places, or photos (`{:error, {:not_for_notes, field}}`). Overwriting a
+  note can't change its author (`{:error, :conflict}`).
 
   `url_fn` gets the entry's `:id`, `:type`, `:name`, and `:published_at_local`,
   plus `:place` (a checkin's place, otherwise `nil`).
@@ -290,7 +293,7 @@ defmodule Revix.Imports do
        ),
        do: true
 
-  # Notes have many authors; any local one may be replaced.
+  # Notes have many authors; a local one may be replaced, keeping its author.
   defp entry_owned?(%Entry{origin: :local, type: :note}, _scope, :note), do: true
   defp entry_owned?(_entry, _scope, _type), do: false
 
@@ -395,6 +398,11 @@ defmodule Revix.Imports do
     }
     |> save_entry(write, &Repo.insert/1, :created)
   end
+
+  # An import may rewrite a note, but never put words in someone else's mouth.
+  defp persist_entry(:overwrite, %Entry{type: :note, author_uri: uri}, %{refs: %{author: author}})
+       when author.uri != uri,
+       do: Repo.rollback(:conflict)
 
   defp persist_entry(:overwrite, entry, write),
     do: save_entry(entry, write, &Repo.update/1, :overwritten)

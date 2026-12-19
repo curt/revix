@@ -342,7 +342,23 @@ defmodule Revix.ImportsTest do
                )
     end
 
-    test "refuses an id taken by someone with another email", %{scope: scope} do
+    test "returns the local person with the id, who has since changed their email", %{
+      scope: scope
+    } do
+      {:ok, :created, _} =
+        Imports.put_person(scope, "PERSoN11111", person_attrs(), person_opts())
+
+      Repo.update!(
+        Ecto.Changeset.change(Repo.get!(Person, "PERSoN11111"), email: "a@new.example")
+      )
+
+      assert {:ok, :skipped, %Person{id: "PERSoN11111", email: "a@new.example"}} =
+               Imports.put_person(scope, "PERSoN11111", person_attrs(), person_opts())
+
+      refute People.get_person_by_email("ada@example.com")
+    end
+
+    test "refuses an id taken by a remote person with another email", %{scope: scope} do
       remote_person("https://remote.example/users/ada")
 
       assert {:error, :conflict} =
@@ -1072,23 +1088,41 @@ defmodule Revix.ImportsTest do
                Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts())
     end
 
-    test "replaces a note by anyone when asked", %{scope: scope, post: post, author: author} do
+    test "replaces a note when asked, keeping its author", %{
+      scope: scope,
+      post: post,
+      author: author
+    } do
       {:ok, :created, _} =
         Imports.put_entry(scope, "NoTE1111111", note_attrs(author, post.id), entry_opts())
 
       {:ok, :created, other} =
         Imports.put_entry(scope, "NoTE2222222", note_attrs(author, post.id), entry_opts())
 
-      attrs = note_attrs(scope.person, other.id, %{"content" => "Changed"})
+      attrs = note_attrs(author, other.id, %{"content" => "Changed"})
 
       assert {:ok, :overwritten, _} =
                Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts(overwrite: true))
 
       note = Repo.get!(Entry, "NoTE1111111")
       assert note.content == "Changed"
-      assert note.author_uri == scope.person.uri
+      assert note.author_uri == author.uri
       assert note.in_reply_to_uri == other.uri
       assert note.uri == "#{@base}/notes/NoTE1111111"
+    end
+
+    test "won't hand a note to another author", %{scope: scope, post: post, author: author} do
+      {:ok, :created, _} =
+        Imports.put_entry(scope, "NoTE1111111", note_attrs(author, post.id), entry_opts())
+
+      attrs = note_attrs(scope.person, post.id, %{"content" => "Changed"})
+
+      assert {:error, :conflict} =
+               Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts(overwrite: true))
+
+      note = Repo.get!(Entry, "NoTE1111111")
+      assert note.content == "Lovely *walk*"
+      assert note.author_uri == author.uri
     end
 
     test "won't replace a post with a note", %{scope: scope, post: post, author: author} do
