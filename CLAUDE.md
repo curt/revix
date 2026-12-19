@@ -45,7 +45,7 @@ Phoenix 1.8, `phx.gen.auth`, built for ActivityPub federation. Each context's mo
 
 - **Entries**: checkins and posts. Remote entries reach lists only for signed-in followers of their author (`Entries.Query.visible_to/2`) and are never re-served as ActivityPub. A local entry's `content_html` holds inline photo markers: show it through `Entries.InlineImages`, never `raw/1` alone.
 - **Remote fetch** (`Federation.RemoteEntries.fetch_entry/2`): imports via `Entries.Inbound`, shared with the inbox. Fetched rows get `fetched_at`; `Entries.Fetched.purge_unused/2` deletes unused ones after 7 days.
-- **Likes**: soft delete via `unliked_at` (nil = active). Likes, companions and comments are written only through LiveViews.
+- **Likes**: soft delete via `unliked_at` (nil = active). Likes, companions and comments are written only through LiveViews, except comments imported by `Revix.Imports`.
 - **EntryPeople**: companions; hard delete.
 - **Media**: Waffle + S3; orphans removed when the last entry detaches.
 - **Tags**: author-scoped; slug and `hashtag` unique per author. Only the author edits; edits re-deliver tagged published entries.

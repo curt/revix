@@ -74,6 +74,7 @@ defmodule RevixWeb.Router do
 
     put "/places/:id", ImportController, :place
     put "/images/:id", ImportController, :image
+    put "/people/:id", ImportController, :person
     put "/entries/:id", ImportController, :entry
   end
 

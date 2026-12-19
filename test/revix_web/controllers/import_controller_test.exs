@@ -10,6 +10,7 @@ defmodule RevixWeb.ImportControllerTest do
   alias Revix.Entries.Entry
   alias Revix.Media
   alias Revix.Media.Image
+  alias Revix.People.Person
   alias Revix.People.Scope
   alias Revix.Places.Place
   alias Revix.Repo
@@ -170,6 +171,64 @@ defmodule RevixWeb.ImportControllerTest do
 
       assert %{"error" => "invalid"} = json_response(conn, 422)
       refute Repo.get(Image, "PHoTo111111")
+    end
+  end
+
+  describe "PUT /api/import/people/:id" do
+    test "creates a confirmed person at their canonical address", %{conn: conn} do
+      conn =
+        put(conn, "/api/import/people/PERSoN11111", %{
+          "email" => "ada@example.com",
+          "display_name" => "Ada",
+          "avatar" => upload("test/support/fixtures/test.png", "face.png", "image/png"),
+          "role" => "owner",
+          "origin" => "remote"
+        })
+
+      assert json_response(conn, 201) == %{
+               "status" => "created",
+               "id" => "PERSoN11111",
+               "uri" => CanonicalRoutes.person_uri("PERSoN11111"),
+               "url" => CanonicalRoutes.person_url("PERSoN11111", nil)
+             }
+
+      person = Repo.get!(Person, "PERSoN11111")
+      assert person.role == :user
+      assert person.origin == :local
+      assert person.display_name == "Ada"
+      assert person.notification_schedule == :none
+      assert %DateTime{} = person.confirmed_at
+      assert %{file_name: "face.png"} = person.avatar
+    end
+
+    test "returns the person who already has the email, never changing them", %{conn: conn} do
+      existing = person_fixture(%{email: "ada@example.com"})
+      body = %{"email" => "ada@example.com", "display_name" => "Ada"}
+
+      conn = put(conn, "/api/import/people/PERSoN11111?overwrite=true", body)
+
+      assert %{"status" => "skipped", "id" => id} = json_response(conn, 200)
+      assert id == existing.id
+      assert Repo.get!(Person, existing.id).display_name == nil
+    end
+
+    test "won't take an avatar named by a string", %{conn: conn} do
+      body = %{"email" => "ada@example.com", "avatar" => "test/support/fixtures/test.png"}
+
+      conn = put(conn, "/api/import/people/PERSoN11111", body)
+
+      assert json_response(conn, 422) == %{
+               "error" => "invalid",
+               "errors" => %{"avatar" => ["must be an uploaded file"]}
+             }
+
+      refute Repo.get(Person, "PERSoN11111")
+    end
+
+    test "reports what's wrong with the fields", %{conn: conn} do
+      conn = put(conn, "/api/import/people/PERSoN11111", %{"email" => "nope"})
+
+      assert %{"errors" => %{"email" => [_]}} = json_response(conn, 422)
     end
   end
 
@@ -381,9 +440,65 @@ defmodule RevixWeb.ImportControllerTest do
     end
 
     test "refuses an unknown type", %{conn: conn} do
-      conn = put(conn, "/api/import/entries/CHECK111111", %{@checkin | "type" => "note"})
+      conn = put(conn, "/api/import/entries/CHECK111111", %{@checkin | "type" => "event"})
 
       assert json_response(conn, 422) == %{"error" => "invalid_type"}
+    end
+
+    test "creates a note under a post at its canonical address", %{conn: conn} do
+      put(conn, "/api/import/entries/PoST1111111", Map.drop(@post, ["place_ids", "image_ids"]))
+      author = person_fixture()
+
+      conn =
+        put(conn, "/api/import/entries/NoTE1111111", %{
+          "type" => "note",
+          "content" => "Lovely",
+          "published_at_utc" => "2023-07-02T15:00:00Z",
+          "published_tz" => "America/Los_Angeles",
+          "author_id" => author.id,
+          "in_reply_to_id" => "PoST1111111"
+        })
+
+      assert json_response(conn, 201) == %{
+               "status" => "created",
+               "id" => "NoTE1111111",
+               "uri" => CanonicalRoutes.note_uri("NoTE1111111"),
+               "url" => CanonicalRoutes.note_url("NoTE1111111")
+             }
+
+      note = Repo.get!(Entry, "NoTE1111111")
+      assert note.author_uri == author.uri
+      assert note.in_reply_to_uri == Repo.get!(Entry, "PoST1111111").uri
+    end
+
+    test "names a note's missing author or parent", %{conn: conn} do
+      body = %{
+        "type" => "note",
+        "content" => "Lovely",
+        "published_at_utc" => "2023-07-02T15:00:00Z",
+        "published_tz" => "UTC",
+        "author_id" => "PERSoN99999",
+        "in_reply_to_id" => "PoST9999999"
+      }
+
+      conn = put(conn, "/api/import/entries/NoTE1111111", body)
+
+      assert json_response(conn, 404) == %{
+               "error" => "missing",
+               "kind" => "person",
+               "id" => "PERSoN99999"
+             }
+    end
+
+    test "refuses tags on a note", %{conn: conn} do
+      body = %{"type" => "note", "tags" => ["Hiking"]}
+
+      conn = put(conn, "/api/import/entries/NoTE1111111", body)
+
+      assert json_response(conn, 422) == %{
+               "error" => "invalid",
+               "errors" => %{"tags" => ["are not taken by notes"]}
+             }
     end
 
     test "refuses an id held by someone else's entry", %{conn: conn} do
