@@ -2,7 +2,12 @@
   <% is_nil(@root) -> %>
   <% is_nil(@current_scope) -> %>
     <div id="conversation-signed-out" class="inline-flex items-center gap-3 align-top">
-      <.icon_link id="conversation-sign-in" href={@sign_in_path} icon="hero-chat-bubble-left">
+      <.icon_link
+        id="conversation-sign-in"
+        href={@sign_in_path}
+        rel="nofollow"
+        icon="hero-chat-bubble-left"
+      >
         {gettext("Reply")}
       </.icon_link>
       <.avatar_stack id="reply-avatars" authors={unique_authors(@notes)} />

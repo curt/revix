@@ -91,6 +91,14 @@ defmodule RevixWeb.NoteControllerTest do
 
       return_to = URI.encode_www_form("/notes/#{note.id}")
       assert html =~ ~s(href="/people/signin?return_to=#{return_to}")
+
+      assert [{"a", attrs, _}] =
+               html
+               |> LazyHTML.from_document()
+               |> LazyHTML.query("#note-gate-sign-in")
+               |> LazyHTML.to_tree()
+
+      assert {"rel", "nofollow"} in attrs
     end
 
     test "shows a one-line header for a local entry", %{conn: conn} do

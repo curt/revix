@@ -748,7 +748,7 @@ defmodule RevixWeb.CoreComponents do
   attr :patch, :string, default: nil
   attr :icon, :string, required: true
   attr :icon_class, :string, default: "w-6 h-6"
-  attr :rest, :global
+  attr :rest, :global, include: ~w(rel)
   slot :inner_block, required: true
 
   def icon_link(assigns) do
