@@ -1235,14 +1235,18 @@ defmodule Revix.NotificationsTest do
 
       assert_email_sent(fn email ->
         assert {"", sub.email} in email.to
-        assert email.subject =~ "Revix activity"
-        assert email.subject =~ "UTC"
+        assert email.subject == "Revix activity digest"
         assert email.text_body =~ "Ada liked your post"
         assert email.text_body =~ "Bo commented"
+        refute email.text_body =~ "====="
+        assert email.html_body =~ ~s(<html lang="en">)
+        assert email.html_body =~ "<title>Revix activity digest</title>"
         assert email.html_body =~ "Ada liked your post"
 
         assert {:ok, "<https://example.com/settings/notifications>"} =
                  Map.fetch(email.headers, "List-Unsubscribe")
+
+        assert :error = Map.fetch(email.headers, "List-Unsubscribe-Post")
       end)
 
       assert Repo.get!(Notification, n1.id).sent_at != nil
@@ -1426,6 +1430,47 @@ defmodule Revix.NotificationsTest do
       assert_email_sent(fn email -> assert {"Revix", _addr} = email.from end)
     end
 
+    test "offers one-click unsubscribe when given an unsubscribe URL builder", %{sub: sub} do
+      notification_fixture(%{recipient_uri: sub.uri, summary: "Ada liked your post"})
+
+      assert %{sent: 1} =
+               Notifications.Digests.deliver(:daily, DateTime.utc_now(),
+                 settings_url: "https://example.com/settings/notifications",
+                 unsubscribe_url_fn: &"https://example.com/unsub/#{&1}?a=1&b=2"
+               )
+
+      url = "https://example.com/unsub/#{sub.id}?a=1&b=2"
+
+      assert_email_sent(fn email ->
+        assert {:ok, "<#{url}>"} == Map.fetch(email.headers, "List-Unsubscribe")
+
+        assert {:ok, "List-Unsubscribe=One-Click"} ==
+                 Map.fetch(email.headers, "List-Unsubscribe-Post")
+
+        assert email.text_body =~ "\nUnsubscribe: #{url}\n"
+
+        assert email.text_body =~
+                 "Change your notification frequency: https://example.com/settings"
+
+        assert email.html_body =~
+                 ~s(<a href="https://example.com/unsub/#{sub.id}?a=1&amp;b=2">Unsubscribe</a>)
+
+        assert email.html_body =~ ~s(<a href="https://example.com/settings/notifications">)
+      end)
+    end
+
+    test "escapes the site title in the HTML heading", %{sub: sub} do
+      notification_fixture(%{recipient_uri: sub.uri, summary: "Ada liked your post"})
+
+      assert %{sent: 1} =
+               Notifications.Digests.deliver(:daily, DateTime.utc_now(), site_title: "A&B")
+
+      assert_email_sent(fn email ->
+        assert email.subject == "A&B activity digest"
+        assert email.html_body =~ "<h2>A&amp;B activity digest</h2>"
+      end)
+    end
+
     test "omits the List-Unsubscribe header and link when no settings_url is given", %{sub: sub} do
       notification_fixture(%{recipient_uri: sub.uri, summary: "Ada liked your post", url: nil})
 
@@ -1433,7 +1478,15 @@ defmodule Revix.NotificationsTest do
 
       assert_email_sent(fn email ->
         assert :error = Map.fetch(email.headers, "List-Unsubscribe")
+        assert :error = Map.fetch(email.headers, "List-Unsubscribe-Post")
         assert email.text_body =~ "Ada liked your post"
+        assert email.subject == "Revix activity digest"
+
+        assert email.text_body =~
+                 "\n--\nChange your notification frequency in your account settings."
+
+        refute email.text_body =~ "Unsubscribe:"
+        refute email.html_body =~ ">Unsubscribe</a>"
         assert email.text_body =~ "account settings"
       end)
     end

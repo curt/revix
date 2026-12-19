@@ -1,0 +1,20 @@
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
+  <div class="mx-auto max-w-sm space-y-4 text-center">
+    <.header>
+      {gettext("Unsubscribe from digest emails")}
+      <:subtitle>
+        {gettext("You'll stop getting activity digests from %{site}.", site: @site.title)}
+      </:subtitle>
+    </.header>
+
+    <form action={~p"/notifications/unsubscribe/#{@token}"} method="post">
+      <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+      <.button variant="primary" class="w-full">{gettext("Unsubscribe")}</.button>
+    </form>
+  </div>
+</Layouts.app>

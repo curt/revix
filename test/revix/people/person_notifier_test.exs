@@ -9,7 +9,6 @@ defmodule Revix.People.PersonNotifierTest do
 
   @url "https://example.com/people/signin/tok123"
   @endpoint "https://revix.test/"
-  @now ~U[2026-08-30 13:15:00Z]
 
   defp person(attrs \\ %{}) do
     struct(%Person{email: "person@example.com", confirmed_at: nil}, attrs)
@@ -17,87 +16,127 @@ defmodule Revix.People.PersonNotifierTest do
 
   defp confirmed_person, do: person(%{confirmed_at: ~U[2026-01-01 00:00:00Z]})
 
-  describe "deliver_login_instructions/3 — bodies" do
-    test "confirmation email (unconfirmed person) has both text and HTML bodies" do
+  describe "confirmation email (unconfirmed person)" do
+    test "has a plain subject, text and full HTML body" do
       assert {:ok, email} = PersonNotifier.deliver_login_instructions(person(), @url)
 
-      assert email.subject =~ "Confirmation instructions"
-      assert email.text_body =~ @url
-      assert email.text_body =~ "confirm your account"
+      assert email.subject == "Confirm your account"
 
-      assert is_binary(email.html_body) and email.html_body != ""
-      assert email.html_body =~ ~s(<a href="#{@url}">#{@url}</a>)
-      assert email.html_body =~ "confirm your account"
+      assert email.text_body == """
+             Welcome to Revix.
+
+             Confirm your account and sign in:
+
+             #{@url}
+
+             If you didn't create an account, you can ignore this email.
+             """
+
+      assert email.html_body =~ ~s(<html lang="en">)
+      assert email.html_body =~ "<title>Confirm your account</title>"
+      assert email.html_body =~ "<p>Welcome to Revix.</p>"
+      assert email.html_body =~ "<p>Confirm your account and sign in:</p>"
+      assert email.html_body =~ ~s(<a href="#{@url}">Confirm your account</a>)
+      assert email.html_body =~ "<br>#{@url}</p>"
+
+      assert email.html_body =~
+               "<p>If you didn&#39;t create an account, you can ignore this email.</p>"
 
       assert_email_sent(email)
     end
+  end
 
-    test "sign-in email (confirmed person) has both text and HTML bodies" do
-      confirmed = person(%{confirmed_at: ~U[2026-01-01 00:00:00Z]})
+  describe "sign-in email (confirmed person)" do
+    test "has a plain subject, text and full HTML body" do
+      assert {:ok, email} = PersonNotifier.deliver_login_instructions(confirmed_person(), @url)
 
-      assert {:ok, email} = PersonNotifier.deliver_login_instructions(confirmed, @url)
+      assert email.subject == "Your sign-in link"
 
-      assert email.subject =~ "Sign in instructions"
-      assert email.text_body =~ @url
-      assert email.html_body =~ @url
-      assert email.html_body =~ "sign into your account"
+      assert email.text_body == """
+             Sign in to Revix:
+
+             #{@url}
+
+             If you didn't ask to sign in, you can ignore this email.
+             """
+
+      assert email.html_body =~ "<title>Your sign-in link</title>"
+      assert email.html_body =~ "<p>Sign in to Revix:</p>"
+      assert email.html_body =~ ~s(<a href="#{@url}">Sign in</a>)
+
+      assert email.html_body =~
+               "<p>If you didn&#39;t ask to sign in, you can ignore this email.</p>"
     end
   end
 
-  describe "deliver_update_email_instructions/3 — bodies" do
-    test "has both text and HTML bodies" do
+  describe "email-change email" do
+    test "has a plain subject, text and full HTML body" do
       assert {:ok, email} = PersonNotifier.deliver_update_email_instructions(person(), @url)
 
-      assert email.subject =~ "Update email instructions"
-      assert email.text_body =~ @url
-      assert email.html_body =~ @url
-      assert email.html_body =~ "change your email"
+      assert email.subject == "Confirm your new email address"
+
+      assert email.text_body == """
+             Confirm your new email address for Revix:
+
+             #{@url}
+
+             If you didn't ask to change your email, you can ignore this email.
+             """
+
+      assert email.html_body =~ "<p>Confirm your new email address for Revix:</p>"
+      assert email.html_body =~ ~s(<a href="#{@url}">Confirm your new email address</a>)
+
+      assert email.html_body =~
+               "<p>If you didn&#39;t ask to change your email, you can ignore this email.</p>"
     end
   end
 
-  describe "subject line" do
-    test "without an endpoint: base instruction + timestamp, no site name" do
-      assert {:ok, email} =
-               PersonNotifier.deliver_login_instructions(confirmed_person(), @url, now: @now)
+  describe "no bulk-mail markers" do
+    test "bodies neither greet by address nor carry divider lines" do
+      for {:ok, email} <- [
+            PersonNotifier.deliver_login_instructions(person(), @url),
+            PersonNotifier.deliver_login_instructions(confirmed_person(), @url),
+            PersonNotifier.deliver_update_email_instructions(person(), @url)
+          ] do
+        refute email.text_body =~ "person@example.com"
+        refute email.html_body =~ "person@example.com"
+        refute email.text_body =~ "====="
+      end
+    end
+  end
 
-      assert email.subject == "Sign in instructions — Aug 30, 2026 13:15 UTC"
-      # From name falls back to the static sender config when no site title.
+  describe "site branding" do
+    test "with an endpoint and no site row: default title in subject and body" do
+      assert {:ok, email} =
+               PersonNotifier.deliver_login_instructions(confirmed_person(), @url,
+                 endpoint: @endpoint
+               )
+
+      assert email.subject == "Revix — Your sign-in link"
       assert {"Revix", _addr} = email.from
     end
 
-    test "with an endpoint: prefixed with the site name (default when no site row)" do
-      assert {:ok, email} =
-               PersonNotifier.deliver_login_instructions(confirmed_person(), @url,
-                 endpoint: @endpoint,
-                 now: @now
-               )
-
-      assert email.subject == "Revix — Sign in instructions — Aug 30, 2026 13:15 UTC"
-    end
-
-    test "with a configured site title: uses that title" do
+    test "with a configured site title: subject, From name and body use it" do
       {:ok, _site} = Sites.update_site(@endpoint, %{title: "Curt's Place"})
 
       assert {:ok, email} =
                PersonNotifier.deliver_update_email_instructions(person(), @url,
-                 endpoint: @endpoint,
-                 now: @now
+                 endpoint: @endpoint
                )
 
-      assert email.subject == "Curt's Place — Update email instructions — Aug 30, 2026 13:15 UTC"
-      # The same site title also brands the From name.
+      assert email.subject == "Curt's Place — Confirm your new email address"
       assert {"Curt's Place", _addr} = email.from
+      assert email.text_body =~ "for Curt's Place:"
+      assert email.html_body =~ "for Curt&#39;s Place:</p>"
+      assert email.html_body =~ "<title>Curt&#39;s Place — Confirm your new email address</title>"
     end
 
-    test "timestamp differs between two sends so mail clients thread them separately" do
-      {:ok, a} = PersonNotifier.deliver_login_instructions(person(), @url, now: @now)
+    test "subject is the same for every send, with no timestamp" do
+      {:ok, a} = PersonNotifier.deliver_login_instructions(person(), @url)
+      {:ok, b} = PersonNotifier.deliver_login_instructions(person(), @url)
 
-      {:ok, b} =
-        PersonNotifier.deliver_login_instructions(person(), @url,
-          now: DateTime.add(@now, 61, :minute)
-        )
-
-      assert a.subject != b.subject
+      assert a.subject == b.subject
+      refute a.subject =~ "UTC"
     end
   end
 
@@ -107,16 +146,10 @@ defmodule Revix.People.PersonNotifierTest do
 
       assert {:ok, email} = PersonNotifier.deliver_login_instructions(person(), url)
 
-      assert email.html_body =~ "a=1&amp;b=2"
+      assert email.html_body =~ ~s(<a href="https://example.com/x?a=1&amp;b=2">)
+      assert email.html_body =~ "<br>https://example.com/x?a=1&amp;b=2</p>"
       refute email.html_body =~ "a=1&b=2"
-      assert email.text_body =~ "a=1&b=2"
-    end
-  end
-
-  describe "plain-text body contract" do
-    test "text body still opens with the divider so extract_person_token/1 keeps working" do
-      assert {:ok, email} = PersonNotifier.deliver_login_instructions(person(), @url)
-      assert String.starts_with?(email.text_body, "\n==============================\n")
+      assert email.text_body =~ "\n#{url}\n"
     end
   end
 end
