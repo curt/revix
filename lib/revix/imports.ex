@@ -11,6 +11,9 @@ defmodule Revix.Imports do
       this module needn't call the web layer
     * `:tag_uri_fn` — builds a new tag's URI, for `put_entry/4` with tags
 
+  `put_person/4` never overwrites, and `put_entry/4` also takes notes, by
+  any local author.
+
   They return `{:ok, :created | :skipped | :overwritten, object}`, or
   `{:error, reason}` where reason is `:forbidden`, `:invalid_id`, `:conflict`
   (the id belongs to a remote object or someone else's), or a changeset.
@@ -27,6 +30,8 @@ defmodule Revix.Imports do
   alias Revix.Media
   alias Revix.Media.EntryImage
   alias Revix.Media.Image
+  alias Revix.People
+  alias Revix.People.Person
   alias Revix.People.Scope
   alias Revix.Places
   alias Revix.Places.Place
@@ -119,12 +124,86 @@ defmodule Revix.Imports do
   defp authored?(_object, _scope), do: false
 
   @doc """
-  Creates or replaces a checkin or post. Besides the entry's own fields,
-  `attrs` names what it refers to, by id: `"place_id"` for a checkin's place,
-  `"place_ids"` for a post's places, and `"image_ids"` for its photos in
-  order. Each must already exist, places as local ones and photos as the
-  owner's; the first that doesn't is returned as
-  `{:error, {:missing, :place | :image, id}}`.
+  Creates a local person, given `"email"`, `"display_name"`, and optionally
+  a `"notification_schedule"` (default `"none"`) and an `"avatar"` upload:
+  confirmed, with keys. A local
+  person who already has the email or the id is returned as `:skipped`,
+  under their own id and email. People are never overwritten.
+  """
+  def put_person(%Scope{role: :owner}, id, attrs, opts) do
+    with :ok <- valid_id(id),
+         :ok <- valid_avatar(attrs["avatar"]) do
+      # Avatar storage must not pin a database connection.
+      :global.trans({{__MODULE__, :person, id}, self()}, fn ->
+        attrs["email"]
+        |> email_owner()
+        |> write_person(id, attrs, opts)
+      end)
+    end
+  end
+
+  def put_person(_scope, _id, _attrs, _opts), do: {:error, :forbidden}
+
+  # Only an uploaded file will do; a string could name a path or URL.
+  defp valid_avatar(nil), do: :ok
+  defp valid_avatar(%Plug.Upload{}), do: :ok
+  defp valid_avatar(_avatar), do: {:error, :invalid_avatar}
+
+  defp email_owner(email) when is_binary(email), do: People.get_person_by_email(email)
+  defp email_owner(_email), do: nil
+
+  defp write_person(%Person{origin: :local} = person, _id, _attrs, _opts),
+    do: {:ok, :skipped, person}
+
+  defp write_person(%Person{}, _id, _attrs, _opts), do: {:error, :conflict}
+
+  # Someone imported earlier may have changed their email since.
+  defp write_person(nil, id, attrs, opts),
+    do: Person |> Repo.get(id) |> insert_person(id, attrs, opts)
+
+  defp insert_person(%Person{origin: :local} = person, _id, _attrs, _opts),
+    do: {:ok, :skipped, person}
+
+  defp insert_person(%Person{}, _id, _attrs, _opts), do: {:error, :conflict}
+
+  defp insert_person(nil, id, attrs, opts) do
+    id
+    |> Person.import_changeset(attrs, opts)
+    |> Repo.insert()
+    |> attach_avatar(attrs["avatar"])
+  end
+
+  defp attach_avatar({:ok, person}, nil), do: {:ok, :created, person}
+
+  # Waffle checks the avatar once the person has an id. A person whose
+  # avatar is refused is removed, so a re-run can retry.
+  defp attach_avatar({:ok, person}, avatar) do
+    person
+    |> Person.avatar_changeset(%{avatar: avatar})
+    |> Repo.update()
+    |> avatar_attached(person)
+  end
+
+  defp attach_avatar(error, _avatar), do: error
+
+  defp avatar_attached({:ok, person}, _new), do: {:ok, :created, person}
+
+  defp avatar_attached(error, new) do
+    Repo.delete!(new)
+    error
+  end
+
+  @doc """
+  Creates or replaces a checkin, post, or note. Besides the entry's own
+  fields, `attrs` names what it refers to, by id: `"place_id"` for a
+  checkin's place, `"place_ids"` for a post's places, `"image_ids"` for its
+  photos in order, and a note's `"author_id"` and `"in_reply_to_id"`. Each
+  must already exist, places as local ones, photos as the owner's, authors
+  as local people, and parents as live local entries; the first that doesn't
+  is returned as `{:error, {:missing, :place | :image | :person | :entry, id}}`.
+  A note joins its parent's thread and visibility, and takes no tags,
+  places, or photos (`{:error, {:not_for_notes, field}}`). Overwriting a
+  note can't change its author (`{:error, :conflict}`).
 
   `url_fn` gets the entry's `:id`, `:type`, `:name`, and `:published_at_local`,
   plus `:place` (a checkin's place, otherwise `nil`).
@@ -142,6 +221,7 @@ defmodule Revix.Imports do
   def put_entry(%Scope{role: :owner} = scope, id, attrs, opts) do
     with :ok <- valid_id(id),
          {:ok, type} <- entry_type(attrs["type"]),
+         :ok <- fields_for(type, attrs),
          {:ok, tags} <- tag_names(attrs["tags"]) do
       with_import_lock(:entry, id, fn ->
         entry = Repo.get(Entry, id)
@@ -158,7 +238,18 @@ defmodule Revix.Imports do
 
   defp entry_type("checkin"), do: {:ok, :checkin}
   defp entry_type("post"), do: {:ok, :post}
+  defp entry_type("note"), do: {:ok, :note}
   defp entry_type(_type), do: {:error, :invalid_type}
+
+  @not_for_notes ~w(tags place_ids image_ids)
+
+  defp fields_for(:note, attrs),
+    do: @not_for_notes |> Enum.find(&Map.has_key?(attrs, &1)) |> field_for_note()
+
+  defp fields_for(_type, _attrs), do: :ok
+
+  defp field_for_note(nil), do: :ok
+  defp field_for_note(field), do: {:error, {:not_for_notes, field}}
 
   defp tag_names(nil), do: {:ok, :keep}
 
@@ -203,6 +294,8 @@ defmodule Revix.Imports do
        ),
        do: true
 
+  # Notes have many authors; a local one may be replaced, keeping its author.
+  defp entry_owned?(%Entry{origin: :local, type: :note}, _scope, :note), do: true
   defp entry_owned?(_entry, _scope, _type), do: false
 
   defp entry_refs(:checkin, attrs, scope) do
@@ -216,6 +309,13 @@ defmodule Revix.Imports do
     with {:ok, places} <- fetch_refs(:place_ids, attrs["place_ids"], &local_places/1),
          {:ok, images} <- fetch_refs(:image_ids, attrs["image_ids"], &owned_images(&1, scope)) do
       {:ok, %{place: nil, places: places, images: images}}
+    end
+  end
+
+  defp entry_refs(:note, attrs, _scope) do
+    with {:ok, author} <- fetch_ref(:person, attrs["author_id"], &local_person/1),
+         {:ok, parent} <- fetch_ref(:entry, attrs["in_reply_to_id"], &live_local_entry/1) do
+      {:ok, %{place: nil, places: [], images: [], author: author, parent: parent}}
     end
   end
 
@@ -253,6 +353,14 @@ defmodule Revix.Imports do
   end
 
   defp local_place(id), do: Repo.get_by(Place, id: id, origin: :local)
+
+  defp local_person(id), do: Repo.get_by(Person, id: id, origin: :local)
+
+  defp live_local_entry(id) do
+    Repo.one(
+      from e in Entry, where: e.id == ^id and e.origin == :local and is_nil(e.tombstoned_at)
+    )
+  end
 
   defp local_places(ids) do
     Repo.all(from p in Place, where: p.id in ^ids and p.origin == :local)
@@ -292,12 +400,18 @@ defmodule Revix.Imports do
     |> save_entry(write, &Repo.insert/1, :created)
   end
 
+  # An import may rewrite a note, but never put words in someone else's mouth.
+  defp persist_entry(:overwrite, %Entry{type: :note, author_uri: uri}, %{refs: %{author: author}})
+       when author.uri != uri,
+       do: Repo.rollback(:conflict)
+
   defp persist_entry(:overwrite, entry, write),
     do: save_entry(entry, write, &Repo.update/1, :overwritten)
 
   defp save_entry(entry, write, persist, status) do
     entry
     |> entry_changeset(write.type, write.attrs)
+    |> put_reply_refs(write.refs)
     |> put_place_uri(write.refs.place)
     |> put_entry_url(write.refs.place, Keyword.fetch!(write.opts, :url_fn))
     |> persist.()
@@ -307,6 +421,19 @@ defmodule Revix.Imports do
 
   defp entry_changeset(entry, :checkin, attrs), do: Entry.import_checkin_changeset(entry, attrs)
   defp entry_changeset(entry, :post, attrs), do: Entry.import_post_changeset(entry, attrs)
+  defp entry_changeset(entry, :note, attrs), do: Entry.import_note_changeset(entry, attrs)
+
+  # A note joins its parent's thread and audience, as `Entries.Notes.create_reply/6` does.
+  defp put_reply_refs(changeset, %{author: author, parent: parent}) do
+    Ecto.Changeset.change(changeset,
+      author_uri: author.uri,
+      in_reply_to_uri: parent.uri,
+      context: parent.context || parent.in_reply_to_uri,
+      visibility: parent.visibility
+    )
+  end
+
+  defp put_reply_refs(changeset, _refs), do: changeset
 
   defp put_place_uri(changeset, nil), do: changeset
 

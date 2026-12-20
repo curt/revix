@@ -83,8 +83,12 @@ defmodule Revix.People.Person do
 
   defp maybe_generate_required_fields(changeset, %{id: id}, _) when is_binary(id), do: changeset
 
-  defp maybe_generate_required_fields(changeset, _, opts) do
-    id = Base58Id.autogenerate()
+  defp maybe_generate_required_fields(changeset, _, opts),
+    do: put_local_identity(changeset, Base58Id.autogenerate(), opts)
+
+  defp put_local_identity(%{valid?: false} = changeset, _id, _opts), do: changeset
+
+  defp put_local_identity(changeset, id, opts) do
     {public_key, private_key} = create_rsa_pair()
     uri_fn = Keyword.fetch!(opts, :uri_fn)
     url_fn = Keyword.fetch!(opts, :url_fn)
@@ -98,6 +102,22 @@ defmodule Revix.People.Person do
       public_key: public_key,
       private_key: private_key
     })
+  end
+
+  @doc """
+  A local person brought in by `Revix.Imports` under the id the source chose:
+  confirmed, getting digests on the schedule given (none if not), with keys
+  in case they ever sign in and take part. `opts` needs `:uri_fn` and
+  `:url_fn`, as for `email_changeset/3`.
+  """
+  def import_changeset(id, attrs, opts) do
+    %__MODULE__{notification_schedule: :none}
+    |> cast(attrs, [:email, :display_name, :notification_schedule])
+    |> validate_required([:notification_schedule])
+    |> validate_email(validate_unique: true)
+    |> validate_length(:display_name, max: display_name_max_length())
+    |> put_change(:confirmed_at, DateTime.utc_now(:second))
+    |> put_local_identity(id, opts)
   end
 
   defp create_rsa_pair do

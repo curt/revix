@@ -15,7 +15,9 @@ defmodule Revix.ImportsTest do
   alias Revix.Media
   alias Revix.Media.Image
   alias Revix.Media.ImageDimension
+  alias Revix.Notifications.Notification
   alias Revix.People
+  alias Revix.People.Person
   alias Revix.People.Scope
   alias Revix.Places.Place
   alias Revix.Repo
@@ -248,14 +250,206 @@ defmodule Revix.ImportsTest do
     end
   end
 
+  defp person_opts(extra \\ []) do
+    Keyword.merge(
+      [
+        uri_fn: fn id -> "#{@base}/people/#{id}" end,
+        url_fn: fn id, nil -> "#{@base}/@#{id}" end
+      ],
+      extra
+    )
+  end
+
+  defp person_attrs(extra \\ %{}),
+    do: Map.merge(%{"email" => "ada@example.com", "display_name" => "Ada"}, extra)
+
+  defp remote_person(email_owner_uri) do
+    %Person{}
+    |> Person.remote_changeset(%{id: "REMoTE11111", uri: email_owner_uri})
+    |> Repo.insert!()
+  end
+
+  describe "put_person/4" do
+    test "creates a confirmed local person who gets no digests, with keys", %{scope: scope} do
+      assert {:ok, :created, %Person{id: "PERSoN11111"}} =
+               Imports.put_person(scope, "PERSoN11111", person_attrs(), person_opts())
+
+      person = Repo.get!(Person, "PERSoN11111")
+      assert person.origin == :local
+      assert person.email == "ada@example.com"
+      assert person.display_name == "Ada"
+      assert person.uri == "#{@base}/people/PERSoN11111"
+      assert person.url == "#{@base}/@PERSoN11111"
+      assert person.role == :user
+      assert person.notification_schedule == :none
+      assert %DateTime{} = person.confirmed_at
+      assert person.public_key =~ "BEGIN PUBLIC KEY"
+      assert person.private_key =~ "BEGIN RSA PRIVATE KEY"
+      assert person.avatar == nil
+    end
+
+    test "keeps the digest schedule it is given", %{scope: scope} do
+      for {schedule, n} <- Enum.with_index(~w(hourly daily weekly monthly none)) do
+        id = "PERSoN1111#{n + 1}"
+
+        attrs =
+          person_attrs(%{"email" => "p#{n}@example.com", "notification_schedule" => schedule})
+
+        assert {:ok, :created, _} = Imports.put_person(scope, id, attrs, person_opts())
+        assert Repo.get!(Person, id).notification_schedule == String.to_existing_atom(schedule)
+      end
+    end
+
+    test "refuses a schedule it doesn't know, or none at all", %{scope: scope} do
+      for schedule <- ["yearly", nil] do
+        attrs = person_attrs(%{"notification_schedule" => schedule})
+
+        assert {:error, changeset} =
+                 Imports.put_person(scope, "PERSoN11111", attrs, person_opts())
+
+        assert %{notification_schedule: [_]} = errors_on(changeset)
+      end
+
+      refute Repo.get(Person, "PERSoN11111")
+    end
+
+    test "leaves the schedule of someone it already has", %{scope: scope} do
+      existing = person_fixture(%{email: "ada@example.com"})
+      attrs = person_attrs(%{"notification_schedule" => "weekly"})
+
+      assert {:ok, :skipped, _} = Imports.put_person(scope, "PERSoN11111", attrs, person_opts())
+      assert Repo.get!(Person, existing.id).notification_schedule == :daily
+    end
+
+    test "stores the avatar it is given", %{scope: scope} do
+      attrs = person_attrs(%{"avatar" => upload()})
+
+      assert {:ok, :created, person} =
+               Imports.put_person(scope, "PERSoN11111", attrs, person_opts())
+
+      assert %{file_name: "raw.jpg"} = person.avatar
+      assert %{file_name: "raw.jpg"} = Repo.get!(Person, "PERSoN11111").avatar
+    end
+
+    @tag :capture_log
+    test "creates nobody for an avatar that isn't an image", %{scope: scope} do
+      attrs = person_attrs(%{"avatar" => upload("mix.exs", "face.jpg", "image/jpeg")})
+
+      assert {:error, %Ecto.Changeset{} = changeset} =
+               Imports.put_person(scope, "PERSoN11111", attrs, person_opts())
+
+      assert %{avatar: [_]} = errors_on(changeset)
+      refute Repo.get(Person, "PERSoN11111")
+    end
+
+    test "refuses an avatar that isn't an uploaded file", %{scope: scope} do
+      attrs = person_attrs(%{"avatar" => "test/support/fixtures/test.jpg"})
+
+      assert {:error, :invalid_avatar} =
+               Imports.put_person(scope, "PERSoN11111", attrs, person_opts())
+
+      refute Repo.get(Person, "PERSoN11111")
+    end
+
+    test "returns a local person who has the email, unchanged", %{scope: scope} do
+      existing = person_fixture(%{email: "ada@example.com"})
+      attrs = person_attrs(%{"email" => "ADA@example.com", "display_name" => "Other"})
+
+      assert {:ok, :skipped, %Person{id: id}} =
+               Imports.put_person(scope, "PERSoN11111", attrs, person_opts(overwrite: true))
+
+      assert id == existing.id
+      assert Repo.get!(Person, existing.id).display_name == nil
+      refute Repo.get(Person, "PERSoN11111")
+    end
+
+    test "refuses an email of a remote person", %{scope: scope} do
+      remote = remote_person("https://remote.example/users/ada")
+
+      assert {:error, :conflict} =
+               Imports.put_person(
+                 scope,
+                 "PERSoN11111",
+                 person_attrs(%{"email" => remote.email}),
+                 person_opts()
+               )
+    end
+
+    test "returns the local person with the id, who has since changed their email", %{
+      scope: scope
+    } do
+      {:ok, :created, _} =
+        Imports.put_person(scope, "PERSoN11111", person_attrs(), person_opts())
+
+      Repo.update!(
+        Ecto.Changeset.change(Repo.get!(Person, "PERSoN11111"), email: "a@new.example")
+      )
+
+      assert {:ok, :skipped, %Person{id: "PERSoN11111", email: "a@new.example"}} =
+               Imports.put_person(scope, "PERSoN11111", person_attrs(), person_opts())
+
+      refute People.get_person_by_email("ada@example.com")
+    end
+
+    test "refuses an id taken by a remote person with another email", %{scope: scope} do
+      remote_person("https://remote.example/users/ada")
+
+      assert {:error, :conflict} =
+               Imports.put_person(scope, "REMoTE11111", person_attrs(), person_opts())
+
+      refute People.get_person_by_email("ada@example.com")
+    end
+
+    test "returns the changeset for invalid attributes", %{scope: scope} do
+      long = String.duplicate("a", Person.display_name_max_length() + 1)
+
+      for attrs <- [
+            person_attrs(%{"email" => "not an email"}),
+            person_attrs(%{"email" => nil}),
+            person_attrs(%{"display_name" => long})
+          ] do
+        assert {:error, %Ecto.Changeset{}} =
+                 Imports.put_person(scope, "PERSoN11111", attrs, person_opts())
+      end
+
+      refute Repo.get(Person, "PERSoN11111")
+    end
+
+    test "sends no email", %{scope: scope} do
+      drain_mailbox()
+      {:ok, :created, _} = Imports.put_person(scope, "PERSoN11111", person_attrs(), person_opts())
+      refute_received {:email, _}
+      assert all_enqueued() == []
+    end
+
+    test "refuses a malformed id", %{scope: scope} do
+      assert {:error, :invalid_id} =
+               Imports.put_person(scope, "short", person_attrs(), person_opts())
+    end
+
+    test "is refused for anyone but the owner" do
+      assert {:error, :forbidden} =
+               Imports.put_person(
+                 person_scope_fixture(),
+                 "PERSoN11111",
+                 person_attrs(),
+                 person_opts()
+               )
+    end
+  end
+
   defp entry_opts(extra \\ []) do
     Keyword.merge(
       [
         uri_fn: fn
           :checkin, id -> "#{@base}/checkins/#{id}"
           :post, id -> "#{@base}/posts/#{id}"
+          :note, id -> "#{@base}/notes/#{id}"
         end,
         url_fn: fn
+          %{type: :note, id: id} ->
+            "#{@base}/notes/#{id}"
+
           %{type: :checkin, id: id, place: %{slug: slug}} ->
             "#{@base}/checkins/#{id}/#{slug}"
 
@@ -512,7 +706,7 @@ defmodule Revix.ImportsTest do
                Imports.put_entry(
                  scope,
                  "CHECK111111",
-                 checkin_attrs(%{"type" => "note"}),
+                 checkin_attrs(%{"type" => "event"}),
                  entry_opts()
                )
     end
@@ -777,6 +971,261 @@ defmodule Revix.ImportsTest do
       refute_receive {_event, %Entry{id: "PoST1111111"}}, 50
       refute_received {:email, _}
       assert all_enqueued() == []
+    end
+  end
+
+  defp note_attrs(author, parent_id, extra \\ %{}) do
+    Map.merge(
+      %{
+        "type" => "note",
+        "content" => "Lovely *walk*",
+        "published_at_utc" => "2023-07-02T15:00:00Z",
+        "published_tz" => "America/Los_Angeles",
+        "author_id" => author.id,
+        "in_reply_to_id" => parent_id
+      },
+      extra
+    )
+  end
+
+  describe "put_entry/4 for a note" do
+    setup %{scope: scope} do
+      attrs = post_attrs(%{"place_ids" => [], "image_ids" => []})
+      {:ok, :created, post} = Imports.put_entry(scope, "PoST1111111", attrs, entry_opts())
+      %{post: post, author: person_fixture()}
+    end
+
+    test "creates a reply to a post by the given author, in the post's thread", %{
+      scope: scope,
+      post: post,
+      author: author
+    } do
+      assert {:ok, :created, %Entry{id: "NoTE1111111"}} =
+               Imports.put_entry(scope, "NoTE1111111", note_attrs(author, post.id), entry_opts())
+
+      note = Repo.get!(Entry, "NoTE1111111")
+      assert note.type == :note
+      assert note.origin == :local
+      assert note.author_uri == author.uri
+      assert note.in_reply_to_uri == post.uri
+      assert note.context == post.context
+      assert note.visibility == :public
+      assert note.uri == "#{@base}/notes/NoTE1111111"
+      assert note.url == "#{@base}/notes/NoTE1111111"
+      assert note.published_at_utc == ~U[2023-07-02 15:00:00Z]
+      assert note.published_at_local == ~N[2023-07-02 08:00:00]
+      assert note.published_tz == "America/Los_Angeles"
+      assert note.content == "Lovely *walk*"
+      assert note.content_html =~ "<em>walk</em>"
+    end
+
+    test "nests a reply to a note in the same thread", %{scope: scope, post: post, author: author} do
+      {:ok, :created, parent} =
+        Imports.put_entry(scope, "NoTE1111111", note_attrs(author, post.id), entry_opts())
+
+      assert {:ok, :created, reply} =
+               Imports.put_entry(
+                 scope,
+                 "NoTE2222222",
+                 note_attrs(scope.person, parent.id),
+                 entry_opts()
+               )
+
+      assert reply.in_reply_to_uri == parent.uri
+      assert reply.context == post.context
+      assert reply.author_uri == scope.person.uri
+    end
+
+    test "takes a checkin's thread, which is the checkin's", %{scope: scope, author: author} do
+      checkin = checkin_fixture()
+      comment = comment_fixture(scope, checkin)
+
+      {:ok, :created, note} =
+        Imports.put_entry(scope, "NoTE1111111", note_attrs(author, comment.id), entry_opts())
+
+      assert note.in_reply_to_uri == comment.uri
+      assert note.context == comment.context
+    end
+
+    test "follows the visibility of what it replies to", %{scope: scope, author: author} do
+      post = post_fixture(%{visibility: :followers})
+
+      {:ok, :created, note} =
+        Imports.put_entry(scope, "NoTE1111111", note_attrs(author, post.id), entry_opts())
+
+      assert note.visibility == :followers
+    end
+
+    test "names an author who isn't a local person", %{scope: scope, post: post} do
+      remote = remote_person("https://remote.example/users/ada")
+
+      for author_id <- [remote.id, "PERSoN99999", "bad", nil] do
+        attrs = note_attrs(%{id: author_id}, post.id)
+
+        assert {:error, {:missing, :person, ^author_id}} =
+                 Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts())
+      end
+
+      refute Repo.get(Entry, "NoTE1111111")
+    end
+
+    test "names a parent that isn't a local, live entry", %{scope: scope, author: author} do
+      tombstoned = post_fixture(%{tombstoned_at: DateTime.utc_now(:second)})
+      remote = post_fixture(%{origin: :remote, uri: "https://remote.example/posts/1"})
+
+      for parent_id <- [tombstoned.id, remote.id, "PoST9999999", "bad", nil] do
+        assert {:error, {:missing, :entry, ^parent_id}} =
+                 Imports.put_entry(
+                   scope,
+                   "NoTE1111111",
+                   note_attrs(author, parent_id),
+                   entry_opts()
+                 )
+      end
+    end
+
+    test "takes no tags, places, or photos", %{scope: scope, post: post, author: author} do
+      for {field, value} <- [{"tags", ["Hiking"]}, {"place_ids", []}, {"image_ids", []}] do
+        attrs = note_attrs(author, post.id, %{field => value})
+
+        assert {:error, {:not_for_notes, ^field}} =
+                 Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts())
+      end
+    end
+
+    test "returns the changeset for invalid attributes", %{
+      scope: scope,
+      post: post,
+      author: author
+    } do
+      for field <- ~w(content published_at_utc published_tz) do
+        attrs = note_attrs(author, post.id, %{field => nil})
+
+        assert {:error, %Ecto.Changeset{} = changeset} =
+                 Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts())
+
+        assert %{^field => ["can't be blank"]} =
+                 changeset |> errors_on() |> Map.new(fn {k, v} -> {to_string(k), v} end)
+      end
+
+      refute Repo.get(Entry, "NoTE1111111")
+    end
+
+    test "leaves an existing note alone by default", %{scope: scope, post: post, author: author} do
+      {:ok, :created, _} =
+        Imports.put_entry(scope, "NoTE1111111", note_attrs(author, post.id), entry_opts())
+
+      attrs = note_attrs(author, post.id, %{"content" => "Changed"})
+
+      assert {:ok, :skipped, %Entry{content: "Lovely *walk*"}} =
+               Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts())
+    end
+
+    test "replaces a note when asked, keeping its author", %{
+      scope: scope,
+      post: post,
+      author: author
+    } do
+      {:ok, :created, _} =
+        Imports.put_entry(scope, "NoTE1111111", note_attrs(author, post.id), entry_opts())
+
+      {:ok, :created, other} =
+        Imports.put_entry(scope, "NoTE2222222", note_attrs(author, post.id), entry_opts())
+
+      attrs = note_attrs(author, other.id, %{"content" => "Changed"})
+
+      assert {:ok, :overwritten, _} =
+               Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts(overwrite: true))
+
+      note = Repo.get!(Entry, "NoTE1111111")
+      assert note.content == "Changed"
+      assert note.author_uri == author.uri
+      assert note.in_reply_to_uri == other.uri
+      assert note.uri == "#{@base}/notes/NoTE1111111"
+    end
+
+    test "won't hand a note to another author", %{scope: scope, post: post, author: author} do
+      {:ok, :created, _} =
+        Imports.put_entry(scope, "NoTE1111111", note_attrs(author, post.id), entry_opts())
+
+      attrs = note_attrs(scope.person, post.id, %{"content" => "Changed"})
+
+      assert {:error, :conflict} =
+               Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts(overwrite: true))
+
+      note = Repo.get!(Entry, "NoTE1111111")
+      assert note.content == "Lovely *walk*"
+      assert note.author_uri == author.uri
+    end
+
+    test "won't replace a post with a note", %{scope: scope, post: post, author: author} do
+      assert {:error, :conflict} =
+               Imports.put_entry(
+                 scope,
+                 post.id,
+                 note_attrs(author, post.id),
+                 entry_opts(overwrite: true)
+               )
+    end
+
+    test "won't replace a note with a post", %{scope: scope, post: post, author: author} do
+      {:ok, :created, _} =
+        Imports.put_entry(scope, "NoTE1111111", note_attrs(author, post.id), entry_opts())
+
+      attrs = post_attrs(%{"place_ids" => [], "image_ids" => []})
+
+      assert {:error, :conflict} =
+               Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts(overwrite: true))
+
+      assert Repo.get!(Entry, "NoTE1111111").type == :note
+    end
+
+    test "joins the thread a parent without a context answers", %{scope: scope, author: author} do
+      parent =
+        post_fixture(%{
+          type: :note,
+          context: nil,
+          in_reply_to_uri: "https://example.com/posts/root"
+        })
+
+      {:ok, :created, note} =
+        Imports.put_entry(scope, "NoTE1111111", note_attrs(author, parent.id), entry_opts())
+
+      assert note.context == "https://example.com/posts/root"
+    end
+
+    test "refuses an unknown zone", %{scope: scope, post: post, author: author} do
+      attrs = note_attrs(author, post.id, %{"published_tz" => "Not/AZone"})
+
+      assert {:error, changeset} = Imports.put_entry(scope, "NoTE1111111", attrs, entry_opts())
+      assert %{published_tz: ["is not a valid timezone"]} = errors_on(changeset)
+    end
+
+    test "won't replace a remote note", %{scope: scope, post: post, author: author} do
+      post_fixture(%{id: "NoTE1111111", type: :note, origin: :remote, uri: "https://r.example/n"})
+
+      assert {:error, :conflict} =
+               Imports.put_entry(
+                 scope,
+                 "NoTE1111111",
+                 note_attrs(author, post.id),
+                 entry_opts(overwrite: true)
+               )
+    end
+
+    test "broadcasts, delivers, and notifies nothing", %{scope: scope, post: post, author: author} do
+      Entries.subscribe_to_feed()
+      Phoenix.PubSub.subscribe(Revix.PubSub, "context:#{post.context}")
+      drain_mailbox()
+      notifications = Repo.aggregate(Notification, :count)
+
+      {:ok, :created, _} =
+        Imports.put_entry(scope, "NoTE1111111", note_attrs(author, post.id), entry_opts())
+
+      refute_receive {_event, %Entry{id: "NoTE1111111"}}, 50
+      refute_received {:email, _}
+      assert all_enqueued() == []
+      assert Repo.aggregate(Notification, :count) == notifications
     end
   end
 end

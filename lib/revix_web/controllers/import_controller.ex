@@ -1,9 +1,10 @@
 defmodule RevixWeb.ImportController do
   @moduledoc """
-  The import API: `PUT`s a place, photo, or checkin/post under the id the
-  source chose. `?overwrite=true` replaces an object that already exists;
-  without it, the object is left alone and reported as skipped. Requests are
-  authenticated by `RevixWeb.Plugs.ApiTokenAuth`.
+  The import API: `PUT`s a place, photo, person, or checkin/post/note under
+  the id the source chose. `?overwrite=true` replaces an object that already
+  exists, except a person, who is never replaced; without it, the object is
+  left alone and reported as skipped. Requests are authenticated by
+  `RevixWeb.Plugs.ApiTokenAuth`.
   """
 
   use RevixWeb, :controller
@@ -14,8 +15,9 @@ defmodule RevixWeb.ImportController do
 
   @place_fields ~w(name latitude longitude altitude content)
   @image_fields ~w(alt caption)
+  @person_fields ~w(email display_name notification_schedule avatar)
   @entry_fields ~w(type name content published_at_utc published_tz starts_at_utc starts_tz
-                   place_id place_ids image_ids tags)
+                   place_id place_ids image_ids tags author_id in_reply_to_id)
 
   def place(conn, %{"id" => id} = params) do
     opts = [
@@ -46,6 +48,17 @@ defmodule RevixWeb.ImportController do
     |> respond(conn)
   end
 
+  # Imports.put_person/4 refuses an avatar that isn't an uploaded file.
+  def person(conn, %{"id" => id} = params) do
+    opts = [uri_fn: &person_uri/1, url_fn: &person_url/2]
+
+    ImportCapacity.run(fn ->
+      conn.assigns.current_scope
+      |> Imports.put_person(id, Map.take(params, @person_fields), opts)
+    end)
+    |> respond(conn)
+  end
+
   def entry(conn, %{"id" => id} = params) do
     opts = [
       uri_fn: &entry_uri/2,
@@ -70,9 +83,11 @@ defmodule RevixWeb.ImportController do
 
   defp entry_uri(:checkin, id), do: checkin_uri(id)
   defp entry_uri(:post, id), do: post_uri(id)
+  defp entry_uri(:note, id), do: note_uri(id)
 
   defp entry_url(%{type: :checkin} = checkin), do: checkin_url(checkin)
   defp entry_url(%{type: :post} = post), do: post_url(post)
+  defp entry_url(%{type: :note, id: id}), do: note_url(id)
 
   defp respond({:ok, status, object}, conn) do
     conn

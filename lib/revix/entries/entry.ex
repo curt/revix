@@ -132,6 +132,19 @@ defmodule Revix.Entries.Entry do
     |> ensure_context()
   end
 
+  @doc """
+  A note brought in by `Revix.Imports`, with its original time; its author,
+  parent, and thread are set by the caller. See `import_checkin_changeset/2`.
+  """
+  def import_note_changeset(entry, attrs) do
+    entry
+    |> cast(attrs, [:content, :published_at_utc, :published_tz])
+    |> validate_required([:content, :published_at_utc, :published_tz])
+    |> validate_timezone(:published_tz)
+    |> maybe_convert_content_to_html()
+    |> put_local_from_utc(:published_at_utc, :published_tz, :published_at_local)
+  end
+
   defp put_local_from_utc(%{valid?: false} = changeset, _utc, _tz, _local), do: changeset
 
   defp put_local_from_utc(changeset, utc_field, tz_field, local_field) do

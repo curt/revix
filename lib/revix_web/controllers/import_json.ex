@@ -33,6 +33,12 @@ defmodule RevixWeb.ImportJSON do
   def error({:too_many_tags, limit}),
     do: %{error: :invalid, errors: %{tags: ["must contain at most #{limit} names"]}}
 
+  def error({:not_for_notes, field}),
+    do: %{error: :invalid, errors: %{field => ["are not taken by notes"]}}
+
+  def error(:invalid_avatar),
+    do: %{error: :invalid, errors: %{avatar: ["must be an uploaded file"]}}
+
   def error({:missing, kind, id}), do: %{error: :missing, kind: kind, id: id}
   def error(reason), do: %{error: reason}
 end
