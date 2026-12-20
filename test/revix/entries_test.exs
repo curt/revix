@@ -1300,6 +1300,43 @@ defmodule Revix.EntriesTest do
     end
   end
 
+  describe "update delivery window" do
+    defp published_days_ago(days),
+      do: %{published_at_utc: DateTime.add(DateTime.utc_now(:second), -days * 86_400)}
+
+    test "federates an Update for an entry published within the window" do
+      checkin = checkin_fixture(published_days_ago(29))
+      assert {:ok, _} = Entries.update_local_checkin(checkin, %{"content" => "Edited"})
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => checkin.id, "activity_type" => "Update"}
+      )
+    end
+
+    test "holds back the Update for an entry published past the window" do
+      checkin = checkin_fixture(published_days_ago(31))
+      assert {:ok, _} = Entries.update_local_checkin(checkin, %{"content" => "Edited"})
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+
+    test "holds back a comment edit past the window" do
+      post = post_fixture(published_days_ago(31))
+      Entries.enqueue_delivery(%{post | type: :note}, "Update")
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+
+    test "still federates a Delete for an entry published past the window" do
+      checkin = checkin_fixture(published_days_ago(31))
+      Entries.delete_entry(checkin)
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverEntryWorker,
+        args: %{"entry_id" => checkin.id, "activity_type" => "Delete"}
+      )
+    end
+  end
+
   describe "get_entry_by_uri/1" do
     test "returns ok with the entry for a valid uri" do
       checkin = checkin_fixture()

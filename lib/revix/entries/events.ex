@@ -2,7 +2,7 @@ defmodule Revix.Entries.Events do
   @moduledoc false
   # Side effects shared by Revix.Entries and its submodules: PubSub broadcasts,
   # outbound delivery, and subscriber notifications.
-  alias Revix.Entries.Entry
+  alias Revix.Entries.{Entry, PushWindow}
   alias Revix.Workers.DeliverEntryWorker
 
   def broadcast_context(context_uri, event) do
@@ -18,13 +18,22 @@ defmodule Revix.Entries.Events do
   # `enqueue_delivery/2`; simpler flows via `Entries.maybe_deliver/3`), so the
   # subscriber-notification trigger lives here too.
   # Private entries are never federated nor announced to subscribers, but a
-  # deleted one's pending notifications still go.
+  # deleted one's pending notifications still go. Edits past the push window
+  # stay local; other servers pull them.
   def enqueue_deliver_entry(%Entry{visibility: :private} = entry, "Delete"),
     do: maybe_notify_subscribers(entry, "Delete")
 
   def enqueue_deliver_entry(%Entry{visibility: :private}, _type), do: :ok
 
-  def enqueue_deliver_entry(entry, type) do
+  def enqueue_deliver_entry(entry, "Update"),
+    do: entry |> PushWindow.open?() |> deliver_update(entry)
+
+  def enqueue_deliver_entry(entry, type), do: deliver_and_notify(entry, type)
+
+  defp deliver_update(true, entry), do: deliver_and_notify(entry, "Update")
+  defp deliver_update(false, _entry), do: :ok
+
+  defp deliver_and_notify(entry, type) do
     entry
     |> delivery_args(type)
     |> DeliverEntryWorker.new()

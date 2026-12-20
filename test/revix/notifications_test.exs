@@ -503,6 +503,22 @@ defmodule Revix.NotificationsTest do
       assert url == checkin.url
     end
 
+    test "notify_companion_tag does nothing for an entry past the push window" do
+      author = person_fixture()
+      companion = subscriber_fixture(:daily)
+
+      checkin =
+        checkin_fixture(%{
+          author_uri: author.uri,
+          published_at_utc: DateTime.add(DateTime.utc_now(:second), -31 * 86_400)
+        })
+
+      ep = Repo.insert!(companion_row(checkin.uri, companion.uri))
+
+      assert :ok = Notifications.notify_companion_tag(ep)
+      assert rows_for(companion.uri) == []
+    end
+
     test "notify_companion_tag does nothing while the entry is a draft" do
       author = person_fixture()
       companion = subscriber_fixture(:daily)

@@ -40,6 +40,13 @@ if overpass_api_bearer_token = System.get_env("OVERPASS_API_BEARER_TOKEN") do
   config :revix, :overpass, bearer_token: overpass_api_bearer_token
 end
 
+# Days after publication that edits still push Updates and companion-tag
+# notifications; older entries change quietly. Defaults to 30.
+if update_push_max_age_days = System.get_env("UPDATE_PUSH_MAX_AGE_DAYS") do
+  config :revix, :federation,
+    update_push_max_age_days: String.to_integer(update_push_max_age_days)
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||
