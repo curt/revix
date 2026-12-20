@@ -33,23 +33,24 @@ defmodule Revix.Uploaders.Image do
 
   def transform(:original, _), do: Convert.bounded(~w(-auto-orient -strip))
 
-  def transform(:large, _) do
-    bounded_transform(~w(-auto-orient -strip -resize 1200x1200> -quality 85 -format jpg))
-  end
+  def transform(:large, _), do: resized(~w(-resize 1200x1200>), 1200)
 
-  def transform(:medium, _) do
-    bounded_transform(~w(-auto-orient -strip -resize 800x800> -quality 85 -format jpg))
-  end
+  def transform(:medium, _), do: resized(~w(-resize 800x800>), 800)
 
   def transform(:thumb, _) do
     size = "#{@thumb_size}x#{@thumb_size}"
-
-    bounded_transform(
-      ~w(-auto-orient -strip -thumbnail #{size}^ -gravity center -extent #{size} -format jpg)
-    )
+    resized(~w(-thumbnail #{size}^ -gravity center -extent #{size}), @thumb_size)
   end
 
-  defp bounded_transform(options), do: Convert.bounded(options, :jpg)
+  # A JPEG of at most `edge` pixels a side. The decoder may downscale to twice
+  # that while reading, so large photos never decode at full size.
+  defp resized(options, edge) do
+    Convert.bounded(
+      ~w(-auto-orient -strip) ++ options ++ ~w(-quality 85 -format jpg),
+      :jpg,
+      decode_size: "#{edge * 2}x#{edge * 2}"
+    )
+  end
 
   @doc """
   The MIME type of the file served for `version`. Every transform converts to

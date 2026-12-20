@@ -95,7 +95,7 @@ defmodule Revix.Uploaders.ImageTest do
       png = %Revix.Media.Image{content_type: "image/png"}
 
       for version <- [:large, :medium, :thumb] do
-        assert {:convert, _args, :jpg} = Image.transform(version, nil)
+        assert {_program, _args, :jpg} = Image.transform(version, nil)
         assert Image.served_content_type(png, version) == "image/jpeg"
       end
     end
@@ -108,43 +108,72 @@ defmodule Revix.Uploaders.ImageTest do
 
   describe "transform/2" do
     test ":original auto-orients and strips, keeping the upload's format" do
-      {:convert, args} = Image.transform(:original, nil)
+      {_program, args} = Image.transform(:original, nil)
       assert command(args) =~ "-auto-orient -strip"
     end
 
     @tag :tmp_dir
     test ":original drops embedded metadata", %{tmp_dir: dir} do
       path = Path.join(dir, "in.png")
-      {_, 0} = System.cmd("convert", ~w(-size 4x4 xc:red -set comment secret-spot #{path}))
+      {program, args} = Image.transform(:original, nil)
+
+      {_, 0} =
+        System.cmd(to_string(program), ~w(-size 4x4 xc:red -set comment secret-spot #{path}))
+
       assert File.read!(path) =~ "secret-spot"
 
-      {:convert, args} = Image.transform(:original, nil)
-
       {:ok, out} =
-        Waffle.Transformations.Convert.apply(:convert, %Waffle.File{path: path}, args)
+        Waffle.Transformations.Convert.apply(program, %Waffle.File{path: path}, args)
 
       assert Path.extname(out.path) == ".png"
       refute File.read!(out.path) =~ "secret-spot"
     end
 
     test ":large includes -auto-orient before -strip" do
-      {:convert, args, :jpg} = Image.transform(:large, nil)
+      {_program, args, :jpg} = Image.transform(:large, nil)
       assert command(args) =~ "-auto-orient -strip"
     end
 
     test ":medium includes -auto-orient before -strip" do
-      {:convert, args, :jpg} = Image.transform(:medium, nil)
+      {_program, args, :jpg} = Image.transform(:medium, nil)
       assert command(args) =~ "-auto-orient -strip"
     end
 
     test ":thumb includes -auto-orient before -strip" do
-      {:convert, args, :jpg} = Image.transform(:thumb, nil)
+      {_program, args, :jpg} = Image.transform(:thumb, nil)
       assert command(args) =~ "-auto-orient -strip"
+    end
+
+    test "resized versions decode JPEGs at twice their size" do
+      for {version, hint} <- [large: "2400x2400", medium: "1600x1600", thumb: "600x600"] do
+        {_program, args, :jpg} = Image.transform(version, nil)
+        assert command(args) =~ "-define jpeg:size=#{hint} input"
+      end
+    end
+
+    test "resized versions orient, strip, size and encode in order" do
+      expected = [
+        large: "-resize 1200x1200>",
+        medium: "-resize 800x800>",
+        thumb: "-thumbnail 300x300^ -gravity center -extent 300x300"
+      ]
+
+      for {version, sizing} <- expected do
+        {_program, args, :jpg} = Image.transform(version, nil)
+
+        assert command(args) =~
+                 " input -auto-orient -strip #{sizing} -quality 85 -format jpg output"
+      end
+    end
+
+    test ":original decodes at full size" do
+      {_program, args} = Image.transform(:original, nil)
+      refute command(args) =~ "jpeg:size"
     end
 
     test ":thumb crops to a square of thumb_size/0" do
       size = Image.thumb_size()
-      {:convert, args, :jpg} = Image.transform(:thumb, nil)
+      {_program, args, :jpg} = Image.transform(:thumb, nil)
 
       assert size == 300
       assert command(args) =~ "-thumbnail #{size}x#{size}^"

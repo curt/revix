@@ -57,7 +57,7 @@ defmodule Revix.Uploaders.AvatarTest do
 
   describe "transform/2" do
     test ":thumb makes a 64-pixel square PNG" do
-      {:convert, args, :png} = Avatar.transform(:thumb, nil)
+      {_program, args, :png} = Avatar.transform(:thumb, nil)
       command = Enum.join(args.("input", "output"), " ")
 
       assert command =~ "-strip -thumbnail 64x64^ -gravity center -extent 64x64 -format png"
@@ -65,7 +65,7 @@ defmodule Revix.Uploaders.AvatarTest do
     end
 
     test ":thumb applies resource limits before opening the input" do
-      {:convert, args, :png} = Avatar.transform(:thumb, nil)
+      {_program, args, :png} = Avatar.transform(:thumb, nil)
       {limits, ["input" | _]} = Enum.split_while(args.("input", "output"), &(&1 != "input"))
 
       for limit <- ~w(time memory list-length width height), do: assert(limit in limits)
