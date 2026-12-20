@@ -19,7 +19,7 @@ defmodule Revix.Notifications do
 
   require Logger
 
-  alias Revix.Entries.Entry
+  alias Revix.Entries.{Entry, PushWindow}
   alias Revix.EntryPeople
   alias Revix.EntryPeople.EntryPerson
   alias Revix.Follows
@@ -256,14 +256,20 @@ defmodule Revix.Notifications do
       :ok
   end
 
-  # Only published entries notify; the author tagging themselves does not.
+  # Only published entries notify, and only within the push window; the author
+  # tagging themselves does not.
   defp emit_companion_tag(%Entry{published_at_utc: nil}, _person_uri), do: :ok
 
   defp emit_companion_tag(%Entry{author_uri: author_uri}, person_uri)
        when person_uri == author_uri,
        do: :ok
 
-  defp emit_companion_tag(%Entry{} = entry, person_uri) do
+  defp emit_companion_tag(%Entry{} = entry, person_uri),
+    do: entry |> PushWindow.open?() |> emit_open_companion_tag(entry, person_uri)
+
+  defp emit_open_companion_tag(false, _entry, _person_uri), do: :ok
+
+  defp emit_open_companion_tag(true, entry, person_uri) do
     for recipient_uri <- eligible_recipient_uris([person_uri]) do
       emit(
         recipient_uri,

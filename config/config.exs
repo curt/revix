@@ -38,7 +38,7 @@ config :revix, :overpass, contact_url: "https://github.com/curt/revix", name_lan
 
 config :revix, :import_req_plug, nil
 
-config :revix, :federation, key_refresh_hours: 24
+config :revix, :federation, key_refresh_hours: 24, update_push_max_age_days: 30
 
 config :revix, :nodeinfo, repository: "https://github.com/curt/revix"
 
