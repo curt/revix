@@ -106,17 +106,17 @@ defmodule Revix.People.Person do
 
   @doc """
   A local person brought in by `Revix.Imports` under the id the source chose:
-  confirmed, getting no notification digests, with keys in case they ever
-  sign in and take part. `opts` needs `:uri_fn` and `:url_fn`, as for
-  `email_changeset/3`.
+  confirmed, getting digests on the schedule given (none if not), with keys
+  in case they ever sign in and take part. `opts` needs `:uri_fn` and
+  `:url_fn`, as for `email_changeset/3`.
   """
   def import_changeset(id, attrs, opts) do
-    %__MODULE__{}
-    |> cast(attrs, [:email, :display_name])
+    %__MODULE__{notification_schedule: :none}
+    |> cast(attrs, [:email, :display_name, :notification_schedule])
+    |> validate_required([:notification_schedule])
     |> validate_email(validate_unique: true)
     |> validate_length(:display_name, max: display_name_max_length())
     |> put_change(:confirmed_at, DateTime.utc_now(:second))
-    |> put_change(:notification_schedule, :none)
     |> put_local_identity(id, opts)
   end
 

@@ -125,7 +125,8 @@ defmodule Revix.Imports do
 
   @doc """
   Creates a local person, given `"email"`, `"display_name"`, and optionally
-  an `"avatar"` upload: confirmed, getting no digests, with keys. A local
+  a `"notification_schedule"` (default `"none"`) and an `"avatar"` upload:
+  confirmed, with keys. A local
   person who already has the email or the id is returned as `:skipped`,
   under their own id and email. People are never overwritten.
   """

@@ -15,7 +15,7 @@ defmodule RevixWeb.ImportController do
 
   @place_fields ~w(name latitude longitude altitude content)
   @image_fields ~w(alt caption)
-  @person_fields ~w(email display_name avatar)
+  @person_fields ~w(email display_name notification_schedule avatar)
   @entry_fields ~w(type name content published_at_utc published_tz starts_at_utc starts_tz
                    place_id place_ids image_ids tags author_id in_reply_to_id)
 

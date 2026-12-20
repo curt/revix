@@ -288,6 +288,39 @@ defmodule Revix.ImportsTest do
       assert person.avatar == nil
     end
 
+    test "keeps the digest schedule it is given", %{scope: scope} do
+      for {schedule, n} <- Enum.with_index(~w(hourly daily weekly monthly none)) do
+        id = "PERSoN1111#{n + 1}"
+
+        attrs =
+          person_attrs(%{"email" => "p#{n}@example.com", "notification_schedule" => schedule})
+
+        assert {:ok, :created, _} = Imports.put_person(scope, id, attrs, person_opts())
+        assert Repo.get!(Person, id).notification_schedule == String.to_existing_atom(schedule)
+      end
+    end
+
+    test "refuses a schedule it doesn't know, or none at all", %{scope: scope} do
+      for schedule <- ["yearly", nil] do
+        attrs = person_attrs(%{"notification_schedule" => schedule})
+
+        assert {:error, changeset} =
+                 Imports.put_person(scope, "PERSoN11111", attrs, person_opts())
+
+        assert %{notification_schedule: [_]} = errors_on(changeset)
+      end
+
+      refute Repo.get(Person, "PERSoN11111")
+    end
+
+    test "leaves the schedule of someone it already has", %{scope: scope} do
+      existing = person_fixture(%{email: "ada@example.com"})
+      attrs = person_attrs(%{"notification_schedule" => "weekly"})
+
+      assert {:ok, :skipped, _} = Imports.put_person(scope, "PERSoN11111", attrs, person_opts())
+      assert Repo.get!(Person, existing.id).notification_schedule == :daily
+    end
+
     test "stores the avatar it is given", %{scope: scope} do
       attrs = person_attrs(%{"avatar" => upload()})
 

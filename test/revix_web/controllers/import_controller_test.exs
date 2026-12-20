@@ -201,6 +201,15 @@ defmodule RevixWeb.ImportControllerTest do
       assert %{file_name: "face.png"} = person.avatar
     end
 
+    test "takes a digest schedule", %{conn: conn} do
+      body = %{"email" => "ada@example.com", "notification_schedule" => "weekly"}
+
+      conn = put(conn, "/api/import/people/PERSoN11111", body)
+
+      assert json_response(conn, 201)["status"] == "created"
+      assert Repo.get!(Person, "PERSoN11111").notification_schedule == :weekly
+    end
+
     test "returns the person who already has the email, never changing them", %{conn: conn} do
       existing = person_fixture(%{email: "ada@example.com"})
       body = %{"email" => "ada@example.com", "display_name" => "Ada"}
