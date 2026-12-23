@@ -6,6 +6,7 @@ defmodule Revix.Workers.ProcessInboundFollowWorker do
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.ActivityPub.TagUri
+  alias Revix.Federation.Origin
   alias Revix.Follows
   alias Revix.Workers.BlockedActorGuard
 
@@ -15,18 +16,27 @@ defmodule Revix.Workers.ProcessInboundFollowWorker do
   defp process(%Oban.Job{args: %{"activity" => %{"object" => following_uri} = activity}})
        when is_binary(following_uri) do
     follower_uri = activity["actor"]
-    {_id, fallback_uri} = TagUri.generate("follow")
-    follow_uri = if is_binary(activity["id"]), do: activity["id"], else: fallback_uri
 
-    case Follows.upsert_inbound_follow(%{
-           uri: follow_uri,
-           follower_uri: follower_uri,
-           following_uri: following_uri
-         }) do
-      {:ok, _follow} -> :ok
-      {:error, reason} -> {:error, reason}
+    with {:ok, follow_uri} <- follow_uri(activity["id"], follower_uri),
+         {:ok, _follow} <-
+           Follows.upsert_inbound_follow(%{
+             uri: follow_uri,
+             follower_uri: follower_uri,
+             following_uri: following_uri
+           }) do
+      :ok
     end
   end
 
   defp process(%Oban.Job{}), do: {:error, :invalid_activity}
+
+  # Ids are unique, so a foreign one could block the follow it belongs to.
+  defp follow_uri(id, follower_uri) when is_binary(id) do
+    if Origin.same?(id, follower_uri), do: {:ok, id}, else: {:error, :foreign_id}
+  end
+
+  defp follow_uri(_id, _follower_uri) do
+    {_id, uri} = TagUri.generate("follow")
+    {:ok, uri}
+  end
 end

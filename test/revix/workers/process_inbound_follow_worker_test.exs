@@ -94,6 +94,19 @@ defmodule Revix.Workers.ProcessInboundFollowWorkerTest do
       assert String.starts_with?(follow.uri, "tag:")
     end
 
+    test "refuses an id on another host than the follower's" do
+      person = person_fixture()
+      activity = %{base_activity(person.uri) | "id" => "https://other.example.com/follows/43"}
+
+      assert {:error, :foreign_id} =
+               perform_job(ProcessInboundFollowWorker, %{
+                 "activity" => activity,
+                 "person_id" => person.id
+               })
+
+      assert Repo.aggregate(Follow, :count) == 0
+    end
+
     test "is idempotent for duplicate activity" do
       person = person_fixture()
 
