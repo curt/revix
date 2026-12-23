@@ -31,7 +31,9 @@ defmodule Revix.TracesFixtures do
     %Plug.Upload{path: path, filename: filename, content_type: "application/gpx+xml"}
   end
 
-  @traces_dir "priv/waffle/public/uploads/traces"
+  @doc "Where stored traces go, one directory each."
+  def traces_dir,
+    do: Path.join(Application.fetch_env!(:waffle, :storage_dir_prefix), "uploads/traces")
 
   @doc """
   A setup callback that removes the trace directories a test stores, for tests
@@ -43,14 +45,14 @@ defmodule Revix.TracesFixtures do
     before = list_trace_dirs()
 
     ExUnit.Callbacks.on_exit(fn ->
-      (list_trace_dirs() -- before) |> Enum.each(&File.rm_rf(Path.join(@traces_dir, &1)))
+      (list_trace_dirs() -- before) |> Enum.each(&File.rm_rf(Path.join(traces_dir(), &1)))
     end)
 
     :ok
   end
 
   defp list_trace_dirs do
-    case File.ls(@traces_dir) do
+    case File.ls(traces_dir()) do
       {:ok, dirs} -> dirs
       {:error, _} -> []
     end
@@ -58,7 +60,7 @@ defmodule Revix.TracesFixtures do
 
   @doc "Removes the GPX files a test stored for `trace`."
   def remove_trace_files(%Trace{id: id}) do
-    File.rm_rf(Path.join(@traces_dir, id))
+    File.rm_rf(Path.join(traces_dir(), id))
   end
 
   def trace_fixture(attrs \\ %{}) do

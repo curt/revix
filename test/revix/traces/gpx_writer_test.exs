@@ -179,8 +179,7 @@ defmodule Revix.Traces.GpxWriterTest do
   end
 
   describe "write_file/2" do
-    @tag :tmp_dir
-    test "writes the document to disk", %{tmp_dir: tmp_dir} do
+    test "writes the document to disk" do
       gpx = %Gpx{
         tracks: [
           %Track{
@@ -189,7 +188,7 @@ defmodule Revix.Traces.GpxWriterTest do
         ]
       }
 
-      path = Path.join(tmp_dir, "trace.gpx")
+      path = Path.join(Revix.TmpDir.tmp_dir!(), "trace.gpx")
 
       assert :ok = GpxWriter.write_file(gpx, path)
       assert File.read!(path) == render(gpx)

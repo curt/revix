@@ -258,9 +258,8 @@ defmodule Revix.Traces.GpxParserTest do
   end
 
   describe "parse_file/1" do
-    @tag :tmp_dir
-    test "parses a GPX file from disk", %{tmp_dir: tmp_dir} do
-      path = Path.join(tmp_dir, "walk.gpx")
+    test "parses a GPX file from disk" do
+      path = Path.join(Revix.TmpDir.tmp_dir!(), "walk.gpx")
       File.write!(path, gpx(one_track([trkpt(40.0, -105.0, "2026-01-01T12:00:00Z")])))
 
       assert {:ok, %Gpx{tracks: [%Track{}]}} = GpxParser.parse_file(path)

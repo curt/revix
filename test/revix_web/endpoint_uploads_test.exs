@@ -2,12 +2,12 @@ defmodule RevixWeb.EndpointUploadsTest do
   # Changes the global Waffle prefix.
   use RevixWeb.ConnCase, async: false
 
-  @moduletag :tmp_dir
-
-  setup %{tmp_dir: tmp_dir} do
+  setup do
+    tmp_dir = Revix.TmpDir.tmp_dir!()
     previous = Application.get_env(:waffle, :storage_dir_prefix)
     Application.put_env(:waffle, :storage_dir_prefix, tmp_dir)
     on_exit(fn -> Application.put_env(:waffle, :storage_dir_prefix, previous) end)
+    %{tmp_dir: tmp_dir}
   end
 
   test "serves uploads from the configured Waffle prefix", %{conn: conn, tmp_dir: tmp_dir} do

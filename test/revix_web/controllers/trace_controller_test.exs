@@ -450,7 +450,7 @@ defmodule RevixWeb.TraceControllerTest do
       author: author,
       trace: trace
     } do
-      File.rm!(Path.join(["priv/waffle/public/uploads/traces", trace.id, "raw.gpx"]))
+      File.rm!(Path.join([traces_dir(), trace.id, "raw.gpx"]))
 
       conn = conn |> log_in_person(author) |> post(~p"/traces/#{trace.id}/reprocess")
 

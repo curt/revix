@@ -116,9 +116,8 @@ defmodule Revix.Uploaders.ImageTest do
       assert command(args) =~ "-auto-orient -strip"
     end
 
-    @tag :tmp_dir
-    test ":original drops embedded metadata", %{tmp_dir: dir} do
-      path = Path.join(dir, "in.png")
+    test ":original drops embedded metadata" do
+      path = Path.join(Revix.TmpDir.tmp_dir!(), "in.png")
       {program, args} = Image.transform(:original, nil)
 
       {_, 0} =

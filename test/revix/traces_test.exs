@@ -10,7 +10,7 @@ defmodule Revix.TracesTest do
   import Revix.TracesFixtures
 
   defp stored_path(trace, name),
-    do: Path.join(["priv/waffle/public/uploads/traces", trace.id, name])
+    do: Path.join([traces_dir(), trace.id, name])
 
   defp create!(scope, attrs \\ %{"timezone" => "America/Denver"}, upload \\ gpx_upload()) do
     {:ok, trace} = Traces.create_trace(scope, upload, attrs)
@@ -182,13 +182,13 @@ defmodule Revix.TracesTest do
 
     test "removes stored files when the trace cannot be saved" do
       scope = scope_fixture(:contributor)
-      before = File.ls("priv/waffle/public/uploads/traces") |> elem_or_empty()
+      before = File.ls(traces_dir()) |> elem_or_empty()
 
       assert {:error, %Ecto.Changeset{} = changeset} =
                Traces.create_trace(scope, gpx_upload(), %{"name" => String.duplicate("x", 201)})
 
       assert %{name: [_]} = errors_on(changeset)
-      assert File.ls("priv/waffle/public/uploads/traces") |> elem_or_empty() == before
+      assert File.ls(traces_dir()) |> elem_or_empty() == before
       assert Repo.aggregate(Trace, :count) == 0
     end
   end
