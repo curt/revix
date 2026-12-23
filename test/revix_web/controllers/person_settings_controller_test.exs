@@ -320,7 +320,7 @@ defmodule RevixWeb.PersonSettingsControllerTest do
       conn: conn
     } do
       path =
-        Path.join(System.tmp_dir!(), "not-an-image-#{System.unique_integer([:positive])}.png")
+        Path.join(System.tmp_dir!(), "not-an-image-#{Revix.Ecto.Base58Id.autogenerate()}.png")
 
       File.write!(path, "plain text, not a PNG")
       on_exit(fn -> File.rm(path) end)

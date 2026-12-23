@@ -10,7 +10,7 @@ defmodule Revix.Uploaders.GpxTest do
   defp file(path, name), do: %Waffle.File{path: path, file_name: name}
 
   defp tmp_file(contents) do
-    path = Path.join(System.tmp_dir!(), "gpx_test_#{System.unique_integer([:positive])}.gpx")
+    path = Path.join(System.tmp_dir!(), "gpx_test_#{Revix.Ecto.Base58Id.autogenerate()}.gpx")
     File.write!(path, contents)
     on_exit(fn -> File.rm(path) end)
     path

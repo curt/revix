@@ -21,7 +21,9 @@ defmodule Revix.Uploaders.ImageTest do
     end
 
     test "rejects a file with wrong magic bytes" do
-      tmp = System.tmp_dir!() |> Path.join("not_an_image_#{System.unique_integer()}.jpg")
+      tmp =
+        System.tmp_dir!() |> Path.join("not_an_image_#{Revix.Ecto.Base58Id.autogenerate()}.jpg")
+
       File.write!(tmp, "this is not an image")
       on_exit(fn -> File.rm(tmp) end)
       assert {:error, _} = Image.validate({file(tmp, "fake.jpg"), nil})
@@ -80,7 +82,9 @@ defmodule Revix.Uploaders.ImageTest do
     end
 
     test "omits dimension metadata when the file is not a valid image" do
-      tmp = System.tmp_dir!() |> Path.join("not_an_image_#{System.unique_integer()}.jpg")
+      tmp =
+        System.tmp_dir!() |> Path.join("not_an_image_#{Revix.Ecto.Base58Id.autogenerate()}.jpg")
+
       File.write!(tmp, "this is not an image")
       on_exit(fn -> File.rm(tmp) end)
 

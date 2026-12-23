@@ -25,7 +25,7 @@ defmodule Revix.TracesTest do
   end
 
   defp write_upload(contents, filename \\ "walk.gpx") do
-    path = Path.join(System.tmp_dir!(), "upload_#{System.unique_integer([:positive])}.gpx")
+    path = Path.join(System.tmp_dir!(), "upload_#{Revix.Ecto.Base58Id.autogenerate()}.gpx")
     File.write!(path, contents)
     on_exit(fn -> File.rm(path) end)
     %Plug.Upload{path: path, filename: filename, content_type: "application/gpx+xml"}

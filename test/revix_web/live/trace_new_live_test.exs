@@ -123,7 +123,7 @@ defmodule RevixWeb.TraceNewLiveTest do
     end
 
     test "explains a GPX file without times", %{conn: conn} do
-      path = Path.join(System.tmp_dir!(), "untimed_#{System.unique_integer([:positive])}.gpx")
+      path = Path.join(System.tmp_dir!(), "untimed_#{Revix.Ecto.Base58Id.autogenerate()}.gpx")
 
       File.write!(
         path,
@@ -150,7 +150,7 @@ defmodule RevixWeb.TraceNewLiveTest do
     end
 
     test "explains malformed GPX", %{conn: conn} do
-      path = Path.join(System.tmp_dir!(), "broken_#{System.unique_integer([:positive])}.gpx")
+      path = Path.join(System.tmp_dir!(), "broken_#{Revix.Ecto.Base58Id.autogenerate()}.gpx")
       File.write!(path, ~s(<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>))
       on_exit(fn -> File.rm(path) end)
 

@@ -38,7 +38,7 @@ defmodule Revix.MailerProbeTest do
     key = X509.PrivateKey.new_ec(:secp256r1)
     cert = X509.Certificate.self_signed(key, "/C=US/O=Revix/CN=localhost", template: :root_ca)
 
-    dir = Path.join(System.tmp_dir!(), "revix_mailer_probe_#{System.unique_integer([:positive])}")
+    dir = Path.join(System.tmp_dir!(), "revix_mailer_probe_#{Revix.Ecto.Base58Id.autogenerate()}")
     File.mkdir_p!(dir)
     cert_path = Path.join(dir, "cert.pem")
     key_path = Path.join(dir, "key.pem")

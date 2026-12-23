@@ -25,7 +25,7 @@ defmodule Revix.TracesFixtures do
 
   @doc "A plug-style upload of a copy of the fixture walk."
   def gpx_upload(filename \\ "walk.gpx", source \\ @walk) do
-    path = Path.join(System.tmp_dir!(), "upload_#{System.unique_integer([:positive])}.gpx")
+    path = Path.join(System.tmp_dir!(), "upload_#{Revix.Ecto.Base58Id.autogenerate()}.gpx")
     File.cp!(source, path)
     ExUnit.Callbacks.on_exit(fn -> File.rm(path) end)
     %Plug.Upload{path: path, filename: filename, content_type: "application/gpx+xml"}
