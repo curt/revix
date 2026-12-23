@@ -14,13 +14,10 @@ defmodule Revix.Workers.ProcessInboundFollowWorker do
 
   defp process(%Oban.Job{args: %{"activity" => %{"object" => following_uri} = activity}})
        when is_binary(following_uri) do
-    follower_uri = activity["actor"]
-
-    with {:ok, follow_uri} <- follow_uri(activity["id"], follower_uri),
-         {:ok, _follow} <-
+    with {:ok, _follow} <-
            Follows.upsert_inbound_follow(%{
-             uri: follow_uri,
-             follower_uri: follower_uri,
+             uri: follow_uri(activity["id"]),
+             follower_uri: activity["actor"],
              following_uri: following_uri
            }) do
       :ok
@@ -29,20 +26,10 @@ defmodule Revix.Workers.ProcessInboundFollowWorker do
 
   defp process(%Oban.Job{}), do: {:error, :invalid_activity}
 
-  # Ids are unique, so a foreign one could block the follow it belongs to.
-  defp follow_uri(id, follower_uri) when is_binary(id) do
-    if own_id?(URI.parse(id), URI.parse(follower_uri)),
-      do: {:ok, id},
-      else: {:error, :foreign_id}
-  end
+  defp follow_uri(id) when is_binary(id), do: id
 
-  defp follow_uri(_id, _follower_uri) do
+  defp follow_uri(_id) do
     {_id, uri} = TagUri.generate("follow")
-    {:ok, uri}
+    uri
   end
-
-  defp own_id?(%URI{scheme: nil}, _follower), do: false
-  # Such as `tag:` and `urn:` ids, which name no host to compare.
-  defp own_id?(%URI{host: nil}, _follower), do: true
-  defp own_id?(id, follower), do: String.downcase(id.host) == String.downcase(follower.host)
 end

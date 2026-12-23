@@ -321,6 +321,36 @@ defmodule Revix.FollowsTest do
     end
   end
 
+  describe "a remote follow claiming a local follow's id" do
+    @alice "https://remote.example.com/users/alice"
+
+    setup %{scope: scope} do
+      {:ok, ours} = Follows.follow(scope, @alice)
+
+      theirs =
+        insert_follow(%{
+          uri: ours.uri,
+          follower_uri: "https://evil.example/users/mallory",
+          following_uri: scope.person.uri
+        })
+
+      %{ours: ours, theirs: theirs}
+    end
+
+    test "doesn't get in the way of its Accept or Reject", %{ours: %{id: id} = ours} do
+      assert {:ok, %Follow{id: ^id}} = Follows.accept_outbound_follow(ours.uri, @alice)
+      assert {:ok, %Follow{id: ^id}} = Follows.reject_outbound_follow(ours.uri, @alice)
+    end
+
+    test "can't be accepted or rejected as ours", %{ours: ours, theirs: theirs} do
+      Repo.delete!(ours)
+
+      for resolve <- [&Follows.accept_outbound_follow/2, &Follows.reject_outbound_follow/2] do
+        assert {:error, :not_found} = resolve.(theirs.uri, theirs.following_uri)
+      end
+    end
+  end
+
   describe "reject_outbound_follow/2" do
     test "sets rejected_at when actor matches the stored following_uri", %{scope: scope} do
       target_uri = "https://remote.example.com/users/alice"
@@ -450,26 +480,70 @@ defmodule Revix.FollowsTest do
       assert Repo.get!(Follow, original.id).uri == new_uri
     end
 
-    test "a repeated follow can't take the id of someone else's", %{scope: scope} do
+    test "someone else's use of an id doesn't block a follow", %{scope: scope} do
       theirs =
         insert_follow(%{
-          uri: "https://remote.example.com/follows/taken",
-          follower_uri: "https://remote.example.com/users/carol"
+          uri: "tag:remote.example.com,2026:follow:1",
+          follower_uri: "https://evil.example/users/mallory"
         })
-
-      active = insert_inbound(scope)
 
       attrs = %{
         uri: theirs.uri,
-        follower_uri: active.follower_uri,
-        following_uri: active.following_uri
+        follower_uri: "https://remote.example.com/users/alice",
+        following_uri: scope.person.uri
+      }
+
+      assert {:ok, first} = Follows.upsert_inbound_follow(attrs)
+
+      # An active follow taking the id, then an ended one.
+      {:ok, _} = Follows.upsert_inbound_follow(%{attrs | uri: "urn:follow:2"})
+      assert {:ok, %Follow{uri: uri}} = Follows.upsert_inbound_follow(attrs)
+      assert uri == theirs.uri
+
+      {:ok, _} = Follows.upsert_inbound_follow(%{attrs | uri: "urn:follow:3"})
+      {:ok, _} = Follows.undo_inbound_follow(attrs.follower_uri, attrs.following_uri)
+      assert {:ok, revived} = Follows.upsert_inbound_follow(attrs)
+      assert revived.id == first.id
+
+      # Undoing ours leaves theirs.
+      assert {:ok, %Follow{id: id}} =
+               Follows.undo_inbound_follow_by_uri(attrs.follower_uri, attrs.uri)
+
+      assert id == first.id
+      assert Repo.get!(Follow, theirs.id).unfollowed_at == nil
+    end
+
+    test "a follower's own ids stay unique" do
+      taken = insert_follow(%{following_uri: "https://revix.example/people/carol"})
+      other = insert_follow(%{})
+
+      assert {:error, changeset} = other |> Follow.uri_changeset(taken.uri) |> Repo.update()
+      assert %{uri: ["has already been taken"]} = errors_on(changeset)
+
+      assert {:error, changeset} =
+               %Follow{id: "11111111111"}
+               |> Follow.create_changeset(%{
+                 uri: taken.uri,
+                 follower_uri: taken.follower_uri,
+                 following_uri: "https://revix.example/people/dan",
+                 origin: :remote
+               })
+               |> Repo.insert()
+
+      assert %{uri: ["has already been taken"]} = errors_on(changeset)
+    end
+
+    test "an empty id is refused, new or repeated", %{scope: scope} do
+      attrs = %{
+        uri: "",
+        follower_uri: "https://remote.example.com/users/alice",
+        following_uri: scope.person.uri
       }
 
       assert {:error, %Ecto.Changeset{}} = Follows.upsert_inbound_follow(attrs)
-
-      {:ok, _} = Follows.undo_inbound_follow_by_uri(active.follower_uri, active.uri)
+      follow = insert_inbound(scope)
       assert {:error, %Ecto.Changeset{}} = Follows.upsert_inbound_follow(attrs)
-      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get!(Follow, active.id)
+      assert Repo.get!(Follow, follow.id).uri == follow.uri
     end
 
     test "broadcasts :follows_updated", %{scope: scope} do
@@ -489,12 +563,13 @@ defmodule Revix.FollowsTest do
       {:ok, original} = Follows.upsert_inbound_follow(attrs)
       {:ok, _} = Follows.undo_inbound_follow_by_uri(attrs.follower_uri, attrs.uri)
 
-      assert {:error, %Ecto.Changeset{}} =
+      assert {:ok, theirs} =
                Follows.upsert_inbound_follow(%{
                  attrs
                  | follower_uri: "https://evil.example/users/mallory"
                })
 
+      assert theirs.id != original.id
       assert %Follow{unfollowed_at: %DateTime{}} = Repo.get!(Follow, original.id)
     end
   end
@@ -797,7 +872,6 @@ defmodule Revix.FollowsTest do
   end
 
   describe "with other people's follows around" do
-    @alice "https://remote.example.com/users/alice"
     @carol "https://remote.example.com/users/carol"
     @bob "https://revix.example/people/bob"
     @dan "https://revix.example/people/dan"
@@ -805,7 +879,14 @@ defmodule Revix.FollowsTest do
     setup do
       now = DateTime.utc_now(:second)
       # Alice follows Bob and Carol follows Dan, but not the other way around.
-      ours = insert_follow(%{follower_uri: @alice, following_uri: @bob, accepted_at: now})
+      ours =
+        insert_follow(%{
+          follower_uri: @alice,
+          following_uri: @bob,
+          origin: :local,
+          accepted_at: now
+        })
+
       insert_follow(%{follower_uri: @carol, following_uri: @dan, accepted_at: now})
       %{ours: ours}
     end

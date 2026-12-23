@@ -23,7 +23,7 @@ defmodule Revix.Follows.Follow do
     follow
     |> cast(attrs, [:uri, :follower_uri, :following_uri, :origin, :accepted_at])
     |> validate_required([:uri, :follower_uri, :following_uri, :origin])
-    |> unique_constraint(:uri)
+    |> unique_constraint([:uri, :follower_uri])
     |> unique_constraint([:follower_uri, :following_uri])
   end
 
@@ -46,7 +46,8 @@ defmodule Revix.Follows.Follow do
   def uri_changeset(follow, uri) do
     follow
     |> change(uri: uri)
-    |> unique_constraint(:uri)
+    |> validate_required([:uri])
+    |> unique_constraint([:uri, :follower_uri])
   end
 
   # Re-following a local person: clear the soft-delete/reject and accept in one step,

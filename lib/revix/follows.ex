@@ -125,7 +125,7 @@ defmodule Revix.Follows do
 
   defp resolve_outbound_follow(follow_uri, actor_uri, changeset_fun) do
     follow_uri
-    |> get_follow_by_uri()
+    |> get_local_follow_by_uri()
     |> do_resolve_outbound_follow(actor_uri, changeset_fun)
   end
 
@@ -221,7 +221,7 @@ defmodule Revix.Follows do
   # `token` is the last segment of the follow's URI. It starts as the row id,
   # but a re-follow mints a new one.
   def get_local_follow(token) do
-    follow_ok_or_not_found(Repo.get_by(Follow, uri: Revix.URLs.follow_uri(token), origin: :local))
+    token |> Revix.URLs.follow_uri() |> get_local_follow_by_uri() |> follow_ok_or_not_found()
   end
 
   # An inbound follow we accepted: the record behind our Accept activity.
@@ -332,9 +332,8 @@ defmodule Revix.Follows do
   defp follow_ok_or_not_found(nil), do: {:error, :not_found}
   defp follow_ok_or_not_found(%Follow{} = follow), do: {:ok, follow}
 
-  defp get_follow_by_uri(uri) do
-    Repo.one(from f in Follow, where: f.uri == ^uri)
-  end
+  # Ids are unique only per follower: a remote follow may claim a local one's.
+  defp get_local_follow_by_uri(uri), do: Repo.get_by(Follow, uri: uri, origin: :local)
 
   # Only the follower's own follow: an id is the sender's claim, not proof.
   defp get_own_follow_by_uri(uri, follower_uri) do
