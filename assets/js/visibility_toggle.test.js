@@ -42,8 +42,9 @@ describe("VisibilityToggle hook", () => {
     const { el } = buildToggle()
     const input = el.querySelector("input[type=hidden]")
     const events = []
-    input.addEventListener("input", (e) => events.push(e.type))
-    input.addEventListener("change", (e) => events.push(e.type))
+    // LiveView hears these on the form, so they must bubble.
+    el.addEventListener("input", (e) => events.push(e.type))
+    el.addEventListener("change", (e) => events.push(e.type))
 
     clickOption(el, "private")
 

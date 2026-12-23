@@ -69,6 +69,7 @@ describe("ImageSort hook", () => {
     hook.mounted()
 
     expect(Sortable).toHaveBeenCalledWith(el, expect.objectContaining({
+      handle: "[aria-hidden='true']",
       animation: 150,
       ghostClass: "opacity-40"
     }))
@@ -273,6 +274,21 @@ describe("ImageSort hook — move buttons", () => {
     button(container, "img-2", "later").click()
 
     expect(order(container)).toEqual(["up-1", "img-1", "img-2"])
+    expect(hook.pushEvent).not.toHaveBeenCalled()
+  })
+
+  it("ignores clicks on the rest of a card", () => {
+    const { container, hook } = cards()
+    const errors = []
+    const onError = event => {
+      errors.push(event.error)
+      event.preventDefault()
+    }
+    window.addEventListener("error", onError)
+    container.querySelector("[data-ref]").click()
+    window.removeEventListener("error", onError)
+
+    expect(errors).toEqual([])
     expect(hook.pushEvent).not.toHaveBeenCalled()
   })
 

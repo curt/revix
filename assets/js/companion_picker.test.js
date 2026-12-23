@@ -84,6 +84,7 @@ describe("CompanionPicker hook — Enter in the search box", () => {
     const other = document.createElement("input")
     el.appendChild(other)
     expect(press(other, "Enter").defaultPrevented).toBe(false)
+    expect(press(other, "ArrowDown").defaultPrevented).toBe(false)
   })
 })
 
@@ -140,7 +141,7 @@ describe("CompanionPicker hook — arrow keys", () => {
     const { input, results } = mountHook(["Alice", "Bob"])
     results[1].focus()
 
-    press(results[1], "Escape")
+    expect(press(results[1], "Escape").defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(input)
   })
 

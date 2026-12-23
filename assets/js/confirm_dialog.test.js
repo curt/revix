@@ -151,6 +151,63 @@ describe("ConfirmDialog hook", () => {
     }
   })
 
+  describe("remembering what submitted the form", () => {
+    let cleanup
+
+    afterEach(() => cleanup())
+
+    // Submits a form with `submitter`, then opens its dialog with focus on
+    // another button.
+    function submitThenOpen({ publish = true, stop = false, uninstalled = false } = {}) {
+      cleanup = dialogs.installConfirmDialogTriggers(document)
+      const form = document.createElement("form")
+      form.id = "entry-form"
+      const submitter = document.createElement("button")
+      if (publish) submitter.setAttribute("data-publish-trigger", "")
+      form.append(submitter)
+      document.body.append(form)
+      if (stop) form.addEventListener("submit", e => e.stopPropagation())
+      if (uninstalled) cleanup()
+
+      form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, submitter }))
+      const open = () => setup({ beforeMount(dialog) { dialog.dataset.confirmDialogForm = form.id } })
+      return { submitter, open }
+    }
+
+    function close({ hook, el }) {
+      el.remove()
+      hook.destroyed()
+    }
+
+    it("ignores submitters that don't publish", () => {
+      const dialog = submitThenOpen({ publish: false }).open()
+      close(dialog)
+      expect(document.activeElement).toBe(dialog.trigger)
+    })
+
+    it("works when the form's own handler stops the event", () => {
+      const { submitter, open } = submitThenOpen({ stop: true })
+      close(open())
+      expect(document.activeElement).toBe(submitter)
+    })
+
+    it("applies only to the next dialog", () => {
+      const { submitter, open } = submitThenOpen()
+      close(open())
+      expect(document.activeElement).toBe(submitter)
+
+      const second = open()
+      close(second)
+      expect(document.activeElement).toBe(second.trigger)
+    })
+
+    it("stops once uninstalled", () => {
+      const dialog = submitThenOpen({ uninstalled: true }).open()
+      close(dialog)
+      expect(document.activeElement).toBe(dialog.trigger)
+    })
+  })
+
   it("leaves focus alone when the opening button is gone too", () => {
     const { hook, el, trigger } = setup()
     trigger.remove()

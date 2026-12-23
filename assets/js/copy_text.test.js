@@ -49,6 +49,19 @@ it("clears the message after a few seconds", async () => {
   expect(status()).toBe("")
 })
 
+it("restarts the countdown when copying again", async () => {
+  vi.useFakeTimers()
+  const button = document.querySelector("[data-copy-text]")
+  button.click()
+  await vi.advanceTimersByTimeAsync(2000)
+  button.click()
+
+  await vi.advanceTimersByTimeAsync(2999)
+  expect(status()).toBe("Copied")
+  await vi.advanceTimersByTimeAsync(1)
+  expect(status()).toBe("")
+})
+
 it("says when the copy fails", async () => {
   writeText.mockImplementation(() => Promise.reject(new Error("denied")))
   document.querySelector("[data-copy-text]").click()

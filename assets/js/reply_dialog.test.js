@@ -19,6 +19,8 @@ function setup({ text = "", returnFocus = "reply-to-entry" } = {}) {
     <textarea data-dialog-initial-focus></textarea>
   `
   el.querySelector("textarea").value = text
+  // Browsers leave the cursor at the start of server-rendered text.
+  el.querySelector("textarea").setSelectionRange(0, 0)
   el.showModal = vi.fn(() => el.setAttribute("open", ""))
   document.body.appendChild(el)
 
@@ -86,6 +88,31 @@ describe("ReplyDialog hook", () => {
     el.dispatchEvent(new Event("transitionend"))
 
     expect(document.activeElement).toBe(close)
+  })
+
+  it("does not pull focus back if the person moved within the dialog while it faded in", () => {
+    const realFocus = HTMLElement.prototype.focus
+    let fading = true
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (...args) {
+      if (fading && this.matches("[data-dialog-initial-focus]")) return
+      return realFocus.apply(this, args)
+    })
+    const { el, close } = setup()
+    close.focus()
+
+    fading = false
+    el.dispatchEvent(new Event("transitionend"))
+
+    expect(document.activeElement).toBe(close)
+  })
+
+  it("stops steering focus once the text box has had it", () => {
+    const { el, textarea } = setup()
+    textarea.blur()
+
+    el.dispatchEvent(new Event("transitionend"))
+
+    expect(document.activeElement).toBe(document.body)
   })
 
   it("turns Escape into a click on Close, so the server closes it", () => {

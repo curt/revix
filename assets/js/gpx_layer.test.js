@@ -71,6 +71,15 @@ describe("parseGpx", () => {
     expect(parseGpx(gpx).segments).toEqual([[{ lat: 40, lon: -105, ele: null, time: null }]])
   })
 
+  it("does not read a blank position or elevation as zero", () => {
+    const gpx = `<gpx><trk><trkseg>
+      <trkpt lat=" " lon="-105"></trkpt>
+      <trkpt lat="40" lon=""></trkpt>
+      <trkpt lat="40" lon="-105"><ele></ele></trkpt>
+    </trkseg></trk></gpx>`
+    expect(parseGpx(gpx).segments).toEqual([[{ lat: 40, lon: -105, ele: null, time: null }]])
+  })
+
   it("reads waypoints with their name, kind, elevation, and time", () => {
     expect(parseGpx(GPX).waypoints).toEqual([
       { id: "w1", lat: 40.0, lon: -105.0, ele: 1650.5, time: Date.UTC(2026, 4, 8, 14, 0, 0), name: "Start", kind: "start", endTime: null },
@@ -279,6 +288,17 @@ describe("addGpxLayers", () => {
 
     expect(group.layers[0].popup.querySelector("a")).toBeNull()
     expect(group.layers[1].popup.querySelector("a").getAttribute("href")).toBe("/places/abc")
+  })
+
+  it("draws a file with more waypoints than the page lists", () => {
+    const gpx = `<gpx><wpt lat="40" lon="-105"/><wpt lat="40.1" lon="-105.1"/></gpx>`
+    const group = addGpxLayers(fakeLeaflet(), {}, parseGpx(gpx), {
+      url: "/a.gpx",
+      timezone: null,
+      waypoints: [{ id: "w1", place: "/places/abc" }],
+    })
+
+    expect(group.layers.map((layer) => layer.popup.querySelector("a")?.getAttribute("href"))).toEqual(["/places/abc", undefined])
   })
 
   it("links nothing for a waypoint id the page doesn't list", () => {

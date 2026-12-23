@@ -54,7 +54,28 @@ describe("setupCooperativeTouch", () => {
 
     setupCooperativeTouch(map)
 
-    expect(map.dragging.disable).toHaveBeenCalled()
+    expect(map.dragging.enabled()).toBe(false)
+  })
+
+  it("leaves the map alone on devices without touch", () => {
+    // jsdom defines ontouchstart, so hide it to look like a mouse-only browser.
+    const owner = [window, Object.getPrototypeOf(window)].find((o) => Object.hasOwn(o, "ontouchstart"))
+    const descriptor = owner && Object.getOwnPropertyDescriptor(owner, "ontouchstart")
+    if (owner) delete owner.ontouchstart
+    Object.defineProperty(navigator, "maxTouchPoints", { configurable: true, value: 0 })
+
+    try {
+      const map = createMapStub()
+      setupCooperativeTouch(map)
+      expect(map.dragging.enabled()).toBe(true)
+      expect(map.container.children).toHaveLength(0)
+
+      Object.defineProperty(navigator, "maxTouchPoints", { configurable: true, value: 1 })
+      setupCooperativeTouch(map)
+      expect(map.dragging.enabled()).toBe(false)
+    } finally {
+      if (owner) Object.defineProperty(owner, "ontouchstart", descriptor)
+    }
   })
 
   it("shows hint on first single-finger touch and stores session flag", () => {
@@ -91,10 +112,34 @@ describe("setupCooperativeTouch", () => {
     setupCooperativeTouch(map)
 
     dispatchTouchEvent(map.container, "touchstart", 2)
-    expect(map.dragging.enable).toHaveBeenCalled()
+    expect(map.dragging.enabled()).toBe(true)
 
     dispatchTouchEvent(map.container, "touchend", 1)
-    expect(map.dragging.disable).toHaveBeenCalled()
+    expect(map.dragging.enabled()).toBe(false)
+  })
+
+  it("follows fingers that join or leave mid-gesture", () => {
+    const map = createMapStub()
+    setupCooperativeTouch(map)
+
+    dispatchTouchEvent(map.container, "touchmove", 2)
+    expect(map.dragging.enabled()).toBe(true)
+
+    dispatchTouchEvent(map.container, "touchmove", 1)
+    expect(map.dragging.enabled()).toBe(false)
+  })
+
+  it("saves the hint for a one-finger touch", () => {
+    const map = createMapStub()
+    setupCooperativeTouch(map)
+    const hint = map.container.querySelector("div")
+
+    dispatchTouchEvent(map.container, "touchstart", 2)
+    dispatchTouchEvent(map.container, "touchend", 0)
+    expect(hint.classList.contains("hidden")).toBe(true)
+
+    dispatchTouchEvent(map.container, "touchstart", 1)
+    expect(hint.classList.contains("hidden")).toBe(false)
   })
 
   it("disables dragging on touchcancel", () => {
@@ -104,7 +149,7 @@ describe("setupCooperativeTouch", () => {
     dispatchTouchEvent(map.container, "touchstart", 2)
     dispatchTouchEvent(map.container, "touchcancel", 0)
 
-    expect(map.dragging.disable).toHaveBeenCalled()
+    expect(map.dragging.enabled()).toBe(false)
   })
 })
 

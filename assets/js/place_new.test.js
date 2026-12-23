@@ -93,6 +93,16 @@ describe("PlaceNew hook", () => {
     expect(status()).toBe("Géolocalisation indisponible")
   })
 
+  it("asks for a precise position, for up to 15 seconds", () => {
+    const getCurrentPosition = vi.fn()
+    stubGeolocation({ getCurrentPosition })
+    mountHook()
+
+    button().click()
+
+    expect(getCurrentPosition.mock.calls[0][2]).toEqual({ enableHighAccuracy: true, timeout: 15000 })
+  })
+
   it("re-enables the button after an update", () => {
     stubGeolocation({ getCurrentPosition: vi.fn() })
     const hook = mountHook()

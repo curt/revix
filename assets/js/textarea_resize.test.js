@@ -45,6 +45,24 @@ describe("preserveTextareaSize", () => {
     expect(toEl.style.height).toBe("80px")
   })
 
+  it("does not overwrite a width the incoming markup sets itself", () => {
+    const fromEl = textarea({ width: "480px" })
+    const toEl = textarea({ width: "80px" })
+
+    preserveTextareaSize(fromEl, toEl)
+
+    expect(toEl.style.width).toBe("80px")
+  })
+
+  it("keeps the incoming width when only the height was resized", () => {
+    const fromEl = textarea({ height: "220px" })
+    const toEl = textarea({ width: "80px" })
+
+    preserveTextareaSize(fromEl, toEl)
+
+    expect(toEl.style.width).toBe("80px")
+  })
+
   it("is a no-op when the live element has no inline height", () => {
     const fromEl = textarea()
     const toEl = textarea()

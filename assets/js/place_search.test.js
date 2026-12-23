@@ -124,6 +124,15 @@ describe("PlaceSearch hook — locate button (geolocation available)", () => {
     expect(geolocationMock.getCurrentPosition).toHaveBeenCalledOnce()
   })
 
+  it("asks for a precise position, for up to 15 seconds", () => {
+    const form = makeForm({ withLocateBtn: true })
+    mountHook(form)
+
+    form.querySelector("#locate-btn").click()
+
+    expect(geolocationMock.getCurrentPosition.mock.calls[0][2]).toEqual({ enableHighAccuracy: true, timeout: 15000 })
+  })
+
   it("successful geolocation pushes locate event with coordinates", () => {
     const form = makeForm({ withLocateBtn: true })
     const hook = mountHook(form)

@@ -165,6 +165,27 @@ describe("UnsavedChanges hook", () => {
     expect(unload().defaultPrevented).toBe(true)
   })
 
+  it("still asks once the server has answered, without data-dirty", async () => {
+    const form = buildForm()
+    hook = mountHook(form)
+    type()
+    await startChange(form)
+    await endChange(form)
+
+    expect(unload().defaultPrevented).toBe(true)
+  })
+
+  it("waits for the answer when other classes change meanwhile", async () => {
+    const form = buildForm({ dirty: "false" })
+    hook = mountHook(form)
+    type()
+    await startChange(form)
+    form.classList.add("phx-focus-loading")
+    await Promise.resolve()
+
+    expect(unload().defaultPrevented).toBe(true)
+  })
+
   it("stops watching the form once destroyed", () => {
     const disconnect = vi.spyOn(MutationObserver.prototype, "disconnect")
     hook = mountHook(buildForm({ dirty: "false" }))

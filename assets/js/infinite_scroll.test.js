@@ -10,10 +10,12 @@ import { createInfiniteScrollHook } from "./infinite_scroll.js"
 // controllable version: capture the callback and expose a way to fire it.
 let observedElements
 let lastCallback
+let lastOptions
 
 class FakeIntersectionObserver {
-  constructor(callback) {
+  constructor(callback, options) {
     lastCallback = callback
+    lastOptions = options
     this.observed = []
   }
   observe(el) {
@@ -52,6 +54,12 @@ describe("InfiniteScroll hook", () => {
     mountHook(el)
 
     expect(observedElements).toContain(el)
+  })
+
+  it("starts loading 200px before the sentinel is visible", () => {
+    mountHook(document.createElement("div"))
+
+    expect(lastOptions).toEqual({ rootMargin: "200px" })
   })
 
   it("pushes load_more when the sentinel intersects", () => {
@@ -194,6 +202,7 @@ describe("InfiniteScroll hook", () => {
 
     it("leaves focus alone when scrolling loaded the last page", () => {
       const hook = mountHook(sentinel())
+      lastCallback([{ isIntersecting: true }])
       lastPage(hook)
 
       expect(document.activeElement).toBe(document.body)

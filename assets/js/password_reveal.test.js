@@ -93,6 +93,43 @@ it("ignores a toggle whose input is missing, and clicks elsewhere", () => {
   expect(label()).toBe("Show password")
 })
 
+it("hides the password even if the form's own handler stops the submit event", () => {
+  const { form, input, button } = page()
+  form.addEventListener("submit", event => event.stopPropagation())
+  button.click()
+
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+
+  expect(input.type).toBe("password")
+})
+
+it("submits a form whose toggle has no input", () => {
+  const { form, button } = page()
+  button.setAttribute("aria-controls", "nope")
+
+  const errors = []
+  const onError = event => {
+    errors.push(event.error)
+    event.preventDefault()
+  }
+  window.addEventListener("error", onError)
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+  window.removeEventListener("error", onError)
+
+  expect(errors).toEqual([])
+})
+
+it("leaves submits alone once uninstalled", () => {
+  const { form, input, button } = page()
+  button.click()
+  uninstall()
+  uninstall = null
+
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+
+  expect(input.type).toBe("text")
+})
+
 it("stops handling clicks once uninstalled", () => {
   const { input, button } = page()
   uninstall()

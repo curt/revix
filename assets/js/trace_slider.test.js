@@ -46,6 +46,13 @@ describe("buildProfile", () => {
     expect(profile.points[3]).toMatchObject({ lat: 41.02, lon: -105.0, time: T0 + 3700 * 1000 })
   })
 
+  it("measures east-west distance too", () => {
+    // From the equator to any point 90 degrees of longitude away is a quarter
+    // of the way around the globe, whatever its latitude.
+    const profile = buildProfile([[p(0, 0, 0), p(60, 90, 60)]])
+    expect(profile.total).toBeCloseTo((EARTH_RADIUS_METERS * Math.PI) / 2, 3)
+  })
+
   it("is empty without points", () => {
     expect(buildProfile([])).toEqual({ points: [], total: 0 })
   })
@@ -128,6 +135,15 @@ describe("describePosition", () => {
     ])
   })
 
+  it("leaves out both times when only the start has one", () => {
+    const profile = buildProfile([[p(40.0, -105.0, 0), p(40.01, -105.0, null)]])
+
+    expect(describePosition(profile.points[1], profile, "UTC").map(([label]) => label)).toEqual([
+      "Distance",
+      "Position",
+    ])
+  })
+
   it("starts with the name of a waypoint it is near, or its kind", () => {
     const profile = buildProfile([[p(40.0, -105.0, 0), p(40.01, -105.0, 60)]])
     const lunch = { ...p(40.01, -105.0, 60), name: "Lunch Break", kind: "stop" }
@@ -164,6 +180,25 @@ describe("nearbyWaypoint", () => {
     const end = waypoint(40.0, 7200, null, "end")
     expect(nearbyWaypoint(p(40.0, -105.0, 30), [end, start])).toBe(start)
     expect(nearbyWaypoint(p(40.0, -105.0, 7100), [start, end])).toBe(end)
+  })
+
+  it("picks the same waypoint whatever order they come in", () => {
+    const sooner = waypoint(40.0003, 700, "Sooner")
+    const later = waypoint(40.0, 5000, "Later")
+    expect(nearbyWaypoint(here, [sooner, later])).toBe(sooner)
+    expect(nearbyWaypoint(here, [later, sooner])).toBe(sooner)
+
+    const near = waypoint(40.0001, null, "Near")
+    const far = waypoint(40.0003, null, "Far")
+    expect(nearbyWaypoint(here, [near, far])).toBe(near)
+    expect(nearbyWaypoint(here, [far, near])).toBe(near)
+  })
+
+  it("does not take a missing time for the start of 1970", () => {
+    const untimed = waypoint(40.0, null, "Untimed")
+    const timed = waypoint(40.0003, 5000, "Timed")
+    const early = { ...here, time: 1000 }
+    expect(nearbyWaypoint(early, [untimed, timed])).toBe(timed)
   })
 
   it("prefers a timed waypoint, then the nearest in distance", () => {

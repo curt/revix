@@ -275,6 +275,19 @@ describe("installLiveViewHold", () => {
     expect(document.getElementById("f").classList.contains("phx-held")).toBe(true)
   })
 
+  it("replays a held submit that never had a submitter", async () => {
+    render(`${lvRoot()}<form id="f"><input name="q" /></form></div>`)
+    install()
+    const form = document.getElementById("f")
+    const submits = vi.fn(e => e.preventDefault())
+    form.addEventListener("submit", submits)
+
+    form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }))
+    root().classList.add("phx-connected")
+
+    await vi.waitFor(() => expect(submits).toHaveBeenCalledTimes(1))
+  })
+
   it("replays a held submit without a submitter once the submitter is gone", async () => {
     render(`${lvRoot()}<form id="f"><button id="go" type="submit">Go</button></form></div>`)
     install()
