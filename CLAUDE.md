@@ -12,7 +12,8 @@ Read `AGENTS.md` too: general Phoenix/Elixir/Ecto/HTML guidelines.
 - `make credo`: `mix credo --strict`; CI fails on any issue. `mix credo explain file.ex:LINE` explains one
 - JS: `cd assets && npm test` (vitest, jsdom)
 - `make browser-tests`: installs Playwright browsers, builds assets, runs `mix test --only playwright`
-- `make mutate-js ARGS="--mutate js/foo.js:10-40"`: StrykerJS; paths are relative to `assets/`
+- `make mutate TESTS="test/revix/foo_test.exs" ARGS="--since main"`: Mutare on changed lines, uncommitted ones included. Without `TESTS` it first runs the whole suite (~4 min). Always scope with `--since`, `--only` or `--line`: mutating all of `lib/` at once doesn't compile. One run at a time across worktrees; they share `revix_test1`–`4`
+- `make mutate-js ARGS="--mutate js/foo.js:10-40"`: StrykerJS; paths are relative to `assets/`. Not while `make mutate` runs: Mutare copies its temp files and crashes
 
 `tests`, `precommit` and `coverage` run the same instrumented suite: run one per session. Use `make`, not `mix test`/`mix precommit`, so `.env` loads; `mix test path/to_test.exs` is fine for targeted runs.
 

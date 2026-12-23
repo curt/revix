@@ -133,6 +133,9 @@ browser-tests:
 	MIX_ENV=test mix do assets.setup + assets.build
 	mix test --only playwright
 
+mutate:
+	MUTATE_TESTS="$(TESTS)" mix mutare $(ARGS)
+
 mutate-js:
 	cd assets && npx stryker run $(ARGS)
 

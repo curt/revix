@@ -108,7 +108,17 @@ defmodule Revix.MixProject do
       {:http_signatures, "~> 0.1"},
       {:excoveralls, "~> 0.18", only: [:test, :dev]},
       {:mox, "~> 1.2", only: :test},
-      {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+
+      # mutation testing; configured in .mutare.exs
+      {:mutare, "~> 0.6.1", only: [:dev, :test], runtime: false},
+      {:mutare_ecto, "~> 0.4", only: [:dev, :test], runtime: false},
+      {:mutare_plug, "~> 0.3", only: [:dev, :test], runtime: false},
+      {:mutare_phoenix, "~> 0.4", only: [:dev, :test], runtime: false},
+      {:mutare_phoenix_live_view, "~> 0.2", only: [:dev, :test], runtime: false},
+      {:mutare_oban, "~> 0.3", only: [:dev, :test], runtime: false},
+      {:mutare_gettext, "~> 0.2", only: [:dev, :test], runtime: false},
+      {:mutare_swoosh, "~> 0.3", only: [:dev, :test], runtime: false}
     ]
   end
 
