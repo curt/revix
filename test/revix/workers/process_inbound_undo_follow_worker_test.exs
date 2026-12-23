@@ -105,6 +105,66 @@ defmodule Revix.Workers.ProcessInboundUndoFollowWorkerTest do
     end
   end
 
+  describe "perform/1 with an embedded follow whose id isn't stored" do
+    defp undo_embedded(person, actor, embedded) do
+      activity = %{
+        "type" => "Undo",
+        "id" => actor <> "#undo",
+        "actor" => actor,
+        "object" =>
+          Map.merge(
+            %{
+              "type" => "Follow",
+              "id" => @follow_uri <> "-newer",
+              "actor" => @follower_uri,
+              "object" => person.uri
+            },
+            embedded
+          )
+      }
+
+      perform_job(ProcessInboundUndoFollowWorker, %{
+        "activity" => activity,
+        "person_id" => person.id
+      })
+    end
+
+    setup do
+      person = person_fixture()
+      insert_active_follow(person.uri)
+      %{person: person}
+    end
+
+    test "ends the follow its actor and object name", %{person: person} do
+      assert :ok = undo_embedded(person, @follower_uri, %{})
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get_by!(Follow, uri: @follow_uri)
+    end
+
+    test "treats a null id as missing", %{person: person} do
+      assert :ok = undo_embedded(person, @follower_uri, %{"id" => nil})
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get_by!(Follow, uri: @follow_uri)
+    end
+
+    test "needs only the id when it is stored", %{person: person} do
+      id_only = %{"id" => @follow_uri, "actor" => nil, "object" => nil}
+
+      assert :ok = undo_embedded(person, @follower_uri, id_only)
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get_by!(Follow, uri: @follow_uri)
+    end
+
+    test "leaves a follow of someone else active", %{person: person} do
+      other = %{"object" => person_fixture().uri}
+
+      assert :ok = undo_embedded(person, @follower_uri, other)
+      assert %Follow{unfollowed_at: nil} = Repo.get_by!(Follow, uri: @follow_uri)
+    end
+
+    test "leaves the follow active when the sender isn't its actor", %{person: person} do
+      assert :ok = undo_embedded(person, "https://evil.example.com/users/mallory", %{})
+      assert %Follow{unfollowed_at: nil} = Repo.get_by!(Follow, uri: @follow_uri)
+    end
+  end
+
   describe "perform/1 with someone else's follow" do
     test "leaves the follow active when the object is its URI" do
       person = person_fixture()
