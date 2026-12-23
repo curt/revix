@@ -133,6 +133,9 @@ browser-tests:
 	MIX_ENV=test mix do assets.setup + assets.build
 	mix test --only playwright
 
+mutate-js:
+	cd assets && npx stryker run $(ARGS)
+
 coveralls-push:
 	@$(call require-env-var,COVERALLS_REPO_TOKEN)
 	scripts/coveralls-post.sh

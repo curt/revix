@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "mutate": ["js/**/*.js", "!js/**/*.test.js", "!js/app.js"],
+  "disableBail": true,
+  "cleanTempDir": "always",
+  "reporters": ["clear-text", "json"]
+}

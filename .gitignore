@@ -32,6 +32,10 @@ revix-*.tar
 npm-debug.log
 /assets/node_modules/
 
+# StrykerJS sandboxes and reports.
+/assets/.stryker-tmp/
+/assets/reports/
+
 # Local environment
 .env
 

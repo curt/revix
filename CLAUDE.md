@@ -12,6 +12,7 @@ Read `AGENTS.md` too: general Phoenix/Elixir/Ecto/HTML guidelines.
 - `make credo`: `mix credo --strict`; CI fails on any issue. `mix credo explain file.ex:LINE` explains one
 - JS: `cd assets && npm test` (vitest, jsdom)
 - `make browser-tests`: installs Playwright browsers, builds assets, runs `mix test --only playwright`
+- `make mutate-js ARGS="--mutate js/foo.js:10-40"`: StrykerJS; paths are relative to `assets/`
 
 `tests`, `precommit` and `coverage` run the same instrumented suite: run one per session. Use `make`, not `mix test`/`mix precommit`, so `.env` loads; `mix test path/to_test.exs` is fine for targeted runs.
 
