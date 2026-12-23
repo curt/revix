@@ -94,17 +94,50 @@ defmodule Revix.Workers.ProcessInboundFollowWorkerTest do
       assert String.starts_with?(follow.uri, "tag:")
     end
 
-    test "refuses an id on another host than the follower's" do
-      person = person_fixture()
-      activity = %{base_activity(person.uri) | "id" => "https://other.example.com/follows/43"}
+    defp follow_with_id(person, id) do
+      perform_job(ProcessInboundFollowWorker, %{
+        "activity" => %{base_activity(person.uri) | "id" => id},
+        "person_id" => person.id
+      })
+    end
 
-      assert {:error, :foreign_id} =
+    test "refuses an id on another host than the follower's, or that isn't a URI" do
+      person = person_fixture()
+
+      for id <- ["https://other.example.com/follows/43", "https:///follows/43", "follows/43", ""] do
+        assert {:error, :foreign_id} = follow_with_id(person, id)
+      end
+
+      assert Repo.aggregate(Follow, :count) == 0
+    end
+
+    test "accepts an id that names no host, or the follower's in another form" do
+      person = person_fixture()
+
+      for id <- [
+            "urn:uuid:6f1c0a52-7d0e-4a39-9a55-0d3c1f6a2b11",
+            "tag:remote.example.com,2026:follow:1",
+            "http://remote.example.com/follows/1",
+            "https://Remote.Example.com:8443/follows/1"
+          ] do
+        assert :ok = follow_with_id(person, id)
+        assert Repo.one!(Follow).uri == id
+      end
+    end
+
+    test "compares hosts whatever case the follower's is in" do
+      person = person_fixture()
+
+      activity = %{
+        base_activity(person.uri)
+        | "actor" => "https://Remote.Example.com/users/alice"
+      }
+
+      assert :ok =
                perform_job(ProcessInboundFollowWorker, %{
                  "activity" => activity,
                  "person_id" => person.id
                })
-
-      assert Repo.aggregate(Follow, :count) == 0
     end
 
     test "is idempotent for duplicate activity" do

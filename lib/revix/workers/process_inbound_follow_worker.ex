@@ -6,7 +6,6 @@ defmodule Revix.Workers.ProcessInboundFollowWorker do
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.ActivityPub.TagUri
-  alias Revix.Federation.Origin
   alias Revix.Follows
   alias Revix.Workers.BlockedActorGuard
 
@@ -32,11 +31,18 @@ defmodule Revix.Workers.ProcessInboundFollowWorker do
 
   # Ids are unique, so a foreign one could block the follow it belongs to.
   defp follow_uri(id, follower_uri) when is_binary(id) do
-    if Origin.same?(id, follower_uri), do: {:ok, id}, else: {:error, :foreign_id}
+    if own_id?(URI.parse(id), URI.parse(follower_uri)),
+      do: {:ok, id},
+      else: {:error, :foreign_id}
   end
 
   defp follow_uri(_id, _follower_uri) do
     {_id, uri} = TagUri.generate("follow")
     {:ok, uri}
   end
+
+  defp own_id?(%URI{scheme: nil}, _follower), do: false
+  # Such as `tag:` and `urn:` ids, which name no host to compare.
+  defp own_id?(%URI{host: nil}, _follower), do: true
+  defp own_id?(id, follower), do: String.downcase(id.host) == String.downcase(follower.host)
 end
