@@ -59,6 +59,20 @@ defmodule RevixWeb.SiteSettingsLiveTest do
       assert site.description == "Updated body"
     end
 
+    test "shows the saved settings and a confirmation", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/settings/site")
+
+      view
+      |> form("#site-settings-form", site: %{title: "Updated Title", description: "**Updated**"})
+      |> render_submit()
+
+      assert has_element?(view, "#flash-info", "Site settings updated.")
+      assert has_element?(view, "header a", "Updated Title")
+      assert has_element?(view, "#site-settings-form input[value='Updated Title']")
+      assert has_element?(view, "#site-settings-form textarea", "**Updated**")
+      assert has_element?(view, "#site-settings-form .prose strong", "Updated")
+    end
+
     test "renders a markdown preview on change", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/settings/site")
 
@@ -96,6 +110,22 @@ defmodule RevixWeb.SiteSettingsLiveTest do
         |> render_submit()
 
       assert html =~ "should be at most"
+    end
+
+    test "a rejected save changes nothing and can be corrected", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/settings/site")
+      too_long = String.duplicate("a", 256)
+
+      view |> form("#site-settings-form", site: %{title: too_long}) |> render_submit()
+
+      refute has_element?(view, "#flash-info")
+      assert has_element?(view, "#site-settings-form input[value='#{too_long}']")
+      refute Sites.get_site(RevixWeb.CanonicalRoutes.home_url())
+
+      view |> form("#site-settings-form", site: %{title: "Short"}) |> render_submit()
+
+      assert has_element?(view, "#flash-info", "Site settings updated.")
+      assert Sites.get_site(RevixWeb.CanonicalRoutes.home_url()).title == "Short"
     end
   end
 end

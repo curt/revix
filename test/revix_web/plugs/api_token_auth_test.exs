@@ -45,6 +45,20 @@ defmodule RevixWeb.Plugs.ApiTokenAuthTest do
     refute conn.halted
   end
 
+  test "ignores extra spaces around the token", %{conn: conn, scope: scope, table: table} do
+    {_token, plain} = api_token_fixture(scope)
+
+    refute (conn |> bearer(" #{plain} ") |> call(table)).halted
+  end
+
+  test "defaults to the import scope and 120 requests a minute, unless told otherwise" do
+    assert Enum.sort(ApiTokenAuth.init([])) ==
+             [limit: 120, rate_limiter: [], scope: "import", window_ms: 60_000]
+
+    given = [limit: 1, rate_limiter: [table: :t], scope: "other", window_ms: 5]
+    assert Enum.sort(ApiTokenAuth.init(given)) == given
+  end
+
   test "rejects a request with no token", %{conn: conn, table: table} do
     conn = call(conn, table)
 

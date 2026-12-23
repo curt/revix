@@ -486,6 +486,81 @@ defmodule RevixWeb.InboxControllerTest do
     end
   end
 
+  describe "routing" do
+    setup do
+      {:ok, _} =
+        Revix.Federation.Actors.upsert_remote_person(%{
+          uri: remote_actor_uri(),
+          public_key: public_key_pem(),
+          username: "alice",
+          display_name: "Alice"
+        })
+
+      %{person: person_fixture()}
+    end
+
+    defp activity(type, object) do
+      %{
+        "type" => type,
+        "id" => "#{remote_actor_uri()}/activities/1",
+        "actor" => remote_actor_uri(),
+        "object" => object
+      }
+    end
+
+    for {type, object, worker} <- [
+          {"Ping", "https://x.example/1", Revix.Workers.ProcessInboundPingWorker},
+          {"Pong", "https://x.example/1", Revix.Workers.ProcessInboundPongWorker},
+          {"Follow", "https://x.example/1", Revix.Workers.ProcessInboundFollowWorker},
+          {"Like", "https://x.example/1", Revix.Workers.ProcessInboundLikeWorker},
+          {"Undo", %{"type" => "Follow"}, Revix.Workers.ProcessInboundUndoFollowWorker},
+          {"Undo", %{"type" => "Like"}, Revix.Workers.ProcessInboundUndoLikeWorker},
+          {"Accept", %{"type" => "Follow"}, Revix.Workers.ProcessInboundAcceptFollowWorker},
+          {"Reject", %{"type" => "Follow"}, Revix.Workers.ProcessInboundRejectFollowWorker},
+          {"Create", %{"type" => "Note"}, Revix.Workers.ProcessInboundCreateNoteWorker},
+          {"Create", %{"type" => "Article"}, Revix.Workers.ProcessInboundCreateNoteWorker},
+          {"Create", %{"type" => "Event"}, Revix.Workers.ProcessInboundCreateNoteWorker},
+          {"Update", %{"type" => "Note"}, Revix.Workers.ProcessInboundUpdateNoteWorker},
+          {"Update", %{"type" => "Article"}, Revix.Workers.ProcessInboundUpdateNoteWorker},
+          {"Update", %{"type" => "Event"}, Revix.Workers.ProcessInboundUpdateNoteWorker},
+          {"Update", %{"type" => "Person"}, Revix.Workers.ProcessInboundUpdateActorWorker},
+          {"Delete", "https://x.example/1", Revix.Workers.ProcessInboundDeleteWorker}
+        ] do
+      test "hands #{type} of #{inspect(object)} to #{inspect(worker)}", %{
+        conn: conn,
+        person: person
+      } do
+        activity = activity(unquote(type), unquote(Macro.escape(object)))
+
+        assert post_to_inbox(conn, person.id, activity).status == 202
+
+        assert [%{args: args}] = all_enqueued()
+        assert args == %{"activity" => activity, "person_id" => person.id}
+        assert_enqueued(worker: unquote(worker))
+      end
+    end
+
+    test "drops a Create of something that isn't a note", %{conn: conn, person: person} do
+      activity = activity("Create", %{"type" => "Question"})
+
+      assert post_to_inbox(conn, person.id, activity).status == 202
+      assert all_enqueued() == []
+    end
+
+    test "rejects an activity whose type, actor or id isn't a string", %{
+      conn: conn,
+      person: person
+    } do
+      for field <- ["type", "actor", "id"] do
+        activity = Map.put(activity("Like", "https://x.example/1"), field, ["x"])
+
+        assert post_to_inbox(conn, person.id, activity).status == 400, field
+      end
+
+      assert all_enqueued() == []
+    end
+  end
+
   describe "signed request requirements" do
     setup do
       {:ok, _} =

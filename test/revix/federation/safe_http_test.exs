@@ -115,6 +115,17 @@ defmodule Revix.Federation.SafeHttpTest do
       assert {:ok, %{status: 200}} = SafeHttp.get("https://remote.example.com/start", plug: plug)
     end
 
+    test "ignores a location that comes without a redirect status" do
+      plug = fn conn ->
+        conn
+        |> Plug.Conn.put_resp_header("location", "https://remote.example.com/other")
+        |> Plug.Conn.send_resp(200, "here")
+      end
+
+      assert {:ok, %{status: 200, body: "here"}} =
+               SafeHttp.get("https://remote.example.com/x", plug: plug)
+    end
+
     test "refuses a redirect to an unsafe URL" do
       plug = fn
         %{host: "remote.example.com"} = conn ->
@@ -172,6 +183,10 @@ defmodule Revix.Federation.SafeHttpTest do
       assert {127, 0, 0, 1} in ips
     end
 
+    test "resolves IPv6 addresses, so private ones are caught" do
+      assert SafeHttp.InetResolver.resolve("::1") == {:ok, [{0, 0, 0, 0, 0, 0, 0, 1}]}
+    end
+
     test "reports a name that can't resolve" do
       assert SafeHttp.InetResolver.resolve("revix-test.invalid") == {:error, :nxdomain}
     end
@@ -222,6 +237,18 @@ defmodule Revix.Federation.SafeHttpTest do
 
       assert SafeHttp.get("https://remote.example.com/x", plug: plug, max_body: 5) ==
                {:error, :too_large}
+    end
+
+    test "joins the chunks of a body within the limit" do
+      plug = fn conn ->
+        conn = Plug.Conn.send_chunked(conn, 200)
+        {:ok, conn} = Plug.Conn.chunk(conn, "123")
+        {:ok, conn} = Plug.Conn.chunk(conn, "45")
+        conn
+      end
+
+      assert {:ok, %{body: "12345"}} =
+               SafeHttp.get("https://remote.example.com/x", plug: plug, max_body: 5)
     end
 
     test "applies to the response at the end of a redirect" do

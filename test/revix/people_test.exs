@@ -55,6 +55,13 @@ defmodule Revix.PeopleTest do
       query |> People.search_people(exclude_uri) |> Enum.map(& &1.display_name) |> Enum.sort()
     end
 
+    test "returns the first ten by display name" do
+      for n <- Enum.shuffle(10..20), do: named("Zed #{n}")
+
+      found = "Zed" |> People.search_people("x") |> Enum.map(& &1.display_name)
+      assert found == for(n <- 10..19, do: "Zed #{n}")
+    end
+
     test "matches display names case-insensitively" do
       named("Alice Example")
       named("Bob Example")
@@ -364,6 +371,10 @@ defmodule Revix.PeopleTest do
       assert Repo.get_by(PersonToken, person_id: person.id)
     end
 
+    test "does not update email with a token that isn't base64", %{person: person} do
+      assert People.update_person_email(person, "not*base64!") == {:error, :transaction_aborted}
+    end
+
     test "does not update email if person email changed", %{person: person, token: token} do
       assert People.update_person_email(%{person | email: "current@example.com"}, token) ==
                {:error, :transaction_aborted}
@@ -530,6 +541,11 @@ defmodule Revix.PeopleTest do
       refute People.get_person_by_magic_link_token("oops")
     end
 
+    test "does not return person once their email has changed", %{person: person, token: token} do
+      person |> Ecto.Changeset.change(email: unique_person_email()) |> Repo.update!()
+      refute People.get_person_by_magic_link_token(token)
+    end
+
     test "does not return person for expired token", %{token: token} do
       {1, nil} = Repo.update_all(PersonToken, set: [inserted_at: ~N[2020-01-01 00:00:00]])
       refute People.get_person_by_magic_link_token(token)
@@ -578,6 +594,15 @@ defmodule Revix.PeopleTest do
       token = People.generate_person_session_token(person)
       assert People.delete_person_session_token(token) == :ok
       refute People.get_person_by_session_token(token)
+    end
+
+    test "leaves other sessions signed in" do
+      person = person_fixture()
+      token = People.generate_person_session_token(person)
+      others = for p <- [person, person_fixture()], do: People.generate_person_session_token(p)
+
+      People.delete_person_session_token(token)
+      assert Enum.all?(others, &People.get_person_by_session_token/1)
     end
   end
 
@@ -807,6 +832,27 @@ defmodule Revix.PeopleTest do
   describe "inspect/2 for the Person module" do
     test "does not include password" do
       refute inspect(%Person{password: "123456"}) =~ "password: \"123456\""
+    end
+  end
+
+  describe "get_people_by_uris/1" do
+    test "maps only the given URIs to their people" do
+      person = person_fixture()
+      person_fixture()
+
+      assert %{} = found = People.get_people_by_uris([person.uri, "https://nobody.example/1"])
+      assert Map.keys(found) == [person.uri]
+      assert found[person.uri].id == person.id
+    end
+  end
+
+  describe "update_person_avatar/2" do
+    test "stores the avatar" do
+      person = person_fixture()
+      avatar = %{filename: "me.png", binary: File.read!("test/support/fixtures/test.png")}
+
+      assert {:ok, _} = People.update_person_avatar(person, %{avatar: avatar})
+      assert %{file_name: "me.png"} = Repo.reload!(person).avatar
     end
   end
 

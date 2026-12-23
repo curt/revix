@@ -120,6 +120,30 @@ defmodule Revix.Federation.SignatureVerifierTest do
       assert {:error, :invalid_signature} = SignatureVerifier.verify(signed(@path_key_id))
     end
 
+    test "rejects a path key when its owner's document names no key id" do
+      actor = FederationFixtures.remote_actor_map()
+      nameless = %{actor | "publicKey" => Map.delete(actor["publicKey"], "id")}
+
+      stub_server(%{
+        "/users/alice/main-key" => key_document(@path_key_id, @actor_uri),
+        "/users/alice" => nameless
+      })
+
+      assert {:error, :invalid_signature} = SignatureVerifier.verify(signed(@path_key_id))
+    end
+
+    test "rejects a path key whose document names no owner" do
+      for document <- [
+            %{"id" => @path_key_id},
+            key_document(@path_key_id, %{"id" => @actor_uri}),
+            %{"publicKey" => key_document(@path_key_id, [@actor_uri])}
+          ] do
+        stub_server(%{"/users/alice/main-key" => document})
+
+        assert {:error, :invalid_signature} = SignatureVerifier.verify(signed(@path_key_id))
+      end
+    end
+
     test "rejects a path key whose owner is on another host, without fetching it" do
       test_pid = self()
       other = "https://other.example/users/alice"
@@ -180,6 +204,17 @@ defmodule Revix.Federation.SignatureVerifierTest do
 
     test "rejects a request with no signature" do
       assert {:error, :invalid_signature} = SignatureVerifier.verify(conn_without_signature())
+    end
+  end
+
+  describe "key_actor_uri/1" do
+    test "is the key id without its fragment" do
+      assert SignatureVerifier.key_actor_uri(signed("#{@actor_uri}#key")) == @actor_uri
+      assert SignatureVerifier.key_actor_uri(signed(@path_key_id)) == @path_key_id
+    end
+
+    test "is nil without a signature" do
+      assert SignatureVerifier.key_actor_uri(conn_without_signature()) == nil
     end
   end
 end

@@ -77,6 +77,26 @@ defmodule Revix.Federation.ActorsTest do
       assert key == public_key_pem()
     end
 
+    test "keeps a stored actor for a day" do
+      {:ok, person} = Actors.upsert_remote_person(%{uri: remote_actor_uri(), username: "alice"})
+
+      Revix.Repo.update_all(Ecto.Query.where(Revix.People.Person, id: ^person.id),
+        set: [updated_at: DateTime.add(DateTime.utc_now(), -23, :hour)]
+      )
+
+      Req.Test.stub(:federation, fn _conn -> flunk("refetched a fresh actor") end)
+
+      assert {:ok, %{id: id}} = Actors.get_or_fetch_person_by_uri(remote_actor_uri())
+      assert id == person.id
+    end
+
+    test "stores the profile URL the actor document gives" do
+      stub_actor(remote_actor_uri(), %{"url" => "https://remote.example.com/@alice"})
+
+      assert {:ok, %{url: "https://remote.example.com/@alice"}} =
+               Actors.get_or_fetch_person_by_uri(remote_actor_uri())
+    end
+
     test "fetches the avatar from an icon given as a plain URL" do
       stub_actor(remote_actor_uri(), %{"icon" => "https://remote.example.com/avatar.png"})
 
@@ -246,6 +266,21 @@ defmodule Revix.Federation.ActorsTest do
 
       assert :ok = Actors.store_remote_avatar(person, erin_attrs().icon_url)
       assert %{avatar: %{file_name: "avatar.jpg"}} = Revix.Repo.reload!(person)
+    end
+
+    test "names a GIF or PNG avatar by its type" do
+      gif = Base.decode64!("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+      {:ok, person} = Actors.upsert_remote_person(erin_attrs())
+
+      for {body, name} <- [
+            {gif, "avatar.gif"},
+            {File.read!("test/support/fixtures/test.png"), "avatar.png"}
+          ] do
+        Req.Test.stub(:federation, fn conn -> Plug.Conn.send_resp(conn, 200, body) end)
+
+        assert :ok = Actors.store_remote_avatar(person, erin_attrs().icon_url)
+        assert Revix.Repo.reload!(person).avatar.file_name == name
+      end
     end
 
     test "refuses an avatar over the size limit" do

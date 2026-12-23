@@ -81,6 +81,29 @@ defmodule Revix.ApiTokensTest do
     end
   end
 
+  describe "create_token_from_session/2" do
+    defp session_token(scope, minutes_ago, seconds_ago) do
+      ago = DateTime.add(DateTime.utc_now(:second), -(minutes_ago * 60 + seconds_ago))
+      People.generate_person_session_token(%{scope.person | authenticated_at: ago})
+    end
+
+    test "is refused without a session" do
+      assert {:error, :forbidden} = ApiTokens.create_token_from_session(nil, %{"name" => "A"})
+    end
+
+    test "needs sign-in within the last ten minutes", %{scope: scope} do
+      assert {:ok, _, _} =
+               scope
+               |> session_token(9, 30)
+               |> ApiTokens.create_token_from_session(%{"name" => "A"})
+
+      assert {:error, :reauthenticate} =
+               scope
+               |> session_token(10, 30)
+               |> ApiTokens.create_token_from_session(%{"name" => "B"})
+    end
+  end
+
   describe "verify_token/3" do
     test "returns the token and its owner, and records the use", %{scope: scope} do
       {token, plain} = api_token_fixture(scope, %{}, now: @now)
@@ -134,6 +157,32 @@ defmodule Revix.ApiTokensTest do
 
       {:ok, _} = People.set_person_role(demoted, :owner)
       assert {:error, :revoked} = ApiTokens.verify_token(plain, "import")
+    end
+
+    test "rejects a live token of a person who isn't the owner", %{scope: scope} do
+      {_token, plain} = api_token_fixture(scope)
+
+      # Skips set_person_role/2, which also revokes the token.
+      scope.person |> Ecto.Changeset.change(role: :user) |> Repo.update!()
+
+      assert {:error, :forbidden} = ApiTokens.verify_token(plain, "import")
+    end
+
+    test "demoting one owner leaves another's tokens alone", %{scope: scope} do
+      {_token, plain} = api_token_fixture(scope)
+      other = owner_scope_fixture()
+      api_token_fixture(other)
+      {:ok, _} = People.set_person_role(other.person, :user)
+
+      assert {:ok, _, _} = ApiTokens.verify_token(plain, "import")
+    end
+
+    test "demotion keeps the time a token was already revoked", %{scope: scope} do
+      {token, _plain} = api_token_fixture(scope)
+      {:ok, _} = ApiTokens.revoke_token(scope, token.id, now: @now)
+      {:ok, _} = People.set_person_role(scope.person, :user)
+
+      assert Repo.get!(ApiToken, token.id).revoked_at == @now
     end
 
     test "keeps the tokens of a person who stays the owner", %{scope: scope} do

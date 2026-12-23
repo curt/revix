@@ -40,6 +40,11 @@ defmodule RevixWeb.PersonAuthTest do
       refute get_session(conn, :to_be_removed)
     end
 
+    test "renews the session id, so a planted one can't be used", %{conn: conn, person: person} do
+      conn = PersonAuth.log_in_person(conn, person)
+      assert conn.private.plug_session_info == :renew
+    end
+
     test "keeps session when re-authenticating", %{conn: conn, person: person} do
       conn =
         conn
@@ -68,6 +73,19 @@ defmodule RevixWeb.PersonAuthTest do
     test "redirects to the configured path", %{conn: conn, person: person} do
       conn = conn |> PersonAuth.put_return_to("/hello") |> PersonAuth.log_in_person(person)
       assert redirected_to(conn) == "/hello"
+    end
+
+    test "ignores a return path left over half an hour ago", %{conn: conn, person: person} do
+      conn = PersonAuth.put_return_to(conn, "/hello")
+      stored_at = get_session(conn, :person_return_to_at)
+      assert_in_delta stored_at, System.system_time(:second), 5
+
+      conn =
+        conn
+        |> put_session(:person_return_to_at, stored_at - 1810)
+        |> PersonAuth.log_in_person(person)
+
+      assert redirected_to(conn) == ~p"/"
     end
 
     test "writes a cookie if remember_me is configured", %{conn: conn, person: person} do
@@ -217,6 +235,21 @@ defmodule RevixWeb.PersonAuthTest do
       assert new_signed_token != signed_token
       assert max_age == @remember_me_cookie_max_age
     end
+
+    test "reissues a token at seven days, not before", %{conn: conn, person: person} do
+      reissued? = fn days ->
+        token = People.generate_person_session_token(person)
+        offset_person_token(token, -days, :day)
+
+        conn
+        |> put_session(:person_token, token)
+        |> PersonAuth.fetch_current_scope_for_person([])
+        |> get_session(:person_token) != token
+      end
+
+      refute reissued?.(6)
+      assert reissued?.(7)
+    end
   end
 
   describe "require_sudo_mode/2" do
@@ -232,6 +265,21 @@ defmodule RevixWeb.PersonAuthTest do
 
       refute conn.halted
       refute conn.status
+    end
+
+    test "draws the line at ten minutes", %{conn: conn, person: person} do
+      halted? = fn seconds_ago ->
+        at = DateTime.add(DateTime.utc_now(:second), -seconds_ago)
+
+        conn
+        |> fetch_flash()
+        |> assign(:current_scope, Scope.for_person(%{person | authenticated_at: at}))
+        |> PersonAuth.require_sudo_mode([])
+        |> Map.fetch!(:halted)
+      end
+
+      refute halted?.(9 * 60 + 30)
+      assert halted?.(10 * 60 + 30)
     end
 
     test "redirects when authentication is too old", %{conn: conn, person: person} do

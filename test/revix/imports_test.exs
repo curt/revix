@@ -949,6 +949,13 @@ defmodule Revix.ImportsTest do
       assert Repo.get_by(Tag, name: longest)
     end
 
+    test "measures a tag name in characters, not bytes", %{scope: scope} do
+      longest = String.duplicate("é", Tag.name_max())
+
+      assert {:ok, :created, _entry} = put_post(scope, [longest])
+      assert Repo.get_by(Tag, name: longest)
+    end
+
     # Concurrent imports would otherwise both create a new tag, and one entry would fail.
     test "holds the owner's tag lock while tagging", %{scope: scope} do
       {:ok, :created, _entry} = put_post(scope, ["Hiking"])

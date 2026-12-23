@@ -158,6 +158,13 @@ defmodule RevixWeb.PersonSessionControllerTest do
       assert return_to_after(conn) == nil
     end
 
+    test "ignores a Referer from another host with the same scheme and port", %{conn: conn} do
+      site = URI.parse(RevixWeb.Endpoint.url())
+      other = "#{site.scheme}://evil.example:#{site.port}/checkins/abc"
+
+      assert return_to_after(put_req_header(conn, "referer", other)) == nil
+    end
+
     test "ignores a Referer from another port on the same host", %{conn: conn} do
       site = URI.parse(RevixWeb.Endpoint.url())
       other = URI.to_string(%{site | port: site.port + 1, path: "/checkins/abc"})

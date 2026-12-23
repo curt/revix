@@ -40,6 +40,15 @@ defmodule Revix.Workers.PurgeUnverifiedLocalPeopleWorkerTest do
       assert Repo.get(Person, person.id)
     end
 
+    test "keeps an unconfirmed local person for the whole grace period" do
+      person = unconfirmed_person_fixture()
+      backdate_person(person, 6)
+
+      assert :ok = perform_job(PurgeUnverifiedLocalPeopleWorker, %{})
+
+      assert Repo.get(Person, person.id)
+    end
+
     test "does not delete remote person with no confirmed_at past grace period" do
       {:ok, person} =
         Revix.Federation.Actors.upsert_remote_person(%{

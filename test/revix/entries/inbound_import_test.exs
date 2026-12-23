@@ -50,11 +50,14 @@ defmodule Revix.Entries.InboundImportTest do
         "longitude" => -105.0
       }
 
-      assert {:ok, %Entry{type: :checkin, place_uri: "https://remote.example.com/places/p1"}} =
+      assert {:ok,
+              %Entry{type: :checkin, place_uri: "https://remote.example.com/places/p1"} = entry} =
                Inbound.import_note(
                  note(%{"location" => [loc], "startTime" => "2026-05-12T09:00:00Z"}),
                  @actor_uri
                )
+
+      assert Revix.EntryPlaces.get_places_for_entry(entry.uri) == []
     end
 
     test "broadcasts a reply to the feed and its conversation by default" do
@@ -110,6 +113,27 @@ defmodule Revix.Entries.InboundImportTest do
 
       assert [%{content_type: "image/png", alt: "alt"}] =
                Revix.Media.get_images_for_entry(entry.id)
+    end
+
+    test "imports JPEG, GIF and WebP attachments under their own types" do
+      gif = Base.decode64!("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+      webp = Base.decode64!("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA")
+      jpeg = File.read!("test/support/fixtures/test.jpg")
+
+      for {type, extension, body} <- [
+            {"image/jpeg", ".jpg", jpeg},
+            {"image/gif", ".gif", gif},
+            {"image/webp", ".webp", webp}
+          ] do
+        Req.Test.stub(:inbound_attachment, &Plug.Conn.send_resp(&1, 200, body))
+        attachment = %{"type" => "Image", "url" => "https://remote.example.com/media/a"}
+        overrides = %{"id" => @note_uri <> extension, "attachment" => [attachment]}
+
+        {:ok, entry} = Inbound.import_note(note(overrides), @actor_uri)
+
+        assert [%{content_type: ^type, file: %{file_name: "attachment" <> ^extension}}] =
+                 Revix.Media.get_images_for_entry(entry.id)
+      end
     end
 
     test "skips an attachment larger than a local upload may be" do
