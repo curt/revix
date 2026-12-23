@@ -43,6 +43,12 @@ defmodule Revix.Follows.Follow do
     change(follow, unfollowed_at: nil, accepted_at: nil, rejected_at: nil)
   end
 
+  def uri_changeset(follow, uri) do
+    follow
+    |> change(uri: uri)
+    |> unique_constraint(:uri)
+  end
+
   # Re-following a local person: clear the soft-delete/reject and accept in one step,
   # since a local follow never waits on a federated Accept.
   def local_refollow_changeset(follow) do

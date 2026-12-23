@@ -420,14 +420,56 @@ defmodule Revix.FollowsTest do
       {:ok, original} = Follows.upsert_inbound_follow(attrs)
       {:ok, _} = Follows.undo_inbound_follow_by_uri(attrs.follower_uri, attrs.uri)
 
-      assert {:ok, %Follow{id: id}} =
-               Follows.upsert_inbound_follow(%{
-                 attrs
-                 | uri: "https://remote.example.com/follows/2"
-               })
+      new_uri = "https://remote.example.com/follows/2"
+
+      assert {:ok, %Follow{id: id, uri: ^new_uri}} =
+               Follows.upsert_inbound_follow(%{attrs | uri: new_uri})
 
       assert id == original.id
       assert Follows.follower_of?(attrs.follower_uri, attrs.following_uri)
+
+      # The follower undoes the follow by the id they last sent.
+      assert {:ok, _} = Follows.undo_inbound_follow_by_uri(attrs.follower_uri, new_uri)
+      refute Follows.follower_of?(attrs.follower_uri, attrs.following_uri)
+    end
+
+    # Their server lost the first follow, or we missed its Undo.
+    test "an active follow sent again takes the new id", %{scope: scope} do
+      original = insert_inbound(scope)
+      new_uri = "https://remote.example.com/follows/2"
+
+      assert {:ok, again} =
+               Follows.upsert_inbound_follow(%{
+                 uri: new_uri,
+                 follower_uri: original.follower_uri,
+                 following_uri: original.following_uri
+               })
+
+      assert again.id == original.id
+      assert again.accepted_at == original.accepted_at
+      assert Repo.get!(Follow, original.id).uri == new_uri
+    end
+
+    test "a repeated follow can't take the id of someone else's", %{scope: scope} do
+      theirs =
+        insert_follow(%{
+          uri: "https://remote.example.com/follows/taken",
+          follower_uri: "https://remote.example.com/users/carol"
+        })
+
+      active = insert_inbound(scope)
+
+      attrs = %{
+        uri: theirs.uri,
+        follower_uri: active.follower_uri,
+        following_uri: active.following_uri
+      }
+
+      assert {:error, %Ecto.Changeset{}} = Follows.upsert_inbound_follow(attrs)
+
+      {:ok, _} = Follows.undo_inbound_follow_by_uri(active.follower_uri, active.uri)
+      assert {:error, %Ecto.Changeset{}} = Follows.upsert_inbound_follow(attrs)
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get!(Follow, active.id)
     end
 
     test "broadcasts :follows_updated", %{scope: scope} do
