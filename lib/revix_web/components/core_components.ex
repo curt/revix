@@ -34,7 +34,7 @@ defmodule RevixWeb.CoreComponents do
   alias Phoenix.LiveView.JS
 
   @doc """
-  Renders flash notices.
+  Renders a flash notice. `Layouts.flash_group/1` places it on the page.
 
   ## Examples
 
@@ -58,7 +58,6 @@ defmodule RevixWeb.CoreComponents do
       id={@id}
       data-flash
       role="alert"
-      class="toast toast-top toast-end top-16 z-50"
       phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
       {@rest}
     >

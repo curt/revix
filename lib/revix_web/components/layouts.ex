@@ -188,7 +188,8 @@ defmodule RevixWeb.Layouts do
   end
 
   @doc """
-  Shows the flash group with standard titles and content.
+  Shows the flash group with standard titles and content, stacked so no
+  notice covers another.
 
   ## Examples
 
@@ -199,7 +200,7 @@ defmodule RevixWeb.Layouts do
 
   def flash_group(assigns) do
     ~H"""
-    <div id={@id} aria-live="polite">
+    <div id={@id} aria-live="polite" class="toast toast-top toast-end top-16 z-50">
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
 
