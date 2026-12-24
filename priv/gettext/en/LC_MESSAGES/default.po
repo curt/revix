@@ -3830,7 +3830,7 @@ msgstr ""
 msgid "Allow"
 msgstr ""
 
-#: lib/revix_web/controllers/o_auth_authorize_controller.ex:65
+#: lib/revix_web/controllers/o_auth_authorize_controller.ex:68
 #: lib/revix_web/controllers/o_auth_authorize_html/new.html.heex:9
 #, elixir-autogen, elixir-format
 msgid "Allow %{app}?"
@@ -3857,11 +3857,6 @@ msgstr ""
 msgid "Close this page and try again from the app."
 msgstr ""
 
-#: lib/revix_web/controllers/o_auth_authorize_html.ex:12
-#, elixir-autogen, elixir-format
-msgid "Create and edit check-ins and posts as you"
-msgstr ""
-
 #: lib/revix_web/live/app_grants_live.html.heex:49
 #, elixir-autogen, elixir-format
 msgid "No apps are signed in."
@@ -3870,11 +3865,6 @@ msgstr ""
 #: lib/revix_web/controllers/person_session_html/new.html.heex:79
 #, elixir-autogen, elixir-format
 msgid "Or enter the six-digit code from the email"
-msgstr ""
-
-#: lib/revix_web/controllers/o_auth_authorize_html.ex:10
-#, elixir-autogen, elixir-format
-msgid "See your check-ins, posts and other entries, including private ones"
 msgstr ""
 
 #: lib/revix_web/controllers/person_session_html/new.html.heex:85
@@ -3897,14 +3887,14 @@ msgstr ""
 msgid "Signed in as %{email}"
 msgstr ""
 
-#: lib/revix_web/live/app_grants_live.ex:15
+#: lib/revix_web/live/app_grants_live.ex:16
 #: lib/revix_web/live/app_grants_live.html.heex:9
 #: lib/revix_web/live/app_grants_live.html.heex:18
 #, elixir-autogen, elixir-format
 msgid "Signed-in apps"
 msgstr ""
 
-#: lib/revix_web/controllers/o_auth_authorize_html.ex:18
+#: lib/revix_web/controllers/o_auth_authorize_html.ex:15
 #, elixir-autogen, elixir-format
 msgid "The app asked to return somewhere this site can’t send you back to."
 msgstr ""
@@ -3914,7 +3904,7 @@ msgstr ""
 msgid "The code is wrong or has expired."
 msgstr ""
 
-#: lib/revix_web/controllers/o_auth_authorize_html.ex:15
+#: lib/revix_web/controllers/o_auth_authorize_html.ex:12
 #, elixir-autogen, elixir-format
 msgid "The request names an app this site doesn’t know."
 msgstr ""
@@ -3922,4 +3912,24 @@ msgstr ""
 #: lib/revix_web/controllers/o_auth_authorize_html/new.html.heex:25
 #, elixir-autogen, elixir-format
 msgid "You can sign it out at any time under Settings, Apps."
+msgstr ""
+
+#: lib/revix_web/app_scopes.ex:12
+#, elixir-autogen, elixir-format
+msgid "Create and edit check-ins and posts, like entries and reply as you"
+msgstr ""
+
+#: lib/revix_web/app_scopes.ex:9
+#, elixir-autogen, elixir-format
+msgid "See your timeline, check-ins, posts and other entries, including private ones"
+msgstr ""
+
+#: lib/revix_web/app_scopes.ex:15
+#, elixir-autogen, elixir-format
+msgid "read"
+msgstr ""
+
+#: lib/revix_web/app_scopes.ex:16
+#, elixir-autogen, elixir-format
+msgid "write"
 msgstr ""

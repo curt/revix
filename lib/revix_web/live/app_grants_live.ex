@@ -7,6 +7,7 @@ defmodule RevixWeb.AppGrantsLive do
 
   alias Revix.AppAuth
   alias Revix.AppAuth.Client
+  alias RevixWeb.AppScopes
 
   @impl true
   def mount(_params, _session, socket) do
@@ -36,6 +37,8 @@ defmodule RevixWeb.AppGrantsLive do
 
   defp load_grants(socket),
     do: assign(socket, :grants, AppAuth.list_grants(socket.assigns.current_scope))
+
+  defp scope_names(grant), do: Enum.map_join(grant.scopes, ", ", &AppScopes.label/1)
 
   # A client dropped from the config still shows, by its id.
   defp client_name(client_id) do

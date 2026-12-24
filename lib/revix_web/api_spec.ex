@@ -34,7 +34,7 @@ defmodule RevixWeb.ApiSpec do
                 refreshUrl: CanonicalRoutes.oauth_url(:token),
                 scopes: %{
                   "read" => "Read your entries and timeline",
-                  "write" => "Write your entries"
+                  "write" => "Write your entries, like and reply"
                 }
               }
             }

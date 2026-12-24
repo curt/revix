@@ -22,7 +22,7 @@
         <div class="min-w-0 grow">
           <p class="truncate font-medium" title={grant.device_name}>{grant.device_name}</p>
           <p class="text-xs text-base-content/60">
-            {client_name(grant.client_id)} · {Enum.join(grant.scopes, ", ")} · {gettext(
+            {client_name(grant.client_id)} · {scope_names(grant)} · {gettext(
               "last used %{date}",
               date: format_date(grant.last_used_at)
             )}

@@ -118,6 +118,25 @@ defmodule RevixWeb.AppGrantsLiveTest do
       assert has_element?(lv, "#app-grant-#{grant.id}", "revix-old · read, write")
     end
 
+    test "names the scopes in French", %{conn: conn, scope: scope} do
+      grant_fixture(scope)
+      [grant] = AppAuth.list_grants(scope)
+
+      {:ok, lv, _html} = live(conn, "/fr/settings/apps")
+
+      assert has_element?(lv, "#app-grant-#{grant.id}", "Revix for iOS · lecture, écriture ·")
+    end
+
+    test "shows a scope it doesn't know as it is", %{conn: conn, scope: scope} do
+      grant_fixture(scope)
+      [grant] = AppAuth.list_grants(scope)
+      Revix.Repo.update_all(Revix.AppAuth.Grant, set: [scopes: ["read", "admin"]])
+
+      {:ok, lv, _html} = live(conn, ~p"/settings/apps")
+
+      assert has_element?(lv, "#app-grant-#{grant.id}", "Revix for iOS · read, admin ·")
+    end
+
     test "is in the settings menu", %{conn: conn} do
       {:ok, _lv, html} = live(conn, ~p"/settings/apps")
       assert html =~ ~s(href="/settings/apps")

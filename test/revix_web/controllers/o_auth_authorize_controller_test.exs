@@ -33,10 +33,10 @@ defmodule RevixWeb.OAuthAuthorizeControllerTest do
       assert html =~ "Signed in as #{person.email}"
 
       assert doc |> LazyHTML.query("#oauth-scope-read") |> LazyHTML.text() =~
-               "See your check-ins, posts and other entries"
+               "See your timeline, check-ins, posts and other entries, including private ones"
 
       assert doc |> LazyHTML.query("#oauth-scope-write") |> LazyHTML.text() =~
-               "Create and edit check-ins and posts as you"
+               "Create and edit check-ins and posts, like entries and reply as you"
 
       assert doc |> LazyHTML.query("#oauth-scopes li") |> Enum.count() == 2
 

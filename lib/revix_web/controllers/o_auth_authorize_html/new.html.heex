@@ -18,7 +18,7 @@
       </p>
       <ul id="oauth-scopes" class="mt-2 list-disc space-y-1 pl-5">
         <li :for={scope <- @request.scopes} id={"oauth-scope-#{scope}"}>
-          {scope_description(scope)}
+          {AppScopes.description(scope)}
         </li>
       </ul>
       <p class="mt-3 text-sm text-base-content/70">
