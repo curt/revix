@@ -6,7 +6,7 @@ defmodule RevixWeb.ApiV1.PostController do
   alias Revix.AppEntries
   alias Revix.Entries
   alias RevixWeb.ApiSchemas
-  alias RevixWeb.ApiV1.{EntryResponse, Responses}
+  alias RevixWeb.ApiV1.{EntryResponse, IdempotencyKey, Responses}
   alias RevixWeb.CanonicalRoutes
 
   action_fallback RevixWeb.ApiV1.FallbackController
@@ -35,6 +35,7 @@ defmodule RevixWeb.ApiV1.PostController do
     operation_id: "createPost",
     summary: "Save a post as a draft, or publish it",
     security: Responses.security("write"),
+    parameters: [IdempotencyKey.parameter()],
     request_body: {"Post", "application/json", ApiSchemas.PostCreate, required: true},
     responses:
       [created: Responses.ok("Post", ApiSchemas.Entry)] ++
@@ -42,11 +43,13 @@ defmodule RevixWeb.ApiV1.PostController do
   )
 
   def create(conn, params) do
-    with {:ok, post} <-
+    with {:ok, once} <- IdempotencyKey.fetch(conn),
+         {:ok, post} <-
            AppEntries.create_post(
              conn.assigns.current_scope,
              Map.take(params, @create_fields),
-             CanonicalRoutes.app_entry_urls()
+             CanonicalRoutes.app_entry_urls(),
+             once: once
            ) do
       conn |> put_status(:created) |> EntryResponse.show(post)
     end

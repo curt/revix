@@ -121,6 +121,22 @@ defmodule RevixWeb.ApiV1.CheckinControllerTest do
                |> json_response(422)
     end
 
+    test "saves once however often it is retried with a key", %{conn: conn} do
+      conn = put_req_header(conn, "idempotency-key", "k1")
+      first = conn |> create() |> json_response(201)
+      again = create(conn, %{"content" => "New"})
+
+      assert json_response(again, 201) == first
+      assert_operation_response(again, "createCheckin")
+      assert Repo.aggregate(Entry, :count) == 1
+    end
+
+    test "refuses an unusable key", %{conn: conn} do
+      conn = conn |> put_req_header("idempotency-key", "") |> create()
+
+      assert %{"details" => %{"idempotency_key" => [_]}} = json_response(conn, 422)
+    end
+
     test "tags need a contributor", %{conn: conn} do
       assert json_response(create(conn, %{"tags" => ["Coffee"]}), 403) == %{
                "error" => "forbidden"

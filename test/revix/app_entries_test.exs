@@ -1,11 +1,13 @@
 defmodule Revix.AppEntriesTest do
   use Revix.DataCase, async: true
 
+  import Revix.AppAuthFixtures
   import Revix.EntriesFixtures
   import Revix.MediaFixtures
   import Revix.PeopleFixtures
   import Revix.PlacesFixtures
 
+  alias Revix.AppAuth.Grant
   alias Revix.AppEntries
   alias Revix.Entries.Entry
   alias Revix.Media
@@ -21,6 +23,7 @@ defmodule Revix.AppEntriesTest do
   def post_url(post), do: "https://revix.test/posts/#{post.id}"
   def tag_uri(id), do: "https://revix.test/tags/#{id}"
 
+  @now ~U[2026-12-01 12:00:00Z]
   @urls %{
     checkin_uri: &__MODULE__.checkin_uri/1,
     checkin_url: &__MODULE__.checkin_url/2,
@@ -65,8 +68,19 @@ defmodule Revix.AppEntriesTest do
   defp companion_uris(entry),
     do: entry.uri |> Revix.EntryPeople.get_companions_for_entry() |> Enum.map(& &1.person_uri)
 
-  defp create_checkin(scope, attrs \\ %{}),
-    do: AppEntries.create_checkin(scope, checkin_attrs(attrs), @urls)
+  defp create_checkin(scope, attrs \\ %{}, opts \\ []),
+    do: AppEntries.create_checkin(scope, checkin_attrs(attrs), @urls, opts)
+
+  defp sign_in(scope) do
+    %{access_token: token} = grant_fixture(scope)
+    Repo.get_by!(Grant, access_token_hash: :crypto.hash(:sha256, token))
+  end
+
+  defp entry_count, do: Repo.aggregate(Entry, :count)
+
+  defp creates do
+    length(all_enqueued(worker: DeliverEntryWorker, args: %{"activity_type" => "Create"}))
+  end
 
   describe "create_checkin/3" do
     test "saves a draft at the place with its photos, tags and companions" do
@@ -343,6 +357,71 @@ defmodule Revix.AppEntriesTest do
                AppEntries.create_post(scope, %{"content" => "x", "publish" => true}, @urls)
 
       refute_enqueued(worker: DeliverEntryWorker)
+    end
+  end
+
+  describe "creating with an idempotency key" do
+    setup do
+      scope = owner_scope()
+      %{scope: scope, grant: sign_in(scope)}
+    end
+
+    test "returns the first check-in, delivered once", %{scope: scope, grant: grant} do
+      once = {grant.id, "k1"}
+      attrs = %{"publish" => true, "tags" => ["Coffee"]}
+      {:ok, first} = create_checkin(scope, attrs, once: once, now: @now)
+      later = DateTime.add(@now, 86_399)
+
+      # Whatever the retry says.
+      assert {:ok, again} = create_checkin(scope, %{"place_id" => "x"}, once: once, now: later)
+      assert {again.id, again.content, again.place.id} == {first.id, "Coffee", first.place.id}
+      assert {entry_count(), creates()} == {1, 1}
+
+      later = DateTime.add(@now, 86_400)
+      assert {:ok, next_day} = create_checkin(scope, attrs, once: once, now: later)
+      refute next_day.id == first.id
+    end
+
+    test "returns the first post, delivered once", %{scope: scope, grant: grant} do
+      attrs = %{"content" => "Body", "publish" => true, "published_tz" => "UTC"}
+      opts = [once: {grant.id, "k1"}]
+      {:ok, first} = AppEntries.create_post(scope, attrs, @urls, opts)
+
+      assert {:ok, again} = AppEntries.create_post(scope, %{"content" => "New"}, @urls, opts)
+      assert {again.id, again.content} == {first.id, "Body"}
+      assert {entry_count(), creates()} == {1, 1}
+    end
+
+    test "a refused create doesn't use up its key", %{scope: scope, grant: grant} do
+      opts = [once: {grant.id, "k1"}]
+      assert {:error, _} = create_checkin(scope, %{"image_ids" => ["x"]}, opts)
+      assert {:ok, _} = create_checkin(scope, %{}, opts)
+    end
+
+    test "refuses a key used for another kind of entry", %{scope: scope, grant: grant} do
+      opts = [once: {grant.id, "k1"}]
+      {:ok, _} = create_checkin(scope, %{}, opts)
+
+      assert AppEntries.create_post(scope, %{"content" => "x"}, @urls, opts) ==
+               {:error,
+                {:invalid_field, :idempotency_key, "was already used for another kind of entry"}}
+
+      assert entry_count() == 1
+    end
+
+    test "racing requests save once", %{scope: scope, grant: grant} do
+      attrs = checkin_attrs(%{"publish" => true, "tags" => ["Coffee"]})
+
+      ids =
+        1..8
+        |> Task.async_stream(
+          fn _ -> AppEntries.create_checkin(scope, attrs, @urls, once: {grant.id, "k1"}) end,
+          max_concurrency: 8
+        )
+        |> Enum.map(fn {:ok, {:ok, checkin}} -> checkin.id end)
+
+      assert [_] = Enum.uniq(ids)
+      assert {entry_count(), creates()} == {1, 1}
     end
   end
 

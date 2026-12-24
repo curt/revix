@@ -56,6 +56,21 @@ defmodule RevixWeb.ApiV1.PostControllerTest do
       assert_operation_response(conn, "createPost")
     end
 
+    test "saves once however often it is retried with a key", %{conn: conn} do
+      conn = put_req_header(conn, "idempotency-key", "k1")
+      first = conn |> create() |> json_response(201)
+      again = create(conn, %{"content" => "New"})
+
+      assert json_response(again, 201) == first
+      assert_operation_response(again, "createPost")
+    end
+
+    test "refuses an unusable key", %{conn: conn} do
+      conn = conn |> put_req_header("idempotency-key", "") |> create()
+
+      assert %{"details" => %{"idempotency_key" => [_]}} = json_response(conn, 422)
+    end
+
     test "publishing needs a zone", %{conn: conn} do
       assert %{"details" => %{"published_tz" => [_]}} =
                conn |> create(%{"publish" => true}) |> json_response(422)

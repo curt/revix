@@ -7,6 +7,7 @@ defmodule Revix.AppRepliesTest do
 
   alias Revix.AppAuth.Grant
   alias Revix.AppReplies
+  alias Revix.AppIdempotency.Key
   alias Revix.Entries
   alias Revix.Entries.{Conversations, Entry}
   alias Revix.Workers.DeliverEntryWorker
@@ -184,6 +185,23 @@ defmodule Revix.AppRepliesTest do
       assert {note_count(), length(delivered())} == {1, 1}
     end
 
+    test "refuses a key used for another kind of entry", ctx do
+      %{scope: scope, post: post, grant: grant} = ctx
+
+      Repo.insert!(%Key{
+        grant_id: grant.id,
+        entry_id: post.id,
+        key: "k1",
+        inserted_at: DateTime.utc_now(:second)
+      })
+
+      assert reply(scope, post, once: {grant.id, "k1"}) ==
+               {:error,
+                {:invalid_field, :idempotency_key, "was already used for another kind of entry"}}
+
+      assert note_count() == 0
+    end
+
     test "a refused reply doesn't use up its key", %{scope: scope, post: post, grant: grant} do
       once = [once: {grant.id, "k1"}]
       assert {:error, %Ecto.Changeset{}} = reply(scope, post, once, "")
@@ -207,14 +225,14 @@ defmodule Revix.AppRepliesTest do
     end
   end
 
-  describe "purge_expired_keys/1" do
+  describe "AppIdempotency.purge_expired/1" do
     test "forgets keys a day old, keeping the replies", ctx do
       %{scope: scope, post: post, grant: grant} = ctx
       {:ok, _} = reply(scope, post, once: {grant.id, "old"}, now: DateTime.add(@now, -86_400))
       {:ok, live} = reply(scope, post, once: {grant.id, "new"}, now: DateTime.add(@now, -86_399))
 
-      assert AppReplies.purge_expired_keys(now: @now) == {:ok, 1}
-      assert [%{key: "new", entry_id: entry_id}] = Repo.all(AppReplies.Key)
+      assert Revix.AppIdempotency.purge_expired(now: @now) == {:ok, 1}
+      assert [%{key: "new", entry_id: entry_id}] = Repo.all(Key)
       assert entry_id == live.id
       assert note_count() == 2
     end

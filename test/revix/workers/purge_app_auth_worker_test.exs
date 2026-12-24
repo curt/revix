@@ -5,7 +5,7 @@ defmodule Revix.Workers.PurgeAppAuthWorkerTest do
   import Revix.PeopleFixtures
 
   alias Revix.AppAuth.{AuthCode, Grant}
-  alias Revix.AppReplies.Key
+  alias Revix.AppIdempotency.Key
   alias Revix.Workers.PurgeAppAuthWorker
 
   test "purges expired codes and grants" do
@@ -21,7 +21,7 @@ defmodule Revix.Workers.PurgeAppAuthWorkerTest do
     assert Repo.get_by(Grant, access_token_hash: :crypto.hash(:sha256, live.access_token))
   end
 
-  test "purges expired reply keys" do
+  test "purges expired idempotency keys" do
     scope = person_scope_fixture()
     %{access_token: token} = grant_fixture(scope)
     grant = Repo.get_by!(Grant, access_token_hash: :crypto.hash(:sha256, token))

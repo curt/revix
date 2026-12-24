@@ -1,6 +1,6 @@
-defmodule Revix.AppReplies.Key do
+defmodule Revix.AppIdempotency.Key do
   @moduledoc """
-  An idempotency key an app sent with a reply, and the reply it posted.
+  An idempotency key an app sent, and the entry the request created.
   """
 
   use Revix.Schema

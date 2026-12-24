@@ -17,9 +17,10 @@ defmodule Revix.AppEntries do
   `:not_draft`, a changeset, an error
   from `Revix.Entries.References`, or for companions
   `{:missing, :person, uri}`, `{:invalid_ids, :companion_uris}` or
-  `{:too_many_ids, :companion_uris, max}`.
+  `{:too_many_ids, :companion_uris, max}`, or one from `Revix.AppIdempotency`.
   """
 
+  alias Revix.AppIdempotency
   alias Revix.Ecto.StorableText
   alias Revix.Entries
   alias Revix.Entries.Entry
@@ -35,9 +36,15 @@ defmodule Revix.AppEntries do
 
   @doc """
   A new check-in at `"place_id"`, a draft unless `"publish"` is `true`, with
-  `"image_ids"`, `"tags"` (names) and `"companion_uris"`.
+  `"image_ids"`, `"tags"` (names) and `"companion_uris"`. Opts: `:once`, a
+  `{grant_id, key}` to create it at most once (`Revix.AppIdempotency`), and
+  `:now`.
   """
-  def create_checkin(scope, attrs, urls) do
+  def create_checkin(scope, attrs, urls, opts \\ []) do
+    create_once(:checkin, scope, opts, &new_checkin(scope, attrs, urls, &1))
+  end
+
+  defp new_checkin(scope, attrs, urls, remember) do
     with {:ok, place} <- References.place(attrs["place_id"]),
          {:ok, companion_uris} <- companions(attrs["companion_uris"]) do
       scope
@@ -48,16 +55,20 @@ defmodule Revix.AppEntries do
         urls.checkin_url,
         mode: mode(attrs),
         companion_uris: companion_uris,
-        attach: &attach(&1, scope, attrs, urls.tag_uri)
+        attach: &attach_new(&1, scope, attrs, urls, remember)
       )
-      |> saved(scope)
     end
   end
 
-  @doc "A new post by the owner, with `\"place_ids\"`; otherwise as `create_checkin/3`."
-  def create_post(scope, attrs, urls) do
-    with :ok <- may_post(scope),
-         {:ok, places} <- References.places(attrs["place_ids"]),
+  @doc "A new post by the owner, with `\"place_ids\"`; otherwise as `create_checkin/4`."
+  def create_post(scope, attrs, urls, opts \\ []) do
+    with :ok <- may_post(scope) do
+      create_once(:post, scope, opts, &new_post(scope, attrs, urls, &1))
+    end
+  end
+
+  defp new_post(scope, attrs, urls, remember) do
+    with {:ok, places} <- References.places(attrs["place_ids"]),
          {:ok, companion_uris} <- companions(attrs["companion_uris"]) do
       scope
       |> Entries.save_new_post(
@@ -67,9 +78,8 @@ defmodule Revix.AppEntries do
         mode: mode(attrs),
         companion_uris: companion_uris,
         place_uris: Enum.map(places, & &1.uri),
-        attach: &attach(&1, scope, attrs, urls.tag_uri)
+        attach: &attach_new(&1, scope, attrs, urls, remember)
       )
-      |> saved(scope)
     end
   end
 
@@ -226,8 +236,21 @@ defmodule Revix.AppEntries do
   defp tag_with({:ok, ids}, entry), do: Tags.set_entry_tags(entry, ids)
   defp tag_with(error, _entry), do: error
 
-  defp saved({:ok, entry, _after_commit}, scope), do: reload(entry, scope)
-  defp saved(error, _scope), do: error
+  defp create_once(type, scope, opts, create) do
+    opts
+    |> Keyword.get(:once)
+    |> AppIdempotency.run(type, opts, create)
+    |> created(scope)
+  end
+
+  defp created({:ok, entry, _after_commit}, scope), do: reload(entry, scope)
+  defp created({:repeat, entry}, scope), do: reload(entry, scope)
+  defp created(error, _scope), do: error
+
+  # First, so a racing retry waits before it touches photos or tags.
+  defp attach_new(entry, scope, attrs, urls, remember) do
+    with {:ok, entry} <- remember.(entry), do: attach(entry, scope, attrs, urls.tag_uri)
+  end
 
   defp save_post(%Entry{published_at_utc: nil} = post, attrs, _scope, _urls),
     do: Entries.update_draft_post(post, attrs)

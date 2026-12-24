@@ -53,7 +53,7 @@ defmodule RevixWeb.ApiV1.ApiSpecTest do
     end
   end
 
-  test "a reply takes an optional idempotency key, and nothing else does", %{conn: conn} do
+  test "requests that create an entry take an optional idempotency key", %{conn: conn} do
     paths = conn |> get(~p"/api/v1/openapi.json") |> json_response(200) |> Map.get("paths")
 
     headers =
@@ -62,7 +62,11 @@ defmodule RevixWeb.ApiV1.ApiSpecTest do
           %{"in" => "header"} = param <- op["parameters"] || [],
           do: {path, verb, param["name"], param["required"] || false}
 
-    assert headers == [{"/api/v1/entries/{id}/replies", "post", "Idempotency-Key", false}]
+    assert headers == [
+             {"/api/v1/checkins", "post", "Idempotency-Key", false},
+             {"/api/v1/entries/{id}/replies", "post", "Idempotency-Key", false},
+             {"/api/v1/posts", "post", "Idempotency-Key", false}
+           ]
   end
 
   test "write bodies keep their required fields" do
