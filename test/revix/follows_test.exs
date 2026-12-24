@@ -496,6 +496,16 @@ defmodule Revix.FollowsTest do
       assert Repo.get!(Follow, original.id).uri == new_uri
     end
 
+    test "a pending follow sent again is accepted", %{scope: scope} do
+      Application.put_env(:revix, :follows, auto_accept: false)
+      on_exit(fn -> Application.put_env(:revix, :follows, auto_accept: true) end)
+      assert %Follow{accepted_at: nil} = insert_inbound(scope)
+
+      Application.put_env(:revix, :follows, auto_accept: true)
+      assert %Follow{id: id, accepted_at: %DateTime{}} = insert_inbound(scope)
+      assert %Follow{accepted_at: %DateTime{}} = Repo.get!(Follow, id)
+    end
+
     test "someone else's use of an id doesn't block a follow", %{scope: scope} do
       theirs =
         insert_follow(%{

@@ -187,8 +187,18 @@ defmodule Revix.Follows do
   end
 
   # The follower's latest id is the one an Accept must name and an Undo will use.
-  defp upsert_follow(%Follow{unfollowed_at: nil} = follow, uri, _follower, _following, _accept),
-    do: follow |> Follow.uri_changeset(uri) |> Repo.update()
+  defp upsert_follow(
+         %Follow{unfollowed_at: nil} = follow,
+         uri,
+         _follower,
+         _following,
+         auto_accept
+       ) do
+    follow
+    |> Follow.uri_changeset(uri)
+    |> Ecto.Changeset.change(accepted_at: follow.accepted_at || accepted_at_for(auto_accept))
+    |> Repo.update()
+  end
 
   defp upsert_follow(%Follow{} = follow, uri, _follower, _following, auto_accept) do
     follow
