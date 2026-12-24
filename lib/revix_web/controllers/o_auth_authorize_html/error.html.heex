@@ -1,0 +1,14 @@
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
+  <div id="oauth-error" class="mx-auto max-w-sm space-y-4">
+    <.header>{gettext("App sign-in failed")}</.header>
+    <p>{error_message(@reason)}</p>
+    <p class="text-sm text-base-content/70">
+      {gettext("Close this page and try again from the app.")}
+    </p>
+  </div>
+</Layouts.app>

@@ -199,8 +199,8 @@ msgstr "Architecture"
 msgid "Atoms"
 msgstr "Atomes"
 
-#: lib/revix_web/components/layouts.ex:215
-#: lib/revix_web/components/layouts.ex:226
+#: lib/revix_web/components/layouts.ex:216
+#: lib/revix_web/components/layouts.ex:227
 #, elixir-autogen, elixir-format
 msgid "Attempting to reconnect…"
 msgstr "Tentative de reconnexion…"
@@ -254,7 +254,7 @@ msgstr "%{value} est bloqué."
 msgid "Blocking…"
 msgstr "Blocage…"
 
-#: lib/revix_web/components/layouts.ex:117
+#: lib/revix_web/components/layouts.ex:118
 #: lib/revix_web/live/blocks_live.ex:12
 #: lib/revix_web/live/blocks_live.html.heex:9
 #: lib/revix_web/live/blocks_live.html.heex:85
@@ -274,6 +274,7 @@ msgid "Browse places on %{site}."
 msgstr "Parcourez les lieux sur %{site}."
 
 #: lib/revix_web/components/core_components.ex:232
+#: lib/revix_web/controllers/o_auth_authorize_html/new.html.heex:35
 #: lib/revix_web/live/place_merge_live.html.heex:77
 #: lib/revix_web/live/trace_edit_live.html.heex:143
 #, elixir-autogen, elixir-format
@@ -589,8 +590,8 @@ msgstr "Création du compte…"
 msgid "Creating…"
 msgstr "Création…"
 
-#: lib/revix_web/components/layouts.ex:121
-#: lib/revix_web/components/layouts.ex:126
+#: lib/revix_web/components/layouts.ex:122
+#: lib/revix_web/components/layouts.ex:127
 #: lib/revix_web/controllers/credits_controller.ex:32
 #: lib/revix_web/controllers/credits_html/index.html.heex:8
 #: lib/revix_web/structured_data.ex:123
@@ -603,7 +604,7 @@ msgstr "Crédits"
 msgid "Current avatar"
 msgstr "Photo de profil actuelle"
 
-#: lib/revix_web/components/layouts.ex:357
+#: lib/revix_web/components/layouts.ex:358
 #, elixir-autogen, elixir-format
 msgid "Dark theme"
 msgstr "Thème sombre"
@@ -824,7 +825,7 @@ msgid "Elevation"
 msgstr "Altitude"
 
 #: lib/revix_web/controllers/person_registration_html/new.html.heex:28
-#: lib/revix_web/controllers/person_session_html/new.html.heex:87
+#: lib/revix_web/controllers/person_session_html/new.html.heex:112
 #: lib/revix_web/controllers/person_settings_html/edit.html.heex:67
 #, elixir-autogen, elixir-format
 msgid "Email"
@@ -850,7 +851,7 @@ msgstr "Le lien de changement d’adresse e-mail est invalide ou a expiré."
 msgid "Email changed successfully."
 msgstr "Adresse e-mail modifiée."
 
-#: lib/revix_web/controllers/person_session_html/new.html.heex:113
+#: lib/revix_web/controllers/person_session_html/new.html.heex:138
 #, elixir-autogen, elixir-format
 msgid "Email me a sign-in link"
 msgstr "M’envoyer un lien de connexion"
@@ -1048,7 +1049,7 @@ msgstr "Géolocalisation non prise en charge"
 msgid "Hide password"
 msgstr "Masquer le mot de passe"
 
-#: lib/revix_web/controllers/person_session_controller.ex:90
+#: lib/revix_web/controllers/person_session_controller.ex:119
 #, elixir-autogen, elixir-format
 msgid "Invalid email or password"
 msgstr "E-mail ou mot de passe incorrect"
@@ -1078,7 +1079,7 @@ msgstr "Rester connecté sur cet appareil"
 msgid "Keep photo %{index}"
 msgstr "Garder la photo %{index}"
 
-#: lib/revix_web/components/layouts.ex:309
+#: lib/revix_web/components/layouts.ex:310
 #, elixir-autogen, elixir-format
 msgid "Language"
 msgstr "Langue"
@@ -1095,12 +1096,12 @@ msgstr "Latitude"
 msgid "Leave it blank to call it %{name}."
 msgstr "Laissez vide pour l’appeler %{name}."
 
-#: lib/revix_web/controllers/person_session_html/new.html.heex:101
+#: lib/revix_web/controllers/person_session_html/new.html.heex:126
 #, elixir-autogen, elixir-format
 msgid "Leave it blank to get a sign-in link by email."
 msgstr "Laissez vide pour recevoir un lien de connexion par e-mail."
 
-#: lib/revix_web/components/layouts.ex:356
+#: lib/revix_web/components/layouts.ex:357
 #, elixir-autogen, elixir-format
 msgid "Light theme"
 msgstr "Thème clair"
@@ -1156,7 +1157,7 @@ msgstr "La localisation est désactivée pour ce site. Autorisez-la dans votre n
 msgid "Log me in only this time"
 msgstr "Me connecter cette fois seulement"
 
-#: lib/revix_web/controllers/person_session_controller.ex:149
+#: lib/revix_web/controllers/person_session_controller.ex:178
 #, elixir-autogen, elixir-format
 msgid "Logged out successfully."
 msgstr "Vous êtes déconnecté."
@@ -1175,7 +1176,7 @@ msgstr "Connexion…"
 msgid "Longitude"
 msgstr "Longitude"
 
-#: lib/revix_web/controllers/person_session_controller.ex:142
+#: lib/revix_web/controllers/person_session_controller.ex:171
 #, elixir-autogen, elixir-format
 msgid "Magic link is invalid or it has expired."
 msgstr "Le lien de connexion est invalide ou a expiré."
@@ -1514,7 +1515,7 @@ msgstr "Autres check-ins"
 msgid "Other people's “%{tag}”"
 msgstr "« %{tag} » chez les autres"
 
-#: lib/revix_web/controllers/person_session_html/new.html.heex:95
+#: lib/revix_web/controllers/person_session_html/new.html.heex:120
 #, elixir-autogen, elixir-format
 msgid "Password (optional)"
 msgstr "Mot de passe (facultatif)"
@@ -1564,7 +1565,7 @@ msgstr "Les photos ajoutées avant la fermeture n’ont pas été conservées."
 msgid "Ping sent."
 msgstr "Ping envoyé."
 
-#: lib/revix_web/components/layouts.ex:113
+#: lib/revix_web/components/layouts.ex:114
 #: lib/revix_web/live/pings_live.ex:16
 #, elixir-autogen, elixir-format
 msgid "Pings"
@@ -2050,7 +2051,7 @@ msgstr[1] "Afficher %{count} réponses précédentes"
 msgid "Show password"
 msgstr "Afficher le mot de passe"
 
-#: lib/revix_web/components/layouts.ex:128
+#: lib/revix_web/components/layouts.ex:129
 #: lib/revix_web/controllers/note_html/gate.html.heex:29
 #: lib/revix_web/controllers/person_session_controller.ex:8
 #: lib/revix_web/controllers/person_session_html/confirm.html.heex:50
@@ -2064,12 +2065,12 @@ msgstr "Se connecter"
 msgid "Sign in again to create an API token."
 msgstr "Reconnectez-vous pour créer un jeton d’API."
 
-#: lib/revix_web/controllers/person_session_html/new.html.heex:104
+#: lib/revix_web/controllers/person_session_html/new.html.heex:129
 #, elixir-autogen, elixir-format
 msgid "Sign in and stay logged in"
 msgstr "Se connecter et rester connecté"
 
-#: lib/revix_web/controllers/person_session_html/new.html.heex:107
+#: lib/revix_web/controllers/person_session_html/new.html.heex:132
 #, elixir-autogen, elixir-format
 msgid "Sign in only this time"
 msgstr "Se connecter cette fois seulement"
@@ -2084,12 +2085,14 @@ msgstr "Connectez-vous pour lire cette conversation"
 msgid "Sign in · %{site}"
 msgstr "Connexion · %{site}"
 
-#: lib/revix_web/components/layouts.ex:123
+#: lib/revix_web/components/layouts.ex:124
+#: lib/revix_web/live/app_grants_live.html.heex:39
+#: lib/revix_web/live/app_grants_live.html.heex:58
 #, elixir-autogen, elixir-format
 msgid "Sign out"
 msgstr "Se déconnecter"
 
-#: lib/revix_web/components/layouts.ex:115
+#: lib/revix_web/components/layouts.ex:116
 #, elixir-autogen, elixir-format
 msgid "Site"
 msgstr "Site"
@@ -2121,7 +2124,7 @@ msgstr "Slug"
 msgid "Someone"
 msgstr "Quelqu’un"
 
-#: lib/revix_web/components/layouts.ex:221
+#: lib/revix_web/components/layouts.ex:222
 #, elixir-autogen, elixir-format
 msgid "Something went wrong"
 msgstr "Une erreur s’est produite"
@@ -2176,7 +2179,7 @@ msgstr "Synchroniser depuis OSM"
 msgid "System"
 msgstr "Système"
 
-#: lib/revix_web/components/layouts.ex:354
+#: lib/revix_web/components/layouts.ex:355
 #, elixir-autogen, elixir-format
 msgid "System theme"
 msgstr "Thème du système"
@@ -2477,7 +2480,7 @@ msgstr "Trop de tentatives. Patientez quelques minutes et réessayez."
 msgid "Too many files (max 4)"
 msgstr "Trop de fichiers (4 max.)"
 
-#: lib/revix_web/controllers/person_session_controller.ex:127
+#: lib/revix_web/controllers/person_session_controller.ex:156
 #, elixir-autogen, elixir-format
 msgid "Too many sign-in attempts. Please wait a few minutes and try again."
 msgstr "Trop de tentatives de connexion. Patientez quelques minutes et réessayez."
@@ -2712,7 +2715,7 @@ msgstr "Point de passage renommé."
 msgid "Waypoints"
 msgstr "Points de passage"
 
-#: lib/revix_web/components/layouts.ex:210
+#: lib/revix_web/components/layouts.ex:211
 #, elixir-autogen, elixir-format
 msgid "We can't find the internet"
 msgstr "Pas de connexion Internet"
@@ -2723,7 +2726,8 @@ msgid "Welcome %{email}"
 msgstr "Bienvenue, %{email}"
 
 #: lib/revix_web/controllers/person_session_controller.ex:37
-#: lib/revix_web/controllers/person_session_controller.ex:83
+#: lib/revix_web/controllers/person_session_controller.ex:93
+#: lib/revix_web/controllers/person_session_controller.ex:112
 #, elixir-autogen, elixir-format
 msgid "Welcome back!"
 msgstr "Content de vous revoir !"
@@ -2773,7 +2777,7 @@ msgstr "Vous n’êtes pas autorisé à modifier ce check-in."
 msgid "You are not authorized to edit this post."
 msgstr "Vous n’êtes pas autorisé à modifier cette publication."
 
-#: lib/revix_web/controllers/person_session_html/new.html.heex:66
+#: lib/revix_web/controllers/person_session_html/new.html.heex:91
 #, elixir-autogen, elixir-format
 msgid "You are running the local mail adapter."
 msgstr "Vous utilisez l’adaptateur de messagerie local."
@@ -3007,6 +3011,7 @@ msgid "just now"
 msgstr "à l’instant"
 
 #: lib/revix_web/live/api_tokens_live.ex:88
+#: lib/revix_web/live/app_grants_live.html.heex:25
 #, elixir-autogen, elixir-format
 msgid "last used %{date}"
 msgstr "dernière utilisation le %{date}"
@@ -3016,7 +3021,7 @@ msgstr "dernière utilisation le %{date}"
 msgid "liked"
 msgstr "a aimé"
 
-#: lib/revix_web/controllers/person_session_html/new.html.heex:110
+#: lib/revix_web/controllers/person_session_html/new.html.heex:135
 #, elixir-autogen, elixir-format
 msgid "or"
 msgstr "ou"
@@ -3059,7 +3064,7 @@ msgstr "quelque part"
 msgid "stored content deleted %{date}"
 msgstr "contenu enregistré supprimé le %{date}"
 
-#: lib/revix_web/controllers/person_session_html/new.html.heex:72
+#: lib/revix_web/controllers/person_session_html/new.html.heex:97
 #, elixir-autogen, elixir-format
 msgid "the mailbox page"
 msgstr "la boîte de réception"
@@ -3198,7 +3203,7 @@ msgstr "Déplier la liste des lieux"
 msgid "Failed to fetch from OSM. Try again later."
 msgstr "Impossible de récupérer les données OSM. Réessayez plus tard."
 
-#: lib/revix_web/components/layouts.ex:114
+#: lib/revix_web/components/layouts.ex:115
 #: lib/revix_web/live/remote_fetch_live.ex:169
 #, elixir-autogen, elixir-format
 msgid "Fetch"
@@ -3446,7 +3451,7 @@ msgstr "Inscrivez-vous dès maintenant."
 msgid "This blocks everyone on %{domain}."
 msgstr "Cela bloque tout le monde sur %{domain}."
 
-#: lib/revix_web/controllers/person_session_html/new.html.heex:69
+#: lib/revix_web/controllers/person_session_html/new.html.heex:94
 #, elixir-autogen, elixir-format
 msgid "To see sent emails, visit %{mailbox}."
 msgstr "Pour voir les e-mails envoyés, ouvrez %{mailbox}."
@@ -3456,7 +3461,7 @@ msgstr "Pour voir les e-mails envoyés, ouvrez %{mailbox}."
 msgid "You can also find the place in %{places} and check in from its page."
 msgstr "Vous pouvez aussi trouver le lieu dans %{places} et faire un check-in depuis sa page."
 
-#: lib/revix_web/components/layouts.ex:111
+#: lib/revix_web/components/layouts.ex:112
 #, elixir-autogen, elixir-format
 msgid "Admin"
 msgstr "Administration"
@@ -3481,7 +3486,7 @@ msgstr "Copier le lien intégré"
 msgid "Save to get an inline link."
 msgstr "Enregistrez pour obtenir un lien intégré."
 
-#: lib/revix_web/components/layouts.ex:118
+#: lib/revix_web/components/layouts.ex:119
 #, elixir-autogen, elixir-format
 msgid "Tokens"
 msgstr "Jetons"
@@ -3521,7 +3526,7 @@ msgstr "Public"
 msgid "Visibility"
 msgstr "Visibilité"
 
-#: lib/revix_web/components/layouts.ex:347
+#: lib/revix_web/components/layouts.ex:348
 #, elixir-autogen, elixir-format
 msgid "Theme"
 msgstr "Thème"
@@ -3632,7 +3637,7 @@ msgstr "Propriétaire"
 msgid "Owners run the whole site, including everyone's roles."
 msgstr "Les propriétaires gèrent tout le site, y compris les rôles de chacun."
 
-#: lib/revix_web/components/layouts.ex:116
+#: lib/revix_web/components/layouts.ex:117
 #: lib/revix_web/live/people_live.ex:16
 #: lib/revix_web/live/people_live.html.heex:9
 #: lib/revix_web/live/people_live.html.heex:60
@@ -3809,3 +3814,112 @@ msgstr "Vérification… veuillez patienter."
 #, elixir-autogen, elixir-format
 msgid "All replies to it will be deleted too."
 msgstr "Toutes les réponses seront aussi supprimées."
+
+#: lib/revix_web/live/app_grants_live.html.heex:64
+#, elixir-autogen, elixir-format
+msgid "%{app} on %{device} will need you to sign in again."
+msgstr "%{app} sur %{device} vous demandera de vous reconnecter."
+
+#: lib/revix_web/controllers/o_auth_authorize_html/new.html.heex:17
+#, elixir-autogen, elixir-format
+msgid "%{app} will be able to:"
+msgstr "%{app} pourra :"
+
+#: lib/revix_web/controllers/o_auth_authorize_html/new.html.heex:32
+#, elixir-autogen, elixir-format
+msgid "Allow"
+msgstr "Autoriser"
+
+#: lib/revix_web/controllers/o_auth_authorize_controller.ex:65
+#: lib/revix_web/controllers/o_auth_authorize_html/new.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "Allow %{app}?"
+msgstr "Autoriser %{app} ?"
+
+#: lib/revix_web/controllers/o_auth_authorize_controller.ex:50
+#: lib/revix_web/controllers/o_auth_authorize_html/error.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "App sign-in failed"
+msgstr "Échec de la connexion de l’application"
+
+#: lib/revix_web/components/layouts.ex:108
+#, elixir-autogen, elixir-format
+msgid "Apps"
+msgstr "Applications"
+
+#: lib/revix_web/live/app_grants_live.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "Apps you've allowed to use your account. Sign out any you no longer use."
+msgstr "Les applications que vous avez autorisées à utiliser votre compte. Déconnectez celles que vous n’utilisez plus."
+
+#: lib/revix_web/controllers/o_auth_authorize_html/error.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "Close this page and try again from the app."
+msgstr "Fermez cette page et réessayez depuis l’application."
+
+#: lib/revix_web/controllers/o_auth_authorize_html.ex:12
+#, elixir-autogen, elixir-format
+msgid "Create and edit check-ins and posts as you"
+msgstr "Créer et modifier des check-ins et des publications en votre nom"
+
+#: lib/revix_web/live/app_grants_live.html.heex:49
+#, elixir-autogen, elixir-format
+msgid "No apps are signed in."
+msgstr "Aucune application n’est connectée."
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:79
+#, elixir-autogen, elixir-format
+msgid "Or enter the six-digit code from the email"
+msgstr "Ou saisissez le code à six chiffres reçu par e-mail"
+
+#: lib/revix_web/controllers/o_auth_authorize_html.ex:10
+#, elixir-autogen, elixir-format
+msgid "See your check-ins, posts and other entries, including private ones"
+msgstr "Voir vos check-ins, publications et autres entrées, y compris privées"
+
+#: lib/revix_web/controllers/person_session_html/new.html.heex:85
+#, elixir-autogen, elixir-format
+msgid "Sign in with code"
+msgstr "Se connecter avec le code"
+
+#: lib/revix_web/live/app_grants_live.html.heex:37
+#, elixir-autogen, elixir-format
+msgid "Sign out %{device}"
+msgstr "Déconnecter %{device}"
+
+#: lib/revix_web/live/app_grants_live.html.heex:55
+#, elixir-autogen, elixir-format
+msgid "Sign this app out?"
+msgstr "Déconnecter cette application ?"
+
+#: lib/revix_web/controllers/o_auth_authorize_html/new.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "Signed in as %{email}"
+msgstr "Connecté en tant que %{email}"
+
+#: lib/revix_web/live/app_grants_live.ex:15
+#: lib/revix_web/live/app_grants_live.html.heex:9
+#: lib/revix_web/live/app_grants_live.html.heex:18
+#, elixir-autogen, elixir-format
+msgid "Signed-in apps"
+msgstr "Applications connectées"
+
+#: lib/revix_web/controllers/o_auth_authorize_html.ex:18
+#, elixir-autogen, elixir-format
+msgid "The app asked to return somewhere this site can’t send you back to."
+msgstr "L’application demande un retour vers une adresse où ce site ne peut pas vous renvoyer."
+
+#: lib/revix_web/controllers/person_session_controller.ex:98
+#, elixir-autogen, elixir-format
+msgid "The code is wrong or has expired."
+msgstr "Le code est erroné ou a expiré."
+
+#: lib/revix_web/controllers/o_auth_authorize_html.ex:15
+#, elixir-autogen, elixir-format
+msgid "The request names an app this site doesn’t know."
+msgstr "La demande provient d’une application que ce site ne connaît pas."
+
+#: lib/revix_web/controllers/o_auth_authorize_html/new.html.heex:25
+#, elixir-autogen, elixir-format
+msgid "You can sign it out at any time under Settings, Apps."
+msgstr "Vous pouvez la déconnecter à tout moment dans Paramètres, Applications."

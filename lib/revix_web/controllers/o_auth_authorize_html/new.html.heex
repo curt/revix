@@ -1,0 +1,39 @@
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
+  <div class="mx-auto max-w-sm space-y-6">
+    <.header>
+      {gettext("Allow %{app}?", app: @request.client.name)}
+      <:subtitle>
+        {gettext("Signed in as %{email}", email: @current_scope.person.email)}
+      </:subtitle>
+    </.header>
+
+    <div>
+      <p class="font-medium">
+        {gettext("%{app} will be able to:", app: @request.client.name)}
+      </p>
+      <ul id="oauth-scopes" class="mt-2 list-disc space-y-1 pl-5">
+        <li :for={scope <- @request.scopes} id={"oauth-scope-#{scope}"}>
+          {scope_description(scope)}
+        </li>
+      </ul>
+      <p class="mt-3 text-sm text-base-content/70">
+        {gettext("You can sign it out at any time under Settings, Apps.")}
+      </p>
+    </div>
+
+    <.form for={%{}} id="oauth-consent" action={~p"/oauth/authorize"} method="post">
+      <input :for={{name, value} <- @hidden} type="hidden" name={name} value={value} />
+      <.button class="btn btn-primary w-full" name="decision" value="approve">
+        {gettext("Allow")}
+      </.button>
+      <.button class="btn btn-ghost mt-2 w-full" name="decision" value="deny">
+        {gettext("Cancel")}
+      </.button>
+    </.form>
+  </div>
+</Layouts.app>

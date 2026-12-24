@@ -468,6 +468,14 @@ defmodule Revix.PeopleTest do
 
       refute Repo.get_by(PersonToken, person_id: person.id)
     end
+
+    test "signs the person out of every app", %{person: person} do
+      %{access_token: access} = Revix.AppAuthFixtures.grant_fixture(person_scope_fixture(person))
+
+      {:ok, {_, _}} = People.update_person_password(person, %{password: "NewValidPass123!"})
+
+      assert Revix.AppAuth.verify_access_token(access, "read") == {:error, :invalid}
+    end
   end
 
   describe "generate_person_session_token/1" do
@@ -588,6 +596,76 @@ defmodule Revix.PeopleTest do
     end
   end
 
+  describe "login_person_by_code/2" do
+    test "signs a confirmed person in once and uses up the link too" do
+      person = person_fixture()
+      {token, code} = deliver_login_code(person)
+
+      assert {:ok, {%Person{id: id}, []}} = People.login_person_by_code(person.email, code)
+      assert id == person.id
+      assert People.login_person_by_code(person.email, code) == {:error, :not_found}
+      assert People.login_person_by_magic_link(token) == {:error, :not_found}
+    end
+
+    test "a used link uses up the code" do
+      person = person_fixture()
+      {token, code} = deliver_login_code(person)
+
+      assert {:ok, _} = People.login_person_by_magic_link(token)
+      assert People.login_person_by_code(person.email, code) == {:error, :not_found}
+    end
+
+    test "confirms an unconfirmed person" do
+      person = unconfirmed_person_fixture()
+      {_token, code} = deliver_login_code(person)
+
+      assert {:ok, {person, [_]}} = People.login_person_by_code(person.email, code)
+      assert person.confirmed_at
+    end
+
+    test "ignores spaces and the email's case" do
+      person = person_fixture()
+      {_token, code} = deliver_login_code(person)
+      spaced = String.slice(code, 0, 3) <> " " <> String.slice(code, 3, 3) <> " "
+
+      assert {:ok, _} = People.login_person_by_code(String.upcase(person.email), spaced)
+    end
+
+    test "rejects a wrong code, another person's code or an unknown email" do
+      person = person_fixture()
+      other = person_fixture()
+      {_token, code} = deliver_login_code(person)
+      wrong = code |> String.to_integer() |> Kernel.+(1) |> rem(1_000_000) |> Integer.to_string()
+      wrong = String.pad_leading(wrong, 6, "0")
+
+      assert People.login_person_by_code(person.email, wrong) == {:error, :not_found}
+      assert People.login_person_by_code(other.email, code) == {:error, :not_found}
+      assert People.login_person_by_code("nobody@example.com", code) == {:error, :not_found}
+      assert People.login_person_by_code(nil, code) == {:error, :not_found}
+      assert {:ok, _} = People.login_person_by_code(person.email, code)
+    end
+
+    test "rejects a code after 15 minutes" do
+      person = person_fixture()
+      {_token, code} = deliver_login_code(person)
+
+      {1, _} =
+        Repo.update_all(PersonToken,
+          set: [inserted_at: DateTime.add(DateTime.utc_now(:second), -15, :minute)]
+        )
+
+      assert People.login_person_by_code(person.email, code) == {:error, :not_found}
+    end
+
+    test "rejects a code sent to an earlier email" do
+      person = person_fixture()
+      {_token, code} = deliver_login_code(person)
+      {1, _} = Repo.update_all(PersonToken, set: [sent_to: "old@example.com"])
+
+      assert People.login_person_by_code(person.email, code) == {:error, :not_found}
+    end
+  end
+
   describe "delete_person_session_token/1" do
     test "deletes the token" do
       person = person_fixture()
@@ -622,6 +700,25 @@ defmodule Revix.PeopleTest do
       assert person_token.person_id == person.id
       assert person_token.sent_to == person.email
       assert person_token.context == "login"
+    end
+
+    test "emails a six-digit code and stores only its hash", %{person: person} do
+      {_token, code} = deliver_login_code(person)
+
+      assert [%PersonToken{code_hash: code_hash}] = Repo.all_by(PersonToken, person_id: person.id)
+      assert code_hash == :crypto.hash(:sha256, person.id <> ":" <> code)
+    end
+
+    test "codes are six digits drawn from the whole range", %{person: person} do
+      codes = for _ <- 1..300, do: person |> PersonToken.build_login_token() |> elem(1)
+
+      assert Enum.all?(codes, &(&1 =~ ~r/\A\d{6}\z/))
+      assert Enum.any?(codes, &(String.to_integer(&1) >= 1000))
+    end
+
+    test "makes a different code each time", %{person: person} do
+      codes = for _ <- 1..5, do: person |> deliver_login_code() |> elem(1)
+      assert codes |> Enum.uniq() |> length() > 1
     end
   end
 

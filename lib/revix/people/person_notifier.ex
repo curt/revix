@@ -1,6 +1,7 @@
 defmodule Revix.People.PersonNotifier do
   @moduledoc """
-  Sends account emails: magic-link login and email-change confirmation.
+  Sends account emails: magic-link login (with an optional sign-in code) and
+  email-change confirmation.
 
   Subjects are short and stable (no timestamps), and bodies avoid bulk-mail
   markers such as address greetings and divider lines, which push mail into
@@ -32,7 +33,8 @@ defmodule Revix.People.PersonNotifier do
   Deliver instructions to sign in with a magic link, or to confirm the account
   when the person is unconfirmed.
 
-  `opts` accepts `:endpoint`, whose site title brands the subject, sender and body.
+  `opts` accepts `:code`, a sign-in code offered besides the link, and
+  `:endpoint`, whose site title brands the subject, sender and body.
   """
   def deliver_login_instructions(person, url, opts \\ [])
 
@@ -66,8 +68,8 @@ defmodule Revix.People.PersonNotifier do
       |> to(person.email)
       |> from(Mailer.sender(title))
       |> subject(subject)
-      |> text_body(text(paragraphs, url, copy.disclaimer))
-      |> html_body(html(subject, paragraphs, url, copy))
+      |> text_body(text(paragraphs, url, opts[:code], copy.disclaimer))
+      |> html_body(html(subject, paragraphs, url, opts[:code], copy))
 
     with {:ok, _metadata} <- Mailer.deliver(email) do
       {:ok, email}
@@ -78,11 +80,20 @@ defmodule Revix.People.PersonNotifier do
   defp paragraphs(%{lead: lead}, site), do: [lead.(site)]
 
   # The URL sits alone on its line; extract_person_token/1 in tests relies on it.
-  defp text(paragraphs, url, disclaimer) do
-    Enum.join(paragraphs ++ [url, disclaimer], "\n\n") <> "\n"
+  defp text(paragraphs, url, code, disclaimer) do
+    Enum.join(paragraphs ++ [url] ++ code_text(code) ++ [disclaimer], "\n\n") <> "\n"
   end
 
-  defp html(subject, paragraphs, url, copy) do
+  # The code signs in where the link can't open, such as an app's sign-in sheet.
+  defp code_text(nil), do: []
+  defp code_text(code), do: ["Or enter this code on the sign-in page: #{code}"]
+
+  defp code_html(nil), do: ""
+
+  defp code_html(code),
+    do: "<p>Or enter this code on the sign-in page: <strong>#{Layout.escape(code)}</strong></p>\n"
+
+  defp html(subject, paragraphs, url, code, copy) do
     url = Layout.escape(url)
 
     body =
@@ -91,7 +102,7 @@ defmodule Revix.People.PersonNotifier do
 
         <p><a href="#{url}">#{Layout.escape(copy.label)}</a></p>
         <p>Or paste this link into your browser:<br>#{url}</p>
-        <p>#{Layout.escape(copy.disclaimer)}</p>
+        #{code_html(code)}<p>#{Layout.escape(copy.disclaimer)}</p>
         """
 
     Layout.html(subject, body)

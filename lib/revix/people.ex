@@ -395,6 +395,24 @@ defmodule Revix.People do
     |> login_magic_link_person()
   end
 
+  @doc """
+  Logs the person in by the six-digit code from their login email, like
+  `login_person_by_magic_link/1`. Spaces in the code are ignored.
+  """
+  def login_person_by_code(email, code) when is_binary(email) and is_binary(code) do
+    email
+    |> get_person_by_email()
+    |> login_code_token(String.replace(code, ~r/\s/, ""))
+    |> login_magic_link_person()
+  end
+
+  def login_person_by_code(_email, _code), do: {:error, :not_found}
+
+  defp login_code_token(%Person{} = person, code),
+    do: person |> PersonToken.verify_login_code_query(code) |> Repo.one()
+
+  defp login_code_token(nil, _code), do: nil
+
   defp find_magic_link_person({:ok, query}), do: Repo.one(query)
   defp find_magic_link_person(:error), do: nil
 
@@ -455,14 +473,20 @@ defmodule Revix.People do
   @doc """
   Delivers the magic link login instructions to the given person.
 
+  The email also carries a six-digit code for `login_person_by_code/2`.
   `opts` is forwarded to `PersonNotifier` (accepts `:endpoint` for subject
   branding and `:now`).
   """
   def deliver_login_instructions(%Person{} = person, magic_link_url_fun, opts \\ [])
       when is_function(magic_link_url_fun, 1) do
-    {encoded_token, person_token} = PersonToken.build_email_token(person, "login")
+    {encoded_token, code, person_token} = PersonToken.build_login_token(person)
     Repo.insert!(person_token)
-    PersonNotifier.deliver_login_instructions(person, magic_link_url_fun.(encoded_token), opts)
+
+    PersonNotifier.deliver_login_instructions(
+      person,
+      magic_link_url_fun.(encoded_token),
+      Keyword.put(opts, :code, code)
+    )
   end
 
   @doc """
@@ -616,6 +640,8 @@ defmodule Revix.People do
         Repo.delete_all(
           from(t in PersonToken, where: t.id in ^Enum.map(tokens_to_expire, & &1.id))
         )
+
+        Revix.AppAuth.revoke_person_grants(person.id)
 
         {:ok, {person, tokens_to_expire}}
       end

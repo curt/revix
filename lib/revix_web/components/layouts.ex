@@ -105,6 +105,7 @@ defmodule RevixWeb.Layouts do
                   <li>
                     <.link href={~p"/settings/notifications"}>{gettext("Notifications")}</.link>
                   </li>
+                  <li><.link href={~p"/settings/apps"}>{gettext("Apps")}</.link></li>
                 </ul>
               </li>
               <li :if={Scope.owner?(@current_scope)}>

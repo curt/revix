@@ -28,6 +28,19 @@ defmodule RevixWeb.Plugs.ContentSecurityPolicy do
     |> put_resp_header("content-security-policy", policy(nonce, resolve(socket_origin)))
   end
 
+  @doc """
+  Lets forms on this response also submit to `source`, such as an app's
+  `revix:` redirect scheme, which a redirect after a form post must match.
+  """
+  def allow_form_action(conn, source) do
+    update_resp_header(
+      conn,
+      "content-security-policy",
+      "",
+      &String.replace(&1, "form-action 'self'", "form-action 'self' #{source}")
+    )
+  end
+
   defp resolve(nil), do: socket_origin(RevixWeb.Endpoint.struct_url())
   defp resolve(socket_origin), do: socket_origin.()
 

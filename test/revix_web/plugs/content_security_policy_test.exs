@@ -53,6 +53,14 @@ defmodule RevixWeb.Plugs.ContentSecurityPolicyTest do
     assert d["frame-ancestors"] == ["'self'"]
   end
 
+  test "allow_form_action/2 lets forms reach one more source, leaving the rest" do
+    conn = run()
+    allowed = conn |> ContentSecurityPolicy.allow_form_action("revix:") |> directives()
+
+    assert allowed["form-action"] == ["'self'", "revix:"]
+    assert Map.delete(allowed, "form-action") == Map.delete(directives(conn), "form-action")
+  end
+
   test "socket_origin/1 maps https to wss and http to ws" do
     assert ContentSecurityPolicy.socket_origin(URI.parse("https://revix.example")) ==
              "wss://revix.example:443"

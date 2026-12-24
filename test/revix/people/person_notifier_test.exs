@@ -69,6 +69,28 @@ defmodule Revix.People.PersonNotifierTest do
     end
   end
 
+  describe "deliver_login_instructions/3 — sign-in code" do
+    test "both emails offer the code in text and HTML" do
+      for person <- [person(), confirmed_person()] do
+        assert {:ok, email} =
+                 PersonNotifier.deliver_login_instructions(person, @url, code: "042917")
+
+        assert email.text_body =~ "#{@url}\n\nOr enter this code on the sign-in page: 042917\n\n"
+
+        assert email.html_body =~
+                 "<p>Or enter this code on the sign-in page: <strong>042917</strong></p>"
+      end
+    end
+
+    test "leaves the code out when there is none" do
+      {:ok, email} = PersonNotifier.deliver_login_instructions(confirmed_person(), @url)
+
+      refute email.text_body =~ "Or enter this code"
+      refute email.html_body =~ "Or enter this code"
+      refute email.html_body =~ "<p></p>"
+    end
+  end
+
   describe "email-change email" do
     test "has a plain subject, text and full HTML body" do
       assert {:ok, email} = PersonNotifier.deliver_update_email_instructions(person(), @url)

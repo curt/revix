@@ -30,6 +30,16 @@ defmodule RevixWeb.CanonicalRoutes do
 
   def traces_index_url, do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/traces")
 
+  # OAuth endpoints, as the server metadata publishes them.
+  def oauth_url(:authorize),
+    do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/oauth/authorize")
+
+  def oauth_url(:token),
+    do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/oauth/token")
+
+  def oauth_url(:revoke),
+    do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/oauth/revoke")
+
   def trace_url(%{id: id}),
     do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/traces/#{id}")
 

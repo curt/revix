@@ -22,6 +22,7 @@ defmodule Revix.People.PersonToken do
     field :context, :string
     field :sent_to, :string
     field :authenticated_at, :utc_datetime
+    field :code_hash, :binary, redact: true
     belongs_to :person, Revix.People.Person
 
     timestamps(type: :utc_datetime, updated_at: false)
@@ -88,6 +89,46 @@ defmodule Revix.People.PersonToken do
   def build_email_token(person, context) do
     build_hashed_token(person, context, person.email)
   end
+
+  @doc """
+  Builds a login token that also carries a six-digit sign-in code, for
+  signing in where the link can't be opened, such as an app's sign-in
+  sheet. Returns `{encoded_token, code, person_token}`; only hashes are
+  stored, and using either the link or the code deletes the token.
+  """
+  def build_login_token(person) do
+    {encoded_token, person_token} = build_email_token(person, "login")
+
+    code = random_code()
+
+    {encoded_token, code, %{person_token | code_hash: hash_code(person, code)}}
+  end
+
+  @doc """
+  The lookup query for `person`'s login token with sign-in `code`: valid for
+  as long as the link, and only while the email it went to is the person's.
+  Returns `{person, token}`.
+  """
+  def verify_login_code_query(person, code) do
+    from token in by_code_query(hash_code(person, code)),
+      join: person in assoc(token, :person),
+      where: token.person_id == ^person.id,
+      where: token.inserted_at > ago(^@magic_link_validity_in_minutes, "minute"),
+      where: token.sent_to == person.email,
+      limit: 1,
+      select: {person, token}
+  end
+
+  defp by_code_query(code_hash),
+    do: from(PersonToken, where: [code_hash: ^code_hash, context: "login"])
+
+  # The modulo bias is under one in four thousand, too small to help guessing.
+  defp random_code do
+    <<n::32>> = :crypto.strong_rand_bytes(4)
+    n |> rem(1_000_000) |> Integer.to_string() |> String.pad_leading(6, "0")
+  end
+
+  defp hash_code(person, code), do: :crypto.hash(@hash_algorithm, person.id <> ":" <> code)
 
   defp build_hashed_token(person, context, sent_to) do
     token = :crypto.strong_rand_bytes(@rand_size)

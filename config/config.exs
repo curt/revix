@@ -44,6 +44,11 @@ config :revix, :nodeinfo, repository: "https://github.com/curt/revix"
 
 config :revix, :pings, retention_days: 7
 
+# Native apps that may sign in with OAuth; all are public clients using PKCE.
+config :revix, :app_auth_clients, %{
+  "revix-ios" => %{name: "Revix for iOS", redirect_uris: ["revix://oauth/callback"]}
+}
+
 config :revix, :follows, auto_accept: true
 
 config :revix, :purge_unverified_local_people, grace_period_days: 7
@@ -67,6 +72,7 @@ config :revix, Oban,
        {"2 0 * * *", Revix.Workers.PurgeUnverifiedLocalPeopleWorker},
        {"3 * * * *", Revix.Workers.PurgeInactiveRemotePeopleWorker},
        {"7 * * * *", Revix.Workers.PurgeUnusedFetchedEntriesWorker},
+       {"8 * * * *", Revix.Workers.PurgeAppAuthWorker},
        {"4 0 * * *", Revix.Workers.PurgeActivityLogsWorker},
        {"6 0 * * *", Revix.Workers.PurgeSentNotificationsWorker},
        {"5 * * * *", Revix.Workers.NotificationDigestWorker, args: %{"schedule" => "hourly"}},

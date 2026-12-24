@@ -19,7 +19,7 @@ defmodule RevixWeb.Plugs.ApiTokenAuth do
   alias Revix.ApiTokens
   alias Revix.People.Scope
   alias Revix.RateLimiter
-  alias RevixWeb.ClientIp
+  alias RevixWeb.{BearerToken, ClientIp}
 
   @impl true
   def init(opts) do
@@ -47,25 +47,12 @@ defmodule RevixWeb.Plugs.ApiTokenAuth do
 
   defp authenticate(:ok, conn, scope) do
     conn
-    |> bearer_token()
+    |> BearerToken.get()
     |> ApiTokens.verify_token(scope)
     |> authenticated(conn)
   end
 
   defp authenticate({:error, :rate_limited}, conn, _scope), do: deny(conn, 429, "rate_limited")
-
-  defp bearer_token(conn) do
-    conn
-    |> get_req_header("authorization")
-    |> List.first("")
-    |> String.split(" ", parts: 2)
-    |> token_from_header()
-  end
-
-  defp token_from_header([scheme, token]),
-    do: if(String.downcase(scheme) == "bearer", do: String.trim(token))
-
-  defp token_from_header(_parts), do: nil
 
   defp authenticated({:ok, token, person}, conn) do
     conn

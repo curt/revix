@@ -66,6 +66,14 @@ defmodule Revix.PeopleFixtures do
     token
   end
 
+  @doc "Sends `person` a sign-in email and returns its link token and code."
+  def deliver_login_code(person) do
+    {:ok, email} = People.deliver_login_instructions(person, &"[TOKEN]#{&1}[TOKEN]")
+    [_, token | _] = String.split(email.text_body, "[TOKEN]")
+    [_, code] = Regex.run(~r/sign-in page: (\d{6})/, email.text_body)
+    {token, code}
+  end
+
   def override_token_authenticated_at(token, authenticated_at) when is_binary(token) do
     Revix.Repo.update_all(
       from(t in People.PersonToken,

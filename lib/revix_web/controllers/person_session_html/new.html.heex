@@ -60,6 +60,31 @@
       <.link href={~p"/people/signin"} class="link">{gettext("Use a different email")}</.link>
     </div>
 
+    <%!-- The email's code signs in where its link can't be opened, such as an
+         app's sign-in sheet or another device. --%>
+    <.form
+      :if={assigns[:link_sent]}
+      for={%{}}
+      as={:person}
+      id="code_form"
+      action={~p"/people/signin"}
+      class="space-y-2"
+    >
+      <input type="hidden" name="person[email]" value={elem(@link_sent, 1)} />
+      <.input
+        name="person[code]"
+        id="code_form_code"
+        value=""
+        type="text"
+        label={gettext("Or enter the six-digit code from the email")}
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="7"
+        required
+      />
+      <.button class="btn btn-primary w-full">{gettext("Sign in with code")}</.button>
+    </.form>
+
     <div :if={local_mail_adapter?()} class="alert alert-info">
       <.icon name="hero-information-circle" class="size-6 shrink-0" />
       <div>

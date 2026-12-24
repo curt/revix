@@ -78,6 +78,14 @@ defmodule RevixWeb.Router do
     put "/entries/:id", ImportController, :entry
   end
 
+  # OAuth for native apps; see Revix.AppAuth. Consent is a browser page below.
+  scope "/oauth", RevixWeb do
+    pipe_through :api
+
+    post "/token", OAuthTokenController, :token
+    post "/revoke", OAuthTokenController, :revoke
+  end
+
   preprocess_using RevixWeb.RoutexBackend do
     scope "/", RevixWeb do
       pipe_through [:browser, :robots_index]
@@ -133,6 +141,9 @@ defmodule RevixWeb.Router do
       # Only a trace's author; Traces.reprocess_trace/2 checks.
       post "/traces/:id/reprocess", TraceController, :reprocess
       get "/people/settings/confirm/:token", PersonSettingsController, :confirm_email
+      # Consent for an app's OAuth request; see Revix.AppAuth.
+      get "/oauth/authorize", OAuthAuthorizeController, :new
+      post "/oauth/authorize", OAuthAuthorizeController, :create
 
       live_session :authenticated,
         session: {RevixWeb.Live.Locale, :session, []},
@@ -156,6 +167,7 @@ defmodule RevixWeb.Router do
         # Only a tag's author; TagEditLive checks when it mounts.
         live "/tags/:id/edit", TagEditLive, :edit
         live "/settings/notifications", NotificationSettingsLive, :edit
+        live "/settings/apps", AppGrantsLive, :index
       end
     end
 
@@ -272,6 +284,7 @@ defmodule RevixWeb.Router do
 
     get "/.well-known/webfinger", WebfingerController, :show
     get "/.well-known/nodeinfo", NodeInfoController, :well_known
+    get "/.well-known/oauth-authorization-server", OAuthTokenController, :metadata
     get "/nodeinfo/:version", NodeInfoController, :version
     get "/identicon/:id", IdenticonController, :show
     get "/feed.atom", FeedController, :index

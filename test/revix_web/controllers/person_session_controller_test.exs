@@ -551,6 +551,114 @@ defmodule RevixWeb.PersonSessionControllerTest do
     end
   end
 
+  describe "POST /people/signin - sign-in code" do
+    defp code_form(doc), do: LazyHTML.query(doc, ~s(form#code_form[action="/people/signin"]))
+
+    defp sign_in_with_code(conn, email, code),
+      do: post(conn, ~p"/people/signin", %{"person" => %{"email" => email, "code" => code}})
+
+    test "after a link request, the page asks for the emailed code", %{
+      conn: conn,
+      person: person
+    } do
+      form = conn |> request_link(person.email) |> follow_to_sign_in() |> code_form()
+
+      assert form
+             |> LazyHTML.query(~s(input[type="hidden"][name="person[email]"]))
+             |> LazyHTML.attribute("value") == [person.email]
+
+      code_input =
+        LazyHTML.query(form, ~s(input[name="person[code]"][inputmode="numeric"]))
+
+      assert LazyHTML.attribute(code_input, "autocomplete") == ["one-time-code"]
+      # Room for a space in the middle, which is ignored.
+      assert LazyHTML.attribute(code_input, "maxlength") == ["7"]
+      assert LazyHTML.attribute(code_input, "required") == [""]
+    end
+
+    test "confirming a person by code disconnects their other sessions", %{
+      conn: conn,
+      unconfirmed_person: person
+    } do
+      other_token = People.generate_person_session_token(person)
+      other_topic = "people_sessions:#{Base.url_encode64(other_token)}"
+      RevixWeb.Endpoint.subscribe(other_topic)
+      {_token, code} = deliver_login_code(person)
+
+      sign_in_with_code(conn, person.email, code)
+
+      assert_receive %Phoenix.Socket.Broadcast{event: "disconnect", topic: ^other_topic}
+    end
+
+    test "a fresh visit shows no code form", %{conn: conn} do
+      doc = conn |> get(~p"/people/signin") |> html_response(200) |> LazyHTML.from_document()
+      assert doc |> code_form() |> Enum.empty?()
+    end
+
+    test "signs the person in and goes back to where they were", %{conn: conn, person: person} do
+      authorize = ~p"/oauth/authorize?#{Revix.AppAuthFixtures.authorize_params()}"
+      conn = get(conn, authorize)
+      {_token, code} = deliver_login_code(person)
+
+      conn = conn |> recycle() |> sign_in_with_code(person.email, code)
+
+      assert redirected_to(conn) == authorize
+      assert get_session(conn, :person_token)
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) == "Welcome back!"
+    end
+
+    test "a wrong code keeps the form and says so", %{conn: conn, person: person} do
+      {_token, code} = deliver_login_code(person)
+      wrong = if code == "000000", do: "111111", else: "000000"
+
+      conn = sign_in_with_code(conn, person.email, wrong)
+
+      doc = conn |> html_response(200) |> LazyHTML.from_document()
+      assert Enum.count(code_form(doc)) == 1
+
+      assert doc
+             |> LazyHTML.query(~s(#login_form input[name="person[email]"]))
+             |> LazyHTML.attribute("value") == [person.email]
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+               "The code is wrong or has expired."
+
+      refute get_session(conn, :person_token)
+    end
+
+    test "limits code attempts to five per email", %{conn: conn, person: person} do
+      {_token, code} = deliver_login_code(person)
+      wrong = if code == "000000", do: "111111", else: "000000"
+
+      for n <- 1..5 do
+        conn = %{conn | remote_ip: {127, 8, 8, n}}
+        assert sign_in_with_code(conn, person.email, wrong).status == 200
+      end
+
+      conn = sign_in_with_code(conn, person.email, code)
+
+      doc = conn |> html_response(429) |> LazyHTML.from_document()
+      assert Enum.count(code_form(doc)) == 1
+
+      assert doc
+             |> LazyHTML.query(~s(#login_form input[name="person[email]"]))
+             |> LazyHTML.attribute("value") == [person.email]
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+               "Too many sign-in attempts. Please wait a few minutes and try again."
+
+      refute get_session(conn, :person_token)
+    end
+
+    test "limits code attempts to twenty per IP", %{conn: conn} do
+      for n <- 1..20 do
+        assert sign_in_with_code(conn, "nobody#{n}@example.com", "123456").status == 200
+      end
+
+      assert sign_in_with_code(conn, "nobody21@example.com", "123456").status == 429
+    end
+  end
+
   describe "POST /people/signin - rate limits" do
     @limited "Too many sign-in attempts. Please wait a few minutes and try again."
 
@@ -569,6 +677,7 @@ defmodule RevixWeb.PersonSessionControllerTest do
       conn = sign_in(conn, %{"email" => person.email, "password" => valid_person_password()})
 
       assert html_response(conn, 429) =~ ~s(id="login_form")
+      refute html_response(conn, 429) =~ ~s(id="code_form")
       assert Phoenix.Flash.get(conn.assigns.flash, :error) == @limited
       refute get_session(conn, :person_token)
     end

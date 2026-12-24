@@ -1,0 +1,77 @@
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  site={@site}
+  current_path={@current_path}
+>
+  <div class="mx-auto max-w-3xl">
+    <.header>
+      {gettext("Signed-in apps")}
+      <:subtitle>
+        {gettext("Apps you've allowed to use your account. Sign out any you no longer use.")}
+      </:subtitle>
+    </.header>
+
+    <ul
+      id="app-grants"
+      tabindex="-1"
+      aria-label={gettext("Signed-in apps")}
+      class="mt-6 divide-y divide-base-300 rounded-xl border border-base-300 bg-base-100 empty:hidden"
+    >
+      <li :for={grant <- @grants} id={"app-grant-#{grant.id}"} class="flex items-center gap-3 p-4">
+        <div class="min-w-0 grow">
+          <p class="truncate font-medium" title={grant.device_name}>{grant.device_name}</p>
+          <p class="text-xs text-base-content/60">
+            {client_name(grant.client_id)} · {Enum.join(grant.scopes, ", ")} · {gettext(
+              "last used %{date}",
+              date: format_date(grant.last_used_at)
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          id={"revoke-app-grant-#{grant.id}"}
+          class="btn btn-ghost btn-sm"
+          phx-click="request_revoke"
+          phx-value-id={grant.id}
+          aria-label={gettext("Sign out %{device}", device: grant.device_name)}
+        >
+          <.icon name="hero-arrow-right-start-on-rectangle" class="size-4" /> {gettext("Sign out")}
+        </button>
+      </li>
+    </ul>
+
+    <div
+      :if={@grants == []}
+      id="app-grants-empty"
+      class="mt-6 rounded-xl border border-dashed border-base-300 bg-base-200/40 p-8 text-center text-base-content/70"
+    >
+      {gettext("No apps are signed in.")}
+    </div>
+
+    <.confirm_dialog
+      id="revoke-app-grant-modal"
+      show={@pending_revoke != nil}
+      title={gettext("Sign this app out?")}
+      on_cancel="cancel_revoke"
+      on_confirm="confirm_revoke"
+      confirm_label={gettext("Sign out")}
+      confirm_class="btn-error"
+      return_focus="#app-grants"
+    >
+      <p :if={@pending_revoke} class="py-4">
+        <.sentence text={
+          gettext("%{app} on %{device} will need you to sign in again.",
+            app: "%{app}",
+            device: "%{device}"
+          )
+        }>
+          <:part name="app">{client_name(@pending_revoke.client_id)}</:part>
+          <:part name="device">
+            <span class="font-medium">{@pending_revoke.device_name}</span>
+          </:part>
+        </.sentence>
+      </p>
+    </.confirm_dialog>
+  </div>
+</Layouts.app>

@@ -52,6 +52,13 @@ defmodule RevixWeb.PersonSessionController do
     end
   end
 
+  # The six-digit code from the sign-in email.
+  def create(conn, %{"person" => %{"code" => code, "email" => email} = person_params}) do
+    conn
+    |> SignInThrottle.check(:code, email)
+    |> code_sign_in(conn, email, code, person_params)
+  end
+
   # The sign-in link button, even if a password manager filled the password.
   def create(conn, %{"person" => %{"via" => "magic_link", "email" => email} = person_params}) do
     conn
@@ -72,6 +79,28 @@ defmodule RevixWeb.PersonSessionController do
     conn
     |> SignInThrottle.check(:magic_link, email)
     |> request_magic_link(conn, email, person_params)
+  end
+
+  defp code_sign_in({:error, :rate_limited}, conn, _email, _code, person_params),
+    do: rate_limited(conn, person_params, {:sign_in, person_params["email"]})
+
+  defp code_sign_in(:ok, conn, email, code, person_params) do
+    case People.login_person_by_code(email, code) do
+      {:ok, {person, expired_tokens}} ->
+        PersonAuth.disconnect_sessions(expired_tokens)
+
+        conn
+        |> put_flash(:info, gettext("Welcome back!"))
+        |> PersonAuth.log_in_person(person, person_params)
+
+      {:error, :not_found} ->
+        conn
+        |> put_flash(:error, gettext("The code is wrong or has expired."))
+        |> render(:new,
+          form: Phoenix.Component.to_form(%{"email" => email}, as: "person"),
+          link_sent: {:sign_in, email}
+        )
+    end
   end
 
   defp password_sign_in({:error, :rate_limited}, conn, _email, _password, person_params),
@@ -117,7 +146,7 @@ defmodule RevixWeb.PersonSessionController do
 
   defp deliver_magic_link({:error, :not_found}), do: :ok
 
-  defp rate_limited(conn, person_params) do
+  defp rate_limited(conn, person_params, link_sent \\ nil) do
     form = Phoenix.Component.to_form(Map.take(person_params, ["email"]), as: "person")
 
     conn
@@ -126,7 +155,7 @@ defmodule RevixWeb.PersonSessionController do
       :error,
       gettext("Too many sign-in attempts. Please wait a few minutes and try again.")
     )
-    |> render(:new, form: form)
+    |> render(:new, form: form, link_sent: link_sent)
   end
 
   def confirm(conn, %{"token" => token}) do
