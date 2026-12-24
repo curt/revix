@@ -5,7 +5,9 @@ defmodule Revix.ActivityFeed do
   """
 
   alias Revix.Entries
+  alias Revix.Entries.Conversations
   alias Revix.Entries.Entry
+  alias Revix.Federation
   alias Revix.Likes
   alias Revix.People.Scope
 
@@ -75,9 +77,9 @@ defmodule Revix.ActivityFeed do
   def note_activity(%{in_reply_to_uri: nil} = note), do: {:note, note}
   def note_activity(note), do: {:comment, note}
 
-  defp followed_remote_notes(%{person: %{uri: uri}}, limit, opts) do
-    uri
-    |> Entries.Notes.get_recent_followed_remote_notes(limit, opts)
+  defp followed_remote_notes(%{person: %{uri: uri}} = scope, limit, opts) do
+    (&Entries.Notes.get_recent_followed_remote_notes(uri, &1, before: &2))
+    |> comments_for(scope, limit, opts[:before])
     |> Enum.split_with(&is_binary(&1.in_reply_to_uri))
   end
 
@@ -200,14 +202,40 @@ defmodule Revix.ActivityFeed do
 
   def comment_root_uri(_), do: nil
 
-  def comment_root(%{in_reply_to: %{type: type} = entry}) when type != :note, do: entry
-  def comment_root(%{in_reply_to: %{type: :note} = parent}), do: comment_root(parent)
+  @doc """
+  The checkin or post a comment hangs off, `:deleted_draft` when that was a
+  draft since deleted, or `nil` when it isn't stored here.
+  """
+  def comment_root(comment), do: [find_root(comment, [])] |> settle_broken() |> hd()
 
-  def comment_root(%{in_reply_to_uri: uri}) when is_binary(uri),
-    do: resolve_root_entry_from_uri(uri)
+  # `chain` is the notes walked through, topmost first. A chain broken by a
+  # missing local parent gives `{:broken, note}`, whose context tells the root.
+  defp find_root(%{in_reply_to: %{type: type} = entry}, _chain) when type != :note, do: entry
 
-  def comment_root(%{in_reply_to: nil}), do: nil
-  def comment_root(_), do: nil
+  defp find_root(%{in_reply_to: %{type: :note} = parent} = note, chain),
+    do: find_root(parent, [note | chain])
+
+  defp find_root(%{in_reply_to_uri: uri} = note, chain) when is_binary(uri),
+    do: uri |> Entries.get_entry_by_uri_with_place() |> found_root(uri, [note | chain])
+
+  defp find_root(_note, _chain), do: nil
+
+  defp found_root({:ok, %{type: :note} = parent}, _uri, chain), do: find_root(parent, chain)
+  defp found_root({:ok, entry}, _uri, _chain), do: entry
+
+  defp found_root({:error, :not_found}, uri, chain),
+    do: if(Federation.local_url?(uri), do: {:broken, Conversations.thread_witness(chain)})
+
+  # Looks the roots of all broken chains up at once.
+  defp settle_broken(roots) do
+    contexts = for {:broken, %{context: context}} when is_binary(context) <- roots, do: context
+    stored = contexts |> Enum.uniq() |> Conversations.thread_roots()
+
+    Enum.map(roots, &settle(&1, stored))
+  end
+
+  defp settle({:broken, witness}, stored), do: Conversations.lost_root(witness, stored)
+  defp settle(root, _stored), do: root
 
   # Tags each `{fetched_list}` in `sources` (a keyword list of `tag: list` pairs)
   # into `{tag, item}` tuples, concatenates, sorts by timestamp, and takes the
@@ -255,29 +283,33 @@ defmodule Revix.ActivityFeed do
   def comment_visible?(comment, scope), do: visible_comments([comment], scope) != []
 
   defp visible_likes(likes, scope), do: keep_visible(likes, &like_root/1, scope)
-  defp visible_comments(comments, scope), do: keep_visible(comments, &comment_root/1, scope)
+  defp visible_comments(comments, scope), do: keep_visible(comments, &find_root(&1, []), scope)
 
-  defp like_root(%{object: %Entry{type: :note} = note}), do: comment_root(note) || note
+  defp like_root(%{object: %Entry{type: :note} = note}), do: find_root(note, []) || note
   defp like_root(%{object: %Entry{} = entry}), do: entry
   defp like_root(_like), do: nil
 
   # Keeps the items whose root `scope` may see, checking all roots at once;
-  # items without a stored root stay.
+  # items without a stored root stay, unless it was a draft.
   defp keep_visible(items, root_fun, scope) do
-    roots = Enum.map(items, root_fun)
+    roots = items |> Enum.map(root_fun) |> settle_broken()
 
     visible =
       roots
-      |> Enum.reject(&is_nil/1)
+      |> Enum.filter(&is_struct(&1, Entry))
       |> Enum.uniq_by(& &1.uri)
       |> Entries.visible_entries(scope)
       |> MapSet.new(& &1.uri)
 
     items
     |> Enum.zip(roots)
-    |> Enum.filter(fn {_item, root} -> is_nil(root) or MapSet.member?(visible, root.uri) end)
+    |> Enum.filter(fn {_item, root} -> root_visible?(root, visible) end)
     |> Enum.map(&elem(&1, 0))
   end
+
+  defp root_visible?(nil, _visible), do: true
+  defp root_visible?(:deleted_draft, _visible), do: false
+  defp root_visible?(%Entry{uri: uri}, visible), do: MapSet.member?(visible, uri)
 
   defp signed_out_likes(fetch, limit) do
     fill_visible(
@@ -332,14 +364,6 @@ defmodule Revix.ActivityFeed do
       {:ok, %{type: :note} = entry} -> comment_root_uri(entry)
       {:ok, %{uri: resolved_uri}} -> resolved_uri
       _ -> uri
-    end
-  end
-
-  defp resolve_root_entry_from_uri(uri) do
-    case Entries.get_entry_by_uri_with_place(uri) do
-      {:ok, %{type: :note} = entry} -> comment_root(entry)
-      {:ok, entry} -> entry
-      _ -> nil
     end
   end
 

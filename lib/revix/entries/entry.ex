@@ -86,6 +86,16 @@ defmodule Revix.Entries.Entry do
     timestamps()
   end
 
+  @doc """
+  Whether this is a local checkin or post not yet published. Remote entries
+  may lack a publish time without being drafts.
+  """
+  def draft?(%__MODULE__{origin: :local, type: type, published_at_utc: nil})
+      when type in [:checkin, :post],
+      do: true
+
+  def draft?(_entry), do: false
+
   def draft_post_changeset(entry, attrs) do
     entry
     |> cast(attrs, [:content, :name, :visibility])

@@ -28,7 +28,8 @@ defmodule Revix.Federation do
   defp unblocked(true), do: {:error, :blocked}
   defp unblocked(false), do: :ok
 
-  defp local_url?(url),
+  @doc "Whether `url` is on this site."
+  def local_url?(url),
     do: String.downcase(URI.parse(url).host || "") == Revix.URLs.local_host()
 
   @doc """

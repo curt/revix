@@ -985,4 +985,197 @@ defmodule Revix.ActivityFeedTest do
       assert ActivityFeed.like_visible?(%{object: note}, author_scope)
     end
   end
+
+  describe "comments on drafts" do
+    setup do
+      author = person_scope_fixture()
+      draft = draft_post_fixture(%{author_uri: author.person.uri})
+      %{author: author, comment: draft_comment_fixture(author, draft)}
+    end
+
+    defp home_uris(scope),
+      do: scope |> ActivityFeed.build_feed_activities(nil, 50) |> elem(0) |> comment_uris()
+
+    defp person_uris(person, scope),
+      do:
+        person
+        |> ActivityFeed.build_person_activities(scope, nil, 50)
+        |> elem(0)
+        |> comment_uris()
+
+    test "show in the feeds only to the draft's author", %{author: author, comment: comment} do
+      other = person_scope_fixture()
+
+      refute comment.uri in home_uris(other)
+      refute comment.uri in person_uris(author.person, other)
+      refute ActivityFeed.comment_visible?(comment, other)
+
+      assert comment.uri in home_uris(author)
+      assert comment.uri in person_uris(author.person, author)
+    end
+
+    test "likes of them show only to the draft's author", %{author: author, comment: comment} do
+      like_fixture(%{author_uri: person_fixture().uri, object_uri: comment.uri})
+
+      for {scope, shown?} <- [{person_scope_fixture(), false}, {author, true}] do
+        {activities, _more?} = ActivityFeed.build_feed_activities(scope, nil, 50)
+        assert comment.uri in like_uris(activities) == shown?
+      end
+    end
+
+    test "a followed remote person's reply to one stays out of the feed", %{comment: comment} do
+      viewer = person_scope_fixture()
+      bob = "https://remote.example.com/users/bob"
+      published = checkin_fixture()
+
+      Repo.insert!(%Revix.Follows.Follow{
+        id: Revix.Ecto.Base58Id.autogenerate(),
+        uri: "https://example.com/follows/bob",
+        follower_uri: viewer.person.uri,
+        following_uri: bob,
+        origin: :local,
+        accepted_at: DateTime.utc_now(:second)
+      })
+
+      [hidden, shown] =
+        for parent <- [comment, published] do
+          checkin_fixture(%{
+            type: :note,
+            origin: :remote,
+            author_uri: bob,
+            in_reply_to_uri: parent.uri
+          })
+        end
+
+      uris = home_uris(viewer)
+      refute hidden.uri in uris
+      assert shown.uri in uris
+
+      {older, _more?} = ActivityFeed.build_feed_activities(viewer, shown.published_at_utc, 50)
+      refute shown.uri in comment_uris(older)
+    end
+
+    test "show to nobody once the draft is deleted, nor do likes of them" do
+      author = person_scope_fixture()
+      comment = draft_comment_fixture(author, deleted_draft_fixture())
+      reply = draft_comment_fixture(author, comment)
+      like_fixture(%{author_uri: person_fixture().uri, object_uri: comment.uri})
+
+      for scope <- [author, person_scope_fixture()] do
+        {activities, _more?} = ActivityFeed.build_feed_activities(scope, nil, 50)
+        assert comment_uris(activities) == []
+        assert like_uris(activities) == []
+        assert person_uris(author.person, scope) == []
+        refute ActivityFeed.comment_visible?(reply, scope)
+      end
+    end
+
+    test "a reply to an erased comment shows as its thread's root does" do
+      author = person_scope_fixture()
+      other = person_scope_fixture()
+
+      for {attrs, shown_to_other?} <- [
+            {%{}, true},
+            {%{visibility: :private}, false},
+            {%{published_at_utc: nil, published_at_local: nil, published_tz: nil}, false}
+          ] do
+        post = attrs |> Map.put(:author_uri, author.person.uri) |> post_fixture()
+        reply = draft_comment_fixture(author, erased_comment_fixture(author, post))
+        like_fixture(%{author_uri: person_fixture().uri, object_uri: reply.uri})
+
+        for {scope, shown?} <- [{author, true}, {other, shown_to_other?}] do
+          assert reply.uri in home_uris(scope) == shown?
+          assert reply.uri in person_uris(author.person, scope) == shown?
+          assert ActivityFeed.comment_visible?(reply, scope) == shown?
+
+          {activities, _more?} = ActivityFeed.build_feed_activities(scope, nil, 50)
+          assert reply.uri in like_uris(activities) == shown?
+        end
+      end
+    end
+
+    test "a reply in another server's thread shows though its parent was erased" do
+      author = person_scope_fixture()
+      theirs = %{undated_remote_note_fixture() | context: "https://remote.example.com/contexts/1"}
+      reply = draft_comment_fixture(author, erased_comment_fixture(author, theirs))
+
+      assert reply.uri in home_uris(author)
+    end
+
+    test "a reply below a remote reply to an erased comment goes by its own thread" do
+      author = person_scope_fixture()
+      post = post_fixture()
+
+      silent =
+        checkin_fixture(%{
+          type: :note,
+          origin: :remote,
+          author_uri: "https://remote.example.com/users/bob",
+          in_reply_to_uri: erased_comment_fixture(author, post).uri,
+          context: nil
+        })
+
+      answer = draft_comment_fixture(author, %{silent | context: post.context})
+
+      assert answer.uri in home_uris(author)
+      assert ActivityFeed.comment_visible?(answer, author)
+      assert ActivityFeed.comment_root(answer).id == post.id
+    end
+
+    test "a reply naming no thread doesn't take up an old post's that has none" do
+      author = person_scope_fixture()
+      old = post_fixture() |> Ecto.Changeset.change(context: nil) |> Repo.update!()
+
+      reply_in = fn context ->
+        author
+        |> draft_comment_fixture(erased_comment_fixture(author, old))
+        |> Ecto.Changeset.change(context: context)
+        |> Repo.update!()
+      end
+
+      shown = reply_in.(old.uri)
+      reply_in.(nil)
+
+      assert home_uris(author) == [shown.uri]
+    end
+
+    test "threads of erased comments are looked up in one query a list" do
+      author = person_scope_fixture()
+
+      for _ <- 1..3,
+          do: draft_comment_fixture(author, erased_comment_fixture(author, post_fixture()))
+
+      test_pid = self()
+      handler = "thread-lookups-#{System.unique_integer()}"
+
+      :telemetry.attach(
+        handler,
+        [:revix, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if self() == test_pid and query =~ ~s("context" = ANY), do: send(test_pid, :lookup)
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+
+      assert length(home_uris(author)) == 3
+      assert_received :lookup
+      refute_received :lookup
+    end
+
+    test "a reply whose remote parent is gone still shows" do
+      parent = undated_remote_note_fixture()
+      reply = comment_fixture(person_scope_fixture(), parent)
+      Repo.delete!(parent)
+
+      assert reply.uri in home_uris(person_scope_fixture())
+    end
+
+    test "a reply to an undated remote note still shows" do
+      reply = comment_fixture(person_scope_fixture(), undated_remote_note_fixture())
+
+      assert reply.uri in home_uris(person_scope_fixture())
+    end
+  end
 end

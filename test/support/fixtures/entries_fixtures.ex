@@ -123,6 +123,62 @@ defmodule Revix.EntriesFixtures do
     comment
   end
 
+  @doc "A top-level note from another server that gave no publish time."
+  def undated_remote_note_fixture do
+    checkin_fixture(%{
+      type: :note,
+      origin: :remote,
+      author_uri: "https://remote.example.com/users/bob",
+      published_at_utc: nil,
+      published_at_local: nil,
+      published_tz: nil
+    })
+  end
+
+  @doc "A draft on this site, since deleted: only its URI is left to reply to."
+  def deleted_draft_fixture(attrs \\ %{}) do
+    uri = Revix.URLs.absolute_url("/posts/#{Revix.Ecto.Base58Id.autogenerate()}")
+    {:ok, draft} = attrs |> Map.put(:uri, uri) |> draft_post_fixture() |> Entries.delete_entry()
+    draft
+  end
+
+  @doc """
+  A comment on `parent` whose row is gone, as deleting one left things before
+  comments were tombstoned. Reply to it with `draft_comment_fixture/3`.
+  """
+  def erased_comment_fixture(scope, parent) do
+    uri = Revix.URLs.absolute_url("/notes/#{Revix.Ecto.Base58Id.autogenerate()}")
+
+    scope
+    |> draft_comment_fixture(parent)
+    |> Ecto.Changeset.change(uri: uri)
+    |> Repo.update!()
+    |> Repo.delete!()
+  end
+
+  @doc """
+  A comment under a draft, inserted directly: `create_reply/6` refuses them
+  now, but ones it once allowed are still stored.
+  """
+  def draft_comment_fixture(scope, parent, attrs \\ %{}) do
+    id = Revix.Ecto.Base58Id.autogenerate()
+
+    %Entry{
+      id: id,
+      type: :note,
+      origin: :local,
+      uri: "https://example.com/notes/#{id}",
+      url: "https://example.com/notes/#{id}",
+      author_uri: scope.person.uri,
+      in_reply_to_uri: parent.uri,
+      context: parent.context
+    }
+    |> Entry.comment_changeset(
+      Map.merge(%{"content" => "A draft's comment.", "published_tz" => "UTC"}, attrs)
+    )
+    |> Repo.insert!()
+  end
+
   def reply_fixture(scope, parent_comment, attrs \\ %{}) do
     merged = Map.merge(%{"content" => "A test reply.", "published_tz" => "UTC"}, attrs)
     uri_fn = fn id -> "https://example.com/notes/#{id}" end

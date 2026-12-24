@@ -8,7 +8,11 @@ defmodule Revix.ActivityPub.TagUri do
 
   def generate(type) do
     id = Base58Id.autogenerate()
-    authority = System.get_env("REVIX_HOST", "revix")
-    {id, "tag:#{authority},#{Date.utc_today()}:#{type}:#{id}"}
+    {id, "tag:#{authority()},#{Date.utc_today()}:#{type}:#{id}"}
   end
+
+  @doc "Whether `uri` is a `tag:` URI this site generated."
+  def local?(uri), do: String.starts_with?(uri, "tag:#{authority()},")
+
+  defp authority, do: System.get_env("REVIX_HOST", "revix")
 end

@@ -20,6 +20,14 @@ defmodule Revix.ActivityPub.TagUriTest do
       assert uri =~ ":follow:"
     end
 
+    test "local?/1 tells this site's from another's and from other URIs" do
+      {_id, uri} = TagUri.generate("convo")
+
+      assert TagUri.local?(uri)
+      refute TagUri.local?("tag:elsewhere.example,2026-01-01:convo:x")
+      refute TagUri.local?("https://remote.example.com/contexts/1")
+    end
+
     test "returns different values on successive calls" do
       {id1, uri1} = TagUri.generate("like")
       {id2, uri2} = TagUri.generate("like")

@@ -2,7 +2,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
   @moduledoc """
   Sends a local entry's Create, Update, or Delete to its author's followers (for
   a reply under a non-public root, the root author's) and to the author of a
-  remote parent.
+  remote parent. Drafts and replies under them send only Deletes.
   """
 
   use Oban.Worker, queue: :federation, max_attempts: 1
@@ -21,6 +21,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
     |> preload(^entry_preloads())
     |> Repo.one()
     |> entry_or_deleted(args)
+    |> unless_draft(type)
     |> inherit_root_visibility()
     |> deliver(type)
   end
@@ -46,12 +47,25 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
   defp entry_or_deleted(nil, _args), do: {:cancel, :not_found}
 
+  # A Delete reveals nothing, and an earlier Create may have gone out.
+  defp unless_draft(found, "Delete"), do: found
+
+  defp unless_draft({:ok, entry} = found, _type),
+    do: found_unless(Conversations.under_draft?(entry), found)
+
+  defp unless_draft(cancel, _type), do: cancel
+
+  defp found_unless(true, _found), do: :draft
+  defp found_unless(false, found), do: found
+
   # A reply is only as visible as the checkin or post its conversation hangs
   # off, and reaches that root's audience.
   defp inherit_root_visibility({:ok, %Entry{} = entry}),
     do: {:ok, Conversations.addressed_as_conversation(entry)}
 
   defp inherit_root_visibility(found), do: found
+
+  defp deliver(:draft, _type), do: :ok
 
   # Private and instance-only entries never leave: their audience is here.
   defp deliver({:ok, %Entry{visibility: visibility}}, _type)

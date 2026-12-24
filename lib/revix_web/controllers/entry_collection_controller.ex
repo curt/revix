@@ -42,14 +42,14 @@ defmodule RevixWeb.EntryCollectionController do
          :ok <- Entries.authorize_view(entry, scope) do
       entry
       |> Entries.Conversations.ancestor_chain()
-      |> root_or(entry)
-      |> Entries.can_view?(scope)
+      |> root_viewable?(entry, scope)
       |> found(entry)
     end
   end
 
-  defp root_or({:ok, root, _ancestors}, _entry), do: root
-  defp root_or(_no_root, entry), do: entry
+  defp root_viewable?({:ok, root, _ancestors}, _entry, scope), do: Entries.can_view?(root, scope)
+  defp root_viewable?({:error, :draft_deleted}, _entry, _scope), do: false
+  defp root_viewable?(_no_root, entry, scope), do: Entries.can_view?(entry, scope)
 
   defp found(true, entry), do: {:ok, entry}
   defp found(false, _entry), do: {:error, :not_found}

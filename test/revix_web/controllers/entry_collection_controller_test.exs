@@ -140,6 +140,39 @@ defmodule RevixWeb.EntryCollectionControllerTest do
     end
   end
 
+  describe "collections for a comment on a draft" do
+    test "are not found, even once the draft is deleted", %{conn: conn} do
+      conn = put_req_header(conn, "accept", "application/activity+json")
+
+      for draft <- [draft_post_fixture(), deleted_draft_fixture()] do
+        comment = draft_comment_fixture(person_scope_fixture(), draft)
+
+        assert get(conn, "/entries/#{comment.id}/likes?_format=activity").status == 404
+        assert get(conn, "/entries/#{comment.id}/replies?_format=activity").status == 404
+      end
+    end
+
+    test "follow the post for a reply to an erased comment", %{conn: conn} do
+      scope = person_scope_fixture()
+
+      for {visibility, status} <- [public: 200, private: 404] do
+        post = post_fixture(%{visibility: visibility})
+        reply = draft_comment_fixture(scope, erased_comment_fixture(scope, post))
+
+        assert get(conn, "/entries/#{reply.id}/likes?_format=activity").status == status
+        assert get(conn, "/entries/#{reply.id}/replies?_format=activity").status == status
+      end
+    end
+
+    test "are served for a reply whose remote parent is gone", %{conn: conn} do
+      parent = undated_remote_note_fixture()
+      reply = comment_fixture(person_scope_fixture(), parent)
+      Revix.Repo.delete!(parent)
+
+      assert get(conn, "/entries/#{reply.id}/likes?_format=activity").status == 200
+    end
+  end
+
   describe "collections for non-public entries" do
     test "are not found for a private post or a reply under it", %{conn: conn} do
       post = post_fixture(%{visibility: :private})

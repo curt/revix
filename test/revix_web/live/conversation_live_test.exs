@@ -248,6 +248,18 @@ defmodule RevixWeb.ConversationLiveTest do
     end
   end
 
+  describe "mount on a reply to an erased comment" do
+    test "shows it in its post's conversation", %{conn: conn} do
+      {conn, token, scope} = sign_in(conn)
+      reply = draft_comment_fixture(scope, erased_comment_fixture(scope, post_fixture()))
+
+      {:ok, lv, _html} = mount_conversation(conn, reply, token)
+
+      assert has_element?(lv, "#note-#{reply.id}[data-focused-note]")
+      assert has_element?(lv, "#reply-to-#{reply.id}")
+    end
+  end
+
   describe "mount after the focus is gone" do
     test "renders nothing for a signed-out viewer", %{conn: conn, checkin: checkin} do
       {:ok, _} = Entries.delete_entry(checkin)
@@ -302,6 +314,28 @@ defmodule RevixWeb.ConversationLiveTest do
 
       refute html =~ "conversation"
       refute html =~ "reply-to-entry"
+    end
+
+    test "offers its author no way to reply", %{conn: conn} do
+      {conn, token, scope} = sign_in(conn)
+      draft = draft_post_fixture(%{author_uri: scope.person.uri})
+      comment = draft_comment_fixture(scope, draft)
+
+      {:ok, lv, _html} = mount_conversation(conn, draft, token)
+      refute has_element?(lv, "#reply-to-entry")
+      assert has_element?(lv, "#note-#{comment.id}")
+      refute has_element?(lv, "#reply-to-#{comment.id}")
+      assert has_element?(lv, "#edit-note-#{comment.id}")
+      assert has_element?(lv, "#delete-note-#{comment.id}")
+
+      for parent <- [draft, comment] do
+        render_click(lv, "open_composer", %{"parent_uri" => parent.uri})
+        refute has_element?(lv, "#composer")
+      end
+
+      {:ok, lv, _html} = mount_conversation(conn, comment, token)
+      assert has_element?(lv, "#note-#{comment.id}[data-focused-note]")
+      refute has_element?(lv, "#reply-to-#{comment.id}")
     end
   end
 

@@ -52,14 +52,14 @@ defmodule RevixWeb.NoteControllerTest do
 
     test "returns 404 for a reply on someone else's draft", %{conn: conn} do
       draft = draft_post_fixture()
-      note = comment_fixture(person_scope_fixture(), draft)
+      note = draft_comment_fixture(person_scope_fixture(), draft)
 
       assert get(conn, ~p"/notes/#{note.id}").status == 404
     end
 
     test "renders a reply on your own draft", %{conn: conn, person: person} do
       draft = draft_post_fixture(%{author_uri: person.uri})
-      note = comment_fixture(person_scope_fixture(), draft, %{"content" => "Draft note"})
+      note = draft_comment_fixture(person_scope_fixture(), draft, %{"content" => "Draft note"})
 
       html = conn |> get(~p"/notes/#{note.id}") |> html_response(200)
 
@@ -139,7 +139,7 @@ defmodule RevixWeb.NoteControllerTest do
     end
 
     test "returns 404 for a reply on a draft", %{conn: conn} do
-      note = comment_fixture(person_scope_fixture(), draft_post_fixture())
+      note = draft_comment_fixture(person_scope_fixture(), draft_post_fixture())
 
       assert get(conn, ~p"/notes/#{note.id}").status == 404
     end
@@ -639,6 +639,67 @@ defmodule RevixWeb.NoteControllerTest do
       assert body["id"] == comment.uri
       assert body["formerType"] == "Note"
       assert body["deleted"]
+    end
+  end
+
+  describe "GET /notes/:id activity format under a draft" do
+    setup do
+      author = person_fixture()
+      draft = draft_post_fixture(%{author_uri: author.uri})
+      %{author: author, comment: draft_comment_fixture(Scope.for_person(author), draft)}
+    end
+
+    test "returns 404 to everyone but the draft's author", %{conn: conn, comment: comment} do
+      path = "/notes/#{comment.id}?_format=activity"
+
+      assert get(conn, path).status == 404
+      assert conn |> log_in_person(person_fixture()) |> get(path) |> Map.get(:status) == 404
+    end
+
+    test "still serves the draft's author", %{conn: conn, author: author, comment: comment} do
+      conn = conn |> log_in_person(author) |> get("/notes/#{comment.id}?_format=activity")
+
+      assert Jason.decode!(conn.resp_body)["id"] == comment.uri
+    end
+
+    test "returns 404 to everyone once the draft is deleted", %{conn: conn, author: author} do
+      comment = draft_comment_fixture(Scope.for_person(author), deleted_draft_fixture())
+      path = "/notes/#{comment.id}?_format=activity"
+
+      assert get(conn, path).status == 404
+      assert conn |> log_in_person(author) |> get(path) |> Map.get(:status) == 404
+    end
+
+    test "serves a reply to an erased comment as its post is served", %{conn: conn} do
+      scope = person_scope_fixture()
+      reader = log_in_person(conn, person_fixture())
+
+      for {visibility, status} <- [public: 200, private: 404] do
+        post = post_fixture(%{visibility: visibility})
+        reply = draft_comment_fixture(scope, erased_comment_fixture(scope, post))
+
+        assert get(conn, "/notes/#{reply.id}?_format=activity").status == status
+        assert get(reader, ~p"/notes/#{reply.id}").status == status
+      end
+    end
+
+    test "serves a reply whose remote parent is gone", %{conn: conn} do
+      parent = undated_remote_note_fixture()
+      reply = comment_fixture(person_scope_fixture(), parent)
+      Revix.Repo.delete!(parent)
+
+      conn = get(conn, "/notes/#{reply.id}?_format=activity")
+
+      assert Jason.decode!(conn.resp_body)["id"] == reply.uri
+    end
+
+    test "serves a reply to a remote note that never said when it was published", %{conn: conn} do
+      parent = undated_remote_note_fixture()
+      reply = comment_fixture(person_scope_fixture(), parent)
+
+      conn = get(conn, "/notes/#{reply.id}?_format=activity")
+
+      assert Jason.decode!(conn.resp_body)["id"] == reply.uri
     end
   end
 

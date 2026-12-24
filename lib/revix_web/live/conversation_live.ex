@@ -537,10 +537,15 @@ defmodule RevixWeb.ConversationLive do
     do: update(socket, :drafts, &Drafts.delete(&1, composer))
 
   # A reply's parent is the root entry or a note shown in this conversation,
-  # so a client can't reply into another thread by naming its URI.
-  defp reply_parent(%{root: %{uri: uri} = root}, uri), do: root
+  # so a client can't reply into another thread by naming its URI. A draft
+  # takes no replies.
+  defp reply_parent(%{root: root} = assigns, uri),
+    do: reply_parent(Entry.draft?(root), assigns, uri)
 
-  defp reply_parent(%{notes: notes}, uri) do
+  defp reply_parent(true, _assigns, _uri), do: nil
+  defp reply_parent(false, %{root: %{uri: uri} = root}, uri), do: root
+
+  defp reply_parent(false, %{notes: notes}, uri) do
     Enum.find(notes, &(&1.uri == uri and is_nil(&1.tombstoned_at)))
   end
 

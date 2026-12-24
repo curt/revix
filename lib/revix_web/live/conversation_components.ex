@@ -252,6 +252,7 @@ defmodule RevixWeb.ConversationComponents do
           blocked_uris={@blocked_uris}
           like_counts={@like_counts}
           reply_counts={@reply_counts}
+          can_reply={!Entry.draft?(@root)}
         />
       </div>
     </li>
@@ -348,6 +349,7 @@ defmodule RevixWeb.ConversationComponents do
   attr :blocked_uris, :any, default: MapSet.new()
   attr :like_counts, :map, required: true
   attr :reply_counts, :map, required: true
+  attr :can_reply, :boolean, required: true
   attr :show_original, :boolean, default: false
 
   def note_actions(assigns) do
@@ -365,6 +367,7 @@ defmodule RevixWeb.ConversationComponents do
     ~H"""
     <div class="flex items-center gap-1 max-sm:gap-2 mt-1 -ml-2 text-sm text-base-content/70">
       <button
+        :if={@can_reply}
         id={"reply-to-#{@note.id}"}
         type="button"
         class={@row_action}

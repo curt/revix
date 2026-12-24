@@ -143,6 +143,127 @@ defmodule Revix.Entries.ConversationsAncestorChainTest do
     assert {:error, :not_found} = Conversations.ancestor_chain(note)
   end
 
+  test "reports a deleted draft at the top, whoever replied to it", %{scope: scope} do
+    draft = deleted_draft_fixture()
+    comment = draft_comment_fixture(scope, draft)
+
+    for note <- [comment, remote_note("direct", draft.uri), remote_note("below", comment.uri)] do
+      assert {:error, :draft_deleted} = Conversations.ancestor_chain(note)
+      assert Conversations.under_draft?(note)
+      assert :ok = Conversations.broadcast_to_conversation(note, :event)
+    end
+  end
+
+  describe "below an erased comment" do
+    test "finds the root by the thread, whatever its visibility", %{scope: scope} do
+      for attrs <- [
+            %{},
+            %{visibility: :private},
+            %{published_at_utc: nil, published_at_local: nil, published_tz: nil}
+          ] do
+        post = post_fixture(attrs)
+        note = draft_comment_fixture(scope, erased_comment_fixture(scope, post))
+        below = draft_comment_fixture(scope, note)
+
+        assert {:ok, root, []} = Conversations.ancestor_chain(note)
+        assert root.id == post.id
+        refute match?(%Ecto.Association.NotLoaded{}, root.author)
+
+        assert {:ok, ^root, [between]} = Conversations.ancestor_chain(below)
+        assert between.id == note.id
+        assert between.entry_images == []
+      end
+    end
+
+    test "finds a root whose thread is its own URI, as before May 2026", %{scope: scope} do
+      post = post_fixture()
+      erased = erased_comment_fixture(scope, %{post | context: post.uri})
+
+      assert {:ok, root, []} =
+               scope |> draft_comment_fixture(erased) |> Conversations.ancestor_chain()
+
+      assert root.id == post.id
+    end
+
+    test "goes by the topmost local note, not what another server claims", %{scope: scope} do
+      post = post_fixture()
+      erased = erased_comment_fixture(scope, post)
+      silent = remote_note("silent", erased.uri)
+      answer = draft_comment_fixture(scope, %{silent | context: post.context})
+
+      assert {:ok, root, [between]} = Conversations.ancestor_chain(answer)
+      assert {root.id, between.id} == {post.id, silent.id}
+
+      comment = draft_comment_fixture(scope, deleted_draft_fixture())
+      liar = "liar" |> remote_note(comment.uri) |> in_thread(post.context)
+      assert {:error, :draft_deleted} = Conversations.ancestor_chain(liar)
+
+      fooled = draft_comment_fixture(scope, liar)
+      assert fooled.context == post.context
+      assert {:error, :draft_deleted} = Conversations.ancestor_chain(fooled)
+    end
+
+    test "takes a remote note's word only for a thread kept here", %{scope: scope} do
+      post = post_fixture()
+      erased = erased_comment_fixture(scope, post)
+      note = remote_note("told", erased.uri)
+
+      assert {:ok, root, []} = note |> in_thread(post.context) |> Conversations.ancestor_chain()
+      assert root.id == post.id
+
+      for context <- [nil, "https://remote.example.com/contexts/1"] do
+        assert {:error, :draft_deleted} =
+                 note |> in_thread(context) |> Conversations.ancestor_chain()
+      end
+    end
+
+    test "is no draft's when a local note's thread is another server's", %{scope: scope} do
+      theirs = %{undated_remote_note_fixture() | context: "https://remote.example.com/contexts/1"}
+      note = draft_comment_fixture(scope, erased_comment_fixture(scope, theirs))
+
+      assert {:error, :not_found} = Conversations.ancestor_chain(note)
+      refute Conversations.under_draft?(note)
+
+      top = "top-theirs" |> remote_note(note.in_reply_to_uri)
+      answer = draft_comment_fixture(scope, %{top | context: theirs.context})
+      assert {:ok, root, []} = Conversations.ancestor_chain(answer)
+      assert root.id == top.id
+    end
+
+    test "a remote or lesser entry in the same thread isn't the root", %{scope: scope} do
+      draft = deleted_draft_fixture()
+      comment = draft_comment_fixture(scope, draft)
+      checkin_fixture(%{origin: :remote, context: draft.context})
+      draft_comment_fixture(scope, draft)
+
+      assert {:error, :draft_deleted} = Conversations.ancestor_chain(comment)
+    end
+
+    test "thread_roots/1 files entries under the contexts asked for alone" do
+      old = post_fixture() |> in_thread(nil)
+      new = post_fixture()
+
+      roots = Conversations.thread_roots([old.uri, new.context, "tag:nowhere"])
+
+      assert Map.new(roots, fn {context, root} -> {context, root.id} end) ==
+               %{old.uri => old.id, new.context => new.id}
+    end
+
+    test "is a deleted draft's when a local note names no thread, or one gone from here", %{
+      scope: scope
+    } do
+      note = draft_comment_fixture(scope, erased_comment_fixture(scope, post_fixture()))
+
+      for context <- [nil, Revix.URLs.absolute_url("/posts/gone")] do
+        assert {:error, :draft_deleted} =
+                 note |> in_thread(context) |> Conversations.ancestor_chain()
+      end
+    end
+
+    defp in_thread(note, context),
+      do: note |> Ecto.Changeset.change(context: context) |> Revix.Repo.update!()
+  end
+
   test "is not found for a note that replies to itself" do
     note = remote_note("loop", "https://remote.example.com/notes/loop")
 

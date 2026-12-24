@@ -126,6 +126,7 @@
             blocked_uris={@blocked_uris}
             like_counts={@like_counts}
             reply_counts={@reply_counts}
+            can_reply={!Entry.draft?(@root)}
             show_original
           />
         <% end %>
@@ -154,6 +155,7 @@
   <% true -> %>
     <div class="inline-flex items-center gap-2 align-top">
       <button
+        :if={!Entry.draft?(@root)}
         id="reply-to-entry"
         type="button"
         class="btn btn-soft p-2"

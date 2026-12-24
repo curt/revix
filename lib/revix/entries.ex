@@ -592,13 +592,19 @@ defmodule Revix.Entries do
   - `:followers` — the author's accepted followers
   - `:private` — nobody else
 
-  The author and the entry's companions always see it. At most one follow and
-  one companion query, whatever the list's length. Drafts are the callers'
-  concern.
+  The author and the entry's companions always see it, but a draft shows to
+  its author alone. At most one follow and one companion query, whatever the
+  list's length.
   """
-  def visible_entries(entries, nil), do: Enum.filter(entries, &(&1.visibility == :public))
+  def visible_entries(entries, scope) do
+    entries
+    |> Enum.reject(&(Entry.draft?(&1) and not scope_author?(scope, &1)))
+    |> in_audience(scope)
+  end
 
-  def visible_entries(entries, %Scope{person: %{uri: viewer}}) do
+  defp in_audience(entries, nil), do: Enum.filter(entries, &(&1.visibility == :public))
+
+  defp in_audience(entries, %Scope{person: %{uri: viewer}}) do
     gated = Enum.reject(entries, &open_to?(&1, viewer))
 
     followed =

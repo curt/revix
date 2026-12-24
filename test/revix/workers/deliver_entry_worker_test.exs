@@ -731,6 +731,114 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
       delivered
     end
 
+    defp comment_on_draft do
+      person = person_with_key()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      draft = draft_post_fixture(%{author_uri: person.uri})
+      scope = Revix.People.Scope.for_person(person)
+      {scope, draft, draft_comment_fixture(scope, draft)}
+    end
+
+    test "a comment on a draft, or a reply below it, is not delivered" do
+      delivered = capture_deliveries()
+      {scope, _draft, comment} = comment_on_draft()
+      reply = draft_comment_fixture(scope, comment)
+
+      for note <- [comment, reply], type <- ["Create", "Update"] do
+        assert :ok = perform(note.id, type)
+      end
+
+      assert Agent.get(delivered, & &1) == []
+    end
+
+    test "a draft itself is not delivered" do
+      delivered = capture_deliveries()
+      {_scope, draft, _comment} = comment_on_draft()
+
+      assert :ok = perform(draft.id, "Update")
+      assert Agent.get(delivered, & &1) == []
+    end
+
+    test "deleting a comment on a draft still tells followers, without its content" do
+      delivered = capture_deliveries()
+      {_scope, _draft, comment} = comment_on_draft()
+      {:ok, _} = Entries.tombstone_entry(comment)
+
+      assert :ok = perform(comment.id, "Delete")
+
+      assert [%{"type" => "Delete", "object" => object}] = Agent.get(delivered, & &1)
+      assert object["type"] == "Tombstone"
+      assert object["id"] == comment.uri
+      refute Map.has_key?(object, "content")
+    end
+
+    test "an edit to a comment on a draft goes out once the draft is published" do
+      delivered = capture_deliveries()
+      {_scope, draft, comment} = comment_on_draft()
+
+      draft
+      |> Ecto.Changeset.change(
+        published_at_utc: DateTime.utc_now(:second),
+        published_at_local: NaiveDateTime.utc_now(:second),
+        published_tz: "UTC"
+      )
+      |> Repo.update!()
+
+      assert :ok = perform(comment.id, "Update")
+      assert [%{"type" => "Update"}] = Agent.get(delivered, & &1)
+    end
+
+    test "a comment left by a deleted draft sends only its Delete" do
+      delivered = capture_deliveries()
+      person = person_with_key()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      scope = Revix.People.Scope.for_person(person)
+      comment = draft_comment_fixture(scope, deleted_draft_fixture())
+
+      for type <- ["Create", "Update", "Delete"], do: assert(:ok = perform(comment.id, type))
+
+      assert [%{"type" => "Delete"}] = Agent.get(delivered, & &1)
+    end
+
+    test "an edit to a reply to an erased comment goes out as its post does" do
+      delivered = capture_deliveries()
+      person = person_with_key()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      scope = Revix.People.Scope.for_person(person)
+
+      for {visibility, sent} <- [public: 1, private: 0] do
+        post = post_fixture(%{author_uri: person.uri, visibility: visibility})
+        reply = draft_comment_fixture(scope, erased_comment_fixture(scope, post))
+        Agent.update(delivered, fn _ -> [] end)
+
+        assert :ok = perform(reply.id, "Update")
+        assert length(Agent.get(delivered, & &1)) == sent
+      end
+    end
+
+    test "an edit to a comment whose remote parent is gone is delivered" do
+      delivered = capture_deliveries()
+      person = person_with_key()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      parent = undated_remote_note_fixture()
+      comment = comment_fixture(Revix.People.Scope.for_person(person), parent)
+      Repo.delete!(parent)
+
+      assert :ok = perform(comment.id, "Update")
+      assert [%{"type" => "Update"}] = Agent.get(delivered, & &1)
+    end
+
+    test "a reply to an undated remote note is delivered" do
+      delivered = capture_deliveries()
+      person = person_with_key()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      scope = Revix.People.Scope.for_person(person)
+      reply = comment_fixture(scope, undated_remote_note_fixture())
+
+      assert :ok = perform(reply.id, "Create")
+      assert [%{"type" => "Create"} | _] = Agent.get(delivered, & &1)
+    end
+
     test "public post is addressed to Public with followers in cc" do
       delivered = capture_deliveries()
       person = person_with_key()

@@ -25,6 +25,19 @@ defmodule Revix.Entries.EntryTest do
     end
   end
 
+  describe "draft?/1" do
+    test "is true only for a local checkin or post with no publish time" do
+      draft = %Entry{origin: :local, type: :post, published_at_utc: nil}
+
+      assert Entry.draft?(draft)
+      assert Entry.draft?(%{draft | type: :checkin})
+      refute Entry.draft?(%{draft | type: :note})
+      refute Entry.draft?(%{draft | origin: :remote})
+      refute Entry.draft?(%{draft | published_at_utc: ~U[2026-01-01 00:00:00Z]})
+      refute Entry.draft?(nil)
+    end
+  end
+
   describe "checkin_changeset/3" do
     test "valid changeset with required fields" do
       changeset =

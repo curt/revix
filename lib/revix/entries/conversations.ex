@@ -8,7 +8,9 @@ defmodule Revix.Entries.Conversations do
   import Revix.Entries.Query
   import Revix.Entries.Events
 
+  alias Revix.ActivityPub.TagUri
   alias Revix.Entries.Entry
+  alias Revix.Federation
   alias Revix.Repo
 
   @max_depth 50
@@ -86,6 +88,57 @@ defmodule Revix.Entries.Conversations do
   defp address_by_root(_no_root, note), do: note
 
   @doc """
+  Whether `entry` is a draft, or a note in the conversation of a draft, even
+  one since deleted.
+  """
+  def under_draft?(%Entry{} = entry), do: entry |> ancestor_chain() |> draft_root?()
+
+  defp draft_root?({:ok, root, _ancestors}), do: Entry.draft?(root)
+  defp draft_root?({:error, reason}), do: reason == :draft_deleted
+
+  @doc """
+  The note whose `context` tells the thread of a broken chain of notes, given
+  topmost first: the first local one, since another server can claim any
+  context, or else the top one.
+  """
+  def thread_witness([top | _] = chain), do: Enum.find(chain, top, &(&1.origin == :local))
+
+  @doc """
+  The local checkins and posts filed under any of `contexts`, by context. One's
+  thread is its `context`, or its own URI for those from before May 2026.
+  """
+  def thread_roots([]), do: %{}
+
+  def thread_roots(contexts) do
+    from(e in Entry,
+      where: e.origin == :local and e.type in [:checkin, :post],
+      where: e.context in ^contexts or e.uri in ^contexts
+    )
+    |> Repo.all()
+    |> Enum.flat_map(&[{&1.context, &1}, {&1.uri, &1}])
+    |> Map.new()
+    |> Map.take(contexts)
+  end
+
+  @doc """
+  The root of a chain broken by a missing local parent, from its
+  `thread_witness/1` and the `thread_roots/1` of that note's context. The
+  parent was either a draft or a comment, which until August 2026 were deleted
+  outright too. So this is the thread's root when stored, `nil` when a local
+  note's thread belongs to another server, and otherwise `:deleted_draft`, the
+  safer guess when the context says nothing.
+  """
+  def lost_root(%Entry{context: context} = witness, roots),
+    do: Map.get_lazy(roots, context, fn -> unstored_root(witness) end)
+
+  defp unstored_root(%Entry{origin: :local, context: context}) when is_binary(context),
+    do: if(local_thread?(context), do: :deleted_draft)
+
+  defp unstored_root(_witness), do: :deleted_draft
+
+  defp local_thread?(context), do: TagUri.local?(context) or Federation.local_url?(context)
+
+  @doc """
   Walks up from `note` to the checkin or post its conversation hangs off.
 
   Returns `{:ok, root, ancestors}`, where `ancestors` are the notes between the
@@ -93,7 +146,9 @@ defmodule Revix.Entries.Conversations do
   top-level remote note, or one whose parent was never fetched) is the root of
   its own conversation. Federated notes can form cycles or very long chains, so
   the walk gives up with `{:error, :not_found}` after `max_depth` lookups, as it
-  does when a local note's parent is missing.
+  does when a local note's parent is missing. When a parent missing from this
+  site breaks the chain, `lost_root/2` picks the root; below a deleted draft
+  that is `{:error, :draft_deleted}`.
   """
   def ancestor_chain(entry, max_depth \\ @max_depth)
 
@@ -101,8 +156,26 @@ defmodule Revix.Entries.Conversations do
     do: {:ok, Repo.preload(root, [:author, :place]), []}
 
   def ancestor_chain(%Entry{in_reply_to_uri: parent_uri} = note, max_depth) do
-    walk_to_root(parent_uri, max_depth, [], note)
+    parent_uri |> walk_to_root(max_depth, [], note) |> root_or_thread(note)
   end
+
+  defp root_or_thread({:broken, below, ancestors}, note) do
+    witness = thread_witness(ancestors ++ [note])
+
+    witness.context
+    |> List.wrap()
+    |> thread_roots()
+    |> then(&lost_root(witness, &1))
+    |> thread_root(below, ancestors)
+  end
+
+  defp root_or_thread(found, _note), do: found
+
+  defp thread_root(%Entry{} = root, _below, ancestors),
+    do: {:ok, Repo.preload(root, [:author, :place]), preload_for_display(ancestors)}
+
+  defp thread_root(nil, below, ancestors), do: top_note_root(below, ancestors)
+  defp thread_root(:deleted_draft, _below, _ancestors), do: {:error, :draft_deleted}
 
   # `below` is the note whose parent is being looked up.
   defp walk_to_root(nil, _hops_left, ancestors, below), do: top_note_root(below, ancestors)
@@ -124,7 +197,11 @@ defmodule Revix.Entries.Conversations do
   defp root_or_parent(%Entry{in_reply_to_uri: parent_uri} = note, hops_left, ancestors, _below),
     do: walk_to_root(parent_uri, hops_left, [note | ancestors], note)
 
-  defp root_or_parent(nil, _hops_left, ancestors, below), do: top_note_root(below, ancestors)
+  defp root_or_parent(nil, _hops_left, ancestors, below),
+    do: below.in_reply_to_uri |> Federation.local_url?() |> missing_parent(below, ancestors)
+
+  defp missing_parent(true, below, ancestors), do: {:broken, below, ancestors}
+  defp missing_parent(false, below, ancestors), do: top_note_root(below, ancestors)
 
   defp top_note_root(%Entry{origin: :remote, type: :note} = top, ancestors) do
     root = Repo.preload(top, [:author, :place])
@@ -179,7 +256,7 @@ defmodule Revix.Entries.Conversations do
   end
 
   defp root_context({:ok, root, _ancestors}), do: [thread_uri(root)]
-  defp root_context({:error, :not_found}), do: []
+  defp root_context({:error, _reason}), do: []
 
   @doc """
   Preloads what a note row shows: its author and its images, in order.

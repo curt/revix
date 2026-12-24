@@ -1963,6 +1963,70 @@ defmodule Revix.EntriesTest do
     end
   end
 
+  describe "create_reply/6 under a draft" do
+    setup do
+      scope = person_scope_fixture()
+      %{scope: scope, draft: draft_post_fixture(%{author_uri: scope.person.uri})}
+    end
+
+    defp reply_to(parent, scope, opts \\ []) do
+      uri_fn = fn id -> "https://example.com/notes/#{id}" end
+      attrs = %{"content" => "Too soon", "published_tz" => "UTC"}
+      Entries.Notes.create_reply(scope, parent, attrs, uri_fn, uri_fn, opts)
+    end
+
+    test "is refused, and nothing is stored, broadcast or delivered", %{
+      scope: scope,
+      draft: draft
+    } do
+      Entries.subscribe_to_feed()
+
+      assert reply_to(draft, scope) == {:error, :not_published}
+      assert reply_to(draft, scope, announce: false) == {:error, :not_published}
+
+      refute Repo.get_by(Entry, in_reply_to_uri: draft.uri)
+      refute_received {:note_created, _}
+      assert all_enqueued(worker: Revix.Workers.DeliverEntryWorker) == []
+    end
+
+    test "is refused for a draft check-in", %{scope: scope} do
+      draft =
+        checkin_fixture(%{
+          author_uri: scope.person.uri,
+          published_at_utc: nil,
+          published_at_local: nil,
+          published_tz: nil
+        })
+
+      assert reply_to(draft, scope) == {:error, :not_published}
+    end
+
+    test "is refused below a comment the draft already has", %{scope: scope, draft: draft} do
+      comment = draft_comment_fixture(scope, draft)
+
+      assert reply_to(comment, scope) == {:error, :not_published}
+    end
+
+    test "is allowed below an erased comment on a published post", %{scope: scope} do
+      note = draft_comment_fixture(scope, erased_comment_fixture(scope, post_fixture()))
+
+      assert {:ok, %Entry{}} = reply_to(note, scope)
+    end
+
+    test "is refused below a comment left by a deleted draft", %{scope: scope} do
+      comment = draft_comment_fixture(scope, deleted_draft_fixture())
+
+      assert reply_to(comment, scope) == {:error, :not_published}
+    end
+
+    test "leaves replies to an undated remote note alone", %{scope: scope} do
+      parent = undated_remote_note_fixture()
+
+      assert {:ok, %Entry{in_reply_to_uri: uri}} = reply_to(parent, scope)
+      assert uri == parent.uri
+    end
+  end
+
   describe "create_reply/5" do
     setup do
       scope = person_scope_fixture()
@@ -3792,6 +3856,16 @@ defmodule Revix.EntriesTest do
         assert Entries.can_view?(post, author_scope) == author?,
                "visibility #{visibility} author"
       end
+    end
+
+    test "can_view?/2 shows a draft to its author alone, whatever its visibility" do
+      author = person_scope_fixture()
+      draft = draft_post_fixture(%{author_uri: author.person.uri, visibility: :public})
+
+      assert Entries.can_view?(draft, author)
+      refute Entries.can_view?(draft, person_scope_fixture())
+      refute Entries.can_view?(draft, nil)
+      assert Entries.can_view?(undated_remote_note_fixture(), nil)
     end
 
     test "can_view?/2 treats an unfollowed follower as a non-follower" do

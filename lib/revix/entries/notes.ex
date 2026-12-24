@@ -29,12 +29,24 @@ defmodule Revix.Entries.Notes do
   page it was written on. `allow_empty_content: true` permits a reply with no
   text (one with images); `announce: false` skips `announce_note_created/1` so
   the caller can attach images first.
+
+  Under an unpublished draft it returns `{:error, :not_published}`: replies are
+  delivered at once, which would reveal the draft.
   """
   def create_reply(scope, parent, attrs, uri_fn, url_fn, opts \\ []) do
+    parent
+    |> Conversations.under_draft?()
+    |> create_unless_draft(scope, parent, attrs, {uri_fn, url_fn}, opts)
+  end
+
+  defp create_unless_draft(true, _scope, _parent, _attrs, _uri_fns, _opts),
+    do: {:error, :not_published}
+
+  defp create_unless_draft(false, scope, parent, attrs, uri_fns, opts) do
     context_uri =
       Keyword.get_lazy(opts, :context, fn -> parent.context || parent.in_reply_to_uri end)
 
-    create_local_note(scope, parent.uri, context_uri, attrs, {uri_fn, url_fn}, opts)
+    create_local_note(scope, parent.uri, context_uri, attrs, uri_fns, opts)
   end
 
   defp create_local_note(scope, in_reply_to_uri, context_uri, attrs, {uri_fn, url_fn}, opts) do
