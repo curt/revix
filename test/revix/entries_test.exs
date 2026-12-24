@@ -3161,8 +3161,8 @@ defmodule Revix.EntriesTest do
       scope = person_scope_fixture()
       friend = person_fixture()
 
-      assert {:ok, checkin} =
-               Entries.create_local_checkin_with_companions(
+      assert {:ok, checkin, nil} =
+               Entries.save_new_checkin(
                  scope,
                  place_fixture(),
                  %{
@@ -3172,7 +3172,7 @@ defmodule Revix.EntriesTest do
                  },
                  &checkin_uri/1,
                  &checkin_url/2,
-                 [scope.person.uri, friend.uri, friend.uri]
+                 companion_uris: [scope.person.uri, friend.uri, friend.uri]
                )
 
       assert companion_uris_of(checkin) == [friend.uri]

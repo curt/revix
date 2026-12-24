@@ -205,30 +205,6 @@ defmodule Revix.Entries do
   end
 
   @doc """
-  Creates a local checkin and, within the same transaction, inserts EntryPerson
-  records for each URI in `companion_uris`.
-
-  Each person is stored once and the author never is
-  (`Revix.EntryPeople.companion_uris/2`).
-  """
-  def create_local_checkin_with_companions(
-        scope,
-        place,
-        attrs,
-        uri_fn,
-        url_fn,
-        companion_uris,
-        opts \\ []
-      ) do
-    Repo.transact(fn ->
-      with {:ok, checkin} <- create_local_checkin(scope, place, attrs, uri_fn, url_fn, opts) do
-        {:ok, {checkin, insert_companions!(checkin, companion_uris)}}
-      end
-    end)
-    |> notify_companions()
-  end
-
-  @doc """
   Saves a new local checkin at `place`, the one path for the web form and the
   app API. One transaction inserts the checkin, its companions, and whatever
   `:attach` adds; after it commits, `:after_commit` runs, then a published
@@ -486,16 +462,6 @@ defmodule Revix.Entries do
       |> Repo.insert!()
     end)
   end
-
-  # Runs after the transaction commits, as tagging on edit does
-  # (EntryPeople.add_companion/3). The notifier skips drafts; publishing
-  # notifies their companions then.
-  defp notify_companions({:ok, {entry, companions}}) do
-    Enum.each(companions, fn ep -> notifications().notify_companion_tag(ep) end)
-    {:ok, entry}
-  end
-
-  defp notify_companions({:error, _reason} = error), do: error
 
   def get_entry_by_uri(uri) do
     Entry

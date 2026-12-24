@@ -240,6 +240,47 @@ defmodule RevixWeb.CheckinFromPlaceLiveTest do
       assert Revix.EntryPeople.companion_of?(other.uri, checkin.uri)
       _ = person
     end
+
+    test "a published check-in is announced once its companions are saved",
+         %{conn: conn, place: place, person: person} do
+      other = person_fixture()
+      test_pid = self()
+      handler = "companion-saved-#{System.unique_integer([:positive])}"
+
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/checkins/new")
+      render_click(view, "add_companion", %{"uri" => other.uri})
+
+      view
+      |> form("#checkin-form",
+        checkin: %{starts_at_local: "2026-02-14T14:30", starts_tz: "Etc/UTC"}
+      )
+      |> render_submit(%{action: "publish"})
+
+      # The view's process sends both messages, so they arrive in order.
+      :telemetry.attach(
+        handler,
+        [:revix, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if self() == view.pid and query =~ ~s(INSERT INTO "entry_people"),
+            do: send(test_pid, :companion_saved)
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+      Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
+      render_click(view, "confirm_publish", %{})
+
+      {:messages, messages} = Process.info(self(), :messages)
+      author_uri = person.uri
+
+      assert [:companion_saved, :announced] =
+               Enum.flat_map(messages, fn
+                 :companion_saved -> [:companion_saved]
+                 {:checkin_created, %{author_uri: ^author_uri}} -> [:announced]
+                 _other -> []
+               end)
+    end
   end
 
   # ── set_defaults, validate, caption, alt, reorder ───────────────────────────

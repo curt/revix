@@ -128,21 +128,17 @@ defmodule RevixWeb.CheckinFromPlaceLive do
     place = socket.assigns.place
     companion_uris = Enum.map(socket.assigns.companions, & &1.uri)
 
-    case Entries.create_local_checkin_with_companions(
+    case Entries.save_new_checkin(
            scope,
            place,
            checkin_params,
            &CanonicalRoutes.checkin_uri/1,
            &CanonicalRoutes.checkin_url/2,
-           companion_uris,
-           enqueue_delivery: false,
-           mode: entries_mode(mode)
+           mode: entries_mode(mode),
+           companion_uris: companion_uris,
+           after_commit: &attach(socket, &1)
          ) do
-      {:ok, checkin} ->
-        consume_uploads(socket, checkin.id, scope.person.uri)
-        TagForm.save_tags(socket, checkin)
-        if mode == :publish, do: Entries.enqueue_delivery(checkin, "Create")
-
+      {:ok, checkin, _attached} ->
         flash =
           if mode == :publish, do: gettext("Check-in published."), else: gettext("Draft saved.")
 
@@ -157,6 +153,11 @@ defmodule RevixWeb.CheckinFromPlaceLive do
          |> assign(:show_publish_modal, false)
          |> assign(checkin_form: Map.put(changeset, :action, :insert) |> to_form(as: :checkin))}
     end
+  end
+
+  defp attach(socket, checkin) do
+    consume_uploads(socket, checkin.id, socket.assigns.current_scope.person.uri)
+    TagForm.save_tags(socket, checkin)
   end
 
   defp save_destination(:draft, checkin),

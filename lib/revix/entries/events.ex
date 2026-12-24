@@ -18,11 +18,18 @@ defmodule Revix.Entries.Events do
   # here exactly once (LiveView flows call it after their transaction commits via
   # `enqueue_delivery/2`; simpler flows via `Entries.maybe_deliver/3`), so the
   # subscriber-notification trigger lives here too.
-  # Private entries are never federated nor announced to subscribers, but a
-  # deleted one's pending notifications still go. Edits past the push window
-  # stay local; other servers pull them.
+  # Private entries are never federated nor announced to subscribers, but
+  # publishing one tells its companions, and a deleted one's pending
+  # notifications still go. Edits past the push window stay local; other
+  # servers pull them.
   def enqueue_deliver_entry(%Entry{visibility: :private} = entry, "Delete"),
     do: maybe_notify_subscribers(entry, "Delete")
+
+  def enqueue_deliver_entry(%Entry{visibility: :private, type: type} = entry, "Create")
+      when type in [:post, :checkin] do
+    notifications().notify_entry_companions(entry)
+    :ok
+  end
 
   def enqueue_deliver_entry(%Entry{visibility: :private}, _type), do: :ok
 

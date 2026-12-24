@@ -45,6 +45,25 @@ defmodule Revix.NotificationsWiringTest do
     )
   end
 
+  defp save_new_checkin(attrs, opts) do
+    {scope, opts} = Keyword.pop_lazy(opts, :scope, &person_scope_fixture/0)
+
+    Entries.save_new_checkin(
+      scope,
+      place_fixture(),
+      Map.merge(
+        %{
+          "starts_at_local" => NaiveDateTime.add(NaiveDateTime.utc_now(:second), -30, :minute),
+          "starts_tz" => "Etc/UTC"
+        },
+        attrs
+      ),
+      &checkin_uri/1,
+      &checkin_url/2,
+      Keyword.put_new(opts, :mode, :publish)
+    )
+  end
+
   defp inbound_note_fixture(attrs \\ %{}) do
     n = System.unique_integer([:positive])
 
@@ -91,86 +110,74 @@ defmodule Revix.NotificationsWiringTest do
       assert_receive {:notified, :checkin}
     end
 
-    test "the LiveView publish flow (enqueue_delivery: false then enqueue_delivery/2) fires notify_new_entry once" do
+    test "save_new_checkin notifies the subscribers and each companion of a published checkin" do
       test_pid = self()
-      scope = person_scope_fixture()
-      place = place_fixture()
+      companion = person_fixture()
 
       expect(Revix.NotificationsMock, :notify_new_entry, 1, fn entry ->
         send(test_pid, {:notified, entry.type})
         :ok
       end)
 
-      attrs = %{
-        "starts_at_local" => NaiveDateTime.add(NaiveDateTime.utc_now(:second), -30, :minute),
-        "starts_tz" => "Etc/UTC",
-        "content" => "with a companion"
-      }
-
-      companion = person_fixture()
-
-      # mirrors CheckinNewLive: create with companions, delivery deferred, then
-      # the LiveView enqueues delivery itself after the transaction commits
-      {:ok, checkin} =
-        Entries.create_local_checkin_with_companions(
-          scope,
-          place,
-          attrs,
-          &checkin_uri/1,
-          &checkin_url/2,
-          [companion.uri],
-          mode: :publish,
-          enqueue_delivery: false
-        )
-
-      Entries.enqueue_delivery(checkin, "Create")
-
-      assert_receive {:notified, :checkin}
-    end
-
-    test "create_local_checkin_with_companions notifies each companion tagged at creation" do
-      test_pid = self()
-      scope = person_scope_fixture()
-      [a, b] = [person_fixture(), person_fixture()]
-
-      expect(Revix.NotificationsMock, :notify_companion_tag, 2, fn ep ->
-        send(test_pid, {:tagged, ep.entry_uri, ep.person_uri})
+      expect(Revix.NotificationsMock, :notify_entry_companions, 1, fn entry ->
+        send(test_pid, {:fan_out, EntryPeople.companion_of?(companion.uri, entry.uri)})
         :ok
       end)
 
-      {:ok, checkin} =
-        Entries.create_local_checkin_with_companions(
-          scope,
-          place_fixture(),
-          %{
-            "starts_at_local" => NaiveDateTime.add(NaiveDateTime.utc_now(:second), -30, :minute),
-            "starts_tz" => "Etc/UTC"
-          },
-          &checkin_uri/1,
-          &checkin_url/2,
-          [a.uri, b.uri]
-        )
+      {:ok, _checkin, nil} = save_new_checkin(%{}, companion_uris: [companion.uri])
 
-      checkin_uri = checkin.uri
-      a_uri = a.uri
-      b_uri = b.uri
-      assert_receive {:tagged, ^checkin_uri, ^a_uri}
-      assert_receive {:tagged, ^checkin_uri, ^b_uri}
+      assert_receive {:notified, :checkin}
+      assert_receive {:fan_out, true}
     end
 
-    test "create_local_checkin_with_companions notifies no one when the checkin is invalid" do
-      scope = person_scope_fixture()
-      expect(Revix.NotificationsMock, :notify_companion_tag, 0, fn _ -> :ok end)
+    test "save_new_checkin notifies no one when the checkin is invalid" do
+      expect(Revix.NotificationsMock, :notify_entry_companions, 0, fn _ -> :ok end)
 
       assert {:error, %Ecto.Changeset{}} =
-               Entries.create_local_checkin_with_companions(
-                 scope,
-                 place_fixture(),
-                 %{"starts_tz" => "Etc/UTC"},
-                 &checkin_uri/1,
-                 &checkin_url/2,
-                 [person_fixture().uri]
+               save_new_checkin(%{"starts_at_local" => nil},
+                 companion_uris: [person_fixture().uri]
                )
+    end
+
+    test "publishing a private entry notifies only its companions" do
+      test_pid = self()
+      companion = person_fixture()
+      scope = person_scope_fixture()
+      expect(Revix.NotificationsMock, :notify_new_entry, 0, fn _ -> :ok end)
+
+      expect(Revix.NotificationsMock, :notify_entry_companions, 4, fn entry ->
+        send(test_pid, {:fan_out, entry.id, EntryPeople.companion_of?(companion.uri, entry.uri)})
+        :ok
+      end)
+
+      private = %{"visibility" => "private"}
+      opts = [scope: scope, companion_uris: [companion.uri]]
+
+      {:ok, draft_post, nil} = save_new_post(private, opts)
+      {:ok, draft_checkin, nil} = save_new_checkin(private, [mode: :draft] ++ opts)
+      refute_received {:fan_out, _, _}
+
+      {:ok, post, nil} = save_new_post(private, [mode: :publish] ++ opts)
+      {:ok, checkin, nil} = save_new_checkin(private, opts)
+      {:ok, _} = Entries.publish_draft_checkin(draft_checkin)
+
+      {:ok, _} =
+        Entries.publish_draft_post(draft_post, %{"published_tz" => "UTC"}, fn %{id: id} ->
+          "https://example.com/posts/#{id}"
+        end)
+
+      for %{id: id} <- [post, checkin, draft_checkin, draft_post],
+          do: assert_received({:fan_out, ^id, true})
+
+      refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
+    end
+
+    test "editing a private entry notifies no one" do
+      scope = person_scope_fixture()
+      {:ok, checkin, nil} = save_new_checkin(%{"visibility" => "private"}, scope: scope)
+      expect(Revix.NotificationsMock, :notify_entry_companions, 0, fn _ -> :ok end)
+
+      assert {:ok, _} = Entries.update_local_checkin(checkin, %{"content" => "New"}, :user)
     end
 
     test "save_new_post notifies a published post's companions once" do
