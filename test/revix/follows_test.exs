@@ -848,6 +848,87 @@ defmodule Revix.FollowsTest do
     end
   end
 
+  describe "Follows and Undos arriving out of order" do
+    defp follow_as(scope, n) do
+      {:ok, follow} =
+        Follows.upsert_inbound_follow(%{
+          uri: "urn:follow:#{n}",
+          follower_uri: @alice_uri,
+          following_uri: scope.person.uri
+        })
+
+      follow
+    end
+
+    defp undo_as(scope, n),
+      do: Follows.undo_inbound_follow_by_uri(@alice_uri, "urn:follow:#{n}", scope.person.uri)
+
+    defp undo_bare(n), do: Follows.undo_inbound_follow_by_uri(@alice_uri, "urn:follow:#{n}")
+
+    defp following?(scope), do: Follows.follower_of?(@alice_uri, scope.person.uri)
+
+    test "an older Follow and its Undo leave the newer follow", %{scope: scope} do
+      newer = follow_as(scope, 2)
+      follow_as(scope, 1)
+      Repo.delete_all(Oban.Job)
+      Follows.subscribe_to_follows(scope.person.uri)
+
+      assert {:error, :not_found} = undo_as(scope, 1)
+
+      assert %Follow{uri: "urn:follow:2", unfollowed_at: nil, accepted_at: accepted_at} =
+               Repo.get!(Follow, newer.id)
+
+      assert accepted_at == newer.accepted_at
+      refute_enqueued(worker: Revix.Workers.DeliverAcceptFollowWorker)
+      refute_received :follows_updated
+
+      # A repeated Follow /1 is stale now, and Undo /2 is a real unfollow.
+      assert %Follow{uri: "urn:follow:2"} = follow_as(scope, 1)
+      assert {:ok, [_]} = undo_as(scope, 2)
+      refute following?(scope)
+    end
+
+    test "the follow ends once both ids are undone, in either order", %{scope: scope} do
+      for [first, second] <- [[1, 2], [4, 3]] do
+        {older, newer} = Enum.min_max([first, second])
+        follow_as(scope, older)
+        follow_as(scope, newer)
+
+        assert {:error, :not_found} = undo_bare(first)
+        assert following?(scope)
+        assert {:ok, [_]} = undo_bare(second)
+        refute following?(scope)
+      end
+    end
+
+    test "an unknown bare id is not remembered", %{scope: scope} do
+      follow = follow_as(scope, 1)
+
+      assert {:error, :not_found} = undo_bare(2)
+      assert Repo.get!(Follow, follow.id).undone_uris == []
+    end
+
+    test "an unfollow a day after the last re-follow ends it", %{scope: scope} do
+      follow_as(scope, 1)
+      follow = follow_as(scope, 2)
+      day_ago = DateTime.add(DateTime.utc_now(:second), -1, :day)
+      Repo.update!(Ecto.Changeset.change(follow, uri_replaced_at: day_ago))
+
+      assert {:ok, [_]} = undo_as(scope, 2)
+      refute following?(scope)
+    end
+
+    test "ids from before an unfollow don't count", %{scope: scope} do
+      follow_as(scope, 1)
+      follow_as(scope, 2)
+      {:ok, _} = Follows.undo_inbound_follow(@alice_uri, scope.person.uri)
+      follow_as(scope, 3)
+
+      assert {:ok, [_]} = undo_as(scope, 3)
+      refute following?(scope)
+    end
+  end
+
   describe "undo_inbound_follow_by_uri/2 for someone else's follow" do
     test "leaves it active and finds nothing", %{scope: scope} do
       {:ok, follow} =

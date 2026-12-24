@@ -6,6 +6,7 @@ defmodule Revix.Follows do
 
   import Ecto.Query, warn: false
   alias Revix.Ecto.Base58Id
+  alias Revix.Federation.ActivityIds
   alias Revix.Federation.Actors
   alias Revix.Follows.Follow
   alias Revix.Repo
@@ -163,7 +164,7 @@ defmodule Revix.Follows do
 
   # Undone before it arrived, so it says nothing about the follow stored now.
   defp undone_or_upsert(follow, uri, follower_uri, following_uri, auto_accept) do
-    if follow && uri in follow.undone_uris do
+    if follow && ActivityIds.undone?(follow, uri) do
       {:ok, {:ignored, follow}}
     else
       with {:ok, follow} <- upsert_follow(follow, uri, follower_uri, following_uri, auto_accept),
@@ -205,7 +206,7 @@ defmodule Revix.Follows do
          auto_accept
        ) do
     follow
-    |> Follow.uri_changeset(uri)
+    |> Follow.replace_uri_changeset(uri)
     |> Ecto.Changeset.change(accepted_at: follow.accepted_at || accepted_at_for(auto_accept))
     |> Repo.update()
   end
@@ -226,9 +227,9 @@ defmodule Revix.Follows do
   `follow_uri`. Without `following_uri`, ends all of theirs stored under that
   id, since one id may name several people. Returns the ended follows.
 
-  An id that isn't stored ends nothing: the follow may be a newer one. With
-  `following_uri`, the id is remembered, so its Follow is ignored if it arrives
-  late.
+  An id that isn't the current one ends nothing: the follow may be a newer one.
+  With `following_uri`, the id is remembered, so its Follow is ignored if it
+  arrives late. `Revix.Federation.ActivityIds` has the rules.
   """
   def undo_inbound_follow_by_uri(follower_uri, follow_uri, following_uri \\ nil)
       when is_binary(follower_uri) and is_binary(follow_uri) do
@@ -242,17 +243,23 @@ defmodule Revix.Follows do
 
   # Only the follower's own: an id is the sender's claim, not proof.
   defp named_query(follower_uri, follow_uri, nil),
-    do: from(f in Follow, where: f.uri == ^follow_uri and f.follower_uri == ^follower_uri)
+    do:
+      from(f in Follow,
+        where: f.follower_uri == ^follower_uri,
+        where: f.uri == ^follow_uri or ^follow_uri in f.earlier_uris
+      )
 
   defp named_query(follower_uri, _follow_uri, following_uri),
     do: pair_query(follower_uri, following_uri)
 
   # The follows ended: this one or none.
-  defp undo_id(%Follow{uri: uri, unfollowed_at: nil} = follow, uri), do: [end_follow(follow)]
-  defp undo_id(%Follow{uri: uri}, uri), do: []
+  defp undo_id(%Follow{uri: uri, unfollowed_at: %DateTime{}}, uri), do: []
+  defp undo_id(follow, uri), do: follow |> ActivityIds.undo(:uri, uri) |> apply_undo(follow)
 
-  defp undo_id(%Follow{} = follow, uri) do
-    follow |> Follow.undone_uri_changeset(uri) |> Repo.update!()
+  defp apply_undo(:ended, follow), do: [end_follow(follow)]
+
+  defp apply_undo({:kept, changeset}, _follow) do
+    Repo.update!(changeset)
     []
   end
 

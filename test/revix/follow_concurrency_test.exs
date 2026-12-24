@@ -65,6 +65,28 @@ defmodule Revix.FollowConcurrencyTest do
     assert undone == [follow.uri]
   end
 
+  test "an Undo during a late Follow goes back to the id replaced", %{follow: follow} = context do
+    late = "urn:follow:#{follow.id}:0"
+
+    replaced = [
+      uri: late,
+      earlier_uris: [follow.uri],
+      uri_replaced_at: DateTime.utc_now(:second)
+    ]
+
+    assert {:error, :not_found} =
+             while_changing(context, replaced, fn ->
+               Follows.undo_inbound_follow_by_uri(
+                 follow.follower_uri,
+                 late,
+                 follow.following_uri
+               )
+             end)
+
+    assert %Follow{uri: uri, unfollowed_at: nil, undone_uris: [^late]} = reload(follow)
+    assert uri == follow.uri
+  end
+
   test "remembering an undone id keeps one stored meanwhile", %{follow: follow} = context do
     while_changing(context, [undone_uris: ["urn:a"]], fn ->
       Follows.undo_inbound_follow_by_uri(follow.follower_uri, "urn:b", follow.following_uri)
