@@ -60,7 +60,12 @@ defmodule Revix.Traces.Processor do
   """
   def normalize(%Gpx{} = trace, opts \\ []) do
     gaps = recording_gaps(trace, opts)
-    opts = Keyword.put(opts, :gaps, Enum.map(gaps, &{&1.time, &1.end_time}))
+
+    opts =
+      Keyword.merge(opts,
+        gaps: Enum.map(gaps, &{&1.time, &1.end_time}),
+        span: trace |> all_trackpoints() |> time_span()
+      )
 
     trace
     |> preprocess_trace(opts)
@@ -456,29 +461,38 @@ defmodule Revix.Traces.Processor do
   `:time_margin` seconds before the trace starts or after it ends. Tracking
   apps can save unrelated marked spots in the same file. Waypoints Revix made
   are kept, and a trace without trackpoints is left alone.
+
+  Stops lose their points in processing, so `normalize/2` passes the original
+  recording's `{earliest, latest}` times as `:span`.
   """
   def drop_stray_waypoints(%Gpx{} = trace, opts \\ []) do
     max_distance = Keyword.get(opts, :max_distance, @default_max_distance)
     margin_ms = Keyword.get(opts, :time_margin, @default_time_margin) * 1000
 
-    trace
-    |> all_trackpoints()
-    |> Enum.to_list()
-    |> keep_waypoints(trace, max_distance, margin_ms)
+    points = trace |> all_trackpoints() |> Enum.to_list()
+    span = Keyword.get_lazy(opts, :span, fn -> time_span(points) end)
+
+    keep_waypoints(points, trace, span, max_distance, margin_ms)
   end
 
-  defp keep_waypoints([], trace, _max_distance, _margin_ms), do: trace
+  defp keep_waypoints([], trace, _span, _max_distance, _margin_ms), do: trace
 
-  defp keep_waypoints(points, trace, max_distance, margin_ms) do
-    times = Enum.map(points, & &1.time)
-    span = {Enum.min(times, DateTime), Enum.max(times, DateTime)}
-
+  defp keep_waypoints(points, trace, span, max_distance, margin_ms) do
     %{
       trace
       | waypoints:
           Enum.filter(trace.waypoints, &belongs?(&1, points, span, max_distance, margin_ms))
     }
   end
+
+  defp time_span(points) do
+    points
+    |> Enum.min_max_by(& &1.time, DateTime, fn -> nil end)
+    |> times()
+  end
+
+  defp times(nil), do: nil
+  defp times({earliest, latest}), do: {earliest.time, latest.time}
 
   defp belongs?(%Waypoint{kind: :marked} = waypoint, points, span, max_distance, margin_ms) do
     within_span?(waypoint.time, span, margin_ms) and

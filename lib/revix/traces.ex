@@ -75,14 +75,11 @@ defmodule Revix.Traces do
     }
   end
 
-  # A recording that is all one stop has no trackpoints left once normalized,
-  # so its times come from the parsed file, which always has some.
-  defp summarize(normalized, gpx), do: normalized |> Summary.summarize() |> with_times(gpx)
-
-  defp with_times(%Summary{starts_at: nil} = summary, gpx),
-    do: %{Summary.summarize(gpx) | distance_meters: summary.distance_meters}
-
-  defp with_times(summary, _gpx), do: summary
+  # Normalizing drops the points of stops, and a trace may begin or end with
+  # one, or be nothing else, so its times come from the parsed file.
+  defp summarize(normalized, gpx) do
+    %{Summary.summarize(gpx) | distance_meters: Summary.summarize(normalized).distance_meters}
+  end
 
   defp trace_name(attrs, gpx, filename) do
     blank_to_nil(Map.get(attrs, "name")) || gpx.name || Path.rootname(filename)

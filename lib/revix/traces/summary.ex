@@ -1,8 +1,7 @@
 defmodule Revix.Traces.Summary do
   @moduledoc """
-  What a trace row stores about its normalized GPX: the earliest and latest
-  trackpoint times and the distance travelled along each segment, gathered
-  in one pass. Gaps between segments are not counted as distance.
+  Sums up a GPX for its trace row: the earliest and latest trackpoint times
+  and the distance travelled along each segment, gathered in one pass. Gaps between segments are not counted as distance.
   """
   alias Revix.Traces.Gpx
 

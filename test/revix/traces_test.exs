@@ -46,6 +46,49 @@ defmodule Revix.TracesTest do
     )
   end
 
+  describe "a recording that begins and ends with a stop" do
+    # Twenty minutes in one place, a ten-minute walk, then twenty minutes more.
+    setup do
+      rest = fn lat, from -> for i <- 0..120, do: {lat, from + i * 10} end
+      walk = for i <- 1..59, do: {40.0 + i * 0.0001, 1200 + i * 10}
+
+      points =
+        for {lat, seconds} <- rest.(40.0, 0) ++ walk ++ rest.(40.006, 1800) do
+          time = DateTime.add(~U[2026-05-08 14:00:00Z], seconds)
+          ~s(<trkpt lat="#{lat}" lon="-105.0"><time>#{DateTime.to_iso8601(time)}</time></trkpt>)
+        end
+
+      upload =
+        write_upload(
+          ~s(<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>#{points}</trkseg></trk></gpx>)
+        )
+
+      author = scope_fixture(:contributor)
+      %{author: author, trace: create!(author, %{}, upload)}
+    end
+
+    test "is timed from its first fix to its last", %{trace: trace} do
+      assert trace.starts_at_utc == ~U[2026-05-08 14:00:00Z]
+      assert trace.ends_at_utc == ~U[2026-05-08 14:50:00Z]
+      assert Enum.map(trace.waypoints, & &1.kind) == [:stop, :stop]
+    end
+
+    test "is timed the same when reprocessed", %{author: author, trace: trace} do
+      changed =
+        trace
+        |> Ecto.Changeset.change(
+          starts_at_utc: ~U[2026-05-08 14:20:00Z],
+          ends_at_utc: ~U[2026-05-08 14:30:00Z]
+        )
+        |> Repo.update!()
+
+      assert {:ok, reprocessed} = Traces.reprocess_trace(author, changed)
+      assert reprocessed.starts_at_utc == ~U[2026-05-08 14:00:00Z]
+      assert reprocessed.ends_at_utc == ~U[2026-05-08 14:50:00Z]
+      assert reprocessed.distance_meters == trace.distance_meters
+    end
+  end
+
   describe "a recording that is all one stop" do
     setup do
       author = scope_fixture(:contributor)
@@ -117,8 +160,9 @@ defmodule Revix.TracesTest do
 
       assert author_uri == scope.person.uri
       assert trace.distance_meters == summary.distance_meters
-      assert trace.starts_at_utc == DateTime.truncate(summary.starts_at, :second)
-      assert trace.ends_at_utc == DateTime.truncate(summary.ends_at, :second)
+      assert trace.starts_at_utc == ~U[2026-05-08 14:00:00Z]
+      # The walk ends at a stop: this is its last fix, not the arrival there.
+      assert trace.ends_at_utc == ~U[2026-05-08 17:07:40Z]
       assert trace.starts_at_local == ~N[2026-05-08 08:00:00]
 
       assert trace.ends_at_local ==

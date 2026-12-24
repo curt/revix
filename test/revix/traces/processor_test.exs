@@ -955,6 +955,29 @@ defmodule Revix.Traces.ProcessorTest do
              ]
     end
 
+    test "keeps a file waypoint timed during a stop that opens or closes the recording" do
+      # An hour in one place, a ten-minute walk, then another hour.
+      rest = fn lat, from -> for i <- 0..360, do: pt(lat, -105.0, from + i * 10) end
+      walk = for i <- 1..59, do: pt(40.0 + i * 0.0001, -105.0, 3600 + i * 10)
+
+      wpt = fn name, lat, seconds ->
+        %Waypoint{name: name, lat: lat, lon: -105.0, time: at(seconds), kind: :marked}
+      end
+
+      waypoints = [
+        wpt.("Too early", 40.0, -901),
+        wpt.("Coffee", 40.0, 60),
+        wpt.("Dinner", 40.006, 7740),
+        wpt.("Too late", 40.006, 8701)
+      ]
+
+      normalized =
+        Processor.normalize(trace_of([rest.(40.0, 0) ++ walk ++ rest.(40.006, 4200)], waypoints))
+
+      assert for(%{kind: :marked, name: name} <- normalized.waypoints, do: name) ==
+               ["Coffee", "Dinner"]
+    end
+
     test "finds gaps, preprocesses, processes, adds gaps, drops strays, and adds endpoints" do
       {:ok, gpx} = GpxParser.parse_file(Path.join(@fixtures, "walk_with_stops.gpx"))
       gaps = Processor.recording_gaps(gpx)
