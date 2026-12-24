@@ -83,6 +83,42 @@ defmodule Revix.Likes.InboundTest do
     end
   end
 
+  test "a like sent again after its Undo can be undone by its new id", %{} do
+    attrs = %{
+      author_uri: "https://remote.example.com/users/alice",
+      object_uri: "https://example.com/entries/1",
+      like_uri: "urn:like:1"
+    }
+
+    {:ok, like} = Likes.Inbound.upsert_like(attrs)
+    {:ok, _} = Likes.Inbound.undo_like_by_uri(attrs.author_uri, "urn:like:1")
+    {:ok, _} = Likes.Inbound.upsert_like(%{attrs | like_uri: "urn:like:2"})
+
+    assert {:ok, %Like{id: id}} = Likes.Inbound.undo_like_by_uri(attrs.author_uri, "urn:like:2")
+    assert id == like.id
+  end
+
+  test "a like sent again under the id of the author's other like is refused" do
+    attrs = %{
+      author_uri: "https://remote.example.com/users/alice",
+      object_uri: "https://example.com/entries/1",
+      like_uri: "urn:like:1"
+    }
+
+    {:ok, _} = Likes.Inbound.upsert_like(attrs)
+    {:ok, _} = Likes.Inbound.undo_like_by_uri(attrs.author_uri, "urn:like:1")
+
+    {:ok, _} =
+      Likes.Inbound.upsert_like(%{
+        attrs
+        | object_uri: "https://example.com/entries/2",
+          like_uri: "urn:like:2"
+      })
+
+    assert {:error, changeset} = Likes.Inbound.upsert_like(%{attrs | like_uri: "urn:like:2"})
+    assert %{like_uri: ["has already been taken"]} = errors_on(changeset)
+  end
+
   describe "undo_like_by_uri/2" do
     setup %{checkin: checkin} do
       {:ok, like} =

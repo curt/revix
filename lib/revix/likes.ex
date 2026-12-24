@@ -144,12 +144,11 @@ defmodule Revix.Likes do
 
   @doc """
   Returns `{:ok, like}` for a like made on this site, active or not, or
-  `{:error, :not_found}`.
+  `{:error, :not_found}`. `token` is the last segment of the like's URI: its id
+  at first, but a re-like mints a new one.
   """
-  def get_local_like(id) do
-    like_ok_or_not_found(Repo.get_by(Like, id: id, origin: :local))
-  rescue
-    Ecto.Query.CastError -> {:error, :not_found}
+  def get_local_like(token) do
+    like_ok_or_not_found(Repo.get_by(Like, like_uri: Revix.URLs.like_uri(token), origin: :local))
   end
 
   @doc """
@@ -305,7 +304,8 @@ defmodule Revix.Likes do
 
   @doc """
   Stores a like for `attrs`' author and object: a new one with `new_id` and
-  `new_like_uri`, a re-like of an undone one, or the active one unchanged.
+  `new_like_uri`, a re-like of an undone one under `new_like_uri`, or the
+  active one unchanged.
   """
   def record_like(new_id, new_like_uri, attrs) do
     case get_like(attrs.author_uri, attrs.object_uri) do
@@ -319,9 +319,7 @@ defmodule Revix.Likes do
 
       %Like{} = like ->
         like
-        |> Like.re_like_changeset(
-          Map.take(attrs, [:published_at_utc, :published_at_local, :published_tz])
-        )
+        |> Like.re_like_changeset(Map.put(attrs, :like_uri, new_like_uri))
         |> Repo.update()
     end
   end
@@ -347,7 +345,7 @@ defmodule Revix.Likes do
   end
 
   defp enqueue_deliver_like(like) do
-    %{"like_id" => like.id}
+    %{"like_id" => like.id, "like_uri" => like.like_uri}
     |> DeliverLikeWorker.new()
     |> Oban.insert()
   end
@@ -355,7 +353,7 @@ defmodule Revix.Likes do
   defp notifications, do: Application.get_env(:revix, :notifications_impl, Revix.Notifications)
 
   defp enqueue_deliver_undo_like(like) do
-    %{"like_id" => like.id}
+    %{"like_id" => like.id, "like_uri" => like.like_uri}
     |> DeliverUndoLikeWorker.new()
     |> Oban.insert()
   end

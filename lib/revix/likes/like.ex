@@ -60,8 +60,9 @@ defmodule Revix.Likes.Like do
 
   def re_like_changeset(like, attrs) do
     like
-    |> cast(attrs, [:published_at_utc, :published_at_local, :published_tz])
-    |> validate_required([:published_at_utc, :published_at_local, :published_tz])
+    |> cast(attrs, [:like_uri, :published_at_utc, :published_at_local, :published_tz])
+    |> validate_required([:like_uri, :published_at_utc, :published_at_local, :published_tz])
     |> put_change(:unliked_at, nil)
+    |> unique_constraint(:like_uri)
   end
 end

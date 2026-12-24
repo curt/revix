@@ -9,10 +9,14 @@ defmodule Revix.Workers.DeliverUndoLikeWorker do
   alias Revix.Workers.LikeDelivery
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"like_id" => id}}) do
-    like = Repo.get!(Likes.Like, id)
+  def perform(%Oban.Job{args: %{"like_id" => id} = args}) do
+    like = Likes.Like |> Repo.get!(id) |> queued(args)
     LikeDelivery.deliver(like, build_activity(like))
   end
+
+  # A re-like changes the row's id. Jobs queued by older versions lack `like_uri`.
+  defp queued(like, %{"like_uri" => uri}), do: %{like | like_uri: uri}
+  defp queued(like, _args), do: like
 
   defp build_activity(like) do
     like

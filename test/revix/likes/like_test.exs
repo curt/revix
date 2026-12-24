@@ -34,6 +34,7 @@ defmodule Revix.Likes.LikeTest do
       }
 
       attrs = %{
+        like_uri: "https://example.com/likes/2",
         published_at_utc: ~U[2025-03-01 12:00:00Z],
         published_at_local: ~N[2025-03-01 06:00:00],
         published_tz: "America/Denver"
@@ -42,14 +43,17 @@ defmodule Revix.Likes.LikeTest do
       cs = Like.re_like_changeset(like, attrs)
       assert cs.valid?
       assert Ecto.Changeset.get_change(cs, :unliked_at) == nil
+      assert Ecto.Changeset.get_change(cs, :like_uri) == attrs.like_uri
       assert Ecto.Changeset.get_change(cs, :published_at_utc) == attrs.published_at_utc
       assert Ecto.Changeset.get_change(cs, :published_tz) == "America/Denver"
     end
 
-    test "is invalid when required published fields are missing" do
+    test "is invalid without an id and published fields" do
       like = %Like{unliked_at: ~U[2024-01-01 00:00:00Z]}
       cs = Like.re_like_changeset(like, %{})
-      refute cs.valid?
+
+      assert Keyword.keys(cs.errors) |> Enum.sort() ==
+               [:like_uri, :published_at_local, :published_at_utc, :published_tz]
     end
   end
 end

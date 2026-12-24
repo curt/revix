@@ -86,9 +86,28 @@ defmodule Revix.LikesTest do
       {:ok, re_liked} = Likes.like_entry(scope, checkin.uri, "America/Chicago")
 
       assert re_liked.id == like.id
+      assert "http" <> _ = re_liked.like_uri
+      assert re_liked.like_uri != like.like_uri
       assert re_liked.unliked_at == nil
       assert re_liked.published_tz == "America/Chicago"
       assert DateTime.compare(re_liked.published_at_utc, t_original) == :gt
+    end
+
+    test "the Like and its Undo are queued with the id they had", %{
+      scope: scope,
+      checkin: checkin
+    } do
+      {:ok, like} = Likes.like_entry(scope, checkin.uri, "UTC")
+      {:ok, _} = Likes.unlike_entry(scope, checkin.uri)
+      {:ok, re_liked} = Likes.like_entry(scope, checkin.uri, "UTC")
+
+      for {worker, uri} <- [
+            {Revix.Workers.DeliverLikeWorker, like.like_uri},
+            {Revix.Workers.DeliverUndoLikeWorker, like.like_uri},
+            {Revix.Workers.DeliverLikeWorker, re_liked.like_uri}
+          ] do
+        assert_enqueued(worker: worker, args: %{"like_id" => like.id, "like_uri" => uri})
+      end
     end
 
     test "stores correct local time for timezone", %{scope: scope, checkin: checkin} do
