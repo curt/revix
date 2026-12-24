@@ -146,7 +146,8 @@ defmodule Revix.Follows do
   def upsert_inbound_follow(%{uri: uri, follower_uri: follower_uri, following_uri: following_uri}) do
     auto_accept = Application.get_env(:revix, :follows)[:auto_accept] != false
 
-    (get_own_follow_by_uri(uri, follower_uri) || get_follow_by_pair(follower_uri, following_uri))
+    follower_uri
+    |> get_follow_by_pair(following_uri)
     |> undone_or_upsert(uri, follower_uri, following_uri, auto_accept)
   end
 

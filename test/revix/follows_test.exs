@@ -513,6 +513,23 @@ defmodule Revix.FollowsTest do
       assert Repo.get!(Follow, theirs.id).unfollowed_at == nil
     end
 
+    test "an id reused for another person leaves the first follow alone", %{scope: scope} do
+      first = insert_inbound(scope)
+      {:ok, _} = Follows.undo_inbound_follow_by_uri(first.follower_uri, first.uri)
+      Repo.delete_all(Oban.Job)
+
+      assert {:error, changeset} =
+               Follows.upsert_inbound_follow(%{
+                 uri: first.uri,
+                 follower_uri: first.follower_uri,
+                 following_uri: person_fixture().uri
+               })
+
+      assert %{uri: ["has already been taken"]} = errors_on(changeset)
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get!(Follow, first.id)
+      refute_enqueued(worker: Revix.Workers.DeliverAcceptFollowWorker)
+    end
+
     test "a follower's own ids stay unique" do
       taken = insert_follow(%{following_uri: "https://revix.example/people/carol"})
       other = insert_follow(%{})
