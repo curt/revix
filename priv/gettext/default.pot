@@ -125,7 +125,7 @@ msgstr ""
 msgid "Account settings"
 msgstr ""
 
-#: lib/revix_web/components/core_components.ex:666
+#: lib/revix_web/components/core_components.ex:665
 #, elixir-autogen, elixir-format
 msgid "Actions"
 msgstr ""
@@ -199,8 +199,8 @@ msgstr ""
 msgid "Atoms"
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:214
-#: lib/revix_web/components/layouts.ex:225
+#: lib/revix_web/components/layouts.ex:215
+#: lib/revix_web/components/layouts.ex:226
 #, elixir-autogen, elixir-format
 msgid "Attempting to reconnect…"
 msgstr ""
@@ -228,7 +228,7 @@ msgid "Block"
 msgstr ""
 
 #: lib/revix_web/live/conversation_components.ex:434
-#: lib/revix_web/live/entry_like_live.html.heex:41
+#: lib/revix_web/live/entry_like_live.html.heex:42
 #, elixir-autogen, elixir-format
 msgid "Block %{name}…"
 msgstr ""
@@ -263,7 +263,7 @@ msgid "Blocks"
 msgstr ""
 
 #: lib/revix_web/live/conversation_components.ex:435
-#: lib/revix_web/live/entry_like_live.html.heex:45
+#: lib/revix_web/live/entry_like_live.html.heex:46
 #, elixir-autogen, elixir-format
 msgid "Block…"
 msgstr ""
@@ -273,7 +273,7 @@ msgstr ""
 msgid "Browse places on %{site}."
 msgstr ""
 
-#: lib/revix_web/components/core_components.ex:233
+#: lib/revix_web/components/core_components.ex:232
 #: lib/revix_web/live/place_merge_live.html.heex:77
 #: lib/revix_web/live/trace_edit_live.html.heex:143
 #, elixir-autogen, elixir-format
@@ -393,7 +393,7 @@ msgstr ""
 msgid "City or town"
 msgstr ""
 
-#: lib/revix_web/components/core_components.ex:283
+#: lib/revix_web/components/core_components.ex:282
 #: lib/revix_web/live/trace_edit_live.html.heex:177
 #, elixir-autogen, elixir-format
 msgid "Close"
@@ -447,7 +447,7 @@ msgstr ""
 msgid "Content"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.html.heex:11
+#: lib/revix_web/live/conversation_live.html.heex:16
 #, elixir-autogen, elixir-format
 msgid "Conversation"
 msgstr ""
@@ -477,7 +477,7 @@ msgstr ""
 msgid "Could not follow %{name}."
 msgstr ""
 
-#: lib/revix_web/live/entry_like_live.ex:62
+#: lib/revix_web/live/entry_like_live.ex:64
 #, elixir-autogen, elixir-format
 msgid "Could not like entry."
 msgstr ""
@@ -603,7 +603,7 @@ msgstr ""
 msgid "Current avatar"
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:356
+#: lib/revix_web/components/layouts.ex:357
 #, elixir-autogen, elixir-format
 msgid "Dark theme"
 msgstr ""
@@ -733,7 +733,7 @@ msgstr ""
 msgid "Domain, or a person's account URI"
 msgstr ""
 
-#: lib/revix_web/live/entry_like_live.html.heex:58
+#: lib/revix_web/live/entry_like_live.html.heex:59
 #, elixir-autogen, elixir-format
 msgid "Done"
 msgstr ""
@@ -866,8 +866,8 @@ msgstr ""
 msgid "End"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.html.heex:146
-#: lib/revix_web/live/conversation_live.html.heex:182
+#: lib/revix_web/live/conversation_live.html.heex:151
+#: lib/revix_web/live/conversation_live.html.heex:187
 #, elixir-autogen, elixir-format
 msgid "End of the conversation"
 msgstr ""
@@ -897,7 +897,7 @@ msgstr ""
 msgid "Expires after (days)"
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:107
+#: lib/revix_web/live/following_live.ex:102
 #, elixir-autogen, elixir-format
 msgid "Failed to send follow request."
 msgstr ""
@@ -907,7 +907,7 @@ msgstr ""
 msgid "Failed to send ping."
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:62
+#: lib/revix_web/live/following_live.ex:61
 #, elixir-autogen, elixir-format
 msgid "Failed to unfollow."
 msgstr ""
@@ -928,7 +928,7 @@ msgstr ""
 msgid "Fetch a remote entry"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.html.heex:109
+#: lib/revix_web/live/conversation_live.html.heex:114
 #, elixir-autogen, elixir-format
 msgid "Fetched from its server. It's removed after a week unless someone here engages with it."
 msgstr ""
@@ -978,13 +978,13 @@ msgstr ""
 msgid "Follow lists"
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:59
-#: lib/revix_web/live/following_live.ex:77
+#: lib/revix_web/live/following_live.ex:58
+#: lib/revix_web/live/following_live.ex:72
 #, elixir-autogen, elixir-format
 msgid "Follow not found."
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:93
+#: lib/revix_web/live/following_live.ex:88
 #, elixir-autogen, elixir-format
 msgid "Follow request sent."
 msgstr ""
@@ -999,18 +999,18 @@ msgstr ""
 msgid "Follower"
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:74
+#: lib/revix_web/live/following_live.ex:69
 #, elixir-autogen, elixir-format
 msgid "Follower accepted."
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:173
+#: lib/revix_web/live/following_live.ex:168
 #, elixir-autogen, elixir-format
 msgid "Followers (%{count})"
 msgstr ""
 
 #: lib/revix_web/components/layouts.ex:99
-#: lib/revix_web/live/following_live.ex:17
+#: lib/revix_web/live/following_live.ex:16
 #: lib/revix_web/live/following_live.html.heex:8
 #: lib/revix_web/live/following_live.html.heex:72
 #: lib/revix_web/live/person_feed_live.html.heex:17
@@ -1078,7 +1078,7 @@ msgstr ""
 msgid "Keep photo %{index}"
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:308
+#: lib/revix_web/components/layouts.ex:309
 #, elixir-autogen, elixir-format
 msgid "Language"
 msgstr ""
@@ -1100,12 +1100,12 @@ msgstr ""
 msgid "Leave it blank to get a sign-in link by email."
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:355
+#: lib/revix_web/components/layouts.ex:356
 #, elixir-autogen, elixir-format
 msgid "Light theme"
 msgstr ""
 
-#: lib/revix_web/live/entry_like_live.html.heex:22
+#: lib/revix_web/live/entry_like_live.html.heex:23
 #, elixir-autogen, elixir-format
 msgid "Like"
 msgstr ""
@@ -1762,7 +1762,7 @@ msgstr ""
 msgid "Publishing shares this with your followers. You can edit or delete it later, but you can't return it to draft."
 msgstr ""
 
-#: lib/revix_web/components/core_components.ex:168
+#: lib/revix_web/components/core_components.ex:167
 #: lib/revix_web/live/entry_publish_live.ex:121
 #, elixir-autogen, elixir-format
 msgid "Publish…"
@@ -1852,15 +1852,15 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.html.heex:163
+#: lib/revix_web/live/conversation_live.html.heex:168
 #, elixir-autogen, elixir-format
 msgid "Replies"
 msgstr ""
 
 #: lib/revix_web/live/conversation_components.ex:73
 #: lib/revix_web/live/conversation_components.ex:100
-#: lib/revix_web/live/conversation_live.html.heex:6
-#: lib/revix_web/live/conversation_live.html.heex:159
+#: lib/revix_web/live/conversation_live.html.heex:11
+#: lib/revix_web/live/conversation_live.html.heex:164
 #, elixir-autogen, elixir-format
 msgid "Reply"
 msgstr ""
@@ -1943,7 +1943,7 @@ msgstr ""
 msgid "Save Tagline"
 msgstr ""
 
-#: lib/revix_web/components/core_components.ex:156
+#: lib/revix_web/components/core_components.ex:155
 #, elixir-autogen, elixir-format
 msgid "Save as Draft"
 msgstr ""
@@ -2037,14 +2037,14 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.html.heex:40
+#: lib/revix_web/live/conversation_live.html.heex:45
 #, elixir-autogen, elixir-format
 msgid "Show 1 earlier reply"
 msgid_plural "Show %{count} earlier replies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/revix_web/components/core_components.ex:100
+#: lib/revix_web/components/core_components.ex:99
 #: lib/revix_web/js_translations.ex:27
 #, elixir-autogen, elixir-format
 msgid "Show password"
@@ -2121,7 +2121,7 @@ msgstr ""
 msgid "Someone"
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:220
+#: lib/revix_web/components/layouts.ex:221
 #, elixir-autogen, elixir-format
 msgid "Something went wrong"
 msgstr ""
@@ -2176,7 +2176,7 @@ msgstr ""
 msgid "System"
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:353
+#: lib/revix_web/components/layouts.ex:354
 #, elixir-autogen, elixir-format
 msgid "System theme"
 msgstr ""
@@ -2233,7 +2233,7 @@ msgstr ""
 msgid "Target Actor URI"
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:102
+#: lib/revix_web/live/following_live.ex:97
 #, elixir-autogen, elixir-format
 msgid "That account is blocked."
 msgstr ""
@@ -2390,7 +2390,7 @@ msgid "This reply has been deleted."
 msgstr ""
 
 #: lib/revix_web/live/conversation_components.ex:207
-#: lib/revix_web/live/conversation_live.html.heex:96
+#: lib/revix_web/live/conversation_live.html.heex:101
 #, elixir-autogen, elixir-format
 msgid "This reply was deleted."
 msgstr ""
@@ -2562,7 +2562,7 @@ msgstr ""
 msgid "Unfollow"
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:56
+#: lib/revix_web/live/following_live.ex:55
 #, elixir-autogen, elixir-format
 msgid "Unfollowed."
 msgstr ""
@@ -2665,7 +2665,7 @@ msgstr ""
 msgid "Versions"
 msgstr ""
 
-#: lib/revix_web/components/core_components.ex:159
+#: lib/revix_web/components/core_components.ex:158
 #: lib/revix_web/live/checkin_edit_live.html.heex:112
 #: lib/revix_web/live/post_edit_live.html.heex:153
 #: lib/revix_web/live/tag_edit_live.ex:101
@@ -2675,7 +2675,7 @@ msgid "View"
 msgstr ""
 
 #: lib/revix_web/controllers/note_html/gate.html.heex:22
-#: lib/revix_web/live/conversation_live.html.heex:24
+#: lib/revix_web/live/conversation_live.html.heex:29
 #, elixir-autogen, elixir-format
 msgid "View entry"
 msgstr ""
@@ -2712,7 +2712,7 @@ msgstr ""
 msgid "Waypoints"
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:209
+#: lib/revix_web/components/layouts.ex:210
 #, elixir-autogen, elixir-format
 msgid "We can't find the internet"
 msgstr ""
@@ -2783,7 +2783,7 @@ msgstr ""
 msgid "You can only edit your own replies."
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:98
+#: lib/revix_web/live/following_live.ex:93
 #, elixir-autogen, elixir-format
 msgid "You cannot follow yourself."
 msgstr ""
@@ -2966,7 +2966,7 @@ msgstr ""
 msgid "checked into"
 msgstr ""
 
-#: lib/revix_web/components/core_components.ex:77
+#: lib/revix_web/components/core_components.ex:76
 #, elixir-autogen, elixir-format
 msgid "close"
 msgstr ""
@@ -3176,7 +3176,7 @@ msgstr ""
 msgid "Edit post"
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:122
+#: lib/revix_web/live/following_live.ex:117
 #, elixir-autogen, elixir-format
 msgid "Enter an Actor URI like https://example.com/users/alice."
 msgstr ""
@@ -3219,7 +3219,7 @@ msgstr ""
 msgid "Gone"
 msgstr ""
 
-#: lib/revix_web/live/conversation_live.html.heex:146
+#: lib/revix_web/live/conversation_live.html.heex:151
 #, elixir-autogen, elixir-format
 msgid "No replies yet"
 msgstr ""
@@ -3288,7 +3288,7 @@ msgstr ""
 msgid "Saving…"
 msgstr ""
 
-#: lib/revix_web/live/entry_like_live.html.heex:69
+#: lib/revix_web/live/entry_like_live.html.heex:70
 #, elixir-autogen, elixir-format
 msgid "Show all %{count} likers"
 msgstr ""
@@ -3414,7 +3414,7 @@ msgstr ""
 msgid "Find the place in %{places} and check in from its page."
 msgstr ""
 
-#: lib/revix_web/live/following_live.ex:176
+#: lib/revix_web/live/following_live.ex:171
 #, elixir-autogen, elixir-format
 msgid "Followers (%{followers}) · 1 request"
 msgid_plural "Followers (%{followers}) · %{count} requests"
@@ -3521,7 +3521,7 @@ msgstr ""
 msgid "Visibility"
 msgstr ""
 
-#: lib/revix_web/components/layouts.ex:346
+#: lib/revix_web/components/layouts.ex:347
 #, elixir-autogen, elixir-format
 msgid "Theme"
 msgstr ""

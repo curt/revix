@@ -41,6 +41,7 @@ defmodule RevixWeb.EntryLikeLive do
       |> assign(:entry_author_uri, entry_author_uri)
       |> assign(:current_scope, scope)
       |> assign(:owner?, Scope.owner?(scope))
+      |> assign(:like_error, nil)
       |> assign(:show_all_likers, false)
       |> assign(:likers_closed, false)
       |> assign(:timezone, BrowserTimezone.from_connect_params(socket))
@@ -57,9 +58,10 @@ defmodule RevixWeb.EntryLikeLive do
     tz = socket.assigns.timezone
 
     case Likes.like_entry(scope, entry_uri, tz, context_uri) do
-      {:ok, _} -> {:noreply, socket}
+      {:ok, _} -> {:noreply, assign(socket, :like_error, nil)}
       {:error, :self_like} -> {:noreply, socket}
-      {:error, _} -> {:noreply, put_flash(socket, :error, gettext("Could not like entry."))}
+      # Shown inline: this LiveView is nested in a page whose flash it can't reach.
+      {:error, _} -> {:noreply, assign(socket, :like_error, gettext("Could not like entry."))}
     end
   end
 

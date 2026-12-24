@@ -1,12 +1,14 @@
 defmodule RevixWeb.EntryLikeLiveTest do
   use RevixWeb.ConnCase, async: false
 
+  import Ecto.Query
   import Phoenix.LiveViewTest
   import Revix.PeopleFixtures
   import Revix.PlacesFixtures
   import Revix.EntriesFixtures
 
   alias Revix.Likes
+  alias Revix.Repo
 
   defp mount_entry_like(conn, entry, person_token \\ nil) do
     session = %{
@@ -144,6 +146,30 @@ defmodule RevixWeb.EntryLikeLiveTest do
 
       assert Likes.count_active_likes(checkin.uri) == 1
       assert html =~ "Unlike"
+    end
+
+    test "a failed like says so until one works", %{conn: conn, checkin: checkin, token: token} do
+      # A blank URI finds its entry, but makes the like invalid.
+      set_uri = fn uri ->
+        Repo.update_all(from(e in Revix.Entries.Entry, where: e.id == ^checkin.id),
+          set: [uri: uri]
+        )
+      end
+
+      set_uri.(" ")
+      {:ok, lv, _html} = mount_entry_like(conn, %{checkin | uri: " "}, token)
+      refute has_element?(lv, "#like-error")
+
+      lv |> element("button[phx-click='like']") |> render_click()
+      assert has_element?(lv, "#like-error[role=alert]", "Could not like entry.")
+      assert Repo.aggregate(Likes.Like, :count) == 0
+
+      :sys.replace_state(lv.pid, fn state ->
+        put_in(state.socket.assigns.entry_uri, checkin.uri)
+      end)
+
+      lv |> element("button[phx-click='like']") |> render_click()
+      refute has_element?(lv, "#like-error")
     end
 
     test "unlike event removes the like", %{

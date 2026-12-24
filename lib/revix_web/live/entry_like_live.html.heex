@@ -16,6 +16,7 @@
         class={["w-6 h-6", if(@liked, do: "text-error", else: "text-current")]}
       />
     </button>
+    <p :if={@like_error} id="like-error" role="alert" class="text-sm text-error">{@like_error}</p>
   <% end %>
   <%= if is_nil(@current_scope) do %>
     <.icon_link href={~p"/people/signin"} icon="hero-heart" icon_class="w-6 h-6 text-current">
