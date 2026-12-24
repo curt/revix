@@ -270,6 +270,30 @@ defmodule Revix.Traces.GpxParserTest do
       assert [%Trackpoint{time: ~U[2026-01-01 12:00:00Z]}] = segment.trackpoints
     end
 
+    test "ignores prefixed elements and attributes" do
+      doc =
+        gpx([
+          ~s(<wpt lat="40.5" lon="-105.5" x:lat="1"><x:name>Extra</x:name><x:ele>9</x:ele></wpt>),
+          one_track([trkpt(40.0, -105.0, "2026-01-01T12:00:00Z")])
+        ])
+
+      assert {:ok, %Gpx{waypoints: [waypoint]}} = GpxParser.parse(doc)
+      assert waypoint == %Waypoint{lat: 40.5, lon: -105.5, kind: :marked}
+    end
+
+    test "does not carry a track's name or points over to the next" do
+      doc =
+        gpx("""
+        <trk><name>First</name><trkseg>#{trkpt(40.0, -105.0, "2026-01-01T12:00:00Z")}</trkseg></trk>
+        <trk><trkseg>#{trkpt(41.0, -105.0, "2026-01-01T13:00:00Z")}</trkseg></trk>
+        """)
+
+      assert {:ok, %Gpx{tracks: [%Track{name: "First"}, second]}} = GpxParser.parse(doc)
+
+      assert %Track{name: nil, segments: [%Segment{trackpoints: [%Trackpoint{lat: 41.0}]}]} =
+               second
+    end
+
     test "does not carry a point's values over to the next" do
       doc =
         gpx([

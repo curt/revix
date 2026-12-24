@@ -906,6 +906,23 @@ defmodule Revix.Traces.ProcessorTest do
              ]
     end
 
+    test "compares times chronologically, across a month boundary" do
+      points = [
+        %Trackpoint{lat: 40.0, lon: -105.0, time: ~U[2026-05-31 23:00:00Z]},
+        %Trackpoint{lat: 40.0, lon: -105.0, time: ~U[2026-06-01 01:00:00Z]}
+      ]
+
+      waypoint = %Waypoint{
+        lat: 40.0,
+        lon: -105.0,
+        time: ~U[2026-06-01 00:00:00Z],
+        kind: :marked
+      }
+
+      assert %Gpx{waypoints: [^waypoint]} =
+               Processor.drop_stray_waypoints(trace_of([points], [waypoint]))
+    end
+
     test "judges an untimed waypoint by distance alone" do
       assert kept([marked("Near", 40.01, nil), marked("Far", 41.0, nil)]) == ["Near"]
     end
