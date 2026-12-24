@@ -1,5 +1,6 @@
 defmodule RevixWeb.ImportControllerTest do
-  use RevixWeb.ConnCase, async: false
+  # Grouped: both import modules lock the same fixed ids.
+  use RevixWeb.ConnCase, async: true, group: :imports
 
   import Revix.ApiTokensFixtures
   import Revix.EntriesFixtures

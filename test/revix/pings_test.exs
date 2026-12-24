@@ -1,5 +1,5 @@
 defmodule Revix.PingsTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   import Ecto.Query
 

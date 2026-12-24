@@ -1,5 +1,5 @@
 defmodule Revix.FederationTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.Federation
   alias Revix.FederationFixtures

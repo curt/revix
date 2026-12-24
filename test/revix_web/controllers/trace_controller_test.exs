@@ -1,5 +1,5 @@
 defmodule RevixWeb.TraceControllerTest do
-  use RevixWeb.ConnCase
+  use RevixWeb.ConnCase, async: true
 
   import Revix.EntriesFixtures
   import Revix.PlacesFixtures

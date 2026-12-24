@@ -1,5 +1,5 @@
 defmodule Revix.PlacesTest do
-  use Revix.DataCase
+  use Revix.DataCase, async: true
 
   alias Revix.EntryPlaces.EntryPlace
   alias Revix.People.Scope
@@ -1434,7 +1434,7 @@ defmodule Revix.PlacesTest do
 end
 
 defmodule Revix.PlacesOsmSearchTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Revix.Places
 

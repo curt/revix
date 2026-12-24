@@ -1,5 +1,5 @@
 defmodule Revix.Workers.PurgeBlockedWorkerTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures

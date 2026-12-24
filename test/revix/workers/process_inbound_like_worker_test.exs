@@ -1,5 +1,5 @@
 defmodule Revix.Workers.ProcessInboundLikeWorkerTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.Entries
   alias Revix.Likes.Like
@@ -317,8 +317,8 @@ defmodule Revix.Workers.ProcessInboundLikeWorkerTest do
                  "person_id" => person.id
                })
 
-      assert_received {:like_created, received_like}
-      assert received_like.object_uri == checkin.uri
+      object_uri = checkin.uri
+      assert_received {:like_created, %{object_uri: ^object_uri} = received_like}
       assert received_like.author_uri == @actor_uri
     end
   end

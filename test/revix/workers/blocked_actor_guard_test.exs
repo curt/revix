@@ -1,6 +1,6 @@
 defmodule Revix.Workers.BlockedActorGuardTest do
   # Activities queued before their actor was blocked are dropped when they run.
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures

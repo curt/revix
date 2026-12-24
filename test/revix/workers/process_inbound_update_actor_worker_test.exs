@@ -1,5 +1,5 @@
 defmodule Revix.Workers.ProcessInboundUpdateActorWorkerTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.People.Person
   alias Revix.Workers.ProcessInboundUpdateActorWorker

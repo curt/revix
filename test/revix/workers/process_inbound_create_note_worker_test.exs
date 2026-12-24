@@ -1,5 +1,5 @@
 defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.Entries
   alias Revix.Entries.Entry
@@ -207,8 +207,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
 
       assert :ok = perform(activity, person.id)
 
-      assert_received {:note_created, received_note}
-      assert received_note.uri == @note_uri
+      assert_received {:note_created, %Entry{uri: @note_uri}}
     end
 
     test "does not broadcast when the note is silently ignored" do
@@ -355,8 +354,7 @@ defmodule Revix.Workers.ProcessInboundCreateNoteWorkerTest do
 
       assert :ok = perform(activity, person.id)
 
-      assert_received {:note_created, received_note}
-      assert received_note.uri == @note_uri
+      assert_received {:note_created, %Entry{uri: @note_uri}}
     end
 
     test "broadcasts a top-level note with no context on 'feed' and its own thread" do

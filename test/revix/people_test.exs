@@ -1,5 +1,5 @@
 defmodule Revix.PeopleTest do
-  use Revix.DataCase
+  use Revix.DataCase, async: true
 
   alias Revix.People
 

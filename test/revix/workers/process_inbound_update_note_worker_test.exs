@@ -1,5 +1,5 @@
 defmodule Revix.Workers.ProcessInboundUpdateNoteWorkerTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.Entries
   alias Revix.Entries.Entry

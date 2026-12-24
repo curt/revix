@@ -1,5 +1,5 @@
 defmodule Revix.Workers.ProcessInboundRejectFollowWorkerTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.Follows
   alias Revix.Follows.Follow

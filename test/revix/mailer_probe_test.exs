@@ -1,5 +1,5 @@
 defmodule Revix.MailerProbeTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Revix.MailerConfig
   alias Revix.MailerProbe

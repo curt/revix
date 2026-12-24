@@ -1,5 +1,5 @@
 defmodule Revix.Workers.DeliverEntryWorkerTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.Follows.Follow
   alias Revix.Workers.DeliverEntryWorker

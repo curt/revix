@@ -1,5 +1,5 @@
 defmodule Revix.Places.PlaceTest do
-  use Revix.DataCase
+  use Revix.DataCase, async: true
 
   alias Revix.Places.Place
 

@@ -1,5 +1,5 @@
 defmodule Revix.People.RemoteActorsTest do
-  use Revix.DataCase
+  use Revix.DataCase, async: true
 
   import Revix.PeopleFixtures
 

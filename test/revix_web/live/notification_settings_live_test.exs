@@ -1,5 +1,5 @@
 defmodule RevixWeb.NotificationSettingsLiveTest do
-  use RevixWeb.ConnCase, async: false
+  use RevixWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
 

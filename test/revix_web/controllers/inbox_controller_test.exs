@@ -1,5 +1,5 @@
 defmodule RevixWeb.InboxControllerTest do
-  use RevixWeb.ConnCase, async: false
+  use RevixWeb.ConnCase, async: true
 
   import Revix.PeopleFixtures
   import Revix.FederationFixtures

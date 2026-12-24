@@ -1,6 +1,6 @@
 defmodule RevixWeb.TracePagesTest do
   @moduledoc "Traces on post and place pages."
-  use RevixWeb.ConnCase
+  use RevixWeb.ConnCase, async: true
 
   import Revix.EntriesFixtures
   import Revix.PlacesFixtures

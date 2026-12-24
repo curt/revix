@@ -1,5 +1,6 @@
 defmodule Revix.ImportsTest do
-  use Revix.DataCase, async: true
+  # Grouped: both import modules lock the same fixed ids.
+  use Revix.DataCase, async: true, group: :imports
 
   import Ecto.Query
   import Revix.PeopleFixtures

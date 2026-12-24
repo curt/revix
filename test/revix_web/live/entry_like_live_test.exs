@@ -1,5 +1,5 @@
 defmodule RevixWeb.EntryLikeLiveTest do
-  use RevixWeb.ConnCase, async: false
+  use RevixWeb.ConnCase, async: true
 
   import Ecto.Query
   import Phoenix.LiveViewTest

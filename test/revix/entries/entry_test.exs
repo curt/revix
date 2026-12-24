@@ -1,5 +1,5 @@
 defmodule Revix.Entries.EntryTest do
-  use Revix.DataCase
+  use Revix.DataCase, async: true
 
   alias Revix.Entries.Entry
 

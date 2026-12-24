@@ -1,5 +1,5 @@
 defmodule RevixWeb.CheckinNewLiveTest do
-  use RevixWeb.ConnCase, async: false
+  use RevixWeb.ConnCase, async: true
 
   import ExUnit.CaptureLog
   import Phoenix.LiveViewTest

@@ -1,5 +1,5 @@
 defmodule RevixWeb.PlaceControllerTest do
-  use RevixWeb.ConnCase
+  use RevixWeb.ConnCase, async: true
 
   import Revix.PlacesFixtures
   import Revix.EntriesFixtures

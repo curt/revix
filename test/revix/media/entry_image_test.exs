@@ -1,5 +1,5 @@
 defmodule Revix.Media.EntryImageTest do
-  use Revix.DataCase
+  use Revix.DataCase, async: true
 
   alias Revix.Media.EntryImage
 

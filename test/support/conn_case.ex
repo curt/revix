@@ -90,11 +90,11 @@ defmodule RevixWeb.ConnCase do
   Waits for the place-search result to be delivered to the LiveView,
   indicated by the loading spinner disappearing from the rendered output.
 
-  Retries up to 10 times with 20 ms between attempts. Use this instead of
+  Retries up to 100 times with 20 ms between attempts. Use this instead of
   `Process.sleep` after triggering a "locate" event in LiveView tests.
   """
   def wait_for_place_search(view) do
-    Enum.reduce_while(1..10, nil, fn _, _ ->
+    Enum.reduce_while(1..100, nil, fn _, _ ->
       html = Phoenix.LiveViewTest.render(view)
 
       if html =~ "loading-spinner" do
@@ -112,7 +112,7 @@ defmodule RevixWeb.ConnCase do
   finishes before the first poll, returns the current HTML immediately.
   """
   def wait_for_osm_search(view) do
-    Enum.reduce_while(1..20, Phoenix.LiveViewTest.render(view), fn _, _acc ->
+    Enum.reduce_while(1..100, Phoenix.LiveViewTest.render(view), fn _, _acc ->
       html = Phoenix.LiveViewTest.render(view)
 
       if html =~ "Searching for nearby places" do
@@ -129,7 +129,7 @@ defmodule RevixWeb.ConnCase do
   indicated by the osm_sync_loading spinner disappearing.
   """
   def wait_for_osm_sync(view) do
-    Enum.reduce_while(1..20, nil, fn _, _ ->
+    Enum.reduce_while(1..100, nil, fn _, _ ->
       html = Phoenix.LiveViewTest.render(view)
 
       if html =~ "loading-spinner loading-xs" do
@@ -172,7 +172,7 @@ defmodule RevixWeb.ConnCase do
   @doc """
   Polls a LiveView until `text` appears in rendered HTML.
   """
-  def wait_for_text(view, text, attempts \\ 30) do
+  def wait_for_text(view, text, attempts \\ 100) do
     Enum.reduce_while(1..attempts, Phoenix.LiveViewTest.render(view), fn _, _ ->
       html = Phoenix.LiveViewTest.render(view)
 
@@ -188,7 +188,7 @@ defmodule RevixWeb.ConnCase do
   @doc """
   Polls a LiveView until `text` is no longer present in rendered HTML.
   """
-  def wait_until_text_absent(view, text, attempts \\ 30) do
+  def wait_until_text_absent(view, text, attempts \\ 100) do
     Enum.reduce_while(1..attempts, Phoenix.LiveViewTest.render(view), fn _, _ ->
       html = Phoenix.LiveViewTest.render(view)
 

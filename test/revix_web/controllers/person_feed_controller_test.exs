@@ -1,5 +1,5 @@
 defmodule RevixWeb.PersonFeedControllerTest do
-  use RevixWeb.ConnCase
+  use RevixWeb.ConnCase, async: true
 
   import Revix.PeopleFixtures
   import Revix.PlacesFixtures

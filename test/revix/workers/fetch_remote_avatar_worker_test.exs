@@ -1,5 +1,5 @@
 defmodule Revix.Workers.FetchRemoteAvatarWorkerTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.Federation.Actors
   alias Revix.Workers.FetchRemoteAvatarWorker

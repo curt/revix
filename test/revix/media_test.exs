@@ -1,5 +1,5 @@
 defmodule Revix.MediaTest do
-  use Revix.DataCase
+  use Revix.DataCase, async: true
 
   alias Revix.Media
   alias Revix.Media.ImageDimension

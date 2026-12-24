@@ -1,5 +1,5 @@
 defmodule Revix.Workers.ProcessInboundUndoLikeWorkerTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.{Entries, Likes}
   alias Revix.Likes.Like

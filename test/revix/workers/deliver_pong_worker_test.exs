@@ -1,5 +1,5 @@
 defmodule Revix.Workers.DeliverPongWorkerTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.{People, Pings}
   alias Revix.Workers.DeliverPongWorker

@@ -1,5 +1,5 @@
 defmodule Revix.Federation.ActorsTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   import Revix.FederationFixtures
 

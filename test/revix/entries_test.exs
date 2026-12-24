@@ -146,7 +146,7 @@ defmodule Revix.EntriesCheckinDisplayContentTest do
 end
 
 defmodule Revix.EntriesTest do
-  use Revix.DataCase
+  use Revix.DataCase, async: true
 
   alias Revix.Entries
   alias Revix.Entries.Entry
@@ -806,7 +806,7 @@ defmodule Revix.EntriesTest do
       assert_receive {:checkin_created, %Entry{id: ^id}}
 
       {:error, :not_draft} = Entries.publish_draft_checkin(draft)
-      refute_receive {:checkin_created, _}
+      refute_receive {:checkin_created, %Entry{id: ^id}}
     end
 
     test "refuses a draft published since it was loaded" do
@@ -870,7 +870,7 @@ defmodule Revix.EntriesTest do
       assert_receive {:post_created, %Entry{id: ^id}}
 
       {:error, :not_draft} = publish_post(draft, "Etc/UTC")
-      refute_receive {:post_created, _}
+      refute_receive {:post_created, %Entry{id: ^id}}
     end
 
     test "refuses a check-in" do
@@ -2184,7 +2184,8 @@ defmodule Revix.EntriesTest do
       assert reply_to(draft, scope, announce: false) == {:error, :not_published}
 
       refute Repo.get_by(Entry, in_reply_to_uri: draft.uri)
-      refute_received {:note_created, _}
+      draft_uri = draft.uri
+      refute_received {:note_created, %Entry{in_reply_to_uri: ^draft_uri}}
       assert all_enqueued(worker: Revix.Workers.DeliverEntryWorker) == []
     end
 

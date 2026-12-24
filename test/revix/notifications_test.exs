@@ -1,5 +1,5 @@
 defmodule Revix.NotificationsTest do
-  use Revix.DataCase, async: true
+  use Revix.DataCase, async: false
 
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures

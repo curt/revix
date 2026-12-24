@@ -3,7 +3,7 @@ defmodule RevixWeb.MicroformatsTest do
   The microformats2 markup on public pages, as a parser would read it: each
   test queries the classes an mf2 parser looks for.
   """
-  use RevixWeb.ConnCase
+  use RevixWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
   import Revix.EntriesFixtures

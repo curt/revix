@@ -1,5 +1,5 @@
 defmodule Revix.Federation.RemoteLikesTest do
-  use Revix.DataCase, async: false
+  use Revix.DataCase, async: true
 
   alias Revix.Federation.RemoteLikes
   alias Revix.FederationFixtures
