@@ -199,8 +199,8 @@ msgstr "Architecture"
 msgid "Atoms"
 msgstr "Atomes"
 
-#: lib/revix_web/components/layouts.ex:216
-#: lib/revix_web/components/layouts.ex:227
+#: lib/revix_web/components/layouts.ex:169
+#: lib/revix_web/components/layouts.ex:180
 #, elixir-autogen, elixir-format
 msgid "Attempting to reconnect…"
 msgstr "Tentative de reconnexion…"
@@ -254,10 +254,10 @@ msgstr "%{value} est bloqué."
 msgid "Blocking…"
 msgstr "Blocage…"
 
-#: lib/revix_web/components/layouts.ex:118
 #: lib/revix_web/live/blocks_live.ex:12
 #: lib/revix_web/live/blocks_live.html.heex:9
 #: lib/revix_web/live/blocks_live.html.heex:85
+#: lib/revix_web/menu.ex:78
 #, elixir-autogen, elixir-format
 msgid "Blocks"
 msgstr "Blocages"
@@ -369,10 +369,10 @@ msgstr "Check-in publié."
 msgid "Check-in updated."
 msgstr "Check-in mis à jour."
 
-#: lib/revix_web/components/layouts.ex:81
 #: lib/revix_web/controllers/checkin_controller.ex:40
 #: lib/revix_web/controllers/checkin_html/index.html.heex:9
 #: lib/revix_web/controllers/place_html/show.html.heex:70
+#: lib/revix_web/menu.ex:44
 #: lib/revix_web/structured_data.ex:74
 #, elixir-autogen, elixir-format
 msgid "Check-ins"
@@ -590,10 +590,9 @@ msgstr "Création du compte…"
 msgid "Creating…"
 msgstr "Création…"
 
-#: lib/revix_web/components/layouts.ex:122
-#: lib/revix_web/components/layouts.ex:127
 #: lib/revix_web/controllers/credits_controller.ex:32
 #: lib/revix_web/controllers/credits_html/index.html.heex:8
+#: lib/revix_web/menu.ex:58
 #: lib/revix_web/structured_data.ex:123
 #, elixir-autogen, elixir-format
 msgid "Credits"
@@ -604,7 +603,7 @@ msgstr "Crédits"
 msgid "Current avatar"
 msgstr "Photo de profil actuelle"
 
-#: lib/revix_web/components/layouts.ex:358
+#: lib/revix_web/components/layouts.ex:311
 #, elixir-autogen, elixir-format
 msgid "Dark theme"
 msgstr "Thème sombre"
@@ -1010,11 +1009,11 @@ msgstr "Demande d’abonnement acceptée."
 msgid "Followers (%{count})"
 msgstr "Abonnés (%{count})"
 
-#: lib/revix_web/components/layouts.ex:99
 #: lib/revix_web/live/following_live.ex:16
 #: lib/revix_web/live/following_live.html.heex:8
 #: lib/revix_web/live/following_live.html.heex:72
 #: lib/revix_web/live/person_feed_live.html.heex:17
+#: lib/revix_web/menu.ex:55
 #, elixir-autogen, elixir-format
 msgid "Following"
 msgstr "Abonnements"
@@ -1079,7 +1078,7 @@ msgstr "Rester connecté sur cet appareil"
 msgid "Keep photo %{index}"
 msgstr "Garder la photo %{index}"
 
-#: lib/revix_web/components/layouts.ex:310
+#: lib/revix_web/components/layouts.ex:263
 #, elixir-autogen, elixir-format
 msgid "Language"
 msgstr "Langue"
@@ -1101,7 +1100,7 @@ msgstr "Laissez vide pour l’appeler %{name}."
 msgid "Leave it blank to get a sign-in link by email."
 msgstr "Laissez vide pour recevoir un lien de connexion par e-mail."
 
-#: lib/revix_web/components/layouts.ex:357
+#: lib/revix_web/components/layouts.ex:310
 #, elixir-autogen, elixir-format
 msgid "Light theme"
 msgstr "Thème clair"
@@ -1301,9 +1300,9 @@ msgstr "Nouvelle publication"
 msgid "New avatar"
 msgstr "Nouvelle photo de profil"
 
-#: lib/revix_web/components/layouts.ex:79
 #: lib/revix_web/controllers/checkin_html/index.html.heex:12
 #: lib/revix_web/live/checkin_new_live.ex:24
+#: lib/revix_web/menu.ex:46
 #, elixir-autogen, elixir-format
 msgid "New check-in"
 msgstr "Nouveau check-in"
@@ -1313,16 +1312,16 @@ msgstr "Nouveau check-in"
 msgid "New password"
 msgstr "Nouveau mot de passe"
 
-#: lib/revix_web/components/layouts.ex:86
 #: lib/revix_web/controllers/place_html/index.html.heex:11
 #: lib/revix_web/live/place_new_live.ex:16
+#: lib/revix_web/menu.ex:50
 #, elixir-autogen, elixir-format
 msgid "New place"
 msgstr "Nouveau lieu"
 
-#: lib/revix_web/components/layouts.ex:72
 #: lib/revix_web/controllers/post_html/index.html.heex:11
 #: lib/revix_web/live/post_new_live.ex:18
+#: lib/revix_web/menu.ex:42
 #, elixir-autogen, elixir-format
 msgid "New post"
 msgstr "Nouvelle publication"
@@ -1430,7 +1429,7 @@ msgstr "Rien n’a été trouvé à cette adresse."
 msgid "Notification frequency updated."
 msgstr "Fréquence des notifications mise à jour."
 
-#: lib/revix_web/components/layouts.ex:106
+#: lib/revix_web/menu.ex:67
 #, elixir-autogen, elixir-format
 msgid "Notifications"
 msgstr "Notifications"
@@ -1565,8 +1564,8 @@ msgstr "Les photos ajoutées avant la fermeture n’ont pas été conservées."
 msgid "Ping sent."
 msgstr "Ping envoyé."
 
-#: lib/revix_web/components/layouts.ex:114
 #: lib/revix_web/live/pings_live.ex:16
+#: lib/revix_web/menu.ex:74
 #, elixir-autogen, elixir-format
 msgid "Pings"
 msgstr "Pings"
@@ -1615,11 +1614,11 @@ msgstr "Lieu introuvable."
 msgid "Place updated."
 msgstr "Lieu mis à jour."
 
-#: lib/revix_web/components/layouts.ex:88
 #: lib/revix_web/controllers/place_controller.ex:32
 #: lib/revix_web/controllers/place_html/index.html.heex:9
 #: lib/revix_web/live/checkin_new_live.ex:440
 #: lib/revix_web/live/checkin_new_live.html.heex:43
+#: lib/revix_web/menu.ex:48
 #: lib/revix_web/structured_data.ex:68
 #: lib/revix_web/structured_data.ex:180
 #: lib/revix_web/tag_page.ex:144
@@ -1693,11 +1692,11 @@ msgstr "Publication enregistrée."
 msgid "Postal code"
 msgstr "Code postal"
 
-#: lib/revix_web/components/layouts.ex:74
 #: lib/revix_web/controllers/place_html/show.html.heex:52
 #: lib/revix_web/controllers/post_controller.ex:38
 #: lib/revix_web/controllers/post_html/index.html.heex:9
 #: lib/revix_web/controllers/trace_html/show.html.heex:113
+#: lib/revix_web/menu.ex:40
 #: lib/revix_web/structured_data.ex:80
 #, elixir-autogen, elixir-format
 msgid "Posts"
@@ -1723,7 +1722,7 @@ msgstr "Processus"
 msgid "Processing…"
 msgstr "Traitement…"
 
-#: lib/revix_web/components/layouts.ex:104
+#: lib/revix_web/menu.ex:66
 #, elixir-autogen, elixir-format
 msgid "Profile"
 msgstr "Profil"
@@ -2033,7 +2032,7 @@ msgstr "Envoi…"
 msgid "Sep"
 msgstr "sept."
 
-#: lib/revix_web/components/layouts.ex:102
+#: lib/revix_web/menu.ex:56
 #, elixir-autogen, elixir-format
 msgid "Settings"
 msgstr "Paramètres"
@@ -2051,11 +2050,11 @@ msgstr[1] "Afficher %{count} réponses précédentes"
 msgid "Show password"
 msgstr "Afficher le mot de passe"
 
-#: lib/revix_web/components/layouts.ex:129
 #: lib/revix_web/controllers/note_html/gate.html.heex:29
 #: lib/revix_web/controllers/person_session_controller.ex:8
 #: lib/revix_web/controllers/person_session_html/confirm.html.heex:50
 #: lib/revix_web/controllers/person_session_html/new.html.heex:10
+#: lib/revix_web/menu.ex:60
 #, elixir-autogen, elixir-format
 msgid "Sign in"
 msgstr "Se connecter"
@@ -2085,14 +2084,14 @@ msgstr "Connectez-vous pour lire cette conversation"
 msgid "Sign in · %{site}"
 msgstr "Connexion · %{site}"
 
-#: lib/revix_web/components/layouts.ex:124
 #: lib/revix_web/live/app_grants_live.html.heex:39
 #: lib/revix_web/live/app_grants_live.html.heex:58
+#: lib/revix_web/menu.ex:59
 #, elixir-autogen, elixir-format
 msgid "Sign out"
 msgstr "Se déconnecter"
 
-#: lib/revix_web/components/layouts.ex:116
+#: lib/revix_web/menu.ex:76
 #, elixir-autogen, elixir-format
 msgid "Site"
 msgstr "Site"
@@ -2124,7 +2123,7 @@ msgstr "Slug"
 msgid "Someone"
 msgstr "Quelqu’un"
 
-#: lib/revix_web/components/layouts.ex:222
+#: lib/revix_web/components/layouts.ex:175
 #, elixir-autogen, elixir-format
 msgid "Something went wrong"
 msgstr "Une erreur s’est produite"
@@ -2179,7 +2178,7 @@ msgstr "Synchroniser depuis OSM"
 msgid "System"
 msgstr "Système"
 
-#: lib/revix_web/components/layouts.ex:355
+#: lib/revix_web/components/layouts.ex:308
 #, elixir-autogen, elixir-format
 msgid "System theme"
 msgstr "Thème du système"
@@ -2520,11 +2519,11 @@ msgstr "Trace enregistrée."
 msgid "Trace uploaded."
 msgstr "Trace importée."
 
-#: lib/revix_web/components/layouts.ex:95
 #: lib/revix_web/controllers/place_html/show.html.heex:48
 #: lib/revix_web/controllers/post_html/show.html.heex:99
 #: lib/revix_web/controllers/trace_controller.ex:26
 #: lib/revix_web/controllers/trace_html/index.html.heex:9
+#: lib/revix_web/menu.ex:52
 #: lib/revix_web/structured_data.ex:117
 #: lib/revix_web/tag_page.ex:140
 #, elixir-autogen, elixir-format
@@ -2715,7 +2714,7 @@ msgstr "Point de passage renommé."
 msgid "Waypoints"
 msgstr "Points de passage"
 
-#: lib/revix_web/components/layouts.ex:211
+#: lib/revix_web/components/layouts.ex:164
 #, elixir-autogen, elixir-format
 msgid "We can't find the internet"
 msgstr "Pas de connexion Internet"
@@ -3205,8 +3204,8 @@ msgstr "Déplier la liste des lieux"
 msgid "Failed to fetch from OSM. Try again later."
 msgstr "Impossible de récupérer les données OSM. Réessayez plus tard."
 
-#: lib/revix_web/components/layouts.ex:115
 #: lib/revix_web/live/remote_fetch_live.ex:169
+#: lib/revix_web/menu.ex:75
 #, elixir-autogen, elixir-format
 msgid "Fetch"
 msgstr "Récupérer"
@@ -3463,7 +3462,7 @@ msgstr "Pour voir les e-mails envoyés, ouvrez %{mailbox}."
 msgid "You can also find the place in %{places} and check in from its page."
 msgstr "Vous pouvez aussi trouver le lieu dans %{places} et faire un check-in depuis sa page."
 
-#: lib/revix_web/components/layouts.ex:112
+#: lib/revix_web/menu.ex:57
 #, elixir-autogen, elixir-format
 msgid "Admin"
 msgstr "Administration"
@@ -3488,13 +3487,13 @@ msgstr "Copier le lien intégré"
 msgid "Save to get an inline link."
 msgstr "Enregistrez pour obtenir un lien intégré."
 
-#: lib/revix_web/components/layouts.ex:119
+#: lib/revix_web/menu.ex:79
 #, elixir-autogen, elixir-format
 msgid "Tokens"
 msgstr "Jetons"
 
-#: lib/revix_web/components/layouts.ex:93
 #: lib/revix_web/controllers/trace_html/index.html.heex:11
+#: lib/revix_web/menu.ex:54
 #, elixir-autogen, elixir-format
 msgid "Upload trace"
 msgstr "Importer une trace"
@@ -3528,7 +3527,7 @@ msgstr "Public"
 msgid "Visibility"
 msgstr "Visibilité"
 
-#: lib/revix_web/components/layouts.ex:348
+#: lib/revix_web/components/layouts.ex:301
 #, elixir-autogen, elixir-format
 msgid "Theme"
 msgstr "Thème"
@@ -3639,10 +3638,10 @@ msgstr "Propriétaire"
 msgid "Owners run the whole site, including everyone's roles."
 msgstr "Les propriétaires gèrent tout le site, y compris les rôles de chacun."
 
-#: lib/revix_web/components/layouts.ex:117
 #: lib/revix_web/live/people_live.ex:16
 #: lib/revix_web/live/people_live.html.heex:9
 #: lib/revix_web/live/people_live.html.heex:60
+#: lib/revix_web/menu.ex:77
 #, elixir-autogen, elixir-format
 msgid "People"
 msgstr "Personnes"
@@ -3707,46 +3706,46 @@ msgstr "Personnes locales ou distantes"
 msgid "We couldn't send the email. Please try again."
 msgstr "L’e-mail n’a pas pu être envoyé. Veuillez réessayer."
 
-#: lib/revix_web/controllers/digest_unsubscribe_html/done.html.heex:14
-#: lib/revix_web/controllers/digest_unsubscribe_html/invalid.html.heex:14
+#: lib/revix_web/controllers/unsubscribe_html/done.html.heex:14
+#: lib/revix_web/controllers/unsubscribe_html/invalid.html.heex:14
 #, elixir-autogen, elixir-format
 msgid "Change notification settings"
 msgstr "Modifier les réglages de notification"
 
-#: lib/revix_web/controllers/digest_unsubscribe_html/invalid.html.heex:9
+#: lib/revix_web/controllers/unsubscribe_html/invalid.html.heex:9
 #, elixir-autogen, elixir-format
 msgid "This unsubscribe link is invalid."
 msgstr "Ce lien de désabonnement n’est pas valide."
 
-#: lib/revix_web/controllers/digest_unsubscribe_controller.ex:16
-#: lib/revix_web/controllers/digest_unsubscribe_controller.ex:41
-#: lib/revix_web/controllers/digest_unsubscribe_html/show.html.heex:17
+#: lib/revix_web/controllers/unsubscribe_controller.ex:16
+#: lib/revix_web/controllers/unsubscribe_controller.ex:42
+#: lib/revix_web/controllers/unsubscribe_html/show.html.heex:17
 #, elixir-autogen, elixir-format
 msgid "Unsubscribe"
 msgstr "Se désabonner"
 
-#: lib/revix_web/controllers/digest_unsubscribe_html/show.html.heex:9
+#: lib/revix_web/controllers/unsubscribe_html/show.html.heex:9
 #, elixir-autogen, elixir-format
 msgid "Unsubscribe from digest emails"
 msgstr "Se désabonner des e-mails de résumé"
 
-#: lib/revix_web/controllers/digest_unsubscribe_controller.ex:25
-#: lib/revix_web/controllers/digest_unsubscribe_html/done.html.heex:9
+#: lib/revix_web/controllers/unsubscribe_controller.ex:25
+#: lib/revix_web/controllers/unsubscribe_html/done.html.heex:9
 #, elixir-autogen, elixir-format
 msgid "Unsubscribed"
 msgstr "Désabonnement effectué"
 
-#: lib/revix_web/controllers/digest_unsubscribe_html/invalid.html.heex:10
+#: lib/revix_web/controllers/unsubscribe_html/invalid.html.heex:10
 #, elixir-autogen, elixir-format
 msgid "You can turn digests off in your notification settings."
 msgstr "Vous pouvez désactiver les résumés dans vos réglages de notification."
 
-#: lib/revix_web/controllers/digest_unsubscribe_html/done.html.heex:10
+#: lib/revix_web/controllers/unsubscribe_html/done.html.heex:10
 #, elixir-autogen, elixir-format
 msgid "You won't get digest emails anymore."
 msgstr "Vous ne recevrez plus d’e-mails de résumé."
 
-#: lib/revix_web/controllers/digest_unsubscribe_html/show.html.heex:11
+#: lib/revix_web/controllers/unsubscribe_html/show.html.heex:11
 #, elixir-autogen, elixir-format
 msgid "You'll stop getting activity digests from %{site}."
 msgstr "Vous ne recevrez plus les résumés d’activité de %{site}."
@@ -3844,7 +3843,7 @@ msgstr "Autoriser %{app} ?"
 msgid "App sign-in failed"
 msgstr "Échec de la connexion de l’application"
 
-#: lib/revix_web/components/layouts.ex:108
+#: lib/revix_web/menu.ex:68
 #, elixir-autogen, elixir-format
 msgid "Apps"
 msgstr "Applications"

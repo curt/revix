@@ -49,6 +49,8 @@ Phoenix 1.8, `phx.gen.auth`, built for ActivityPub federation. Each context's mo
 - **Remote fetch** (`Federation.RemoteEntries.fetch_entry/2`): imports via `Entries.Inbound`, shared with the inbox. Fetched rows get `fetched_at`; `Entries.Fetched.purge_unused/2` deletes unused ones after 7 days.
 - **Likes**: soft delete via `unliked_at` (nil = active). Likes, companions and comments are written only through LiveViews and the app API (`Revix.AppEntries`, `Revix.AppReplies`, `ApiV1.LikeController`), except comments imported by `Revix.Imports`.
 - **EntryPeople**: companions; hard delete.
+- **Check-in counts**: `Entries.CheckinStats.for_person/2`, limited to what its `:scope` may see.
+- **Optional email**: carries `Mailer.Unsubscribe` headers and footer line; links come from `URLs.unsubscribe_url/2`. A digest schedule of `:none` silences every kind. Never change `UnsubscribeToken`'s salt.
 - **Media**: Waffle + S3; orphans removed when the last entry detaches.
 - **Tags**: author-scoped; slug and `hashtag` unique per author. Only the author edits; edits re-deliver tagged published entries.
 - **Blocks**: `:user` matches one actor URI, `:domain` a host and subdomains. Enforced in `InboxController` (before key fetch), `Federation.Actors`, `Workers.BlockedActorGuard`, and `Follows.get_deliverable_followers/1`.
@@ -66,6 +68,7 @@ Phoenix 1.8, `phx.gen.auth`, built for ActivityPub federation. Each context's mo
 - **Branching**: prefer multi-clause private functions over nested `case`/`if`. Drop no-op `with ... else {:error, r} -> {:error, r}`.
 - **Large collections** (trackpoints, uploads, full tables): chain `Stream`, finish with one `Enum`; never `acc ++ list` in a loop. Check `Traces.Processor` changes against a ~200k-point trace.
 - **Contexts**: list functions return bare lists; fallible ones `{:ok, _} | {:error, atom}`. Opts are keyword lists read with `Keyword.get/3`. Use a private `*_ok_or_not_found/1` helper.
+- **Site menu**: entries live in `RevixWeb.Menu`, not the layout; hiding one is not authorization.
 - **README**: update it for substantial features, same style, ≤20% word growth.
 - No `@spec` typespecs.
 
