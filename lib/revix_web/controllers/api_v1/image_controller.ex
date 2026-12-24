@@ -18,6 +18,9 @@ defmodule RevixWeb.ApiV1.ImageController do
   operation(:create,
     operation_id: "uploadImage",
     summary: "Upload a photo; the file's content, not its name, must be an image",
+    description:
+      "At most 30 a minute per sign-in. Past 100 photos no entry uses yet: 422 " <>
+        "`too_many_unattached`.",
     request_body: {"Photo", "multipart/form-data", ApiSchemas.ImageUpload, required: true},
     responses:
       [created: Responses.ok("Image", ApiSchemas.Image)] ++

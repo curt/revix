@@ -91,6 +91,8 @@ defmodule RevixWeb.Endpoint do
   defp parse_app_upload(conn, opts),
     do: conn |> AppTokenAuth.before_parsing(opts) |> parse_upload()
 
+  defp parse_upload(%Plug.Conn{halted: true} = conn), do: conn
+
   defp parse_upload(%Plug.Conn{private: %{app_token_verified: true}} = conn),
     do: Plug.Parsers.call(conn, @upload_parsers)
 

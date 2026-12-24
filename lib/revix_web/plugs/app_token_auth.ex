@@ -35,12 +35,22 @@ defmodule RevixWeb.Plugs.AppTokenAuth do
 
   @doc """
   Checks photo uploads, which need `"write"`, before `Plug.Parsers` reads
-  their large bodies. Other requests pass untouched.
+  their large bodies. They also have their own limit, `:images_per_minute`
+  in this module's config (default 30). Other requests pass untouched.
   """
   def before_parsing(%Plug.Conn{path_info: ["api", "v1", "images"]} = conn, opts),
-    do: call(conn, init(Keyword.put(opts, :scope, "write")))
+    do: conn |> call(init(Keyword.put(opts, :scope, "write"))) |> limit_images()
 
   def before_parsing(conn, _opts), do: conn
+
+  defp limit_images(%Plug.Conn{halted: true} = conn), do: conn
+
+  defp limit_images(conn) do
+    per_minute =
+      Application.get_env(:revix, __MODULE__, []) |> Keyword.get(:images_per_minute, 30)
+
+    rate_limit(conn, bucket: :app_images, limit: per_minute, window_ms: :timer.minutes(1))
+  end
 
   @impl true
   def call(%Plug.Conn{private: %{app_token_verified: true}} = conn, _opts), do: conn

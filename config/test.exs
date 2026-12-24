@@ -106,3 +106,4 @@ config :phoenix_test,
 
 config :revix, RevixWeb.ApiV1.PlaceController, nearby_per_minute: 5
 config :revix, RevixWeb.ApiV1.ReplyController, replies_per_minute: 5
+config :revix, RevixWeb.Plugs.AppTokenAuth, images_per_minute: 5

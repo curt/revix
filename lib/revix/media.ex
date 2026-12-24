@@ -15,7 +15,37 @@ defmodule Revix.Media do
   alias Revix.Media.ImageDimension
   alias Revix.Repo
 
+  # App uploads by one person that may wait for an entry.
+  @max_unattached 100
+
+  @doc """
+  Stores an image. Opts: `:id`, and `:app_upload` for one uploaded ahead of
+  its entry. A person may have `:max_unattached` (default 100) of those no
+  entry uses; past that, `{:error, :too_many_unattached}`.
+  """
   def create_image(attrs, opts \\ []) do
+    if Keyword.get(opts, :app_upload, false) and too_many_unattached?(attrs, opts),
+      do: {:error, :too_many_unattached},
+      else: insert_image(attrs, opts)
+  end
+
+  defp too_many_unattached?(%{author_uri: author_uri}, opts) do
+    waiting =
+      unattached_app_uploads()
+      |> where([i], i.author_uri == ^author_uri)
+      |> Repo.aggregate(:count)
+
+    waiting >= Keyword.get(opts, :max_unattached, @max_unattached)
+  end
+
+  defp unattached_app_uploads do
+    from i in Image,
+      as: :image,
+      where: i.app_upload,
+      where: not exists(from ei in EntryImage, where: ei.image_id == parent_as(:image).id)
+  end
+
+  defp insert_image(attrs, opts) do
     image =
       case Keyword.fetch(opts, :id) do
         # A caller-supplied ID can be recreated while old files are being
@@ -190,13 +220,7 @@ defmodule Revix.Media do
     cutoff = DateTime.add(now, -hours * 3_600, :second)
 
     ids =
-      Repo.all(
-        from i in Image,
-          as: :image,
-          where: i.app_upload and i.inserted_at < ^cutoff,
-          where: not exists(from ei in EntryImage, where: ei.image_id == parent_as(:image).id),
-          select: i.id
-      )
+      Repo.all(from i in unattached_app_uploads(), where: i.inserted_at < ^cutoff, select: i.id)
 
     {:ok, ids |> Enum.map(&delete_orphaned_image/1) |> Enum.count(& &1)}
   end

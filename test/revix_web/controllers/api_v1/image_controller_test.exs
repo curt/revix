@@ -10,10 +10,12 @@ defmodule RevixWeb.ApiV1.ImageControllerTest do
 
   defp upload(path, name, type), do: %Plug.Upload{path: path, filename: name, content_type: type}
 
+  defp jpeg, do: upload("test/support/fixtures/test.jpg", "photo.jpg", "image/jpeg")
+
   test "stores an unattached image of the person's", %{conn: conn, scope: scope} do
     conn =
       post(conn, ~p"/api/v1/images", %{
-        "file" => upload("test/support/fixtures/test.jpg", "photo.jpg", "image/jpeg"),
+        "file" => jpeg(),
         "alt" => "A cup",
         "caption" => "*Morning*"
       })
@@ -70,11 +72,54 @@ defmodule RevixWeb.ApiV1.ImageControllerTest do
   test "needs the write scope", %{conn: conn} do
     conn =
       post(conn, ~p"/api/v1/images", %{
-        "file" => upload("test/support/fixtures/test.jpg", "photo.jpg", "image/jpeg")
+        "file" => jpeg()
       })
 
     assert json_response(conn, 403) == %{"error" => "insufficient_scope"}
     assert Repo.aggregate(Image, :count) == 0
+  end
+
+  test "refuses more photos than may wait for an entry", %{conn: conn, scope: scope} do
+    now = DateTime.utc_now(:second)
+
+    Repo.insert_all(
+      Image,
+      for _ <- 1..100 do
+        %{
+          id: Revix.Ecto.Base58Id.autogenerate(),
+          author_uri: scope.person.uri,
+          file: %{file_name: "test.jpg", updated_at: now},
+          app_upload: true,
+          inserted_at: now,
+          updated_at: now
+        }
+      end
+    )
+
+    conn = post(conn, ~p"/api/v1/images", %{"file" => jpeg()})
+
+    assert json_response(conn, 422) == %{"error" => "too_many_unattached"}
+    assert_operation_response(conn, "uploadImage")
+  end
+
+  test "has its own, tighter rate limit, checked before the body is read", %{conn: conn} do
+    send_body = fn conn ->
+      conn
+      |> recycle(["authorization", "accept"])
+      |> put_req_header("content-type", "multipart/form-data; boundary=b")
+      |> post(~p"/api/v1/images", "--b--\r\n")
+    end
+
+    for _ <- 1..5, do: assert(conn |> send_body.() |> json_response(422))
+
+    conn = send_body.(conn)
+    assert json_response(conn, 429) == %{"error" => "rate_limited"}
+    assert %Plug.Conn.Unfetched{} = conn.body_params
+
+    assert conn
+           |> recycle(["authorization", "accept"])
+           |> get(~p"/api/v1/me")
+           |> json_response(200)
   end
 
   describe "multipart bodies" do
