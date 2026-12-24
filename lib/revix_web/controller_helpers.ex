@@ -10,6 +10,8 @@ defmodule RevixWeb.Controller.Helpers do
   alias RevixWeb.Locale
 
   @doc "A page's `<title>`: its own name, then the site's."
+  def page_title(nil, site_title), do: site_title
+
   def page_title(title, site_title),
     do: gettext("%{title} · %{site}", title: title, site: site_title)
 

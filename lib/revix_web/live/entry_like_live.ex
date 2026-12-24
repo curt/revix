@@ -125,4 +125,7 @@ defmodule RevixWeb.EntryLikeLive do
     |> assign(:liked, liked)
     |> assign(:can_like, can_like)
   end
+
+  defp like_label(true), do: gettext("Unlike")
+  defp like_label(false), do: gettext("Like")
 end

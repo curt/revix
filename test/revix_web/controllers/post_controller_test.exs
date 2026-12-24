@@ -1234,6 +1234,16 @@ defmodule RevixWeb.PostControllerTest do
       html = html_response(get(log_in_person(conn, person), "/fr/posts/#{draft.id}"), 200)
 
       assert html =~ "Publier…"
+      assert html =~ "a mis en brouillon"
+    end
+
+    test "GET /fr/posts/:id says who posted in French", %{conn: conn} do
+      post = post_fixture(%{name: "Out"})
+
+      conn = get(conn, "/fr/posts/#{post.id}")
+      html = conn |> get(redirected_to(conn, 301)) |> html_response(200)
+
+      assert html =~ "a publié"
     end
 
     test "GET /posts/:id marks no published post as a draft", %{conn: conn} do

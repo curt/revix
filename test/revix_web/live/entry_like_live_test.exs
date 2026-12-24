@@ -10,11 +10,12 @@ defmodule RevixWeb.EntryLikeLiveTest do
   alias Revix.Likes
   alias Revix.Repo
 
-  defp mount_entry_like(conn, entry, person_token \\ nil) do
+  defp mount_entry_like(conn, entry, person_token \\ nil, locale \\ "en") do
     session = %{
       "entry_uri" => entry.uri,
       "entry_author_uri" => entry.author_uri,
-      "person_token" => person_token
+      "person_token" => person_token,
+      "locale" => locale
     }
 
     {:ok, lv, html} = live_isolated(conn, RevixWeb.EntryLikeLive, session: session)
@@ -93,6 +94,15 @@ defmodule RevixWeb.EntryLikeLiveTest do
       {:ok, _lv, html} = mount_entry_like(conn, checkin, token)
       assert html =~ "Like"
       assert html =~ "phx-click=\"like\""
+    end
+
+    test "names the button in French", %{conn: conn, checkin: checkin, token: token} do
+      {:ok, lv, _html} = mount_entry_like(conn, checkin, token, "fr")
+
+      assert has_element?(lv, "button[aria-label='J’aime']", "J’aime")
+
+      lv |> element("button[phx-click='like']") |> render_click()
+      assert has_element?(lv, "button[aria-label='Je n’aime plus']", "Je n’aime plus")
     end
 
     test "renders Unlike button when already liked", %{

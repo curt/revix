@@ -6,6 +6,7 @@ defmodule RevixWeb.PersonFeedLive do
   alias Revix.Follows
   alias Revix.Likes
   alias Revix.People
+  alias RevixWeb.Controller.Helpers, as: ControllerHelpers
   alias RevixWeb.Live.ActivityFeedHelpers, as: Helpers
 
   on_mount RevixWeb.Live.Locale
@@ -37,6 +38,7 @@ defmodule RevixWeb.PersonFeedLive do
     {:ok,
      assign(socket,
        person: person,
+       page_title: page_title(person, socket.assigns.site),
        activities: activities,
        limit: limit,
        cursor: Helpers.next_cursor(activities, nil),
@@ -45,6 +47,9 @@ defmodule RevixWeb.PersonFeedLive do
        following?: can_follow and Follows.following?(scope.person.uri, person.uri)
      )}
   end
+
+  defp page_title(person, site),
+    do: ControllerHelpers.page_title(person.display_name || person.username, site.title)
 
   @impl true
   def handle_event("follow", _params, socket) do

@@ -57,7 +57,7 @@
             </.sentence>
           </p>
       <% end %>
-      <.link href={~p"/people/signin"} class="link">{gettext("Use a different email")}</.link>
+      <.link href={~p"/people/signin"} class="link text-inherit">{gettext("Use a different email")}</.link>
     </div>
 
     <%!-- The email's code signs in where its link can't be opened, such as an
@@ -94,7 +94,9 @@
             gettext("To see sent emails, visit %{mailbox}.", mailbox: "%{mailbox}")
           }>
             <:part name="mailbox">
-              <.link href="/dev/mailbox" class="underline">{gettext("the mailbox page")}</.link>
+              <.link href="/dev/mailbox" class="underline text-inherit">{gettext(
+                "the mailbox page"
+              )}</.link>
             </:part>
           </.sentence>
         </p>

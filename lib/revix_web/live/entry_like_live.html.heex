@@ -8,9 +8,9 @@
       class="btn btn-soft p-2"
       phx-click={if @liked, do: "unlike", else: "like"}
       disabled={not @can_like}
-      aria-label={if @liked, do: "Unlike", else: "Like"}
+      aria-label={like_label(@liked)}
     >
-      {if @liked, do: "Unlike", else: "Like"}
+      {like_label(@liked)}
       <.icon
         name={if @liked, do: "hero-heart-solid", else: "hero-heart"}
         class={["w-6 h-6", if(@liked, do: "text-error", else: "text-current")]}
@@ -20,7 +20,7 @@
   <% end %>
   <%= if is_nil(@current_scope) do %>
     <.icon_link href={~p"/people/signin"} icon="hero-heart" icon_class="w-6 h-6 text-current">
-      {gettext("Like")}
+      {like_label(false)}
     </.icon_link>
   <% end %>
   <%= cond do %>

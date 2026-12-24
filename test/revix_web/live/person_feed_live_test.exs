@@ -18,6 +18,14 @@ defmodule RevixWeb.PersonFeedLiveTest do
     |> Repo.update!()
   end
 
+  defp title(html) do
+    html
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("title")
+    |> LazyHTML.text()
+    |> String.trim()
+  end
+
   defp create_comment(scope, checkin, attrs) do
     uri_fn = fn id -> "https://example.com/notes/#{id}" end
 
@@ -76,6 +84,26 @@ defmodule RevixWeb.PersonFeedLiveTest do
 
       conn = get(conn, "/@diana")
       assert html_response(conn, 200) =~ "Diana"
+    end
+
+    test "titles the page with the person's name, signed in or out", %{conn: conn} do
+      person = person_fixture()
+      signed_in = log_in_person(conn, person)
+
+      for {attrs, title} <- [
+            {[], "Revix"},
+            {[username: "diana"], "diana · Revix"},
+            {[display_name: "Diana"], "Diana · Revix"}
+          ] do
+        person = person |> Ecto.Changeset.change(attrs) |> Repo.update!()
+        path = if person.username, do: "/@#{person.username}", else: ~p"/people/#{person.id}"
+
+        {:ok, view, _html} = live(signed_in, path)
+        assert page_title(view) == title
+        assert conn |> get(path) |> html_response(200) |> title() == title
+
+        Repo.update!(Ecto.Changeset.change(person, username: nil))
+      end
     end
 
     test "displays the person tagline as rendered HTML for a signed-in visitor", %{conn: conn} do
