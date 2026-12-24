@@ -197,6 +197,125 @@ defmodule Revix.Traces.GpxParserTest do
       assert {:error, :invalid_gpx} = GpxParser.parse(["<kml></kml>"], allow_no_tracks: true)
     end
 
+    @tag timeout: 5_000
+    test "refuses an empty document" do
+      assert {:error, :invalid_gpx} = GpxParser.parse("")
+      assert {:error, :invalid_gpx} = GpxParser.parse([""])
+      assert {:error, :invalid_gpx} = GpxParser.parse([])
+    end
+
+    test "accepts a leading byte-order mark" do
+      doc = ["\uFEFF", gpx(one_track([trkpt(40.0, -105.0, "2026-01-01T12:00:00Z")]))]
+
+      assert {:ok, %Gpx{tracks: [%Track{}]}} = GpxParser.parse(doc)
+    end
+
+    test "converts text to UTF-8 from the declared encoding" do
+      doc = [
+        ~s(<?xml version="1.0" encoding="ISO-8859-1"?><gpx><metadata><name>Caf),
+        0xE9,
+        "</name></metadata>",
+        one_track([trkpt(40.0, -105.0, "2026-01-01T12:00:00Z")]),
+        "</gpx>"
+      ]
+
+      assert {:ok, %Gpx{name: "Café"}} = GpxParser.parse(doc)
+    end
+
+    test "joins text split by entities, CDATA, and comments" do
+      doc =
+        gpx([
+          "<metadata><name>Fish &amp; <![CDATA[<chips>]]><!-- salt --> &#233;</name></metadata>",
+          one_track([trkpt(40.0, -105.0, "2026-01-01T12:00:00Z")])
+        ])
+
+      assert {:ok, %Gpx{name: "Fish & <chips> é"}} = GpxParser.parse(doc)
+    end
+
+    test "ignores the names, times, and points of other elements" do
+      doc =
+        gpx("""
+        <metadata><author><name>Ada</name></author><time>2020-01-01T00:00:00Z</time></metadata>
+        <wpt lat="40.5" lon="-105.5"><extensions><x:name>Extra</x:name><name>Inner</name></extensions></wpt>
+        <rte><name>Route</name><rtept lat="1" lon="2"><time>2020-01-01T00:00:00Z</time></rtept></rte>
+        <trk><link><name>Link</name></link><name>Loop</name><trkseg>
+          <trkpt lat="40.0" lon="-105.0"><time>2026-01-01T12:00:00Z</time><name>Point</name>
+            <extensions><ele>9</ele><x:ele>8</x:ele></extensions></trkpt>
+        </trkseg></trk>
+        """)
+
+      assert {:ok,
+              %Gpx{
+                name: nil,
+                waypoints: [%Waypoint{name: nil}],
+                tracks: [
+                  %Track{
+                    name: "Loop",
+                    segments: [%Segment{trackpoints: [%Trackpoint{lat: 40.0, ele: nil}]}]
+                  }
+                ]
+              }} = GpxParser.parse(doc)
+    end
+
+    test "leaves out elements nested in a value" do
+      doc =
+        gpx([
+          "<metadata><name>Morning <b>very</b> walk</name></metadata>",
+          one_track([trkpt(40.0, -105.0, "2026-01-01T<x/>12:00:00Z")])
+        ])
+
+      assert {:ok, %Gpx{name: "Morning  walk", tracks: [%Track{segments: [segment]}]}} =
+               GpxParser.parse(doc)
+
+      assert [%Trackpoint{time: ~U[2026-01-01 12:00:00Z]}] = segment.trackpoints
+    end
+
+    test "does not carry a point's values over to the next" do
+      doc =
+        gpx([
+          ~s(<wpt lat="40.5" lon="-105.5"><ele>5</ele><name>First</name></wpt>),
+          ~s(<wpt lat="40.6" lon="-105.6"></wpt>),
+          one_track([
+            trkpt(40.0, -105.0, "2026-01-01T12:00:00Z", 1600),
+            trkpt(40.1, -105.1, "2026-01-01T12:00:05Z")
+          ])
+        ])
+
+      assert {:ok, %Gpx{waypoints: [_, second], tracks: [%Track{segments: [segment]}]}} =
+               GpxParser.parse(doc)
+
+      assert second == %Waypoint{lat: 40.6, lon: -105.6, kind: :marked}
+      assert Enum.map(segment.trackpoints, & &1.ele) == [1600.0, nil]
+    end
+
+    test "never makes atoms from element or attribute names" do
+      id = System.unique_integer([:positive])
+
+      doc =
+        gpx([
+          ~s(<extensions><element#{id} attribute#{id}="1"/></extensions>),
+          one_track([trkpt(40.0, -105.0, "2026-01-01T12:00:00Z")])
+        ])
+
+      assert {:ok, %Gpx{}} = GpxParser.parse(doc)
+      assert_raise ArgumentError, fn -> String.to_existing_atom("element#{id}") end
+      assert_raise ArgumentError, fn -> String.to_existing_atom("attribute#{id}") end
+    end
+
+    test "never holds a long track as XML" do
+      points = for i <- 1..10_000, do: trkpt(40.0 + i / 100_000, -105.0, "2026-01-01T12:00:00Z")
+      doc = IO.iodata_to_binary(gpx(one_track(points)))
+
+      {pid, ref} =
+        spawn_monitor(fn ->
+          # 48 MB; as an XML tree these points take over 200 MB.
+          Process.flag(:max_heap_size, %{size: 6_000_000, kill: true, error_logger: false})
+          {:ok, %Gpx{}} = GpxParser.parse(doc)
+        end)
+
+      assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 10_000
+    end
+
     test "refuses malformed XML" do
       assert {:error, :invalid_gpx} = GpxParser.parse(["<gpx><trk><trkseg>"])
     end
@@ -269,6 +388,30 @@ defmodule Revix.Traces.GpxParserTest do
   end
 
   describe "parse_file/1" do
+    test "reads a file longer than one read, whose text spans two" do
+      path = Path.join(Revix.TmpDir.tmp_dir!(), "long.gpx")
+      name = String.duplicate("é", 100_000)
+
+      File.write!(
+        path,
+        gpx([
+          "<metadata><name>",
+          name,
+          "</name></metadata>",
+          one_track([trkpt(40.0, -105.0, "2026-01-01T12:00:00Z")])
+        ])
+      )
+
+      assert {:ok, %Gpx{name: ^name}} = GpxParser.parse_file(path)
+    end
+
+    test "refuses an empty file" do
+      path = Path.join(Revix.TmpDir.tmp_dir!(), "empty.gpx")
+      File.write!(path, "")
+
+      assert {:error, :invalid_gpx} = GpxParser.parse_file(path)
+    end
+
     test "parses a GPX file from disk" do
       path = Path.join(Revix.TmpDir.tmp_dir!(), "walk.gpx")
       File.write!(path, gpx(one_track([trkpt(40.0, -105.0, "2026-01-01T12:00:00Z")])))
