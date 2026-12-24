@@ -48,7 +48,11 @@ defmodule RevixWeb.EntryCollectionController do
   end
 
   defp root_viewable?({:ok, root, _ancestors}, _entry, scope), do: Entries.can_view?(root, scope)
-  defp root_viewable?({:error, :draft_deleted}, _entry, _scope), do: false
+
+  defp root_viewable?({:error, reason}, _entry, _scope)
+       when reason in [:draft_deleted, :too_deep],
+       do: false
+
   defp root_viewable?(_no_root, entry, scope), do: Entries.can_view?(entry, scope)
 
   defp found(true, entry), do: {:ok, entry}

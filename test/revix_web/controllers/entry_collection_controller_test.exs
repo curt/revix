@@ -174,6 +174,14 @@ defmodule RevixWeb.EntryCollectionControllerTest do
   end
 
   describe "collections for non-public entries" do
+    test "are not found for a reply too deep to know its root", %{conn: conn} do
+      leaf =
+        deep_reply_fixture(person_scope_fixture(), post_fixture(%{visibility: :followers}), 51)
+
+      assert get(conn, "/entries/#{leaf.id}/replies?_format=activity").status == 404
+      assert get(conn, "/entries/#{leaf.id}/likes?_format=activity").status == 404
+    end
+
     test "are not found for a private post or a reply under it", %{conn: conn} do
       post = post_fixture(%{visibility: :private})
       comment = comment_fixture(person_scope_fixture(), post)

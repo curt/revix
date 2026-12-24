@@ -264,17 +264,29 @@ defmodule Revix.Entries.ConversationsAncestorChainTest do
       do: note |> Ecto.Changeset.change(context: context) |> Revix.Repo.update!()
   end
 
-  test "is not found for a note that replies to itself" do
-    note = remote_note("loop", "https://remote.example.com/notes/loop")
+  test "a reply too deep to know its root is addressed to no one", %{
+    checkin: checkin,
+    scope: scope
+  } do
+    reply = deep_reply_fixture(scope, checkin, 50)
+    assert Conversations.addressed_as_conversation(reply).visibility == :public
 
-    assert {:error, :not_found} = Conversations.ancestor_chain(note)
+    deeper = comment_fixture(scope, reply)
+    assert Conversations.ancestor_chain(deeper) == {:error, :too_deep}
+    assert Conversations.addressed_as_conversation(deeper).visibility == :private
   end
 
-  test "is not found for two notes that reply to each other" do
+  test "is too deep for a note that replies to itself" do
+    note = remote_note("loop", "https://remote.example.com/notes/loop")
+
+    assert {:error, :too_deep} = Conversations.ancestor_chain(note)
+  end
+
+  test "is too deep for two notes that reply to each other" do
     a = remote_note("a", "https://remote.example.com/notes/b")
     remote_note("b", "https://remote.example.com/notes/a")
 
-    assert {:error, :not_found} = Conversations.ancestor_chain(a)
+    assert {:error, :too_deep} = Conversations.ancestor_chain(a)
   end
 
   test "follows a chain of 50 replies to its checkin", %{checkin: checkin} do
@@ -288,14 +300,14 @@ defmodule Revix.Entries.ConversationsAncestorChainTest do
   test "gives up on a chain longer than 50 replies", %{checkin: checkin} do
     leaf = reply_chain(checkin.uri, 51)
 
-    assert {:error, :not_found} = Conversations.ancestor_chain(leaf)
+    assert {:error, :too_deep} = Conversations.ancestor_chain(leaf)
   end
 
   test "takes a smaller limit", %{scope: scope, checkin: checkin} do
     first = comment_fixture(scope, checkin)
     second = reply_fixture(scope, first)
 
-    assert {:error, :not_found} = Conversations.ancestor_chain(second, 1)
+    assert {:error, :too_deep} = Conversations.ancestor_chain(second, 1)
     assert {:ok, _root, [_]} = Conversations.ancestor_chain(second, 2)
   end
 end

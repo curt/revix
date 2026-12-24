@@ -106,8 +106,8 @@ defmodule Revix.Entries.Conversations do
   @doc """
   `entry` as its conversation addresses it: a reply takes its root checkin or
   post's visibility and, under a non-public root, goes to the root author's
-  followers (`:audience_author`). Other entries, and replies whose root can't
-  be found, come back as they are.
+  followers (`:audience_author`). One too deep to know its root is private.
+  Other entries, and replies whose root is gone, come back as they are.
   """
   def addressed_as_conversation(%Entry{type: :note} = note),
     do: note |> ancestor_chain() |> address_by_root(note)
@@ -120,6 +120,7 @@ defmodule Revix.Entries.Conversations do
   defp address_by_root({:ok, %Entry{} = root, _ancestors}, note),
     do: %{note | visibility: root.visibility, audience_author: Repo.preload(root, :author).author}
 
+  defp address_by_root({:error, :too_deep}, note), do: %{note | visibility: :private}
   defp address_by_root(_no_root, note), do: note
 
   @doc """
@@ -180,8 +181,9 @@ defmodule Revix.Entries.Conversations do
   root and `note`, oldest first. A remote note with no stored parent (a
   top-level remote note, or one whose parent was never fetched) is the root of
   its own conversation. Federated notes can form cycles or very long chains, so
-  the walk gives up with `{:error, :not_found}` after `max_depth` lookups, as it
-  does when a local note's parent is missing. When a parent missing from this
+  the walk gives up with `{:error, :too_deep}` after `max_depth` lookups: the
+  root may not be public, so treat the note as hidden. It is
+  `{:error, :not_found}` when a local note's parent is missing. When a parent missing from this
   site breaks the chain, `lost_root/2` picks the root; below a deleted draft
   that is `{:error, :draft_deleted}`.
   """
@@ -214,7 +216,7 @@ defmodule Revix.Entries.Conversations do
 
   # `below` is the note whose parent is being looked up.
   defp walk_to_root(nil, _hops_left, ancestors, below), do: top_note_root(below, ancestors)
-  defp walk_to_root(_uri, 0, _ancestors, _below), do: {:error, :not_found}
+  defp walk_to_root(_uri, 0, _ancestors, _below), do: {:error, :too_deep}
 
   defp walk_to_root(uri, hops_left, ancestors, below) do
     Entry

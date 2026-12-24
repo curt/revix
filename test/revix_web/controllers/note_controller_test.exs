@@ -536,6 +536,15 @@ defmodule RevixWeb.NoteControllerTest do
   end
 
   describe "GET /notes/:id activity format" do
+    test "returns 404 for a reply too deep to know its root", %{conn: conn} do
+      author = person_scope_fixture()
+
+      for {depth, status} <- [{50, 200}, {51, 404}] do
+        leaf = Revix.EntriesFixtures.deep_reply_fixture(author, post_fixture(), depth)
+        assert get(conn, "/notes/#{leaf.id}?_format=activity").status == status
+      end
+    end
+
     test "returns 404 for a remote note rather than re-serving it", %{conn: conn} do
       checkin = checkin_fixture(%{place_uri: place_fixture().uri})
       note = remote_note("someone-elses", checkin.uri)

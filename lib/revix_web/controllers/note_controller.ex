@@ -57,7 +57,9 @@ defmodule RevixWeb.NoteController do
   defp root_viewable({:ok, root, _ancestors}, scope),
     do: if(Entries.can_view?(root, scope), do: :ok, else: {:error, :not_found})
 
-  defp root_viewable({:error, :draft_deleted}, _scope), do: {:error, :not_found}
+  defp root_viewable({:error, reason}, _scope) when reason in [:draft_deleted, :too_deep],
+    do: {:error, :not_found}
+
   defp root_viewable(_no_root, _scope), do: :ok
 
   defp show_by_format(conn, %{tombstoned_at: ts} = note, "activity") when not is_nil(ts) do

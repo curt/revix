@@ -144,6 +144,10 @@ defmodule Revix.EntriesFixtures do
     comment
   end
 
+  @doc "The lowest of `depth` replies, each to the one before, under `root`."
+  def deep_reply_fixture(scope, root, depth),
+    do: Enum.reduce(1..depth, root, fn _, parent -> comment_fixture(scope, parent) end)
+
   @doc "A top-level note from another server that gave no publish time."
   def undated_remote_note_fixture do
     checkin_fixture(%{
