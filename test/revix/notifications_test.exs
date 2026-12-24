@@ -1592,6 +1592,16 @@ defmodule Revix.NotificationsTest do
       assert_no_email_sent()
     end
 
+    test "does not email an unconfirmed person with pending rows" do
+      {:ok, unconfirmed} = Notifications.set_schedule(unconfirmed_person_fixture(), :daily)
+      n = notification_fixture(%{recipient_uri: unconfirmed.uri})
+      flush_emails()
+
+      assert %{sent: 0} = Notifications.Digests.deliver(:daily, DateTime.utc_now())
+      assert Repo.get!(Notification, n.id).sent_at == nil
+      assert_no_email_sent()
+    end
+
     test "does not resend already-sent rows", %{sub: sub} do
       n = notification_fixture(%{recipient_uri: sub.uri})
 
