@@ -17,9 +17,10 @@ config :revix, Revix.Repo,
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: System.schedulers_online() * 2
 
-# Partitions run in one directory, so each needs its own uploads.
+# Away from the dev server's uploads. Partitions run in one directory, so each
+# needs its own.
 config :waffle,
-  storage_dir_prefix: "priv/waffle/public#{System.get_env("MIX_TEST_PARTITION")}"
+  storage_dir_prefix: "priv/waffle/test#{System.get_env("MIX_TEST_PARTITION")}"
 
 # Browser tests need a server. Port 0 lets parallel suites coexist;
 # generated URLs keep port 4000.
