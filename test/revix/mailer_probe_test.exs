@@ -5,14 +5,7 @@ defmodule Revix.MailerProbeTest do
   alias Revix.MailerProbe
 
   setup_all do
-    {cert_path, key_path} = tls_cert()
-
-    on_exit(fn ->
-      File.rm(cert_path)
-      File.rm(key_path)
-    end)
-
-    %{cert: {cert_path, key_path}}
+    %{cert: tls_cert()}
   end
 
   # Starts a one-connection fake SMTP server whose dialogue runs in a Task
@@ -38,8 +31,7 @@ defmodule Revix.MailerProbeTest do
     key = X509.PrivateKey.new_ec(:secp256r1)
     cert = X509.Certificate.self_signed(key, "/C=US/O=Revix/CN=localhost", template: :root_ca)
 
-    dir = Path.join(System.tmp_dir!(), "revix_mailer_probe_#{Revix.Ecto.Base58Id.autogenerate()}")
-    File.mkdir_p!(dir)
+    dir = Revix.TmpDir.tmp_dir!()
     cert_path = Path.join(dir, "cert.pem")
     key_path = Path.join(dir, "key.pem")
     File.write!(cert_path, X509.Certificate.to_pem(cert))
