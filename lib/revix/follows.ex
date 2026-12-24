@@ -146,21 +146,33 @@ defmodule Revix.Follows do
   def upsert_inbound_follow(%{uri: uri, follower_uri: follower_uri, following_uri: following_uri}) do
     auto_accept = Application.get_env(:revix, :follows)[:auto_accept] != false
 
-    follower_uri
-    |> get_follow_by_pair(following_uri)
-    |> undone_or_upsert(uri, follower_uri, following_uri, auto_accept)
+    # Locked, since an Undo may be handled at the same time.
+    Repo.transact(fn ->
+      follower_uri
+      |> pair_query(following_uri)
+      |> lock_one()
+      |> undone_or_upsert(uri, follower_uri, following_uri, auto_accept)
+    end)
+    |> after_inbound_follow(auto_accept)
   end
 
   # Undone before it arrived, so it says nothing about the follow stored now.
   defp undone_or_upsert(follow, uri, follower_uri, following_uri, auto_accept) do
     if follow && uri in follow.undone_uris do
-      {:ok, follow}
+      {:ok, {:ignored, follow}}
     else
-      follow
-      |> upsert_follow(uri, follower_uri, following_uri, auto_accept)
-      |> tap_ok(&maybe_accept_and_broadcast(&1, auto_accept))
+      with {:ok, follow} <- upsert_follow(follow, uri, follower_uri, following_uri, auto_accept),
+           do: {:ok, {:stored, follow}}
     end
   end
+
+  defp after_inbound_follow({:ok, {:stored, follow}}, auto_accept) do
+    maybe_accept_and_broadcast(follow, auto_accept)
+    {:ok, follow}
+  end
+
+  defp after_inbound_follow({:ok, {:ignored, follow}}, _auto_accept), do: {:ok, follow}
+  defp after_inbound_follow(error, _auto_accept), do: error
 
   defp upsert_follow(nil, uri, follower_uri, following_uri, auto_accept) do
     %Follow{id: Base58Id.autogenerate()}
@@ -208,15 +220,19 @@ defmodule Revix.Follows do
   """
   def undo_inbound_follow_by_uri(follower_uri, follow_uri, following_uri \\ nil)
       when is_binary(follower_uri) and is_binary(follow_uri) do
-    follow_uri
-    |> get_own_follow_by_uri(follower_uri)
-    |> undo_or_remember(follower_uri, follow_uri, following_uri)
+    undoing(fn ->
+      follow_uri
+      |> own_uri_query(follower_uri)
+      |> lock_one()
+      |> undo_or_remember(follower_uri, follow_uri, following_uri)
+    end)
   end
 
   defp undo_or_remember(nil, follower_uri, follow_uri, following_uri)
        when is_binary(following_uri) do
     follower_uri
-    |> get_follow_by_pair(following_uri)
+    |> pair_query(following_uri)
+    |> lock_one()
     |> remember_undone(follow_uri)
   end
 
@@ -235,17 +251,22 @@ defmodule Revix.Follows do
 
   def undo_inbound_follow(follower_uri, following_uri)
       when is_binary(follower_uri) and is_binary(following_uri) do
-    get_active_follow(follower_uri, following_uri)
-    |> undo_follow()
+    undoing(fn ->
+      follower_uri
+      |> pair_query(following_uri)
+      |> where([f], is_nil(f.unfollowed_at))
+      |> lock_one()
+      |> undo_follow()
+    end)
   end
 
   defp undo_follow(nil), do: {:error, :not_found}
+  defp undo_follow(%Follow{} = follow), do: follow |> Follow.unfollow_changeset() |> Repo.update()
 
-  defp undo_follow(%Follow{} = follow) do
-    follow
-    |> Follow.unfollow_changeset()
-    |> Repo.update()
-    |> tap_ok(&broadcast_follow_update(&1.following_uri))
+  # Commits even when nothing was undone, to keep a remembered id.
+  defp undoing(fun) do
+    {:ok, result} = Repo.transaction(fun)
+    tap_ok(result, &broadcast_follow_update(&1.following_uri))
   end
 
   ## Queries
@@ -368,16 +389,19 @@ defmodule Revix.Follows do
   defp get_local_follow_by_uri(uri), do: Repo.get_by(Follow, uri: uri, origin: :local)
 
   # Only the follower's own follow: an id is the sender's claim, not proof.
-  defp get_own_follow_by_uri(uri, follower_uri) do
-    Repo.one(from f in Follow, where: f.uri == ^uri and f.follower_uri == ^follower_uri)
-  end
+  defp own_uri_query(uri, follower_uri),
+    do: from(f in Follow, where: f.uri == ^uri and f.follower_uri == ^follower_uri)
 
-  defp get_follow_by_pair(follower_uri, following_uri) do
-    Repo.one(
-      from f in Follow,
+  defp pair_query(follower_uri, following_uri),
+    do:
+      from(f in Follow,
         where: f.follower_uri == ^follower_uri and f.following_uri == ^following_uri
-    )
-  end
+      )
+
+  defp lock_one(query), do: query |> lock("FOR UPDATE") |> Repo.one()
+
+  defp get_follow_by_pair(follower_uri, following_uri),
+    do: follower_uri |> pair_query(following_uri) |> Repo.one()
 
   defp get_active_follow(follower_uri, following_uri) do
     Repo.one(
