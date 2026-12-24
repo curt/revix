@@ -517,6 +517,8 @@ defmodule RevixWeb.InboxControllerTest do
           {"Undo", %{"type" => "Like"}, Revix.Workers.ProcessInboundUndoLikeWorker},
           {"Accept", %{"type" => "Follow"}, Revix.Workers.ProcessInboundAcceptFollowWorker},
           {"Reject", %{"type" => "Follow"}, Revix.Workers.ProcessInboundRejectFollowWorker},
+          {"Accept", "https://x.example/1", Revix.Workers.ProcessInboundAcceptFollowWorker},
+          {"Reject", "https://x.example/1", Revix.Workers.ProcessInboundRejectFollowWorker},
           {"Create", %{"type" => "Note"}, Revix.Workers.ProcessInboundCreateNoteWorker},
           {"Create", %{"type" => "Article"}, Revix.Workers.ProcessInboundCreateNoteWorker},
           {"Create", %{"type" => "Event"}, Revix.Workers.ProcessInboundCreateNoteWorker},
@@ -538,6 +540,33 @@ defmodule RevixWeb.InboxControllerTest do
         assert args == %{"activity" => activity, "person_id" => person.id}
         assert_enqueued(worker: unquote(worker))
       end
+    end
+
+    test "hands an Undo of a bare id to both workers", %{conn: conn, person: person} do
+      activity = activity("Undo", "https://x.example/1")
+
+      assert post_to_inbox(conn, person.id, activity).status == 202
+
+      jobs = all_enqueued()
+
+      assert Enum.sort(Enum.map(jobs, & &1.worker)) ==
+               [
+                 "Revix.Workers.ProcessInboundUndoFollowWorker",
+                 "Revix.Workers.ProcessInboundUndoLikeWorker"
+               ]
+
+      assert Enum.uniq(Enum.map(jobs, & &1.args)) ==
+               [%{"activity" => activity, "person_id" => person.id}]
+
+      assert [%{status: "enqueued"}] = Revix.Repo.all(Revix.ActivityLogs.ActivityLog)
+    end
+
+    test "drops an Accept or Reject of something else", %{conn: conn, person: person} do
+      for type <- ["Accept", "Reject"] do
+        assert post_to_inbox(conn, person.id, activity(type, %{"type" => "Offer"})).status == 202
+      end
+
+      assert all_enqueued() == []
     end
 
     test "drops a Create of something that isn't a note", %{conn: conn, person: person} do

@@ -84,16 +84,25 @@ defmodule RevixWeb.InboxController do
   defp verify_actor_match(_activity, _verified_actor_uri), do: {:error, :invalid_signature}
 
   defp enqueue_and_check(activity, person) do
-    case enqueue_activity(activity, person) do
-      {:ok, _job} -> true
-      :ok -> false
-    end
+    workers = workers_for(activity)
+    Enum.each(workers, &enqueue(&1, activity, person))
+    workers != []
   end
 
-  defp enqueue_activity(activity, person),
-    do: activity |> worker_for() |> enqueue(activity, person)
-
   @note_types ["Note", "Article", "Event"]
+
+  # A bare id doesn't say what it undoes. Each worker ignores ids it doesn't know.
+  defp workers_for(%{"type" => "Undo", "object" => id}) when is_binary(id),
+    do: [ProcessInboundUndoFollowWorker, ProcessInboundUndoLikeWorker]
+
+  # Likewise, but Follows are all we have accepted or rejected.
+  defp workers_for(%{"type" => "Accept", "object" => id}) when is_binary(id),
+    do: [ProcessInboundAcceptFollowWorker]
+
+  defp workers_for(%{"type" => "Reject", "object" => id}) when is_binary(id),
+    do: [ProcessInboundRejectFollowWorker]
+
+  defp workers_for(activity), do: activity |> worker_for() |> List.wrap()
 
   defp worker_for(%{"type" => "Ping"}), do: ProcessInboundPingWorker
   defp worker_for(%{"type" => "Pong"}), do: ProcessInboundPongWorker
@@ -124,10 +133,8 @@ defmodule RevixWeb.InboxController do
 
   defp worker_for(_activity), do: nil
 
-  defp enqueue(nil, _activity, _person), do: :ok
-
   defp enqueue(worker, activity, person),
-    do: activity |> job_args(person) |> worker.new() |> Oban.insert()
+    do: activity |> job_args(person) |> worker.new() |> Oban.insert!()
 
   defp job_args(activity, person) do
     %{"activity" => activity, "person_id" => person.id}
