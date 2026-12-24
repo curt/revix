@@ -93,6 +93,35 @@ defmodule Revix.Workers.LocalUriResolverTest do
       assert LocalUriResolver.resolve(url_with_slugs) == checkin.uri
     end
 
+    test "URL fallback: resolves a localized page to the canonical URI" do
+      checkin = local_checkin()
+      post = post_fixture()
+
+      for {path, entry} <- [
+            {"checkins/#{checkin.id}", checkin},
+            {"checkins/#{checkin.id}/mexico/some-city/some-place", checkin},
+            {"posts/#{post.id}", post},
+            {"posts/#{post.id}/2026/12/24/some-title", post}
+          ] do
+        assert LocalUriResolver.resolve("http://#{@local_host}/fr/#{path}") == entry.uri, path
+      end
+    end
+
+    test "URL fallback: leaves other localized or nested URLs alone" do
+      id = local_checkin().id
+
+      for url <- [
+            "http://#{@local_host}/fr/checkins/11111111111",
+            "http://#{@local_host}/fr/checkins/not-an-id",
+            "http://#{@local_host}/fr/checkins",
+            "http://#{@local_host}/a/fr/checkins/#{id}",
+            "http://#{@local_host}/fr/people/#{id}",
+            "https://remote.example.com/fr/checkins/#{id}"
+          ] do
+        assert LocalUriResolver.resolve(url) == url, url
+      end
+    end
+
     test "URL fallback: returns the original value for a local-host URL with an unknown ID" do
       unknown_url = "http://#{@local_host}/checkins/unknownBadId/slug"
       assert LocalUriResolver.resolve(unknown_url) == unknown_url
@@ -108,5 +137,13 @@ defmodule Revix.Workers.LocalUriResolverTest do
       other_url = "http://#{@local_host}/people/#{checkin.id}"
       assert LocalUriResolver.resolve(other_url) == other_url
     end
+  end
+
+  test "normalize_note/1 maps localized reply and context URLs" do
+    checkin = local_checkin()
+    page = "http://#{@local_host}/fr/checkins/#{checkin.id}/some-place"
+
+    assert LocalUriResolver.normalize_note(%{"inReplyTo" => page, "context" => page}) ==
+             %{"inReplyTo" => checkin.uri, "context" => checkin.uri}
   end
 end

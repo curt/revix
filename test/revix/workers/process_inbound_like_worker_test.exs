@@ -262,6 +262,19 @@ defmodule Revix.Workers.ProcessInboundLikeWorkerTest do
       assert like.object_uri == checkin.uri
     end
 
+    test "stores a like of a localized page under the entry's URI" do
+      checkin = checkin_fixture()
+      page = "http://localhost/fr/checkins/#{checkin.id}/some-place"
+
+      assert :ok =
+               perform_job(ProcessInboundLikeWorker, %{
+                 "activity" => %{base_activity() | "object" => page},
+                 "person_id" => person_fixture().id
+               })
+
+      assert Repo.get_by!(Like, like_uri: @like_uri).object_uri == checkin.uri
+    end
+
     test "broadcasts :entry_liked when the liked object is given as a local display URL" do
       person = person_fixture()
       checkin = checkin_fixture()

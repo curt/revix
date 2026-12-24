@@ -1,7 +1,7 @@
 defmodule Revix.Workers.LocalUriResolver do
   @moduledoc """
-  Resolves any local URL for an entry or person to its canonical URI, so
-  inbound references match stored rows.
+  Resolves any local URL for an entry or person, in any locale, to its
+  canonical URI, so inbound references match stored rows.
   """
 
   alias Revix.Entries
@@ -73,6 +73,8 @@ defmodule Revix.Workers.LocalUriResolver do
 
   defp entry_id_in_path([type, id | _]) when type in @local_entry_route_prefixes,
     do: valid_id_or_nil(id, valid_base58_id?(id))
+
+  defp entry_id_in_path([_locale, type, id | _]), do: entry_id_in_path([type, id])
 
   defp entry_id_in_path(_segments), do: nil
 
