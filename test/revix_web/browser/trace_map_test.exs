@@ -14,5 +14,8 @@ defmodule RevixWeb.Browser.TraceMapTest do
     conn
     |> visit(~p"/traces/#{trace.id}")
     |> assert_has("#map .leaflet-overlay-pane path")
+    # Real tiles are 256px wide; see BrowserCase.stub_external_requests/1.
+    |> assert_has("#map .leaflet-tile-loaded")
+    |> evaluate("document.querySelector('.leaflet-tile-loaded').naturalWidth", &assert(&1 == 1))
   end
 end

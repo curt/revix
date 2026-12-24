@@ -35,7 +35,7 @@ Merging another developer's PR: add a one-line feature summary with the PR link 
 
 ### Browser tests
 
-For regressions only a real browser shows: focus, visibility, socket drops, hooks. `use RevixWeb.BrowserCase` (`PhoenixTest.Playwright`); its `:playwright` tag keeps them out of `make tests` and coverage. Parameterize over `:chromium` and `:webkit` pools. Helpers: `sign_in/2`, `assert_live_connected/1`, `switch_tab_and_back/1`, `hide_and_show/1`, `drop_and_restore_socket/1`; raw Playwright via `unwrap/2` and `PlaywrightEx`. LiveViews share the sandbox through `RevixWeb.Live.Sandbox`, first in every `live_session`. Failures: `PW_SCREENSHOT=true` or `PW_TRACE=true`, output in `tmp/`.
+For regressions only a real browser shows: focus, visibility, socket drops, hooks. `use RevixWeb.BrowserCase` (`PhoenixTest.Playwright`); its `:playwright` tag keeps them out of `make tests` and coverage. Parameterize over `:chromium` and `:webkit` pools. Requests to other sites (`https://`) get a blank image. Helpers: `sign_in/2`, `assert_live_connected/1`, `switch_tab_and_back/1`, `hide_and_show/1`, `drop_and_restore_socket/1`; raw Playwright via `unwrap/2` and `PlaywrightEx`. LiveViews share the sandbox through `RevixWeb.Live.Sandbox`, first in every `live_session`. Failures: `PW_SCREENSHOT=true` or `PW_TRACE=true`, output in `tmp/`.
 
 ### LiveView sandbox disconnects
 
