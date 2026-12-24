@@ -6,6 +6,7 @@ defmodule Revix.Entries.Entry do
 
   use Revix.Schema
   import Ecto.Changeset
+  import Revix.Ecto.StorableText, only: [validate_storable: 2]
   alias Revix.ActivityPub.TagUri
   alias Revix.Ecto.EntryType
   alias Revix.Ecto.Origin
@@ -99,16 +100,17 @@ defmodule Revix.Entries.Entry do
   def draft_post_changeset(entry, attrs) do
     entry
     |> cast(attrs, [:content, :name, :visibility])
-    |> maybe_convert_content_to_html()
+    |> validate_required([:visibility])
+    |> render_text()
     |> set_context()
   end
 
   def publish_post_changeset(entry, attrs) do
     entry
     |> cast(attrs, [:content, :name, :published_tz, :visibility])
-    |> validate_required([:published_tz])
+    |> validate_required([:published_tz, :visibility])
     |> validate_timezone(:published_tz)
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> set_post_published_at()
     |> set_context()
   end
@@ -125,7 +127,7 @@ defmodule Revix.Entries.Entry do
     |> validate_required([:published_at_utc, :published_tz, :starts_at_utc, :starts_tz])
     |> validate_timezone(:published_tz)
     |> validate_timezone(:starts_tz)
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> put_local_from_utc(:published_at_utc, :published_tz, :published_at_local)
     |> put_local_from_utc(:starts_at_utc, :starts_tz, :starts_at_local)
     |> ensure_context()
@@ -137,7 +139,7 @@ defmodule Revix.Entries.Entry do
     |> cast(attrs, [:name, :content, :published_at_utc, :published_tz])
     |> validate_required([:published_at_utc, :published_tz])
     |> validate_timezone(:published_tz)
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> put_local_from_utc(:published_at_utc, :published_tz, :published_at_local)
     |> ensure_context()
   end
@@ -151,7 +153,7 @@ defmodule Revix.Entries.Entry do
     |> cast(attrs, [:content, :published_at_utc, :published_tz])
     |> validate_required([:content, :published_at_utc, :published_tz])
     |> validate_timezone(:published_tz)
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> put_local_from_utc(:published_at_utc, :published_tz, :published_at_local)
   end
 
@@ -174,9 +176,9 @@ defmodule Revix.Entries.Entry do
   def publish_draft_post_changeset(entry, attrs) do
     entry
     |> cast(attrs, [:content, :name, :published_tz, :visibility])
-    |> validate_required([:published_tz])
+    |> validate_required([:published_tz, :visibility])
     |> validate_timezone(:published_tz)
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> set_post_published_at()
   end
 
@@ -184,7 +186,7 @@ defmodule Revix.Entries.Entry do
     entry
     |> cast(attrs, [:content, :name])
     |> cast_draft_visibility(attrs)
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> cast_post_datetime_fields(attrs, role)
     |> set_modified_at()
   end
@@ -224,7 +226,7 @@ defmodule Revix.Entries.Entry do
     entry
     |> cast(attrs, [:content])
     |> cast_draft_visibility(attrs)
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> cast_datetime_fields(attrs, role)
     |> set_modified_at()
   end
@@ -232,6 +234,7 @@ defmodule Revix.Entries.Entry do
   defp cast_datetime_fields(changeset, attrs, :owner) do
     changeset
     |> cast(attrs, [:starts_at_local, :starts_tz])
+    |> validate_not_cleared([:starts_at_local, :starts_tz])
     |> validate_timezone(:starts_tz)
     |> compute_starts_at_utc()
   end
@@ -242,10 +245,8 @@ defmodule Revix.Entries.Entry do
     entry
     |> cast(attrs, [:content, :published_tz])
     |> validate_required(comment_required_fields(opts))
-    # Postgres can't store a NUL.
-    |> validate_format(:content, ~r/\A[^\0]*\z/, message: "is invalid")
     |> validate_timezone(:published_tz)
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> set_comment_published_at()
     |> set_comment_context()
   end
@@ -336,16 +337,16 @@ defmodule Revix.Entries.Entry do
     entry
     |> cast(attrs, [:content])
     |> validate_required(comment_required_fields(opts) -- [:published_tz])
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> set_modified_at()
   end
 
   def checkin_changeset(entry, attrs, role) do
     entry
     |> cast(attrs, [:content, :starts_at_local, :starts_tz, :visibility])
-    |> validate_required([:starts_at_local, :starts_tz])
+    |> validate_required([:starts_at_local, :starts_tz, :visibility])
     |> validate_timezone(:starts_tz)
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> compute_starts_at_utc()
     |> validate_starts_at_window(role)
     |> set_published_at()
@@ -355,9 +356,9 @@ defmodule Revix.Entries.Entry do
   def draft_checkin_changeset(entry, attrs, role) do
     entry
     |> cast(attrs, [:content, :starts_at_local, :starts_tz, :visibility])
-    |> validate_required([:starts_at_local, :starts_tz])
+    |> validate_required([:starts_at_local, :starts_tz, :visibility])
     |> validate_timezone(:starts_tz)
-    |> maybe_convert_content_to_html()
+    |> render_text()
     |> compute_starts_at_utc()
     |> validate_starts_at_window(role)
     |> set_context()
@@ -375,9 +376,12 @@ defmodule Revix.Entries.Entry do
     |> put_change(:tombstoned_at, DateTime.utc_now(:second))
   end
 
+  defp validate_not_cleared(changeset, fields),
+    do: validate_required(changeset, Enum.filter(fields, &changed?(changeset, &1)))
+
   # Published entries keep their visibility: copies may already be out.
   defp cast_draft_visibility(%{data: %{published_at_utc: nil}} = changeset, attrs),
-    do: cast(changeset, attrs, [:visibility])
+    do: changeset |> cast(attrs, [:visibility]) |> validate_required([:visibility])
 
   defp cast_draft_visibility(changeset, _attrs), do: changeset
 
@@ -391,8 +395,11 @@ defmodule Revix.Entries.Entry do
     end)
   end
 
-  defp maybe_convert_content_to_html(changeset),
-    do: convert_content(changeset, fetch_change(changeset, :content))
+  defp render_text(changeset) do
+    changeset
+    |> validate_storable([:name, :content])
+    |> convert_content(fetch_change(changeset, :content))
+  end
 
   defp convert_content(changeset, :error), do: changeset
 

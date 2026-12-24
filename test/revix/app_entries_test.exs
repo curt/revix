@@ -29,8 +29,11 @@ defmodule Revix.AppEntriesTest do
     tag_uri: &__MODULE__.tag_uri/1
   }
 
-  defp contributor_scope do
-    {:ok, person} = People.set_person_role(person_fixture(), :contributor)
+  defp contributor_scope, do: scope_with_role(:contributor)
+  defp owner_scope, do: scope_with_role(:owner)
+
+  defp scope_with_role(role) do
+    {:ok, person} = People.set_person_role(person_fixture(), role)
     Scope.for_person(person)
   end
 
@@ -212,9 +215,45 @@ defmodule Revix.AppEntriesTest do
     end
   end
 
+  describe "check-ins with unusable fields" do
+    test "are refused on create" do
+      for {attrs, field} <- [
+            {%{"content" => "a\0b"}, :content},
+            {%{"visibility" => nil}, :visibility}
+          ],
+          publish <- [false, true] do
+        assert {:error, %Ecto.Changeset{} = changeset} =
+                 create_checkin(person_scope_fixture(), Map.put(attrs, "publish", publish))
+
+        assert [{^field, [_]}] = Map.to_list(errors_on(changeset))
+      end
+    end
+
+    test "are refused on edit" do
+      scope = owner_scope()
+      {:ok, checkin} = create_checkin(scope)
+
+      for {field, value} <- [
+            content: "a\0b",
+            visibility: nil,
+            starts_at_local: nil,
+            starts_tz: nil
+          ] do
+        attrs = %{to_string(field) => value}
+        assert {:error, changeset} = AppEntries.update_checkin(scope, checkin.id, attrs, @urls)
+        assert [{^field, [_]}] = Map.to_list(errors_on(changeset))
+      end
+    end
+
+    test "are refused for a companion URI Postgres can't store" do
+      assert create_checkin(person_scope_fixture(), %{"companion_uris" => ["https://a\0"]}) ==
+               {:error, {:invalid_ids, :companion_uris}}
+    end
+  end
+
   describe "create_post/3" do
     test "saves a draft with places, photos, tags and companions" do
-      scope = contributor_scope()
+      scope = owner_scope()
       place = place_fixture()
       image = image_fixture(%{author_uri: scope.person.uri})
       friend = person_fixture()
@@ -244,7 +283,7 @@ defmodule Revix.AppEntriesTest do
     end
 
     test "publishes in the given zone, delivering a Create" do
-      scope = person_scope_fixture()
+      scope = owner_scope()
 
       assert {:ok, %Entry{published_at_utc: %DateTime{}, published_tz: "Europe/Paris"} = post} =
                AppEntries.create_post(
@@ -262,21 +301,43 @@ defmodule Revix.AppEntriesTest do
     test "keeps the chosen visibility" do
       assert {:ok, %Entry{visibility: :followers}} =
                AppEntries.create_post(
-                 person_scope_fixture(),
+                 owner_scope(),
                  %{"content" => "x", "visibility" => "followers"},
                  @urls
                )
     end
 
     test "needs local places" do
-      scope = person_scope_fixture()
+      scope = owner_scope()
 
       assert {:error, {:missing, :place, "nope"}} =
                AppEntries.create_post(scope, %{"place_ids" => ["nope"]}, @urls)
     end
 
+    test "is for the owner only" do
+      for scope <- [person_scope_fixture(), contributor_scope()] do
+        assert AppEntries.create_post(scope, %{"content" => "x"}, @urls) == {:error, :forbidden}
+      end
+
+      assert Repo.aggregate(Entry, :count) == 0
+    end
+
+    test "rejects text Postgres can't store, and no visibility" do
+      for {attrs, field} <- [
+            {%{"content" => "a\0b"}, :content},
+            {%{"name" => "a\0b"}, :name},
+            {%{"visibility" => nil}, :visibility}
+          ],
+          mode <- [%{}, %{"publish" => true, "published_tz" => "UTC"}] do
+        assert {:error, changeset} =
+                 AppEntries.create_post(owner_scope(), Map.merge(attrs, mode), @urls)
+
+        assert [{^field, [_]}] = Map.to_list(errors_on(changeset))
+      end
+    end
+
     test "publishing needs a zone" do
-      scope = person_scope_fixture()
+      scope = owner_scope()
 
       assert {:error, %Ecto.Changeset{}} =
                AppEntries.create_post(scope, %{"content" => "x", "publish" => true}, @urls)
@@ -397,6 +458,24 @@ defmodule Revix.AppEntriesTest do
                AppEntries.update_post(scope, post.id, %{"name" => "New"}, @urls)
 
       refute_enqueued(worker: DeliverEntryWorker)
+    end
+
+    test "rejects text Postgres can't store, and no visibility" do
+      scope = person_scope_fixture()
+      draft = draft_post_fixture(%{author_uri: scope.person.uri})
+      post = post_fixture(%{author_uri: scope.person.uri})
+
+      for {entry, field, value} <- [
+            {draft, :content, "a\0b"},
+            {draft, :name, "a\0b"},
+            {draft, :visibility, nil},
+            {post, :content, "a\0b"},
+            {post, :name, "a\0b"}
+          ] do
+        attrs = %{to_string(field) => value}
+        assert {:error, changeset} = AppEntries.update_post(scope, entry.id, attrs, @urls)
+        assert [{^field, [_]}] = Map.to_list(errors_on(changeset))
+      end
     end
 
     test "keeps edits to a post past the push window local" do

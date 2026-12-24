@@ -16,6 +16,7 @@ defmodule Revix.AppAuth do
   import Ecto.Query
 
   alias Revix.AppAuth.{AuthCode, Client, Grant}
+  alias Revix.Ecto.StorableText
   alias Revix.Repo
 
   @scopes ["read", "write"]
@@ -313,16 +314,16 @@ defmodule Revix.AppAuth do
   defp required(params, keys) do
     fields = Map.take(params, keys)
 
-    if Enum.all?(keys, &(is_binary(fields[&1]) and fields[&1] != "" and storable?(fields[&1]))),
-      do: {:ok, fields},
-      else: {:error, :invalid_request}
+    if Enum.all?(
+         keys,
+         &(is_binary(fields[&1]) and fields[&1] != "" and StorableText.storable?(fields[&1]))
+       ),
+       do: {:ok, fields},
+       else: {:error, :invalid_request}
   end
 
-  # Postgres can't store a NUL.
-  defp storable?(text), do: not String.contains?(text, "\0")
-
   defp storable(name) when is_binary(name),
-    do: if(storable?(name), do: :ok, else: {:error, :invalid_request})
+    do: if(StorableText.storable?(name), do: :ok, else: {:error, :invalid_request})
 
   defp storable(_name), do: :ok
 

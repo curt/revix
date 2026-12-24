@@ -7,7 +7,6 @@ defmodule RevixWeb.ApiSchemas.Fields do
   # Not `date-time`: that format needs an offset.
   @local_time %Schema{
     type: :string,
-    nullable: true,
     pattern: ~S"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$",
     description: "Wall-clock time in the matching `_tz` zone, without an offset",
     example: "2026-12-15T09:30:00"
@@ -33,6 +32,7 @@ defmodule RevixWeb.ApiSchemas.Fields do
 
   def nullable_string, do: @nullable_string
   def local_time, do: @local_time
+  def nullable_local_time, do: %{@local_time | nullable: true}
   def utc_time, do: @utc_time
   def visibility, do: @visibility
   def current_tz, do: @current_tz

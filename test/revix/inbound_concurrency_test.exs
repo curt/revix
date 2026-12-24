@@ -2,8 +2,8 @@ defmodule Revix.InboundConcurrencyTest do
   use ExUnit.Case, async: false
 
   import Ecto.Query
+  import Revix.RaceHelpers
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Revix.Ecto.Base58Id
   alias Revix.Follows
   alias Revix.Follows.Follow
@@ -146,60 +146,4 @@ defmodule Revix.InboundConcurrencyTest do
       assert %Like{like_uri: ^newer, unliked_at: nil} = reload(like)
     end
   end
-
-  # Runs `callback` on its own connection while another one holds `record`
-  # changed by `fields`, committing only once `callback` waits for it.
-  defp while_changing(%{supervisor: supervisor}, %schema{id: id}, fields, callback) do
-    parent = self()
-
-    change =
-      on_connection(supervisor, fn ->
-        Repo.transaction(fn ->
-          Repo.update_all(from(r in schema, where: r.id == ^id), set: fields)
-          send(parent, {:changed, backend_pid()})
-
-          receive do
-            :commit -> :ok
-          after
-            5_000 -> raise "test never released the change"
-          end
-        end)
-      end)
-
-    assert_receive {:changed, change_backend}, 2_000
-
-    waiting =
-      on_connection(supervisor, fn ->
-        send(parent, {:waiting, backend_pid()})
-        callback.()
-      end)
-
-    assert_receive {:waiting, waiting_backend}, 2_000
-    deadline = System.monotonic_time(:millisecond) + 2_000
-    unboxed(fn -> await_blocked(waiting_backend, change_backend, deadline) end)
-
-    send(change.pid, :commit)
-    assert {:ok, :ok} = Task.await(change)
-    Task.await(waiting)
-  end
-
-  defp await_blocked(waiting, blocker, deadline) do
-    %{rows: [[blockers]]} = Repo.query!("SELECT pg_blocking_pids($1)", [waiting])
-
-    unless blocker in blockers do
-      assert System.monotonic_time(:millisecond) < deadline, "never waited for the change"
-      await_blocked(waiting, blocker, deadline)
-    end
-  end
-
-  defp backend_pid do
-    %{rows: [[pid]]} = Repo.query!("SELECT pg_backend_pid()")
-    pid
-  end
-
-  defp reload(%schema{id: id}), do: unboxed(fn -> Repo.get!(schema, id) end)
-  defp unboxed(callback), do: Sandbox.unboxed_run(Repo, callback)
-
-  defp on_connection(supervisor, callback),
-    do: Task.Supervisor.async_nolink(supervisor, fn -> unboxed(callback) end)
 end

@@ -12,13 +12,15 @@ defmodule Revix.AppEntries do
   saved or none is. Broadcasts and deliveries follow the commit.
 
   Results are `{:ok, entry}`, with the entry loaded for display, or
-  `{:error, reason}`: `:not_found`, `:forbidden` (someone else's entry, or
-  tags from a person who may not tag), `:not_draft`, a changeset, an error
+  `{:error, reason}`: `:not_found`, `:forbidden` (someone else's entry, a
+  new post by anyone but the owner, or tags from a person who may not tag),
+  `:not_draft`, a changeset, an error
   from `Revix.Entries.References`, or for companions
   `{:missing, :person, uri}`, `{:invalid_ids, :companion_uris}` or
   `{:too_many_ids, :companion_uris, max}`.
   """
 
+  alias Revix.Ecto.StorableText
   alias Revix.Entries
   alias Revix.Entries.Entry
   alias Revix.Entries.References
@@ -52,9 +54,10 @@ defmodule Revix.AppEntries do
     end
   end
 
-  @doc "A new post, with `\"place_ids\"`; otherwise as `create_checkin/3`."
+  @doc "A new post by the owner, with `\"place_ids\"`; otherwise as `create_checkin/3`."
   def create_post(scope, attrs, urls) do
-    with {:ok, places} <- References.places(attrs["place_ids"]),
+    with :ok <- may_post(scope),
+         {:ok, places} <- References.places(attrs["place_ids"]),
          {:ok, companion_uris} <- companions(attrs["companion_uris"]) do
       scope
       |> Entries.save_new_post(
@@ -76,7 +79,7 @@ defmodule Revix.AppEntries do
   """
   def update_checkin(scope, id, attrs, urls) do
     fn ->
-      with {:ok, checkin} <- own(:checkin, id, scope),
+      with {:ok, checkin} <- own_locked(:checkin, id, scope),
            {:ok, updated} <-
              Entries.update_local_checkin(checkin, Map.take(attrs, @checkin_fields), scope.role,
                enqueue_delivery: false
@@ -91,7 +94,7 @@ defmodule Revix.AppEntries do
   @doc "Edits the author's post; see `update_checkin/4`."
   def update_post(scope, id, attrs, urls) do
     fn ->
-      with {:ok, post} <- own(:post, id, scope),
+      with {:ok, post} <- own_locked(:post, id, scope),
            {:ok, updated} <- save_post(post, Map.take(attrs, @post_fields), scope, urls) do
         attached(updated, scope, attrs, urls)
       end
@@ -131,6 +134,9 @@ defmodule Revix.AppEntries do
     |> Enum.take(limit)
   end
 
+  # As on the web, where only the owner opens the new-post page.
+  defp may_post(scope), do: if(Scope.owner?(scope), do: :ok, else: {:error, :forbidden})
+
   defp mode(%{"publish" => true}), do: :publish
   defp mode(_attrs), do: :draft
 
@@ -162,7 +168,7 @@ defmodule Revix.AppEntries do
       length(uris) > References.max() ->
         {:error, {:too_many_ids, :companion_uris, References.max()}}
 
-      Enum.all?(uris, &is_binary/1) ->
+      Enum.all?(uris, &(is_binary(&1) and StorableText.storable?(&1))) ->
         known_people(uris)
 
       true ->
@@ -244,6 +250,14 @@ defmodule Revix.AppEntries do
   defp deliver_update(_draft), do: :ok
 
   defp own(type, id, scope), do: type |> fetch(id, scope) |> authored(scope)
+
+  # Read again once locked: it may have been published since.
+  defp own_locked(type, id, scope) do
+    with {:ok, entry} <- own(type, id, scope) do
+      Entries.lock_entry(entry)
+      own(type, id, scope)
+    end
+  end
 
   defp fetch(:checkin, id, scope), do: Entries.get_local_checkin(id, scope)
   defp fetch(:post, id, scope), do: Entries.get_local_post(id, scope)

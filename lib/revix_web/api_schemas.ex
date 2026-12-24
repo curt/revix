@@ -209,10 +209,10 @@ defmodule RevixWeb.ApiSchemas do
           description: "Sanitized HTML, inline photos as figures"
         },
         published_at_utc: Fields.utc_time(),
-        published_at_local: Fields.local_time(),
+        published_at_local: Fields.nullable_local_time(),
         published_tz: Fields.nullable_string(),
         starts_at_utc: Fields.utc_time(),
-        starts_at_local: Fields.local_time(),
+        starts_at_local: Fields.nullable_local_time(),
         starts_tz: Fields.nullable_string(),
         place: %Schema{allOf: [RevixWeb.ApiSchemas.Place], nullable: true},
         places: %Schema{type: :array, items: RevixWeb.ApiSchemas.Place},
@@ -285,7 +285,7 @@ defmodule RevixWeb.ApiSchemas do
         author: Fields.author(),
         content_html: %Schema{type: :string, nullable: true, description: "Sanitized HTML"},
         published_at_utc: Fields.utc_time(),
-        published_at_local: Fields.local_time(),
+        published_at_local: Fields.nullable_local_time(),
         published_tz: Fields.nullable_string(),
         images: %Schema{type: :array, items: RevixWeb.ApiSchemas.Image},
         like_count: %Schema{type: :integer},
@@ -440,6 +440,7 @@ defmodule RevixWeb.ApiSchemas do
     @moduledoc false
     OpenApiSpex.schema(%{
       title: "PostCreate",
+      description: "For the site owner; anyone else gets 403.",
       allOf: [
         RevixWeb.ApiSchemas.References,
         %Schema{

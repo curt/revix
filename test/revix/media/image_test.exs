@@ -20,6 +20,23 @@ defmodule Revix.Media.ImageTest do
       assert changeset.valid?
     end
 
+    test "rejects text Postgres can't store" do
+      for field <- [:alt, :caption, :content_type, :original_filename] do
+        changeset =
+          Image.changeset(%Image{id: Revix.Ecto.Base58Id.autogenerate()}, %{
+            :author_uri => "https://example.com/people/abc",
+            field => "a\0b"
+          })
+
+        assert errors_on(changeset)[field] == ["is invalid"]
+      end
+
+      for field <- [:alt, :caption] do
+        assert errors_on(Image.update_changeset(%Image{}, %{field => "a\0b"}))[field] ==
+                 ["is invalid"]
+      end
+    end
+
     test "requires author_uri" do
       upload = %Plug.Upload{
         path: "test/support/fixtures/test.jpg",

@@ -7,7 +7,12 @@ defmodule RevixWeb.ApiV1.PostControllerTest do
 
   alias Revix.Workers.DeliverEntryWorker
 
-  setup :sign_in_app
+  setup [:sign_in_app, :make_owner]
+
+  defp make_owner(%{scope: scope} = context) do
+    {:ok, _} = Revix.People.set_person_role(scope.person, context[:role] || :owner)
+    :ok
+  end
 
   defp create(conn, attrs \\ %{}),
     do: post(conn, ~p"/api/v1/posts", Map.merge(%{"name" => "Title", "content" => "Body"}, attrs))
@@ -43,6 +48,14 @@ defmodule RevixWeb.ApiV1.PostControllerTest do
       )
     end
 
+    @tag role: :contributor
+    test "is for the owner only", %{conn: conn} do
+      conn = create(conn)
+
+      assert json_response(conn, 403) == %{"error" => "forbidden"}
+      assert_operation_response(conn, "createPost")
+    end
+
     test "publishing needs a zone", %{conn: conn} do
       assert %{"details" => %{"published_tz" => [_]}} =
                conn |> create(%{"publish" => true}) |> json_response(422)
@@ -59,8 +72,7 @@ defmodule RevixWeb.ApiV1.PostControllerTest do
       assert_operation_response(conn, "updatePost")
     end
 
-    test "replaces tags but not the zone", %{conn: conn, scope: scope} do
-      {:ok, _} = Revix.People.set_person_role(scope.person, :contributor)
+    test "replaces tags but not the zone", %{conn: conn} do
       %{"id" => id} = conn |> create() |> json_response(201)
 
       assert %{"tags" => [%{"name" => "Walks"}], "published_tz" => nil} =

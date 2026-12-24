@@ -568,6 +568,10 @@ defmodule Revix.Entries do
 
   # Reads the row under lock, so two callers can't both publish one draft and
   # neither publishes what it held before a concurrent edit.
+  @doc "Holds `entry`'s row until the transaction ends."
+  def lock_entry(%Entry{id: id}),
+    do: Repo.one(from e in Entry, where: e.id == ^id, select: e.id, lock: "FOR UPDATE")
+
   defp update_draft(query, id, build_changeset) do
     Repo.transact(fn ->
       query
