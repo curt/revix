@@ -26,14 +26,17 @@ defmodule Revix.AppReplies do
     with {:ok, parent, root} <- Reader.get_with_root(parent_id, scope) do
       opts
       |> Keyword.get(:once)
-      |> AppIdempotency.run(:note, opts, fn remember ->
-        Repo.transact(fn ->
-          with {:ok, note} <- post(scope, parent, root, attrs, urls), do: remember.(note)
-        end)
-      end)
+      |> AppIdempotency.run(
+        :note,
+        opts,
+        &save(fn -> post(scope, parent, root, attrs, urls) end, &1)
+      )
       |> posted()
     end
   end
+
+  defp save(post, remember),
+    do: Repo.transact(fn -> with({:ok, note} <- post.(), do: remember.(note)) end)
 
   defp post(scope, parent, root, attrs, urls) do
     Notes.create_reply(

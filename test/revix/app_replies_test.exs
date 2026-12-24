@@ -6,8 +6,8 @@ defmodule Revix.AppRepliesTest do
   import Revix.PeopleFixtures
 
   alias Revix.AppAuth.Grant
-  alias Revix.AppReplies
   alias Revix.AppIdempotency.Key
+  alias Revix.AppReplies
   alias Revix.Entries
   alias Revix.Entries.{Conversations, Entry}
   alias Revix.Workers.DeliverEntryWorker
