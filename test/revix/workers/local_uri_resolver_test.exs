@@ -4,6 +4,7 @@ defmodule Revix.Workers.LocalUriResolverTest do
   alias Revix.Workers.LocalUriResolver
 
   import Revix.EntriesFixtures
+  import Revix.PeopleFixtures
 
   # The test endpoint is configured with url: [host: "localhost"] (from config.exs).
   # Fixtures that exercise the URL-fallback path use that host so extract_local_entry_id
@@ -14,6 +15,55 @@ defmodule Revix.Workers.LocalUriResolverTest do
     id = Revix.Ecto.Base58Id.autogenerate()
     uri = "http://#{@local_host}/checkins/#{id}"
     checkin_fixture(%{id: id, uri: uri, url: uri})
+  end
+
+  describe "resolve_local_person/1" do
+    setup do
+      %{person: person_fixture() |> Ecto.Changeset.change(username: "pat") |> Repo.update!()}
+    end
+
+    test "finds a person by URI or by any page URL here", %{person: person} do
+      for url <- [
+            person.uri,
+            "http://localhost/people/#{person.id}",
+            "http://localhost/fr/people/#{person.id}",
+            "http://localhost/@pat",
+            "http://localhost/fr/@pat"
+          ] do
+        assert LocalUriResolver.resolve_local_person(url) == {:ok, person.uri}, url
+      end
+    end
+
+    test "finds nobody for other URLs", %{person: person} do
+      for url <- [
+            "https://remote.example.com/people/#{person.id}",
+            "https://remote.example.com/@pat",
+            "http://localhost/people/11111111111",
+            "http://localhost/people/not-an-id",
+            "http://localhost/@nobody",
+            "http://localhost/people/#{person.id}/inbox",
+            "http://localhost/a/b/@pat",
+            "http://localhost/pat",
+            "http://localhost",
+            "not a url"
+          ] do
+        assert LocalUriResolver.resolve_local_person(url) == {:error, :not_found}, url
+      end
+    end
+
+    test "finds nobody for a stored remote person's URI" do
+      uri = "https://remote.example.com/users/alice"
+
+      {:ok, _} =
+        Revix.Federation.Actors.upsert_remote_person(%{
+          uri: uri,
+          public_key: "key",
+          username: "alice",
+          display_name: "Alice"
+        })
+
+      assert LocalUriResolver.resolve_local_person(uri) == {:error, :not_found}
+    end
   end
 
   describe "resolve/1" do

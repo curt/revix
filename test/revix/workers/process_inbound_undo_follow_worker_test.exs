@@ -142,6 +142,24 @@ defmodule Revix.Workers.ProcessInboundUndoFollowWorkerTest do
                Repo.get_by!(Follow, uri: @follow_uri)
     end
 
+    test "resolves another URL of the followed person", %{person: person} do
+      url = "http://localhost/fr/people/#{person.id}"
+
+      assert :ok = undo_embedded(person, @follower_uri, %{"object" => url})
+      assert [_] = Repo.get_by!(Follow, uri: @follow_uri).undone_uris
+
+      assert :ok = undo_embedded(person, @follower_uri, %{"id" => nil, "object" => url})
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get_by!(Follow, uri: @follow_uri)
+    end
+
+    test "ends a follow of someone who has left", %{person: person} do
+      Repo.delete!(person)
+      gone = person.uri
+
+      assert :ok = undo_embedded(person, @follower_uri, %{"id" => nil, "object" => gone})
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get_by!(Follow, uri: @follow_uri)
+    end
+
     test "treats a null id as missing", %{person: person} do
       assert :ok = undo_embedded(person, @follower_uri, %{"id" => nil})
       assert %Follow{unfollowed_at: %DateTime{}} = Repo.get_by!(Follow, uri: @follow_uri)

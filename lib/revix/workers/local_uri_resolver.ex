@@ -1,10 +1,11 @@
 defmodule Revix.Workers.LocalUriResolver do
   @moduledoc """
-  Resolves any local URL for an entry to its canonical URI, so inbound
-  references match stored rows.
+  Resolves any local URL for an entry or person to its canonical URI, so
+  inbound references match stored rows.
   """
 
   alias Revix.Entries
+  alias Revix.People
 
   # Update this list when a new entry type is added
   @local_entry_route_prefixes ~w[checkins notes posts]
@@ -18,6 +19,26 @@ defmodule Revix.Workers.LocalUriResolver do
     |> Map.update("inReplyTo", nil, &resolve/1)
     |> Map.update("context", nil, &resolve/1)
   end
+
+  @doc """
+  The canonical URI of the local person at `url`: their URI, or a page of
+  theirs in any locale. `{:error, :not_found}` for anyone else.
+  """
+  def resolve_local_person(url) when is_binary(url) do
+    with {:error, :not_found} <- People.get_local_person_by_uri(url) do
+      url |> local_segments() |> person_at()
+    end
+    |> person_uri()
+  end
+
+  defp person_uri({:ok, person}), do: {:ok, person.uri}
+  defp person_uri(error), do: error
+
+  defp person_at(["people", id]), do: People.get_local_person(id)
+  defp person_at(["@" <> username]), do: People.get_local_person_by_username(username)
+  defp person_at([_locale, "people", id]), do: person_at(["people", id])
+  defp person_at([_locale, "@" <> _ = handle]), do: person_at([handle])
+  defp person_at(_segments), do: {:error, :not_found}
 
   def resolve(nil), do: nil
 
@@ -39,15 +60,14 @@ defmodule Revix.Workers.LocalUriResolver do
   defp resolve_by_id({:ok, %{uri: uri}}, _fallback), do: uri
   defp resolve_by_id({:error, :not_found}, fallback), do: fallback
 
-  defp extract_local_entry_id(url) do
+  defp extract_local_entry_id(url), do: url |> local_segments() |> entry_id_in_path()
+
+  defp local_segments(url) do
     local_host = Revix.URLs.local_host()
 
     case URI.parse(url) do
-      %URI{host: ^local_host, path: "/" <> rest} ->
-        rest |> String.split("/") |> entry_id_in_path()
-
-      _ ->
-        nil
+      %URI{host: ^local_host, path: "/" <> rest} -> String.split(rest, "/")
+      _ -> []
     end
   end
 

@@ -112,6 +112,30 @@ defmodule Revix.Workers.ProcessInboundFollowWorkerTest do
       end
     end
 
+    test "stores the person's URI when sent another URL of theirs" do
+      person = person_fixture()
+      activity = base_activity("http://localhost/fr/people/#{person.id}")
+
+      assert :ok =
+               perform_job(ProcessInboundFollowWorker, %{
+                 "activity" => activity,
+                 "person_id" => person.id
+               })
+
+      assert Repo.one!(Follow).following_uri == person.uri
+    end
+
+    test "drops a Follow of nobody here" do
+      assert :ok =
+               perform_job(ProcessInboundFollowWorker, %{
+                 "activity" => base_activity("https://elsewhere.example/users/bob"),
+                 "person_id" => person_fixture().id
+               })
+
+      assert Repo.all(Follow) == []
+      assert all_enqueued() == []
+    end
+
     test "is idempotent for duplicate activity" do
       person = person_fixture()
 
