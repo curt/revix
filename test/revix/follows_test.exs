@@ -649,6 +649,24 @@ defmodule Revix.FollowsTest do
       assert Follows.follower_of?("https://remote.example.com/users/alice", scope.person.uri)
     end
 
+    test "an accepted follow sent again gets another Accept", %{scope: scope} do
+      follow = insert_inbound(scope)
+      {:ok, _} = Follows.accept_follow(follow.id)
+      refute_enqueued(worker: Revix.Workers.DeliverAcceptFollowWorker)
+
+      {:ok, _} =
+        Follows.upsert_inbound_follow(%{
+          uri: "urn:follow:2",
+          follower_uri: follow.follower_uri,
+          following_uri: follow.following_uri
+        })
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverAcceptFollowWorker,
+        args: %{"follow_id" => follow.id, "follow_uri" => "urn:follow:2"}
+      )
+    end
+
     test "does not enqueue a DeliverAcceptFollowWorker", %{scope: scope} do
       {:ok, _follow} =
         Follows.upsert_inbound_follow(%{

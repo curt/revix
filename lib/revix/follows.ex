@@ -153,7 +153,7 @@ defmodule Revix.Follows do
       |> lock_one()
       |> undone_or_upsert(uri, follower_uri, following_uri, auto_accept)
     end)
-    |> after_inbound_follow(auto_accept)
+    |> after_inbound_follow()
   end
 
   # Undone before it arrived, so it says nothing about the follow stored now.
@@ -166,13 +166,18 @@ defmodule Revix.Follows do
     end
   end
 
-  defp after_inbound_follow({:ok, {:stored, follow}}, auto_accept) do
-    maybe_accept_and_broadcast(follow, auto_accept)
+  defp after_inbound_follow({:ok, {:stored, follow}}) do
+    enqueue_accept_if_accepted(follow)
+    broadcast_follow_update(follow.following_uri)
     {:ok, follow}
   end
 
-  defp after_inbound_follow({:ok, {:ignored, follow}}, _auto_accept), do: {:ok, follow}
-  defp after_inbound_follow(error, _auto_accept), do: error
+  defp after_inbound_follow({:ok, {:ignored, follow}}), do: {:ok, follow}
+  defp after_inbound_follow(error), do: error
+
+  # Even one accepted earlier: asking again means they lost our Accept.
+  defp enqueue_accept_if_accepted(%Follow{accepted_at: nil}), do: :ok
+  defp enqueue_accept_if_accepted(%Follow{} = follow), do: enqueue_deliver_accept_follow(follow)
 
   defp upsert_follow(nil, uri, follower_uri, following_uri, auto_accept) do
     %Follow{id: Base58Id.autogenerate()}
@@ -210,15 +215,6 @@ defmodule Revix.Follows do
 
   defp accepted_at_for(true), do: DateTime.utc_now(:second)
   defp accepted_at_for(false), do: nil
-
-  defp maybe_accept_and_broadcast(follow, true) do
-    enqueue_deliver_accept_follow(follow)
-    broadcast_follow_update(follow.following_uri)
-  end
-
-  defp maybe_accept_and_broadcast(follow, false) do
-    broadcast_follow_update(follow.following_uri)
-  end
 
   @doc """
   Ends `follower_uri`'s follow stored under `follow_uri`. A follow by anyone
