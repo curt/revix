@@ -389,6 +389,14 @@ defmodule Revix.AppAuthTest do
       assert {:ok, _} = AppAuth.refresh_tokens(refresh_params(refresh))
     end
 
+    test "an unknown token leaves other grants alone", %{scope: scope} do
+      tokens = grant_fixture(scope)
+      params = %{"refresh_token" => "unknown", "client_id" => "revix-ios"}
+
+      assert {:error, :invalid_grant} = AppAuth.refresh_tokens(params)
+      assert {:ok, _grant, _person} = AppAuth.verify_access_token(tokens.access_token, "read")
+    end
+
     test "rejects an unknown token and requires the token and client" do
       assert AppAuth.refresh_tokens(refresh_params("rvxr_nope")) == {:error, :invalid_grant}
 

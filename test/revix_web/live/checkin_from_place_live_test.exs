@@ -241,6 +241,22 @@ defmodule RevixWeb.CheckinFromPlaceLiveTest do
       _ = person
     end
 
+    test "saves the chosen tags", %{conn: conn, place: place} do
+      {:ok, view, _html} = live(conn, ~p"/places/#{place.id}/checkins/new")
+      render_click(view, "create_tag", %{"name" => "hiking"})
+
+      view
+      |> form("#checkin-form",
+        checkin: %{starts_at_local: "2026-02-14T14:30", starts_tz: "Etc/UTC"}
+      )
+      |> render_submit(%{action: "publish"})
+
+      render_click(view, "confirm_publish", %{})
+
+      [checkin] = Entries.get_local_checkins_for_place(place)
+      assert [%{name: "hiking"}] = Revix.Tags.list_tags_for_entry(checkin)
+    end
+
     test "a published check-in is announced once its companions are saved",
          %{conn: conn, place: place, person: person} do
       other = person_fixture()
