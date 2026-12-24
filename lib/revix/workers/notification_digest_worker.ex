@@ -27,7 +27,7 @@ defmodule Revix.Workers.NotificationDigestWorker do
     summary =
       Notifications.Digests.deliver(String.to_existing_atom(schedule), DateTime.utc_now(),
         settings_url: Revix.URLs.notification_settings_url(),
-        unsubscribe_url_fn: &Revix.URLs.digest_unsubscribe_url/1,
+        unsubscribe_url_fn: &Revix.URLs.unsubscribe_url(:digest, &1),
         site_title: site.title
       )
 

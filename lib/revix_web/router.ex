@@ -286,8 +286,8 @@ defmodule RevixWeb.Router do
     scope "/", RevixWeb do
       pipe_through [:browser_without_csrf, :robots_noindex]
 
-      get "/notifications/unsubscribe/:token", DigestUnsubscribeController, :show
-      post "/notifications/unsubscribe/:token", DigestUnsubscribeController, :create
+      get "/notifications/unsubscribe/:token", UnsubscribeController, :show
+      post "/notifications/unsubscribe/:token", UnsubscribeController, :create
     end
   end
 

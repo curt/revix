@@ -1,6 +1,6 @@
-defmodule RevixWeb.DigestUnsubscribeController do
+defmodule RevixWeb.UnsubscribeController do
   @moduledoc """
-  Turns a person's digest emails off from the signed link in each digest,
+  Turns one kind of optional email off from the signed link in each email,
   without sign-in. `create` is also the RFC 8058 one-click target, so its route
   skips CSRF protection; the signed token is the credential.
   """
@@ -9,19 +9,19 @@ defmodule RevixWeb.DigestUnsubscribeController do
 
   alias Revix.Notifications
   alias Revix.People
-  alias RevixWeb.DigestUnsubscribeToken
+  alias RevixWeb.UnsubscribeToken
 
   def show(conn, %{"token" => token}) do
-    case person_for(token) do
-      {:ok, _person} -> render_page(conn, :show, gettext("Unsubscribe"), token: token)
+    case subscription_for(token) do
+      {:ok, _kind, _person} -> render_page(conn, :show, gettext("Unsubscribe"), token: token)
       {:error, _reason} -> invalid(conn)
     end
   end
 
   def create(conn, %{"token" => token}) do
-    case person_for(token) do
-      {:ok, person} ->
-        {:ok, _person} = Notifications.set_schedule(person, :none)
+    case subscription_for(token) do
+      {:ok, kind, person} ->
+        {:ok, _person} = Notifications.unsubscribe(person, kind)
         render_page(conn, :done, gettext("Unsubscribed"))
 
       {:error, _reason} ->
@@ -29,9 +29,10 @@ defmodule RevixWeb.DigestUnsubscribeController do
     end
   end
 
-  defp person_for(token) do
-    with {:ok, id} <- DigestUnsubscribeToken.verify(token) do
-      People.get_person(id)
+  defp subscription_for(token) do
+    with {:ok, {kind, id}} <- UnsubscribeToken.verify(token),
+         {:ok, person} <- People.get_person(id) do
+      {:ok, kind, person}
     end
   end
 

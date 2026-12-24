@@ -308,8 +308,8 @@ defmodule RevixWeb.CanonicalRoutes do
     do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/settings/notifications")
 
   @impl Revix.URLs
-  def digest_unsubscribe_url(person_id) do
-    token = RevixWeb.DigestUnsubscribeToken.sign(person_id)
+  def unsubscribe_url(kind, person_id) do
+    token = RevixWeb.UnsubscribeToken.sign(kind, person_id)
 
     Phoenix.VerifiedRoutes.unverified_url(
       RevixWeb.Endpoint,

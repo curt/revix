@@ -47,6 +47,9 @@ defmodule Revix.Notifications do
     |> Repo.update()
   end
 
+  @doc "Turns one kind of optional email off for the person."
+  def unsubscribe(%Person{} = person, :digest), do: set_schedule(person, :none)
+
   ## Emit
 
   @impl true

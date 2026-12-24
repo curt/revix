@@ -37,8 +37,8 @@ defmodule Revix.Workers.NotificationDigestWorkerTest do
         prefix = RevixWeb.CanonicalRoutes.absolute_url("/notifications/unsubscribe/")
         assert String.starts_with?(url, prefix)
 
-        assert RevixWeb.DigestUnsubscribeToken.verify(String.replace_prefix(url, prefix, "")) ==
-                 {:ok, sub.id}
+        assert RevixWeb.UnsubscribeToken.verify(String.replace_prefix(url, prefix, "")) ==
+                 {:ok, {:digest, sub.id}}
       end)
 
       assert Repo.get!(Notification, n.id).sent_at != nil

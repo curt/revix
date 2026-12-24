@@ -2,15 +2,15 @@ defmodule Revix.Notifications.DigestNotifier do
   @moduledoc """
   Builds the subscriber digest email (plain text + HTML).
 
-  Given an unsubscribe URL builder, it offers RFC 8058 one-click unsubscribe
-  (`List-Unsubscribe` plus `List-Unsubscribe-Post`) and a footer link; without
-  one, `List-Unsubscribe` falls back to the notification settings page.
+  Given an unsubscribe URL builder, it offers one-click unsubscribe; without
+  one, the notification settings page (see `Revix.Mailer.Unsubscribe`).
   """
 
   import Swoosh.Email
 
   alias Revix.Mailer
   alias Revix.Mailer.Layout
+  alias Revix.Mailer.Unsubscribe
   alias Revix.Notifications.Notification
   alias Revix.People.Person
 
@@ -36,7 +36,7 @@ defmodule Revix.Notifications.DigestNotifier do
     new()
     |> to(subscriber.email)
     |> from(Mailer.sender(ctx[:site_title]))
-    |> list_unsubscribe(ctx)
+    |> Unsubscribe.put_headers(ctx.unsubscribe_url, ctx[:settings_url])
     |> subject(subject_line(ctx))
     |> text_body(render_text(notifications, ctx))
     |> html_body(render_html(notifications, ctx))
@@ -44,17 +44,6 @@ defmodule Revix.Notifications.DigestNotifier do
 
   defp unsubscribe_url(nil, _subscriber), do: nil
   defp unsubscribe_url(url_fn, subscriber), do: url_fn.(subscriber.id)
-
-  defp list_unsubscribe(email, %{unsubscribe_url: url}) when is_binary(url) do
-    email
-    |> header("List-Unsubscribe", "<#{url}>")
-    |> header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
-  end
-
-  defp list_unsubscribe(email, %{settings_url: url}) when is_binary(url),
-    do: header(email, "List-Unsubscribe", "<#{url}>")
-
-  defp list_unsubscribe(email, _ctx), do: email
 
   defp subject_line(ctx), do: "#{site_title(ctx)} activity digest"
 
@@ -87,12 +76,9 @@ defmodule Revix.Notifications.DigestNotifier do
   defp text_line(%Notification{summary: summary, url: url}), do: "* #{summary}\n  #{url}"
 
   defp text_footer(ctx) do
-    text_unsubscribe_line(ctx.unsubscribe_url) <>
+    Unsubscribe.text_line(ctx.unsubscribe_url) <>
       text_settings_line(ctx[:settings_url]) <> "\nPlease do not reply to this message."
   end
-
-  defp text_unsubscribe_line(nil), do: ""
-  defp text_unsubscribe_line(url), do: "Unsubscribe: #{url}\n"
 
   defp text_settings_line(nil), do: "Change your notification frequency in your account settings."
 
@@ -127,14 +113,9 @@ defmodule Revix.Notifications.DigestNotifier do
   end
 
   defp html_footer(ctx) do
-    html_unsubscribe_line(ctx.unsubscribe_url) <>
+    Unsubscribe.html_line(ctx.unsubscribe_url) <>
       html_settings_line(ctx[:settings_url]) <> " Please do not reply to this message."
   end
-
-  defp html_unsubscribe_line(nil), do: ""
-
-  defp html_unsubscribe_line(url),
-    do: "<a href=\"#{html_escape(url)}\">Unsubscribe</a>. "
 
   defp html_settings_line(nil), do: "Change your notification frequency in your account settings."
 

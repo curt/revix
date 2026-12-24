@@ -1,4 +1,4 @@
-defmodule RevixWeb.DigestUnsubscribeControllerTest do
+defmodule RevixWeb.UnsubscribeControllerTest do
   use RevixWeb.ConnCase, async: true
 
   import Revix.NotificationsFixtures
@@ -8,7 +8,7 @@ defmodule RevixWeb.DigestUnsubscribeControllerTest do
 
   setup do
     person = subscriber_fixture(:daily)
-    %{person: person, path: URI.parse(Revix.URLs.digest_unsubscribe_url(person.id)).path}
+    %{person: person, path: URI.parse(Revix.URLs.unsubscribe_url(:digest, person.id)).path}
   end
 
   defp schedule(person), do: Repo.get!(Person, person.id).notification_schedule
@@ -17,11 +17,35 @@ defmodule RevixWeb.DigestUnsubscribeControllerTest do
   defp enforce_csrf(conn), do: put_private(conn, :plug_skip_csrf_protection, false)
 
   test "the URL is absolute and carries a signed token", %{person: person, path: path} do
-    url = Revix.URLs.digest_unsubscribe_url(person.id)
+    url = Revix.URLs.unsubscribe_url(:digest, person.id)
 
     assert String.starts_with?(url, RevixWeb.CanonicalRoutes.home_url())
     assert ["", "notifications", "unsubscribe", token] = String.split(path, "/")
     refute token =~ person.id
+  end
+
+  describe "links sent before tokens named an email kind" do
+    setup %{person: person} do
+      token = Phoenix.Token.sign(RevixWeb.Endpoint, "digest unsubscribe", person.id)
+      %{old_path: "/notifications/unsubscribe/#{token}"}
+    end
+
+    test "still unsubscribe after confirmation", %{conn: conn, person: person, old_path: path} do
+      assert conn |> get(path) |> html_response(200) =~ "Unsubscribe from digest emails"
+      assert schedule(person) == :daily
+
+      assert conn |> post(path) |> html_response(200) =~
+               "You won&#39;t get digest emails anymore."
+
+      assert schedule(person) == :none
+    end
+
+    test "still unsubscribe in one click", %{conn: conn, person: person, old_path: path} do
+      conn = conn |> enforce_csrf() |> post(path, %{"List-Unsubscribe" => "One-Click"})
+
+      assert conn.status == 200
+      assert schedule(person) == :none
+    end
   end
 
   describe "GET" do
@@ -99,7 +123,9 @@ defmodule RevixWeb.DigestUnsubscribeControllerTest do
     end
 
     test "rejects a token for a person who no longer exists", %{conn: conn, person: person} do
-      token = URI.parse(Revix.URLs.digest_unsubscribe_url("1234567890A")).path |> Path.basename()
+      token =
+        URI.parse(Revix.URLs.unsubscribe_url(:digest, "1234567890A")).path |> Path.basename()
+
       conn = post(conn, "/notifications/unsubscribe/#{token}")
 
       assert html_response(conn, 400) =~ "This unsubscribe link is invalid."
