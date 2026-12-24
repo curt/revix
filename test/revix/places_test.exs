@@ -206,6 +206,38 @@ defmodule Revix.PlacesTest do
       assert Map.has_key?(result, :preferred_name)
       assert result.preferred_name == nil
     end
+
+    defp place_north(meters),
+      do:
+        place_fixture(%{
+          coordinates: %Geo.Point{coordinates: {-105.0, 40.0 + meters / 111_195}, srid: 4326}
+        })
+
+    test "searches no farther than the configured maximum radius" do
+      near = place_north(950)
+      _far = place_north(1_050)
+
+      assert [%{id: id}] = Places.search_nearby_db(40.0, -105.0, 50_000.0)
+      assert id == near.id
+    end
+
+    test "searches 100 m past the accuracy, at least 200 m" do
+      within = place_north(190)
+      _beyond = place_north(210)
+
+      assert [%{id: id}] = Places.search_nearby_db(40.0, -105.0, 10.0)
+      assert id == within.id
+      assert length(Places.search_nearby_db(40.0, -105.0, 120.0)) == 2
+    end
+
+    test "returns at most the configured number of places, nearest first" do
+      limit = Application.get_env(:revix, :places)[:nearby_result_limit]
+      places = for i <- 1..(limit + 1), do: place_north(i * 5)
+
+      results = Places.search_nearby_db(40.0, -105.0, 50.0)
+
+      assert Enum.map(results, & &1.id) == places |> Enum.take(limit) |> Enum.map(& &1.id)
+    end
   end
 
   describe "merge_place_results/2" do

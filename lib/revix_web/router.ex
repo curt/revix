@@ -60,6 +60,18 @@ defmodule RevixWeb.Router do
     plug RevixWeb.Plugs.ApiTokenAuth
   end
 
+  pipeline :app_api do
+    plug OpenApiSpex.Plug.PutApiSpec, module: RevixWeb.ApiSpec
+  end
+
+  pipeline :app_read do
+    plug RevixWeb.Plugs.AppTokenAuth, scope: "read"
+  end
+
+  pipeline :app_write do
+    plug RevixWeb.Plugs.AppTokenAuth, scope: "write"
+  end
+
   pipeline :robots_noindex do
     plug RevixWeb.Plugs.RobotsHeader
   end
@@ -76,6 +88,36 @@ defmodule RevixWeb.Router do
     put "/images/:id", ImportController, :image
     put "/people/:id", ImportController, :person
     put "/entries/:id", ImportController, :entry
+  end
+
+  # The app API; see RevixWeb.ApiSpec.
+  scope "/api/v1" do
+    pipe_through [:api, :app_api]
+
+    get "/openapi.json", OpenApiSpex.Plug.RenderSpec, []
+  end
+
+  scope "/api/v1", RevixWeb.ApiV1 do
+    pipe_through [:api, :app_api, :app_read]
+
+    get "/me", MeController, :show
+    get "/me/entries", MeController, :entries
+    get "/places/nearby", PlaceController, :nearby
+    get "/checkins/drafts", CheckinController, :drafts
+    get "/posts/drafts", PostController, :drafts
+  end
+
+  scope "/api/v1", RevixWeb.ApiV1 do
+    pipe_through [:api, :app_api, :app_write]
+
+    post "/places/resolve", PlaceController, :resolve
+    post "/images", ImageController, :create
+    post "/checkins", CheckinController, :create
+    patch "/checkins/:id", CheckinController, :update
+    post "/checkins/:id/publish", CheckinController, :publish
+    post "/posts", PostController, :create
+    patch "/posts/:id", PostController, :update
+    post "/posts/:id/publish", PostController, :publish
   end
 
   # OAuth for native apps; see Revix.AppAuth. Consent is a browser page below.

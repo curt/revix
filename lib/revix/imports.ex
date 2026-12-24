@@ -22,13 +22,11 @@ defmodule Revix.Imports do
   arrives as history, not as news.
   """
 
-  import Ecto.Query
-
   alias Revix.Ecto.Base58Id
   alias Revix.Entries.Entry
+  alias Revix.Entries.References
   alias Revix.EntryPlaces
   alias Revix.Media
-  alias Revix.Media.EntryImage
   alias Revix.Media.Image
   alias Revix.People
   alias Revix.People.Person
@@ -37,9 +35,6 @@ defmodule Revix.Imports do
   alias Revix.Places.Place
   alias Revix.Repo
   alias Revix.Tags
-  alias Revix.Tags.Tag
-
-  @max_references 64
 
   def put_place(%Scope{role: :owner}, id, attrs, opts) do
     with :ok <- valid_id(id) do
@@ -252,40 +247,7 @@ defmodule Revix.Imports do
   defp field_for_note(field), do: {:error, {:not_for_notes, field}}
 
   defp tag_names(nil), do: {:ok, :keep}
-
-  defp tag_names(names) when is_list(names),
-    do: names |> Enum.all?(&is_binary/1) |> string_tag_names(names)
-
-  defp tag_names(_names), do: {:error, :invalid_tags}
-
-  defp string_tag_names(true, names),
-    do: names |> Enum.find(&(not usable_tag_name?(String.trim(&1)))) |> usable_tag_names(names)
-
-  defp string_tag_names(false, _names), do: {:error, :invalid_tags}
-
-  # Names matching one tag, by slug or by hashtag, count once.
-  defp usable_tag_names(nil, names) do
-    names
-    |> Enum.uniq_by(&Tag.slugify/1)
-    |> Enum.uniq_by(&(Tag.hashtag_key(&1) || {:slug, Tag.slugify(&1)}))
-    |> within_tag_limit()
-  end
-
-  defp usable_tag_names(unusable, _names), do: unusable |> String.trim() |> unusable_tag_name()
-
-  defp within_tag_limit(names) when length(names) > @max_references,
-    do: {:error, {:too_many_tags, @max_references}}
-
-  defp within_tag_limit(names), do: {:ok, names}
-
-  # A tag needs a slug, and a blank name has none. Postgres refuses NUL.
-  defp usable_tag_name?(name),
-    do:
-      String.length(name) <= Tag.name_max() and Tag.slugify(name) != "" and
-        not String.match?(name, ~r/\p{Cc}/u)
-
-  defp unusable_tag_name(""), do: {:error, :invalid_tags}
-  defp unusable_tag_name(name), do: {:error, {:invalid_tag, name}}
+  defp tag_names(names), do: References.tag_names(names)
 
   defp entry_owned?(
          %Entry{origin: :local, author_uri: uri, type: type},
@@ -299,80 +261,24 @@ defmodule Revix.Imports do
   defp entry_owned?(_entry, _scope, _type), do: false
 
   defp entry_refs(:checkin, attrs, scope) do
-    with {:ok, place} <- fetch_ref(:place, attrs["place_id"], &local_place/1),
-         {:ok, images} <- fetch_refs(:image_ids, attrs["image_ids"], &owned_images(&1, scope)) do
+    with {:ok, place} <- References.place(attrs["place_id"]),
+         {:ok, images} <- References.images(attrs["image_ids"], scope) do
       {:ok, %{place: place, places: [], images: images}}
     end
   end
 
   defp entry_refs(:post, attrs, scope) do
-    with {:ok, places} <- fetch_refs(:place_ids, attrs["place_ids"], &local_places/1),
-         {:ok, images} <- fetch_refs(:image_ids, attrs["image_ids"], &owned_images(&1, scope)) do
+    with {:ok, places} <- References.places(attrs["place_ids"]),
+         {:ok, images} <- References.images(attrs["image_ids"], scope) do
       {:ok, %{place: nil, places: places, images: images}}
     end
   end
 
   defp entry_refs(:note, attrs, _scope) do
-    with {:ok, author} <- fetch_ref(:person, attrs["author_id"], &local_person/1),
-         {:ok, parent} <- fetch_ref(:entry, attrs["in_reply_to_id"], &live_local_entry/1) do
+    with {:ok, author} <- References.person(attrs["author_id"]),
+         {:ok, parent} <- References.live_entry(attrs["in_reply_to_id"]) do
       {:ok, %{place: nil, places: [], images: [], author: author, parent: parent}}
     end
-  end
-
-  defp fetch_refs(_field, ids, _fetch) when ids in [nil, []], do: {:ok, []}
-
-  defp fetch_refs(field, ids, fetch) when is_list(ids) do
-    {within_limit, remaining} = Enum.split(ids, @max_references)
-
-    case remaining do
-      [] -> load_refs(field, Enum.uniq(within_limit), fetch)
-      _ -> {:error, {:too_many_ids, field, @max_references}}
-    end
-  end
-
-  defp fetch_refs(field, _ids, _fetch), do: {:error, {:invalid_ids, field}}
-
-  defp load_refs(field, ids, fetch) do
-    valid_ids = Enum.filter(ids, &match?({:ok, _}, Base58Id.cast(&1)))
-    refs = Map.new(fetch.(valid_ids), &{&1.id, &1})
-    kind = if field == :place_ids, do: :place, else: :image
-
-    case Enum.find_index(ids, &(not Map.has_key?(refs, &1))) do
-      nil -> {:ok, Enum.map(ids, &Map.fetch!(refs, &1))}
-      index -> {:error, {:missing, kind, Enum.at(ids, index)}}
-    end
-  end
-
-  defp fetch_ref(kind, id, fetch) do
-    with {:ok, valid} <- Base58Id.cast(id),
-         %{} = found <- fetch.(valid) do
-      {:ok, found}
-    else
-      _ -> {:error, {:missing, kind, id}}
-    end
-  end
-
-  defp local_place(id), do: Repo.get_by(Place, id: id, origin: :local)
-
-  defp local_person(id), do: Repo.get_by(Person, id: id, origin: :local)
-
-  defp live_local_entry(id) do
-    Repo.one(
-      from e in Entry, where: e.id == ^id and e.origin == :local and is_nil(e.tombstoned_at)
-    )
-  end
-
-  defp local_places(ids) do
-    Repo.all(from p in Place, where: p.id in ^ids and p.origin == :local)
-  end
-
-  defp owned_images(ids, scope) do
-    Repo.all(
-      from i in Image,
-        where: i.id in ^ids and i.author_uri == ^scope.person.uri,
-        order_by: i.id,
-        lock: "FOR KEY SHARE"
-    )
   end
 
   defp write_entry(:overwrite, %Entry{tombstoned_at: %DateTime{}}, _write),
@@ -452,7 +358,7 @@ defmodule Revix.Imports do
   end
 
   defp attach_refs({:ok, entry}, refs, status) do
-    dropped = replace_images(entry, refs.images)
+    dropped = Media.replace_entry_images(entry.id, Enum.map(refs.images, & &1.id))
     replace_places(entry, refs.places)
     {status, entry, dropped}
   end
@@ -473,20 +379,6 @@ defmodule Revix.Imports do
   defp own_tag(scope, name, uri_fn) do
     {:ok, tag} = Tags.find_or_create_tag(scope, name, uri_fn)
     tag
-  end
-
-  defp replace_images(entry, images) do
-    attached = from(ei in EntryImage, where: ei.entry_id == ^entry.id, select: ei.image_id)
-    previous = Repo.all(attached)
-    Repo.delete_all(attached)
-
-    images
-    |> Enum.with_index()
-    |> Enum.each(fn {image, position} ->
-      {:ok, _} = Media.attach_image_to_entry(entry.id, image.id, position)
-    end)
-
-    previous -- Enum.map(images, & &1.id)
   end
 
   defp replace_places(%Entry{type: :post} = entry, places) do

@@ -13,7 +13,7 @@ defmodule RevixWeb.TraceEditLive do
   alias Revix.Places
   alias Revix.Traces
   alias Revix.Traces.{Trace, Waypoint}
-  alias RevixWeb.Live.PlaceLookup
+  alias RevixWeb.CanonicalRoutes
   alias RevixWeb.Live.TagForm
 
   # Waypoints are snapped to the trace, so search close around them.
@@ -83,7 +83,7 @@ defmodule RevixWeb.TraceEditLive do
     with %Waypoint{} = waypoint <- socket.assigns.lookup_waypoint,
          {index, ""} <- Integer.parse(index),
          %{} = result <- Enum.at(socket.assigns.place_results, index),
-         {:ok, place} <- PlaceLookup.resolve(result),
+         {:ok, place} <- resolve_place(result),
          {:ok, _} <- Traces.link_waypoint_place(socket.assigns.current_scope, waypoint, place) do
       {:noreply, socket |> reload_trace() |> clear_lookup()}
     else
@@ -277,6 +277,14 @@ defmodule RevixWeb.TraceEditLive do
     {:ok, trace} = Traces.get_trace(socket.assigns.trace.id)
     assign(socket, :trace, trace)
   end
+
+  defp resolve_place(result),
+    do:
+      Places.resolve_nearby_result(
+        result,
+        &CanonicalRoutes.place_uri/1,
+        &CanonicalRoutes.place_url/1
+      )
 
   defp clear_lookup(socket) do
     socket

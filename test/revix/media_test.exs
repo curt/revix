@@ -27,6 +27,7 @@ defmodule Revix.MediaTest do
       assert image.content_type == "image/jpeg"
       assert image.original_filename == "photo.jpg"
       assert image.file
+      refute image.app_upload
     end
 
     test "returns error without required fields" do

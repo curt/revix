@@ -358,7 +358,7 @@ msgstr "Check-in introuvable."
 
 #: lib/revix_web/live/checkin_edit_live.ex:190
 #: lib/revix_web/live/checkin_from_place_live.ex:147
-#: lib/revix_web/live/checkin_new_live.ex:245
+#: lib/revix_web/live/checkin_new_live.ex:242
 #: lib/revix_web/live/entry_publish_live.ex:79
 #, elixir-autogen, elixir-format
 msgid "Check-in published."
@@ -750,9 +750,9 @@ msgstr "Brouillon"
 
 #: lib/revix_web/live/checkin_edit_live.ex:234
 #: lib/revix_web/live/checkin_from_place_live.ex:147
-#: lib/revix_web/live/checkin_new_live.ex:246
+#: lib/revix_web/live/checkin_new_live.ex:243
 #: lib/revix_web/live/post_edit_live.ex:303
-#: lib/revix_web/live/post_new_live.ex:136
+#: lib/revix_web/live/post_new_live.ex:149
 #, elixir-autogen, elixir-format
 msgid "Draft saved."
 msgstr "Brouillon enregistré."
@@ -1084,7 +1084,7 @@ msgstr "Garder la photo %{index}"
 msgid "Language"
 msgstr "Langue"
 
-#: lib/revix_web/live/checkin_new_live.ex:399
+#: lib/revix_web/live/checkin_new_live.ex:396
 #: lib/revix_web/live/place_edit_live.html.heex:28
 #: lib/revix_web/live/place_new_live.html.heex:36
 #, elixir-autogen, elixir-format
@@ -1169,7 +1169,7 @@ msgstr "Vous êtes déconnecté."
 msgid "Logging in..."
 msgstr "Connexion…"
 
-#: lib/revix_web/live/checkin_new_live.ex:417
+#: lib/revix_web/live/checkin_new_live.ex:414
 #: lib/revix_web/live/place_edit_live.html.heex:36
 #: lib/revix_web/live/place_new_live.html.heex:44
 #, elixir-autogen, elixir-format
@@ -1303,7 +1303,7 @@ msgstr "Nouvelle photo de profil"
 
 #: lib/revix_web/components/layouts.ex:79
 #: lib/revix_web/controllers/checkin_html/index.html.heex:12
-#: lib/revix_web/live/checkin_new_live.ex:25
+#: lib/revix_web/live/checkin_new_live.ex:24
 #, elixir-autogen, elixir-format
 msgid "New check-in"
 msgstr "Nouveau check-in"
@@ -1582,7 +1582,7 @@ msgstr "Lieu"
 msgid "Place Details"
 msgstr "Détails du lieu"
 
-#: lib/revix_web/live/checkin_new_live.ex:383
+#: lib/revix_web/live/checkin_new_live.ex:380
 #, elixir-autogen, elixir-format
 msgid "Place Name"
 msgstr "Nom du lieu"
@@ -1618,7 +1618,7 @@ msgstr "Lieu mis à jour."
 #: lib/revix_web/components/layouts.ex:88
 #: lib/revix_web/controllers/place_controller.ex:32
 #: lib/revix_web/controllers/place_html/index.html.heex:9
-#: lib/revix_web/live/checkin_new_live.ex:443
+#: lib/revix_web/live/checkin_new_live.ex:440
 #: lib/revix_web/live/checkin_new_live.html.heex:43
 #: lib/revix_web/structured_data.ex:68
 #: lib/revix_web/structured_data.ex:180
@@ -1638,7 +1638,7 @@ msgstr "Lieux (facultatif)"
 msgid "Places merged successfully."
 msgstr "Lieux fusionnés."
 
-#: lib/revix_web/live/checkin_new_live.ex:299
+#: lib/revix_web/live/checkin_new_live.ex:296
 #, elixir-autogen, elixir-format
 msgid "Please select a place before submitting."
 msgstr "Sélectionnez un lieu avant d’envoyer."
@@ -1677,7 +1677,7 @@ msgstr "Publication introuvable."
 
 #: lib/revix_web/live/entry_publish_live.ex:76
 #: lib/revix_web/live/post_edit_live.ex:215
-#: lib/revix_web/live/post_new_live.ex:136
+#: lib/revix_web/live/post_new_live.ex:148
 #, elixir-autogen, elixir-format
 msgid "Post published."
 msgstr "Publication mise en ligne."
@@ -2151,7 +2151,7 @@ msgstr "État / Province"
 msgid "Status"
 msgstr "Statut"
 
-#: lib/revix_web/live/checkin_new_live.ex:286
+#: lib/revix_web/live/checkin_new_live.ex:283
 #, elixir-autogen, elixir-format
 msgid "Still searching for nearby places — pick one when the list appears."
 msgstr "Recherche de lieux à proximité en cours ; choisissez-en un quand la liste apparaît."
@@ -2798,7 +2798,7 @@ msgstr "Vous ne pouvez pas vous suivre vous-même."
 msgid "You do not have permission to access this page."
 msgstr "Vous n’avez pas accès à cette page."
 
-#: lib/revix_web/live/checkin_new_live.ex:292
+#: lib/revix_web/live/checkin_new_live.ex:289
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to create places."
 msgstr "Vous n’avez pas le droit de créer des lieux."
@@ -3414,7 +3414,7 @@ msgstr "Pas encore de compte ? %{register}"
 msgid "Everyone on %{host}"
 msgstr "Tout le monde sur %{host}"
 
-#: lib/revix_web/live/checkin_new_live.ex:440
+#: lib/revix_web/live/checkin_new_live.ex:437
 #, elixir-autogen, elixir-format
 msgid "Find the place in %{places} and check in from its page."
 msgstr "Trouvez le lieu dans %{places} et faites un check-in depuis sa page."

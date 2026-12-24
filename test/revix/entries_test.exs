@@ -890,7 +890,8 @@ defmodule Revix.EntriesTest do
     test "leaves an invalid draft unpublished and undelivered" do
       draft = draft_post_fixture()
 
-      assert {:error, :invalid} = publish_post(draft, "Mars/Olympus_Mons")
+      assert {:error, %Ecto.Changeset{} = changeset} = publish_post(draft, "Mars/Olympus_Mons")
+      assert %{published_tz: [_]} = errors_on(changeset)
 
       assert Repo.get!(Entry, draft.id).published_at_utc == nil
       refute_enqueued(worker: Revix.Workers.DeliverEntryWorker)
@@ -3136,41 +3137,6 @@ defmodule Revix.EntriesTest do
     end
   end
 
-  describe "create_local_post_with_companions/5" do
-    test "creates post and companions atomically" do
-      scope = person_scope_fixture()
-      companion = person_fixture()
-      attrs = %{"published_tz" => "UTC"}
-
-      assert {:ok, post} =
-               Entries.create_local_post_with_companions(
-                 scope,
-                 attrs,
-                 &post_uri_fn/1,
-                 &post_url_fn/1,
-                 [companion.uri]
-               )
-
-      assert Revix.EntryPeople.companion_of?(companion.uri, post.uri)
-    end
-
-    test "rolls back if companion insert fails" do
-      scope = person_scope_fixture()
-      attrs = %{"published_tz" => "BAD/ZONE"}
-
-      assert {:error, _} =
-               Entries.create_local_post_with_companions(
-                 scope,
-                 attrs,
-                 &post_uri_fn/1,
-                 &post_url_fn/1,
-                 []
-               )
-
-      assert [] = Entries.get_recent_posts()
-    end
-  end
-
   describe "companion rules on create" do
     defp companion_uris_of(entry),
       do: entry.uri |> Revix.EntryPeople.get_companions_for_entry() |> Enum.map(& &1.person_uri)
@@ -3179,13 +3145,13 @@ defmodule Revix.EntriesTest do
       scope = person_scope_fixture()
       friend = person_fixture()
 
-      assert {:ok, post} =
-               Entries.create_local_post_with_companions(
+      assert {:ok, post, nil} =
+               Entries.save_new_post(
                  scope,
                  %{"published_tz" => "UTC"},
                  &post_uri_fn/1,
                  &post_url_fn/1,
-                 [friend.uri, scope.person.uri, friend.uri]
+                 companion_uris: [friend.uri, scope.person.uri, friend.uri]
                )
 
       assert companion_uris_of(post) == [friend.uri]
@@ -3210,63 +3176,6 @@ defmodule Revix.EntriesTest do
                )
 
       assert companion_uris_of(checkin) == [friend.uri]
-    end
-  end
-
-  describe "create_local_post_with_companions/6 — with place_uris" do
-    test "creates post with places atomically" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      attrs = %{"published_tz" => "UTC"}
-
-      assert {:ok, post} =
-               Entries.create_local_post_with_companions(
-                 scope,
-                 attrs,
-                 &post_uri_fn/1,
-                 &post_url_fn/1,
-                 [],
-                 [place.uri]
-               )
-
-      assert Revix.EntryPlaces.place_of?(place.uri, post.uri)
-    end
-
-    test "creates post with both companions and places" do
-      scope = person_scope_fixture()
-      companion = person_fixture()
-      place = place_fixture()
-      attrs = %{"published_tz" => "UTC"}
-
-      assert {:ok, post} =
-               Entries.create_local_post_with_companions(
-                 scope,
-                 attrs,
-                 &post_uri_fn/1,
-                 &post_url_fn/1,
-                 [companion.uri],
-                 [place.uri]
-               )
-
-      assert Revix.EntryPeople.companion_of?(companion.uri, post.uri)
-      assert Revix.EntryPlaces.place_of?(place.uri, post.uri)
-    end
-
-    test "defaults to empty place_uris when omitted" do
-      scope = person_scope_fixture()
-      place = place_fixture()
-      attrs = %{"published_tz" => "UTC"}
-
-      assert {:ok, post} =
-               Entries.create_local_post_with_companions(
-                 scope,
-                 attrs,
-                 &post_uri_fn/1,
-                 &post_url_fn/1,
-                 []
-               )
-
-      refute Revix.EntryPlaces.place_of?(place.uri, post.uri)
     end
   end
 

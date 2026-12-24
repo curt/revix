@@ -171,6 +171,18 @@ defmodule Revix.Entries do
 
   def create_local_checkin(scope, %Place{} = place, attrs, uri_fn, url_fn, opts \\ []) do
     mode = Keyword.get(opts, :mode, :publish)
+    result = insert_local_checkin(scope, place, attrs, uri_fn, url_fn, mode)
+
+    if mode == :publish do
+      result
+      |> tap_ok(&broadcast_feed({:checkin_created, &1}))
+      |> maybe_enqueue_delivery("Create", opts)
+    else
+      result
+    end
+  end
+
+  defp insert_local_checkin(scope, place, attrs, uri_fn, url_fn, mode) do
     id = Base58Id.autogenerate()
 
     entry = %Entry{
@@ -189,15 +201,7 @@ defmodule Revix.Entries do
         :publish -> Entry.checkin_changeset(entry, attrs, scope.role)
       end
 
-    result = Repo.insert(changeset)
-
-    if mode == :publish do
-      result
-      |> tap_ok(&broadcast_feed({:checkin_created, &1}))
-      |> maybe_enqueue_delivery("Create", opts)
-    else
-      result
-    end
+    Repo.insert(changeset)
   end
 
   @doc """
@@ -222,6 +226,34 @@ defmodule Revix.Entries do
       end
     end)
     |> notify_companions()
+  end
+
+  @doc """
+  Saves a new local checkin at `place`, the one path for the web form and the
+  app API. One transaction inserts the checkin, its companions, and whatever
+  `:attach` adds; after it commits, `:after_commit` runs, then a published
+  checkin is broadcast and its Create delivered, so the Create carries what
+  both hooks added, and its companions are notified. Opts:
+
+    * `:mode` — `:draft` (default) or `:publish`
+    * `:companion_uris` — default `[]`
+    * `:attach` — `fn checkin -> {:ok, _} | {:error, reason}`, database
+      writes only; an error undoes the whole save
+    * `:after_commit` — `fn checkin -> result`, for slow work such as
+      storing uploads
+
+  Returns `{:ok, checkin, after_commit_result}` or `{:error, changeset | reason}`.
+  """
+  def save_new_checkin(scope, place, attrs, uri_fn, url_fn, opts \\ []) do
+    mode = Keyword.get(opts, :mode, :draft)
+
+    fn ->
+      with {:ok, checkin} <- insert_local_checkin(scope, place, attrs, uri_fn, url_fn, mode) do
+        save_new_links(checkin, [], opts)
+      end
+    end
+    |> Repo.transact()
+    |> saved_new(mode, opts)
   end
 
   def get_recent_posts(limit \\ 50, opts \\ []) do
@@ -319,13 +351,19 @@ defmodule Revix.Entries do
 
   def create_local_post(scope, attrs, uri_fn, url_fn, opts \\ []) do
     mode = Keyword.get(opts, :mode, :publish)
+
+    scope
+    |> insert_local_post(attrs, uri_fn, url_fn, mode)
+    |> maybe_enqueue_post_delivery(mode, opts)
+  end
+
+  defp insert_local_post(scope, attrs, uri_fn, url_fn, mode) do
     id = Base58Id.autogenerate()
 
     %Entry{id: id, type: :post, origin: :local, uri: uri_fn.(id), author_uri: scope.person.uri}
     |> build_create_post_changeset(attrs, mode)
     |> put_post_url(url_fn)
     |> Repo.insert()
-    |> maybe_enqueue_post_delivery(mode, opts)
   end
 
   defp build_create_post_changeset(entry, attrs, :draft),
@@ -353,7 +391,7 @@ defmodule Revix.Entries do
   @doc """
   Publishes a draft post as stored now, whatever `entry` held when loaded,
   and delivers it. Errors: `:not_found` (deleted), `:not_draft` (published
-  meanwhile), `:invalid` (bad `published_tz`).
+  meanwhile), or a changeset (no valid `published_tz`).
   """
   def publish_draft_post(%Entry{id: id}, attrs, url_fn) do
     Entry
@@ -381,24 +419,49 @@ defmodule Revix.Entries do
     Ecto.Changeset.put_change(changeset, :url, url)
   end
 
-  def create_local_post_with_companions(
-        scope,
-        attrs,
-        uri_fn,
-        url_fn,
-        companion_uris,
-        place_uris \\ [],
-        opts \\ []
-      ) do
-    Repo.transact(fn ->
-      with {:ok, post} <- create_local_post(scope, attrs, uri_fn, url_fn, opts) do
-        companions = insert_companions!(post, companion_uris)
-        Enum.each(place_uris, &insert_entry_place!(post, &1))
-        {:ok, {post, companions}}
+  @doc """
+  Saves a new local post, with `:place_uris` (default `[]`) besides the
+  opts of `save_new_checkin/6`.
+  """
+  def save_new_post(scope, attrs, uri_fn, url_fn, opts \\ []) do
+    mode = Keyword.get(opts, :mode, :draft)
+
+    fn ->
+      with {:ok, post} <- insert_local_post(scope, attrs, uri_fn, url_fn, mode) do
+        save_new_links(post, Keyword.get(opts, :place_uris, []), opts)
       end
-    end)
-    |> notify_companions()
+    end
+    |> Repo.transact()
+    |> saved_new(mode, opts)
   end
+
+  defp save_new_links(entry, place_uris, opts) do
+    insert_companions!(entry, Keyword.get(opts, :companion_uris, []))
+    Enum.each(place_uris, &insert_entry_place!(entry, &1))
+
+    with {:ok, _attached} <- Keyword.get(opts, :attach, &{:ok, &1}).(entry) do
+      {:ok, entry}
+    end
+  end
+
+  # Publishing notifies the companions too (`maybe_notify_subscribers/2`).
+  defp saved_new({:ok, entry}, mode, opts) do
+    after_commit = Keyword.get(opts, :after_commit, fn _entry -> nil end).(entry)
+    announce_new(mode, entry)
+    {:ok, entry, after_commit}
+  end
+
+  defp saved_new(error, _mode, _opts), do: error
+
+  defp announce_new(:publish, %Entry{type: type} = entry) do
+    broadcast_feed({created_event(type), entry})
+    enqueue_deliver_entry(entry, "Create")
+  end
+
+  defp announce_new(:draft, _entry), do: :ok
+
+  defp created_event(:checkin), do: :checkin_created
+  defp created_event(:post), do: :post_created
 
   defp insert_entry_place!(entry, place_uri) do
     %EntryPlace{}
@@ -521,10 +584,7 @@ defmodule Revix.Entries do
     do: {:error, :not_draft}
 
   defp update_locked_draft(draft, build),
-    do: draft |> build.() |> Repo.update() |> invalid_on_error()
-
-  defp invalid_on_error({:ok, _entry} = ok), do: ok
-  defp invalid_on_error({:error, _changeset}), do: {:error, :invalid}
+    do: draft |> build.() |> Repo.update()
 
   @doc """
   Deletes an entry outright. A draft takes every comment below it along, and

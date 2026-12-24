@@ -23,6 +23,7 @@ defmodule Revix.Media do
         {:ok, id} -> %Image{id: id, storage_key: Base58Id.autogenerate()}
         :error -> %Image{id: Base58Id.autogenerate()}
       end
+      |> Map.put(:app_upload, Keyword.get(opts, :app_upload, false))
 
     case image |> Image.changeset(attrs) |> Repo.insert() do
       {:ok, image} ->
@@ -111,6 +112,24 @@ defmodule Revix.Media do
     |> Repo.insert()
   end
 
+  @doc """
+  Makes `image_ids` the entry's images, in that order. Returns the ids of
+  images it no longer shows, for `delete_orphaned_images/1` once committed.
+  """
+  def replace_entry_images(entry_id, image_ids) do
+    attached = from(ei in EntryImage, where: ei.entry_id == ^entry_id, select: ei.image_id)
+    previous = Repo.all(attached)
+    Repo.delete_all(attached)
+
+    image_ids
+    |> Enum.with_index()
+    |> Enum.each(fn {image_id, position} ->
+      {:ok, _} = attach_image_to_entry(entry_id, image_id, position)
+    end)
+
+    previous -- image_ids
+  end
+
   def get_images_for_entry(entry_id) do
     Repo.all(
       from(ei in EntryImage,
@@ -163,7 +182,32 @@ defmodule Revix.Media do
   @doc "Deletes each of these images that no entry uses any more."
   def delete_orphaned_images(image_ids), do: Enum.each(image_ids, &maybe_delete_orphaned_image/1)
 
+  @doc """
+  Deletes app uploads stored more than `hours` before `now` that no entry
+  uses. Returns `{:ok, count}`.
+  """
+  def purge_unattached_images(hours, now \\ DateTime.utc_now()) do
+    cutoff = DateTime.add(now, -hours * 3_600, :second)
+
+    ids =
+      Repo.all(
+        from i in Image,
+          as: :image,
+          where: i.app_upload and i.inserted_at < ^cutoff,
+          where: not exists(from ei in EntryImage, where: ei.image_id == parent_as(:image).id),
+          select: i.id
+      )
+
+    {:ok, ids |> Enum.map(&delete_orphaned_image/1) |> Enum.count(& &1)}
+  end
+
   defp maybe_delete_orphaned_image(image_id) do
+    delete_orphaned_image(image_id)
+    :ok
+  end
+
+  # The deleted image, or nil when an entry uses it.
+  defp delete_orphaned_image(image_id) do
     {:ok, deleted} =
       Repo.transact(fn ->
         # A foreign-key insert takes a key-share lock on the image. Wait for
@@ -173,7 +217,7 @@ defmodule Revix.Media do
       end)
 
     if deleted, do: Revix.Uploaders.Image.delete({deleted.file, deleted})
-    :ok
+    deleted
   end
 
   defp delete_if_unattached(nil), do: nil

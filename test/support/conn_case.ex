@@ -66,6 +66,24 @@ defmodule RevixWeb.ConnCase do
   end
 
   @doc """
+  Setup helper that signs a new person in to the app API with an OAuth
+  access token for the `:app_scope` tag's scopes (default `"read write"`).
+  """
+  def sign_in_app(%{conn: conn} = context) do
+    scope = Revix.People.Scope.for_person(Revix.PeopleFixtures.person_fixture())
+    %{conn: app_conn(conn, scope, Map.get(context, :app_scope, "read write")), scope: scope}
+  end
+
+  @doc "Puts an app access token for `scope` with `scopes` on `conn`."
+  def app_conn(conn, scope, scopes \\ "read write") do
+    %{access_token: token} = Revix.AppAuthFixtures.grant_fixture(scope, %{"scope" => scopes})
+
+    conn
+    |> Plug.Conn.put_req_header("accept", "application/json")
+    |> Plug.Conn.put_req_header("authorization", "Bearer " <> token)
+  end
+
+  @doc """
   Logs the given `person` into the `conn`.
 
   It returns an updated `conn`.

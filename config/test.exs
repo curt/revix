@@ -103,3 +103,5 @@ config :phoenix_test,
     screenshot_dir: "tmp/screenshots",
     trace_dir: "tmp/traces"
   ]
+
+config :revix, RevixWeb.ApiV1.PlaceController, nearby_per_minute: 5

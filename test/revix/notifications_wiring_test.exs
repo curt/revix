@@ -33,6 +33,18 @@ defmodule Revix.NotificationsWiringTest do
     :ok
   end
 
+  defp save_new_post(attrs, opts) do
+    {scope, opts} = Keyword.pop_lazy(opts, :scope, &person_scope_fixture/0)
+
+    Entries.save_new_post(
+      scope,
+      Map.merge(%{"content" => "body", "published_tz" => "UTC"}, attrs),
+      fn id -> "https://example.com/posts/#{id}" end,
+      fn %{id: id} -> "https://example.com/posts/#{id}" end,
+      opts
+    )
+  end
+
   defp inbound_note_fixture(attrs \\ %{}) do
     n = System.unique_integer([:positive])
 
@@ -161,72 +173,52 @@ defmodule Revix.NotificationsWiringTest do
                )
     end
 
-    test "create_local_post_with_companions notifies each companion tagged at creation" do
+    test "save_new_post notifies a published post's companions once" do
       test_pid = self()
-      scope = person_scope_fixture()
       companion = person_fixture()
 
-      expect(Revix.NotificationsMock, :notify_companion_tag, 1, fn ep ->
-        send(test_pid, {:tagged, ep.entry_uri, ep.person_uri})
+      expect(Revix.NotificationsMock, :notify_entry_companions, 1, fn entry ->
+        send(test_pid, {:fan_out, entry.uri, EntryPeople.companion_of?(companion.uri, entry.uri)})
         :ok
       end)
 
-      {:ok, post} =
-        Entries.create_local_post_with_companions(
-          scope,
-          %{"name" => "Tagged", "content" => "body", "published_tz" => "UTC"},
-          fn id -> "https://example.com/posts/#{id}" end,
-          fn %{id: id} -> "https://example.com/posts/#{id}" end,
-          [companion.uri]
-        )
+      {:ok, post, nil} =
+        save_new_post(%{"name" => "Tagged"}, mode: :publish, companion_uris: [companion.uri])
 
       post_uri = post.uri
-      companion_uri = companion.uri
-      assert_receive {:tagged, ^post_uri, ^companion_uri}
+      assert_receive {:fan_out, ^post_uri, true}
     end
 
-    test "create_local_post_with_companions notifies no one when the post is invalid" do
-      scope = person_scope_fixture()
-      expect(Revix.NotificationsMock, :notify_companion_tag, 0, fn _ -> :ok end)
-
-      assert {:error, %Ecto.Changeset{}} =
-               Entries.create_local_post_with_companions(
-                 scope,
-                 %{"published_tz" => "Not/AZone"},
-                 fn id -> "https://example.com/posts/#{id}" end,
-                 fn %{id: id} -> "https://example.com/posts/#{id}" end,
-                 [person_fixture().uri]
-               )
-    end
-
-    test "create_local_post_with_companions LiveView flow fires notify_new_entry once" do
+    test "save_new_post fires notify_new_entry once on publishing" do
       test_pid = self()
-      scope = person_scope_fixture()
-      companion = person_fixture()
 
       expect(Revix.NotificationsMock, :notify_new_entry, 1, fn entry ->
         send(test_pid, {:notified, entry.type})
         :ok
       end)
 
-      post_uri = fn id -> "https://example.com/posts/#{id}" end
-      post_url = fn %{id: id} -> "https://example.com/posts/#{id}" end
-
-      {:ok, post} =
-        Entries.create_local_post_with_companions(
-          scope,
-          %{"name" => "Owner post", "content" => "body", "published_tz" => "UTC"},
-          post_uri,
-          post_url,
-          [companion.uri],
-          [],
+      {:ok, _post, nil} =
+        save_new_post(%{"name" => "Owner post"},
           mode: :publish,
-          enqueue_delivery: false
+          companion_uris: [person_fixture().uri]
         )
 
-      Entries.enqueue_delivery(post, "Create")
-
       assert_receive {:notified, :post}
+    end
+
+    test "save_new_post notifies no one for a draft or an invalid post" do
+      expect(Revix.NotificationsMock, :notify_new_entry, 0, fn _ -> :ok end)
+      expect(Revix.NotificationsMock, :notify_entry_companions, 0, fn _ -> :ok end)
+      expect(Revix.NotificationsMock, :notify_companion_tag, 0, fn _ -> :ok end)
+      companions = [person_fixture().uri]
+
+      {:ok, _draft, nil} = save_new_post(%{}, companion_uris: companions)
+
+      assert {:error, %Ecto.Changeset{}} =
+               save_new_post(%{"published_tz" => "Not/AZone"},
+                 mode: :publish,
+                 companion_uris: companions
+               )
     end
 
     test "an entry update does not fire notify_new_entry" do
@@ -603,20 +595,10 @@ defmodule Revix.NotificationsWiringTest do
       scope = person_scope_fixture()
       companion = person_fixture()
 
-      post_uri = fn id -> "https://example.com/posts/#{id}" end
       post_url = fn %{id: id} -> "https://example.com/posts/#{id}" end
 
-      {:ok, draft} =
-        Entries.create_local_post_with_companions(
-          scope,
-          %{"name" => "Draft", "content" => "body", "published_tz" => "UTC"},
-          post_uri,
-          post_url,
-          [companion.uri],
-          [],
-          mode: :draft,
-          enqueue_delivery: false
-        )
+      {:ok, draft, nil} =
+        save_new_post(%{"name" => "Draft"}, scope: scope, companion_uris: [companion.uri])
 
       # exactly one fan-out call, mirroring PostEditLive: publish with delivery
       # deferred, then enqueue after the transaction commits

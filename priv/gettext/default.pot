@@ -358,7 +358,7 @@ msgstr ""
 
 #: lib/revix_web/live/checkin_edit_live.ex:190
 #: lib/revix_web/live/checkin_from_place_live.ex:147
-#: lib/revix_web/live/checkin_new_live.ex:245
+#: lib/revix_web/live/checkin_new_live.ex:242
 #: lib/revix_web/live/entry_publish_live.ex:79
 #, elixir-autogen, elixir-format
 msgid "Check-in published."
@@ -750,9 +750,9 @@ msgstr ""
 
 #: lib/revix_web/live/checkin_edit_live.ex:234
 #: lib/revix_web/live/checkin_from_place_live.ex:147
-#: lib/revix_web/live/checkin_new_live.ex:246
+#: lib/revix_web/live/checkin_new_live.ex:243
 #: lib/revix_web/live/post_edit_live.ex:303
-#: lib/revix_web/live/post_new_live.ex:136
+#: lib/revix_web/live/post_new_live.ex:149
 #, elixir-autogen, elixir-format
 msgid "Draft saved."
 msgstr ""
@@ -1084,7 +1084,7 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:399
+#: lib/revix_web/live/checkin_new_live.ex:396
 #: lib/revix_web/live/place_edit_live.html.heex:28
 #: lib/revix_web/live/place_new_live.html.heex:36
 #, elixir-autogen, elixir-format
@@ -1169,7 +1169,7 @@ msgstr ""
 msgid "Logging in..."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:417
+#: lib/revix_web/live/checkin_new_live.ex:414
 #: lib/revix_web/live/place_edit_live.html.heex:36
 #: lib/revix_web/live/place_new_live.html.heex:44
 #, elixir-autogen, elixir-format
@@ -1303,7 +1303,7 @@ msgstr ""
 
 #: lib/revix_web/components/layouts.ex:79
 #: lib/revix_web/controllers/checkin_html/index.html.heex:12
-#: lib/revix_web/live/checkin_new_live.ex:25
+#: lib/revix_web/live/checkin_new_live.ex:24
 #, elixir-autogen, elixir-format
 msgid "New check-in"
 msgstr ""
@@ -1582,7 +1582,7 @@ msgstr ""
 msgid "Place Details"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:383
+#: lib/revix_web/live/checkin_new_live.ex:380
 #, elixir-autogen, elixir-format
 msgid "Place Name"
 msgstr ""
@@ -1618,7 +1618,7 @@ msgstr ""
 #: lib/revix_web/components/layouts.ex:88
 #: lib/revix_web/controllers/place_controller.ex:32
 #: lib/revix_web/controllers/place_html/index.html.heex:9
-#: lib/revix_web/live/checkin_new_live.ex:443
+#: lib/revix_web/live/checkin_new_live.ex:440
 #: lib/revix_web/live/checkin_new_live.html.heex:43
 #: lib/revix_web/structured_data.ex:68
 #: lib/revix_web/structured_data.ex:180
@@ -1638,7 +1638,7 @@ msgstr ""
 msgid "Places merged successfully."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:299
+#: lib/revix_web/live/checkin_new_live.ex:296
 #, elixir-autogen, elixir-format
 msgid "Please select a place before submitting."
 msgstr ""
@@ -1677,7 +1677,7 @@ msgstr ""
 
 #: lib/revix_web/live/entry_publish_live.ex:76
 #: lib/revix_web/live/post_edit_live.ex:215
-#: lib/revix_web/live/post_new_live.ex:136
+#: lib/revix_web/live/post_new_live.ex:148
 #, elixir-autogen, elixir-format
 msgid "Post published."
 msgstr ""
@@ -2151,7 +2151,7 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:286
+#: lib/revix_web/live/checkin_new_live.ex:283
 #, elixir-autogen, elixir-format
 msgid "Still searching for nearby places — pick one when the list appears."
 msgstr ""
@@ -2798,7 +2798,7 @@ msgstr ""
 msgid "You do not have permission to access this page."
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:292
+#: lib/revix_web/live/checkin_new_live.ex:289
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to create places."
 msgstr ""
@@ -3414,7 +3414,7 @@ msgstr ""
 msgid "Everyone on %{host}"
 msgstr ""
 
-#: lib/revix_web/live/checkin_new_live.ex:440
+#: lib/revix_web/live/checkin_new_live.ex:437
 #, elixir-autogen, elixir-format
 msgid "Find the place in %{places} and check in from its page."
 msgstr ""

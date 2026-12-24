@@ -393,6 +393,28 @@ defmodule Revix.Places do
     end
   end
 
+  @doc """
+  Turns a nearby-place result (`search_nearby_db/3`, `search_nearby_osm/3`)
+  into a local place: a database result's own place, or for an OpenStreetMap
+  result the local place linked to that element, else a new one created from
+  it with its address, country, city and secondary.
+  """
+  def resolve_nearby_result(%{source: :db, id: id}, _uri_fn, _url_fn), do: get_local_place(id)
+
+  def resolve_nearby_result(%{source: :osm} = result, uri_fn, url_fn) do
+    result.osm_type
+    |> get_local_place_by_osm(result.osm_id)
+    |> existing_or_create(result, uri_fn, url_fn)
+  end
+
+  defp existing_or_create(%Place{} = place, _result, _uri_fn, _url_fn), do: {:ok, place}
+
+  defp existing_or_create(nil, result, uri_fn, url_fn) do
+    %{"osm_type" => to_string(result.osm_type), "osm_id" => to_string(result.osm_id)}
+    |> merge_osm_sync(result)
+    |> create_local_place(uri_fn, url_fn)
+  end
+
   def get_local_place_by_osm(osm_type, osm_id) when is_atom(osm_type) and is_integer(osm_id) do
     Repo.one(
       from(p in Place,
@@ -402,11 +424,12 @@ defmodule Revix.Places do
   end
 
   @doc """
-  Returns local DB places within the search radius synchronously.
-  Use this for an immediate partial result while OSM is fetched async.
+  Returns the nearest local DB places within the search radius, at most
+  `:nearby_result_limit`, synchronously. Use this for an immediate partial
+  result while OSM is fetched async.
   """
   def search_nearby_db(lat, lon, accuracy) when is_float(lat) and is_float(lon) do
-    radius = max(100, round(accuracy)) + 100
+    radius = nearby_radius(accuracy)
     point = %Geo.Point{coordinates: {lon, lat}, srid: 4326}
 
     db_places =
@@ -417,7 +440,8 @@ defmodule Revix.Places do
         select: %{
           place: p,
           distance: st_distance_in_meters(p.coordinates, ^point)
-        }
+        },
+        limit: ^nearby_config(:nearby_result_limit, 20)
       )
       |> Repo.all()
 
@@ -444,11 +468,14 @@ defmodule Revix.Places do
   HTTP call; `Revix.Overpass` logs the failure cause.
   """
   def search_nearby_osm(lat, lon, accuracy) do
-    max_radius = Application.get_env(:revix, :places)[:nearby_max_radius] || 1_000
-    radius = min(max(100, round(accuracy)) + 100, max_radius)
-
-    lat |> Revix.Overpass.search_nearby(lon, radius) |> osm_search_result()
+    lat |> Revix.Overpass.search_nearby(lon, nearby_radius(accuracy)) |> osm_search_result()
   end
+
+  # 100 m past the accuracy, at least 200 m, at most `:nearby_max_radius`.
+  defp nearby_radius(accuracy),
+    do: min(max(100, round(accuracy)) + 100, nearby_config(:nearby_max_radius, 1_000))
+
+  defp nearby_config(key, default), do: Application.get_env(:revix, :places)[key] || default
 
   defp osm_search_result({:ok, results}), do: {:ok, results}
   defp osm_search_result({:error, _reason}), do: {:error, :osm_unavailable}
@@ -460,8 +487,7 @@ defmodule Revix.Places do
   result limit by an unimported OSM entry; each group is sorted by distance.
   """
   def merge_place_results(db_results, osm_results) do
-    limit = Application.get_env(:revix, :places)[:nearby_result_limit] || 20
-    merge_results(db_results, osm_results) |> Enum.take(limit)
+    merge_results(db_results, osm_results) |> Enum.take(nearby_config(:nearby_result_limit, 20))
   end
 
   defp merge_results(db_results, osm_results) do

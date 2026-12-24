@@ -14,7 +14,6 @@ defmodule RevixWeb.CheckinNewLive do
   alias Revix.Entries
   alias Revix.Places
   alias RevixWeb.CanonicalRoutes
-  alias RevixWeb.Live.PlaceLookup
 
   @impl true
   def mount(_params, _session, socket) do
@@ -213,34 +212,32 @@ defmodule RevixWeb.CheckinNewLive do
     scope = socket.assigns.current_scope
     companion_uris = Enum.map(socket.assigns.companions, & &1.uri)
 
-    case Entries.create_local_checkin_with_companions(
+    case Entries.save_new_checkin(
            scope,
            place,
            checkin_params,
            &CanonicalRoutes.checkin_uri/1,
            &CanonicalRoutes.checkin_url/2,
-           companion_uris,
-           enqueue_delivery: false,
-           mode: entries_mode(mode)
+           mode: entries_mode(mode),
+           companion_uris: companion_uris,
+           after_commit: &attach(socket, &1)
          ) do
-      {:ok, checkin} -> checkin_created(socket, checkin, mode)
+      {:ok, checkin, _attached} -> checkin_created(socket, checkin, mode)
       {:error, changeset} -> {:noreply, show_checkin_errors(socket, changeset)}
     end
   end
 
-  defp checkin_created(socket, checkin, mode) do
+  defp attach(socket, checkin) do
     consume_uploads(socket, checkin.id, socket.assigns.current_scope.person.uri)
     TagForm.save_tags(socket, checkin)
-    maybe_enqueue_create(mode, checkin)
+  end
 
+  defp checkin_created(socket, checkin, mode) do
     {:noreply,
      socket
      |> put_flash(:info, saved_flash(mode))
      |> redirect(to: save_destination(mode, checkin))}
   end
-
-  defp maybe_enqueue_create(:publish, checkin), do: Entries.enqueue_delivery(checkin, "Create")
-  defp maybe_enqueue_create(_mode, _checkin), do: :ok
 
   defp saved_flash(:publish), do: gettext("Check-in published.")
   defp saved_flash(_mode), do: gettext("Draft saved.")
@@ -477,7 +474,13 @@ defmodule RevixWeb.CheckinNewLive do
 
   defp resolve_place(socket, params), do: socket |> place_source(params) |> resolve_source()
 
-  defp resolve_source({:ok, {:selected, result}}), do: PlaceLookup.resolve(result)
+  defp resolve_source({:ok, {:selected, result}}),
+    do:
+      Places.resolve_nearby_result(
+        result,
+        &CanonicalRoutes.place_uri/1,
+        &CanonicalRoutes.place_url/1
+      )
 
   defp resolve_source({:ok, {:manual, manual_params}}) do
     Places.create_local_place(

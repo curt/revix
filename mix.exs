@@ -105,6 +105,7 @@ defmodule Revix.MixProject do
       {:ex_image_info, "~> 0.2"},
       {:cloak_ecto, "~> 1.3"},
       {:oban, "~> 2.22"},
+      {:open_api_spex, "~> 3.22"},
       {:http_signatures, "~> 0.1"},
       {:excoveralls, "~> 0.18", only: [:test, :dev]},
       {:mox, "~> 1.2", only: :test},

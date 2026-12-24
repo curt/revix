@@ -40,6 +40,17 @@ defmodule RevixWeb.CanonicalRoutes do
   def oauth_url(:revoke),
     do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/oauth/revoke")
 
+  @doc "The URL builders `Revix.AppEntries` takes."
+  def app_entry_urls do
+    %{
+      checkin_uri: &checkin_uri/1,
+      checkin_url: &checkin_url/2,
+      post_uri: &post_uri/1,
+      post_url: &post_url/1,
+      tag_uri: &tag_uri/1
+    }
+  end
+
   def trace_url(%{id: id}),
     do: Phoenix.VerifiedRoutes.unverified_url(RevixWeb.Endpoint, ~p"/traces/#{id}")
 

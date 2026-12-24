@@ -114,30 +114,20 @@ defmodule RevixWeb.PostNewLive do
     companion_uris = Enum.map(socket.assigns.companions, & &1.uri)
     place_uris = Enum.map(socket.assigns.selected_places, & &1.uri)
 
-    case Entries.create_local_post_with_companions(
+    case Entries.save_new_post(
            scope,
            post_params,
            &CanonicalRoutes.post_uri/1,
            &CanonicalRoutes.post_url/1,
-           companion_uris,
-           place_uris,
            mode: entries_mode(mode),
-           enqueue_delivery: mode != :publish
+           companion_uris: companion_uris,
+           place_uris: place_uris,
+           after_commit: &attach(socket, &1, post_params)
          ) do
-      {:ok, post} ->
-        consume_uploads(socket, post.id, scope.person.uri)
-        TagForm.save_tags(socket, post)
-
-        socket =
-          EntryForm.save_traces(socket, post, post.published_tz || post_params["published_tz"])
-
-        if mode == :publish, do: Entries.enqueue_delivery(post, "Create")
-
-        flash = if mode == :publish, do: gettext("Post published."), else: gettext("Draft saved.")
-
+      {:ok, post, socket} ->
         {:noreply,
          socket
-         |> put_flash(:info, flash)
+         |> put_flash(:info, saved_flash(mode))
          |> redirect(to: save_destination(mode, post))}
 
       {:error, changeset} ->
@@ -147,6 +137,16 @@ defmodule RevixWeb.PostNewLive do
          |> assign(post_form: Map.put(changeset, :action, :insert) |> to_form(as: :post))}
     end
   end
+
+  # Returns the socket, which may carry a flash for unreadable traces.
+  defp attach(socket, post, post_params) do
+    consume_uploads(socket, post.id, socket.assigns.current_scope.person.uri)
+    TagForm.save_tags(socket, post)
+    EntryForm.save_traces(socket, post, post.published_tz || post_params["published_tz"])
+  end
+
+  defp saved_flash(:publish), do: gettext("Post published.")
+  defp saved_flash(_mode), do: gettext("Draft saved.")
 
   defp save_destination(:draft, post), do: Locale.localize_path(~o"/posts/#{post.id}/edit")
   defp save_destination(_mode, post), do: post_path(post)

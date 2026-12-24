@@ -12,6 +12,8 @@ defmodule Revix.Media.Image do
     field :content_type, :string
     field :original_filename, :string
     field :author_uri, :string
+    # Uploaded ahead of its entry; purged if never attached.
+    field :app_upload, :boolean, default: false
 
     has_many :entry_images, Revix.Media.EntryImage
     has_many :entries, through: [:entry_images, :entry]

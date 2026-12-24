@@ -1,7 +1,7 @@
 defmodule RevixWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :revix
 
-  alias RevixWeb.Plugs.ApiTokenAuth
+  alias RevixWeb.Plugs.{ApiTokenAuth, AppTokenAuth}
 
   # The session will be stored in the cookie and signed,
   # this means its contents can be read but not tampered with.
@@ -64,6 +64,7 @@ defmodule RevixWeb.Endpoint do
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
   plug :authenticate_import
+  plug :parse_app_upload
 
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
@@ -83,4 +84,15 @@ defmodule RevixWeb.Endpoint do
   @doc "Where Waffle's local storage keeps uploads."
   def uploads_dir,
     do: Path.expand(Path.join(Application.get_env(:waffle, :storage_dir_prefix), "uploads"))
+
+  # App photos may be 20 MB, as in the web forms; only a token holder may send one.
+  @upload_parsers Plug.Parsers.init(parsers: [{:multipart, length: 21_000_000}], pass: ["*/*"])
+
+  defp parse_app_upload(conn, opts),
+    do: conn |> AppTokenAuth.before_parsing(opts) |> parse_upload()
+
+  defp parse_upload(%Plug.Conn{private: %{app_token_verified: true}} = conn),
+    do: Plug.Parsers.call(conn, @upload_parsers)
+
+  defp parse_upload(conn), do: conn
 end
