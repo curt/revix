@@ -3,7 +3,8 @@ defmodule RevixWeb.ApiV1.ApiSpecTest do
 
   @operations ~w(getMe listMyEntries searchNearbyPlaces resolvePlace uploadImage
                  listCheckinDrafts createCheckin updateCheckin publishCheckin
-                 listPostDrafts createPost updatePost publishPost)
+                 listPostDrafts createPost updatePost publishPost
+                 getTimeline getEntry listReplies listLikes)
 
   test "the spec is served without a token", %{conn: conn} do
     spec = conn |> get(~p"/api/v1/openapi.json") |> json_response(200)
@@ -36,10 +37,46 @@ defmodule RevixWeb.ApiV1.ApiSpecTest do
   test "reads ask for read and writes for write", %{conn: conn} do
     paths = conn |> get(~p"/api/v1/openapi.json") |> json_response(200) |> Map.get("paths")
 
-    assert [%{"oauth" => ["read"]}] = paths["/api/v1/me"]["get"]["security"]
+    for path <- ~w(/me /timeline /entries/{id} /entries/{id}/replies /entries/{id}/likes) do
+      assert [%{"oauth" => ["read"]}] = paths["/api/v1" <> path]["get"]["security"]
+    end
+
     assert [%{"oauth" => ["write"]}] = paths["/api/v1/checkins"]["post"]["security"]
     assert [%{"oauth" => ["write"]}] = paths["/api/v1/posts/{id}"]["patch"]["security"]
     assert [%{"oauth" => ["write"]}] = paths["/api/v1/images"]["post"]["security"]
+  end
+
+  test "lists page by cursor and limit", %{conn: conn} do
+    paths = conn |> get(~p"/api/v1/openapi.json") |> json_response(200) |> Map.get("paths")
+
+    for path <- ["/api/v1/timeline", "/api/v1/entries/{id}/likes"] do
+      query = for %{"in" => "query"} = param <- paths[path]["get"]["parameters"], do: param
+      assert Enum.sort(Enum.map(query, & &1["name"])) == ["cursor", "limit"]
+      refute Enum.any?(query, & &1["required"])
+    end
+  end
+
+  test "an entry always has its counts, and may lack its author" do
+    schemas = RevixWeb.ApiSpec.spec().components.schemas
+
+    for field <- [:like_count, :liked, :reply_count],
+        do: assert(field in schemas["Entry"].required)
+
+    refute :author in schemas["Entry"].required
+    assert %{nullable: true} = schemas["Entry"].properties.author
+    assert schemas["Entry"].properties.type.enum == ["checkin", "post", "note"]
+  end
+
+  # A field left out of `required` turns optional in generated clients.
+  test "read bodies keep their required fields" do
+    schemas = RevixWeb.ApiSpec.spec().components.schemas
+
+    assert schemas["Timeline"].required == [:entries, :next_cursor]
+    assert schemas["Likes"].required == [:people, :next_cursor]
+    assert schemas["Replies"].required == [:replies]
+
+    assert Enum.sort(schemas["Reply"].required) ==
+             ~w(content_html deleted depth id images in_reply_to_id like_count liked)a
   end
 
   @references ~w(image_ids tags)

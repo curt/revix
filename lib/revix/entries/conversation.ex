@@ -6,7 +6,9 @@ defmodule Revix.Entries.Conversation do
   theirs) before its next sibling, and siblings run oldest first. Every row says
   whether its parent is the row directly above (`follows_parent?`) and whether
   the row below replies to it (`connects_next?`), so a template can draw a
-  thread line between the two or name the parent instead.
+  thread line between the two or name the parent instead. `depth` counts the
+  replies between a row and the entry or note the list is about: 0 for a
+  direct reply, or for one whose parent the list doesn't lead to.
 
   Pure functions over a list of `%Entry{}` notes; nothing here reads the
   database.
@@ -23,12 +25,12 @@ defmodule Revix.Entries.Conversation do
     children = Enum.group_by(notes, & &1.in_reply_to_uri)
     known = MapSet.new(notes, & &1.uri)
 
-    {ordered, visited} = walk(Map.get(children, root_uri, []), children, MapSet.new(), [])
+    {ordered, visited} = walk(Map.get(children, root_uri, []), 0, children, MapSet.new(), [])
 
     orphans = Enum.reject(notes, &(&1.in_reply_to_uri in known))
-    {ordered, visited} = walk(orphans, children, visited, ordered)
+    {ordered, visited} = walk(orphans, 0, children, visited, ordered)
 
-    stragglers = Enum.reject(notes, &MapSet.member?(visited, &1.uri))
+    stragglers = for note <- notes, note.uri not in visited, do: {note, 0}
 
     to_rows(Enum.reverse(ordered) ++ stragglers)
   end
@@ -39,7 +41,7 @@ defmodule Revix.Entries.Conversation do
     children = Enum.group_by(notes, & &1.in_reply_to_uri)
 
     {ordered, _visited} =
-      walk(Map.get(children, focus_uri, []), children, MapSet.new([focus_uri]), [])
+      walk(Map.get(children, focus_uri, []), 0, children, MapSet.new([focus_uri]), [])
 
     to_rows(Enum.reverse(ordered))
   end
@@ -60,27 +62,33 @@ defmodule Revix.Entries.Conversation do
   defp published_key(%{published_at_utc: published}),
     do: {0, DateTime.to_unix(published, :microsecond)}
 
-  defp walk([], _children, visited, acc), do: {acc, visited}
+  # Collects `{note, depth}` pairs, last first.
+  defp walk([], _depth, _children, visited, acc), do: {acc, visited}
 
-  defp walk([note | rest], children, visited, acc) do
-    {acc, visited} = visit(note, MapSet.member?(visited, note.uri), children, visited, acc)
-    walk(rest, children, visited, acc)
+  defp walk([note | rest], depth, children, visited, acc) do
+    {acc, visited} =
+      visit(note, MapSet.member?(visited, note.uri), depth, children, visited, acc)
+
+    walk(rest, depth, children, visited, acc)
   end
 
-  defp visit(_note, true, _children, visited, acc), do: {acc, visited}
+  defp visit(_note, true, _depth, _children, visited, acc), do: {acc, visited}
 
-  defp visit(note, false, children, visited, acc) do
-    walk(Map.get(children, note.uri, []), children, MapSet.put(visited, note.uri), [note | acc])
+  defp visit(note, false, depth, children, visited, acc) do
+    children_of = Map.get(children, note.uri, [])
+    walk(children_of, depth + 1, children, MapSet.put(visited, note.uri), [{note, depth} | acc])
   end
 
-  defp to_rows(notes) do
+  defp to_rows(placed) do
+    notes = Enum.map(placed, &elem(&1, 0))
     previous = [nil | notes]
     following = Enum.drop(notes, 1) ++ [nil]
 
-    [notes, previous, following]
-    |> Enum.zip_with(fn [note, above, below] ->
+    [placed, previous, following]
+    |> Enum.zip_with(fn [{note, depth}, above, below] ->
       %{
         note: note,
+        depth: depth,
         follows_parent?: replies_to?(note, above),
         connects_next?: replies_to?(below, note)
       }

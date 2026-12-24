@@ -116,6 +116,27 @@ defmodule Revix.EntriesFixtures do
     entry
   end
 
+  @doc "A note from another server; top-level unless `attrs` give `:in_reply_to_uri`."
+  def remote_note_fixture(attrs \\ %{}) do
+    id = Revix.Ecto.Base58Id.autogenerate()
+    now = DateTime.utc_now(:second)
+
+    %Entry{
+      id: id,
+      uri: "https://remote.example/notes/#{id}",
+      url: "https://remote.example/notes/#{id}",
+      type: :note,
+      origin: :remote,
+      author_uri: "https://remote.example/users/alice",
+      content_html: "<p>Hello from afar</p>",
+      published_at_utc: now,
+      published_at_local: DateTime.to_naive(now),
+      published_tz: "UTC"
+    }
+    |> Ecto.Changeset.change(attrs)
+    |> Repo.insert!()
+  end
+
   def comment_fixture(scope, checkin, attrs \\ %{}) do
     merged = Map.merge(%{"content" => "A test comment.", "published_tz" => "UTC"}, attrs)
     uri_fn = fn id -> "https://example.com/notes/#{id}" end

@@ -54,13 +54,24 @@ defmodule RevixWeb.ApiV1.MeControllerTest do
           published_at_utc: DateTime.add(checkin.published_at_utc, 60, :second)
         })
 
+      Revix.LikesFixtures.like_fixture(%{object_uri: checkin.uri})
+      comment_fixture(scope, checkin)
       _draft = draft_post_fixture(%{author_uri: uri})
       _theirs = post_fixture()
 
       conn = get(conn, ~p"/api/v1/me/entries")
 
-      assert %{"entries" => [%{"id" => first}, %{"id" => second, "place" => %{}}]} =
+      assert %{
+               "entries" => [
+                 %{"id" => first} = newest,
+                 %{"id" => second, "place" => %{}} = oldest
+               ]
+             } =
                json_response(conn, 200)
+
+      assert newest["author"]["id"] == scope.person.id
+      assert %{"like_count" => 0, "liked" => false, "reply_count" => 0} = newest
+      assert %{"like_count" => 1, "liked" => false, "reply_count" => 1} = oldest
 
       assert [first, second] == [post.id, checkin.id]
       assert_operation_response(conn, "listMyEntries")

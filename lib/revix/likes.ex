@@ -101,6 +101,35 @@ defmodule Revix.Likes do
     )
   end
 
+  @doc "The URIs among `object_uris` that `author_uri` likes now, as a set."
+  def liked_among(_author_uri, []), do: MapSet.new()
+
+  def liked_among(author_uri, object_uris) do
+    Like
+    |> active_likes()
+    |> where([l], l.author_uri == ^author_uri and l.object_uri in ^object_uris)
+    |> select([l], l.object_uri)
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  @doc """
+  Active likes of `object_uri` by people stored here, latest first, with
+  their authors. Opts: `:limit` (default 50) and `:before`, the
+  `{published_at_utc, id}` of the last like already read.
+  """
+  def list_likes(object_uri, opts \\ []) do
+    Like
+    |> active_likes()
+    |> where([l], l.object_uri == ^object_uri)
+    |> join(:inner, [l], p in assoc(l, :author))
+    |> maybe_before_recency(Keyword.get(opts, :before))
+    |> order_likes_by_recency()
+    |> limit(^Keyword.get(opts, :limit, 50))
+    |> preload([_l, p], author: p)
+    |> Repo.all()
+  end
+
   @doc """
   Returns the count of active (non-unliked) likes for a given object URI.
   """

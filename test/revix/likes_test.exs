@@ -3,6 +3,7 @@ defmodule Revix.LikesTest do
 
   import Revix.PeopleFixtures
   import Revix.EntriesFixtures
+  import Revix.LikesFixtures
   import Revix.PlacesFixtures
 
   alias Revix.Likes
@@ -14,6 +15,67 @@ defmodule Revix.LikesTest do
     place = place_fixture()
     checkin = checkin_fixture(%{place_uri: place.uri})
     %{scope: scope, checkin: checkin}
+  end
+
+  describe "liked_among/2" do
+    test "the given objects the person likes now, as a set" do
+      scope = person_scope_fixture()
+      [liked, unliked, theirs, other] = for _ <- 1..4, do: post_fixture().uri
+
+      for uri <- [liked, unliked, other], do: {:ok, _} = Likes.like_entry(scope, uri, "UTC")
+      {:ok, _} = Likes.unlike_entry(scope, unliked)
+      {:ok, _} = Likes.like_entry(person_scope_fixture(), theirs, "UTC")
+
+      assert Likes.liked_among(scope.person.uri, [liked, unliked, theirs]) == MapSet.new([liked])
+      assert Likes.liked_among(scope.person.uri, []) == MapSet.new()
+    end
+  end
+
+  describe "list_likes/2" do
+    test "the people with an active like, latest first, resuming after a cursor" do
+      post = post_fixture()
+      at = ~U[2026-12-01 12:00:00Z]
+
+      [old, tie_1, tie_2, new] =
+        for {seconds, id} <- [{0, 4}, {60, 1}, {60, 2}, {120, 3}],
+            do: liker(post.uri, DateTime.add(at, seconds), String.duplicate("#{id}", 11))
+
+      _elsewhere = liker(post_fixture().uri, at)
+      {gone, _like} = liker(post.uri, at)
+      {:ok, _} = Likes.unlike_entry(person_scope_fixture(gone), post.uri)
+
+      expected = [new, tie_2, tie_1, old]
+
+      likes = Likes.list_likes(post.uri)
+      assert Enum.map(likes, & &1.id) == Enum.map(expected, fn {_p, like} -> like.id end)
+      assert Enum.map(likes, & &1.author.id) == Enum.map(expected, fn {p, _like} -> p.id end)
+
+      [first, second | rest] = likes
+      assert Likes.list_likes(post.uri, limit: 2) == [first, second]
+
+      assert Likes.list_likes(post.uri, before: {second.published_at_utc, second.id}) == rest
+    end
+
+    test "holds 50 unless told otherwise" do
+      post = post_fixture()
+      for _ <- 1..51, do: like_fixture(%{object_uri: post.uri})
+
+      assert length(Likes.list_likes(post.uri)) == 50
+    end
+
+    test "leaves out likes whose author isn't stored" do
+      post = post_fixture()
+
+      like_fixture(%{author_uri: "https://remote.example/users/gone", object_uri: post.uri})
+
+      assert Likes.list_likes(post.uri) == []
+    end
+
+    defp liker(uri, at, id \\ Revix.Ecto.Base58Id.autogenerate()) do
+      person = person_fixture()
+      like = like_fixture(%{author_uri: person.uri, object_uri: uri})
+      {person, like |> Ecto.Changeset.change(id: id, published_at_utc: at) |> Repo.update!()}
+    end
   end
 
   describe "like_entry/3 self-like prohibition" do

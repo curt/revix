@@ -6,7 +6,7 @@ defmodule RevixWeb.ApiV1.PostController do
   alias Revix.AppEntries
   alias Revix.Entries
   alias RevixWeb.ApiSchemas
-  alias RevixWeb.ApiV1.{EntryJSON, Responses}
+  alias RevixWeb.ApiV1.{EntryResponse, Responses}
   alias RevixWeb.CanonicalRoutes
 
   action_fallback RevixWeb.ApiV1.FallbackController
@@ -28,7 +28,7 @@ defmodule RevixWeb.ApiV1.PostController do
 
   def drafts(conn, _params) do
     drafts = Entries.get_draft_posts_for_person(conn.assigns.current_scope.person)
-    conn |> put_view(json: EntryJSON) |> render(:index, entries: drafts)
+    EntryResponse.list(conn, drafts)
   end
 
   operation(:create,
@@ -48,7 +48,7 @@ defmodule RevixWeb.ApiV1.PostController do
              Map.take(params, @create_fields),
              CanonicalRoutes.app_entry_urls()
            ) do
-      conn |> put_status(:created) |> show(post)
+      conn |> put_status(:created) |> EntryResponse.show(post)
     end
   end
 
@@ -71,7 +71,7 @@ defmodule RevixWeb.ApiV1.PostController do
              Map.take(params, @update_fields),
              CanonicalRoutes.app_entry_urls()
            ) do
-      show(conn, post)
+      EntryResponse.show(conn, post)
     end
   end
 
@@ -96,9 +96,7 @@ defmodule RevixWeb.ApiV1.PostController do
              Map.take(params, ["published_tz"]),
              CanonicalRoutes.app_entry_urls()
            ) do
-      show(conn, post)
+      EntryResponse.show(conn, post)
     end
   end
-
-  defp show(conn, post), do: conn |> put_view(json: EntryJSON) |> render(:show, entry: post)
 end

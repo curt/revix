@@ -157,6 +157,43 @@ defmodule Revix.Entries.ConversationTest do
     end
   end
 
+  describe "depth" do
+    defp depths(rows), do: Enum.map(rows, &{&1.note.id, &1.depth})
+
+    test "counts the replies between a row and the root" do
+      notes = [
+        note("a", @root, 1),
+        note("a1", uri("a"), 2),
+        note("a1x", uri("a1"), 3),
+        note("a2", uri("a"), 4),
+        note("b", @root, 5)
+      ]
+
+      assert depths(Conversation.flatten(@root, notes)) ==
+               [{"a", 0}, {"a1", 1}, {"a1x", 2}, {"a2", 1}, {"b", 0}]
+    end
+
+    test "starts over at a note whose parent is missing, and at each note in a cycle" do
+      notes = [
+        note("a", @root, 1),
+        note("a1", uri("a"), 2),
+        note("orphan", uri("missing"), 3),
+        note("orphan-kid", uri("orphan"), 4),
+        note("x", uri("y"), 5),
+        note("y", uri("x"), 6)
+      ]
+
+      assert depths(Conversation.flatten(@root, notes)) ==
+               [{"a", 0}, {"a1", 1}, {"orphan", 0}, {"orphan-kid", 1}, {"x", 0}, {"y", 0}]
+    end
+
+    test "is relative to the focused note in a subtree" do
+      notes = [note("a", @root, 1), note("a1", uri("a"), 2), note("a1x", uri("a1"), 3)]
+
+      assert depths(Conversation.subtree(uri("a"), notes)) == [{"a1", 0}, {"a1x", 1}]
+    end
+  end
+
   describe "reply_counts/1" do
     test "counts direct replies to each entry or note" do
       notes = [

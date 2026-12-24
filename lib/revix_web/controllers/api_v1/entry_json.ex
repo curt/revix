@@ -1,23 +1,29 @@
 defmodule RevixWeb.ApiV1.EntryJSON do
   @moduledoc """
-  App API bodies for check-ins and posts, loaded with their preloads. HTML
-  shows inline photos as figures with absolute URLs.
+  App API bodies for check-ins, posts and notes, loaded with their preloads,
+  and with their `Revix.Entries.Engagement`. HTML shows inline photos as
+  figures with absolute URLs.
   """
 
   alias Revix.Entries.InlineImages
   alias RevixWeb.ApiV1.{ImageJSON, PersonJSON, PlaceJSON}
 
-  def show(%{entry: entry}), do: data(entry)
+  def show(%{entry: entry, engagement: engagement}), do: data(entry, engagement)
 
-  def index(%{entries: entries}), do: %{entries: Enum.map(entries, &data/1)}
+  def index(%{entries: entries, engagement: engagement}),
+    do: %{entries: Enum.map(entries, &data(&1, engagement))}
 
-  def data(entry) do
+  def timeline(%{next_cursor: next_cursor} = assigns),
+    do: assigns |> index() |> Map.put(:next_cursor, next_cursor)
+
+  defp data(entry, engagement) do
     %{
       id: entry.id,
       type: entry.type,
       uri: entry.uri,
       url: entry.url,
-      draft: is_nil(entry.published_at_utc),
+      author: PersonJSON.data(entry.author),
+      draft: draft?(entry),
       visibility: entry.visibility,
       name: entry.name,
       content: entry.content,
@@ -34,7 +40,12 @@ defmodule RevixWeb.ApiV1.EntryJSON do
       companions: for(%{person: %{} = person} <- entry.companions, do: PersonJSON.data(person))
     }
     |> Map.merge(places(entry))
+    |> Map.merge(Map.fetch!(engagement, entry.uri))
   end
+
+  # Another server may send a note without a date.
+  defp draft?(%{origin: :local, published_at_utc: nil}), do: true
+  defp draft?(_entry), do: false
 
   defp places(%{type: :checkin} = checkin), do: %{place: PlaceJSON.data(checkin.place)}
 

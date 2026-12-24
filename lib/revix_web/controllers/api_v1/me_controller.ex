@@ -5,7 +5,7 @@ defmodule RevixWeb.ApiV1.MeController do
 
   alias Revix.AppEntries
   alias RevixWeb.ApiSchemas
-  alias RevixWeb.ApiV1.{EntryJSON, PersonJSON, Responses}
+  alias RevixWeb.ApiV1.{EntryResponse, Paging, PersonJSON, Responses}
 
   tags(["me"])
   security(Responses.security("read"))
@@ -32,19 +32,7 @@ defmodule RevixWeb.ApiV1.MeController do
   )
 
   def entries(conn, params) do
-    entries = AppEntries.list_own_entries(conn.assigns.current_scope, limit: limit(params))
-
-    conn
-    |> put_view(json: EntryJSON)
-    |> render(:index, entries: entries)
+    entries = AppEntries.list_own_entries(conn.assigns.current_scope, limit: Paging.limit(params))
+    EntryResponse.list(conn, entries)
   end
-
-  defp limit(%{"limit" => limit}) do
-    case Integer.parse(limit) do
-      {n, ""} when n in 1..100 -> n
-      _ -> 50
-    end
-  end
-
-  defp limit(_params), do: 50
 end

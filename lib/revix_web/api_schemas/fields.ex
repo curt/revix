@@ -19,8 +19,26 @@ defmodule RevixWeb.ApiSchemas.Fields do
     description: "Who may see the entry. Published entries keep theirs."
   }
 
+  @liked %Schema{type: :boolean, description: "Whether you like it"}
+  @next_cursor %Schema{
+    type: :string,
+    nullable: true,
+    description: "Pass as `cursor` for the next page; null at the end"
+  }
+
   def nullable_string, do: @nullable_string
   def local_time, do: @local_time
   def utc_time, do: @utc_time
   def visibility, do: @visibility
+  def liked, do: @liked
+  def next_cursor, do: @next_cursor
+
+  @doc "A function, not an attribute: it names a schema that uses this module."
+  def author do
+    %Schema{
+      allOf: [RevixWeb.ApiSchemas.Person],
+      nullable: true,
+      description: "Null when their profile isn't on this server"
+    }
+  end
 end

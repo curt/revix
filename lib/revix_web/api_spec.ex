@@ -19,7 +19,7 @@ defmodule RevixWeb.ApiSpec do
         title: "Revix app API",
         version: "1.0",
         description:
-          "Check-ins and posts for native apps. Authenticate with an OAuth access token " <>
+          "Check-ins, posts and a timeline for native apps. Authenticate with an OAuth access token " <>
             "(authorization code with PKCE); see `/.well-known/oauth-authorization-server`."
       },
       paths: app_paths(),
@@ -32,7 +32,10 @@ defmodule RevixWeb.ApiSpec do
                 authorizationUrl: CanonicalRoutes.oauth_url(:authorize),
                 tokenUrl: CanonicalRoutes.oauth_url(:token),
                 refreshUrl: CanonicalRoutes.oauth_url(:token),
-                scopes: %{"read" => "Read your entries", "write" => "Write your entries"}
+                scopes: %{
+                  "read" => "Read your entries and timeline",
+                  "write" => "Write your entries"
+                }
               }
             }
           }

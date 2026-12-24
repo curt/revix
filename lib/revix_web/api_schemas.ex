@@ -168,7 +168,8 @@ defmodule RevixWeb.ApiSchemas do
     OpenApiSpex.schema(%{
       title: "Entry",
       description:
-        "A check-in or post. A check-in has `place` and `starts_at_*`; a post has `places`.",
+        "A check-in, a post, or a note: a reply, or what another server publishes. A " <>
+          "check-in has `place` and `starts_at_*`; the others have `places`.",
       type: :object,
       required: [
         :id,
@@ -182,17 +183,25 @@ defmodule RevixWeb.ApiSchemas do
         :content_html,
         :images,
         :tags,
-        :companions
+        :companions,
+        :like_count,
+        :liked,
+        :reply_count
       ],
       properties: %{
         id: %Schema{type: :string},
-        type: %Schema{type: :string, enum: ["checkin", "post"]},
+        type: %Schema{type: :string, enum: ["checkin", "post", "note"]},
         uri: %Schema{type: :string, format: :uri},
         url: %Schema{type: :string, format: :uri},
+        author: Fields.author(),
         draft: %Schema{type: :boolean},
         visibility: Fields.visibility(),
         name: Fields.nullable_string(),
-        content: %Schema{type: :string, nullable: true, description: "Markdown"},
+        content: %Schema{
+          type: :string,
+          nullable: true,
+          description: "Markdown; null for entries from other servers"
+        },
         content_html: %Schema{
           type: :string,
           nullable: true,
@@ -208,7 +217,13 @@ defmodule RevixWeb.ApiSchemas do
         places: %Schema{type: :array, items: RevixWeb.ApiSchemas.Place},
         images: %Schema{type: :array, items: RevixWeb.ApiSchemas.Image},
         tags: %Schema{type: :array, items: RevixWeb.ApiSchemas.Tag},
-        companions: %Schema{type: :array, items: RevixWeb.ApiSchemas.Person}
+        companions: %Schema{type: :array, items: RevixWeb.ApiSchemas.Person},
+        like_count: %Schema{type: :integer},
+        liked: Fields.liked(),
+        reply_count: %Schema{
+          type: :integer,
+          description: "Replies at any depth, leaving out deleted ones"
+        }
       }
     })
   end
@@ -220,6 +235,90 @@ defmodule RevixWeb.ApiSchemas do
       type: :object,
       required: [:entries],
       properties: %{entries: %Schema{type: :array, items: RevixWeb.ApiSchemas.Entry}}
+    })
+  end
+
+  defmodule Timeline do
+    @moduledoc false
+    OpenApiSpex.schema(%{
+      title: "Timeline",
+      type: :object,
+      required: [:entries, :next_cursor],
+      properties: %{
+        entries: %Schema{type: :array, items: RevixWeb.ApiSchemas.Entry},
+        next_cursor: Fields.next_cursor()
+      }
+    })
+  end
+
+  defmodule Reply do
+    @moduledoc false
+    OpenApiSpex.schema(%{
+      title: "Reply",
+      description: "A deleted reply keeps its place, with no author, content, times or images.",
+      type: :object,
+      required: [
+        :id,
+        :in_reply_to_id,
+        :depth,
+        :deleted,
+        :content_html,
+        :images,
+        :like_count,
+        :liked
+      ],
+      properties: %{
+        id: %Schema{type: :string},
+        in_reply_to_id: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "The reply it answers, or the entry itself; null when that isn't on this server"
+        },
+        depth: %Schema{
+          type: :integer,
+          description:
+            "How far to indent: 0 for a reply to the entry itself, or to one not listed"
+        },
+        deleted: %Schema{type: :boolean},
+        author: Fields.author(),
+        content_html: %Schema{type: :string, nullable: true, description: "Sanitized HTML"},
+        published_at_utc: Fields.utc_time(),
+        published_at_local: Fields.local_time(),
+        published_tz: Fields.nullable_string(),
+        images: %Schema{type: :array, items: RevixWeb.ApiSchemas.Image},
+        like_count: %Schema{type: :integer},
+        liked: Fields.liked()
+      }
+    })
+  end
+
+  defmodule Replies do
+    @moduledoc false
+    OpenApiSpex.schema(%{
+      title: "Replies",
+      type: :object,
+      required: [:replies],
+      properties: %{
+        replies: %Schema{
+          type: :array,
+          items: RevixWeb.ApiSchemas.Reply,
+          description: "Each reply is followed by the replies to it, oldest first"
+        }
+      }
+    })
+  end
+
+  defmodule Likes do
+    @moduledoc false
+    OpenApiSpex.schema(%{
+      title: "Likes",
+      type: :object,
+      required: [:people, :next_cursor],
+      properties: %{
+        people: %Schema{type: :array, items: RevixWeb.ApiSchemas.Person},
+        next_cursor: Fields.next_cursor()
+      }
     })
   end
 

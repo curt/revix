@@ -6,7 +6,7 @@ defmodule RevixWeb.ApiV1.CheckinController do
   alias Revix.AppEntries
   alias Revix.Entries
   alias RevixWeb.ApiSchemas
-  alias RevixWeb.ApiV1.{EntryJSON, Responses}
+  alias RevixWeb.ApiV1.{EntryResponse, Responses}
   alias RevixWeb.CanonicalRoutes
 
   action_fallback RevixWeb.ApiV1.FallbackController
@@ -28,7 +28,7 @@ defmodule RevixWeb.ApiV1.CheckinController do
 
   def drafts(conn, _params) do
     drafts = Entries.get_draft_checkins_for_person(conn.assigns.current_scope.person)
-    conn |> put_view(json: EntryJSON) |> render(:index, entries: drafts)
+    EntryResponse.list(conn, drafts)
   end
 
   operation(:create,
@@ -48,7 +48,7 @@ defmodule RevixWeb.ApiV1.CheckinController do
              Map.take(params, @create_fields),
              CanonicalRoutes.app_entry_urls()
            ) do
-      conn |> put_status(:created) |> show(checkin)
+      conn |> put_status(:created) |> EntryResponse.show(checkin)
     end
   end
 
@@ -71,7 +71,7 @@ defmodule RevixWeb.ApiV1.CheckinController do
              Map.take(params, @update_fields),
              CanonicalRoutes.app_entry_urls()
            ) do
-      show(conn, checkin)
+      EntryResponse.show(conn, checkin)
     end
   end
 
@@ -89,9 +89,7 @@ defmodule RevixWeb.ApiV1.CheckinController do
 
   def publish(conn, %{"id" => id}) do
     with {:ok, checkin} <- AppEntries.publish_checkin(conn.assigns.current_scope, id) do
-      show(conn, checkin)
+      EntryResponse.show(conn, checkin)
     end
   end
-
-  defp show(conn, checkin), do: conn |> put_view(json: EntryJSON) |> render(:show, entry: checkin)
 end

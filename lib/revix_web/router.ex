@@ -105,6 +105,10 @@ defmodule RevixWeb.Router do
     get "/places/nearby", PlaceController, :nearby
     get "/checkins/drafts", CheckinController, :drafts
     get "/posts/drafts", PostController, :drafts
+    get "/timeline", TimelineController, :index
+    get "/entries/:id", EntryController, :show
+    get "/entries/:id/replies", EntryController, :replies
+    get "/entries/:id/likes", EntryController, :likes
   end
 
   scope "/api/v1", RevixWeb.ApiV1 do

@@ -5,6 +5,12 @@ defmodule RevixWeb.ApiV1.PersonJSON do
 
   def show(%{person: person}), do: data(person)
 
+  def page(%{people: people, next_cursor: next_cursor}),
+    do: %{people: Enum.map(people, &data/1), next_cursor: next_cursor}
+
+  @doc "Nil for someone whose profile isn't stored here."
+  def data(nil), do: nil
+
   def data(person) do
     %{
       id: person.id,

@@ -79,6 +79,28 @@ defmodule Revix.Entries.Query do
     )
   end
 
+  @doc "Keeps entries by `viewer_uri` or by someone they follow (accepted, active)."
+  def by_self_or_followed(query, viewer_uri) do
+    where(
+      query,
+      [e],
+      e.author_uri == ^viewer_uri or e.author_uri in subquery(followed_by(viewer_uri))
+    )
+  end
+
+  @doc """
+  Keeps what stands on its own: check-ins, posts, and remote notes that reply
+  to nothing, which is how other servers' posts arrive.
+  """
+  def top_level(query) do
+    where(
+      query,
+      [e],
+      e.type in [:checkin, :post] or
+        (e.type == :note and e.origin == :remote and is_nil(e.in_reply_to_uri))
+    )
+  end
+
   defp companion_on(viewer_uri) do
     from ep in Revix.EntryPeople.EntryPerson,
       where: ep.person_uri == ^viewer_uri and ep.type == ^:companion,
@@ -133,6 +155,20 @@ defmodule Revix.Entries.Query do
       entry_places: [:place],
       entry_images: ordered_entry_images_query(),
       entry_traces: [trace: :author],
+      tags: ordered_tags_query()
+    ]
+
+    preload(query, ^preloads)
+  end
+
+  @doc "Preloads to show an entry of any type."
+  def with_entry_preloads(query) do
+    preloads = [
+      :author,
+      :place,
+      companions: [:person],
+      entry_places: [:place],
+      entry_images: ordered_entry_images_query(),
       tags: ordered_tags_query()
     ]
 

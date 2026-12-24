@@ -21,5 +21,17 @@ defmodule RevixWeb.ApiV1.Responses do
 
   def not_found, do: [not_found: {"Not found", "application/json", ApiSchemas.Error}]
 
+  @doc "The query parameters `RevixWeb.ApiV1.Paging` reads."
+  def page_params do
+    [
+      cursor: [
+        in: :query,
+        type: :string,
+        description: "The last page's `next_cursor`; leave out for the first page"
+      ],
+      limit: [in: :query, type: :integer, description: "At most 100, default 50"]
+    ]
+  end
+
   def security(scope), do: [%{"oauth" => [scope]}]
 end
