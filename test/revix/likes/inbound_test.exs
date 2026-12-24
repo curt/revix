@@ -119,6 +119,134 @@ defmodule Revix.Likes.InboundTest do
     assert %{like_uri: ["has already been taken"]} = errors_on(changeset)
   end
 
+  describe "Likes and Undos arriving out of order" do
+    @alice "https://remote.example.com/users/alice"
+    @entry "https://example.com/entries/1"
+
+    defp like_as(n, object_uri \\ @entry) do
+      Likes.Inbound.upsert_like(%{
+        author_uri: @alice,
+        object_uri: object_uri,
+        like_uri: "urn:like:#{n}"
+      })
+    end
+
+    defp undo_as(n, object_uri \\ nil),
+      do: Likes.Inbound.undo_like_by_uri(@alice, "urn:like:#{n}", object_uri)
+
+    defp liked?(object_uri \\ @entry), do: Likes.get_active_like(@alice, object_uri) != nil
+
+    test "an active like sent again takes the new id and keeps its time" do
+      {:ok, like} = like_as(1)
+      Repo.update!(Ecto.Changeset.change(like, published_at_utc: ~U[2024-01-01 10:00:00Z]))
+
+      assert {:ok, %Like{like_uri: "urn:like:2"}} = like_as(2)
+
+      assert %Like{like_uri: "urn:like:2", published_at_utc: ~U[2024-01-01 10:00:00Z]} =
+               Repo.get!(Like, like.id)
+    end
+
+    test "an unlike a day after the last id ends a like whose first Undo was lost" do
+      {:ok, _} = like_as(1)
+      {:ok, like} = like_as(2)
+      day_ago = DateTime.add(DateTime.utc_now(:second), -1, :day)
+      Repo.update!(Ecto.Changeset.change(like, uri_replaced_at: day_ago))
+
+      assert {:ok, %Like{unliked_at: %DateTime{}}} = undo_as(2)
+      refute liked?()
+    end
+
+    test "an older Like and its Undo leave the newer like" do
+      {:ok, like} = like_as(2)
+      {:ok, _} = like_as(1)
+
+      assert {:error, :not_found} = undo_as(1)
+      assert %Like{like_uri: "urn:like:2", unliked_at: nil} = Repo.get!(Like, like.id)
+      assert {:ok, _} = undo_as(2)
+    end
+
+    test "a bare Undo of an earlier id leaves the like" do
+      {:ok, _} = like_as(1)
+      {:ok, _} = like_as(2)
+
+      assert {:error, :not_found} = undo_as(1)
+      assert liked?()
+      assert {:ok, _} = undo_as(2)
+      refute liked?()
+    end
+
+    test "a Like undone before it arrived is ignored" do
+      {:ok, like} = like_as(2)
+      assert {:error, :not_found} = undo_as(1, @entry)
+
+      assert {:ok, :ignored} = like_as(1)
+      assert Repo.get!(Like, like.id).like_uri == "urn:like:2"
+
+      {:ok, _} = undo_as(2)
+      assert {:ok, :ignored} = like_as(1)
+      refute liked?()
+    end
+
+    test "a Like undone after the like ended doesn't revive it" do
+      {:ok, _} = like_as(2)
+      {:ok, _} = undo_as(2)
+      assert {:error, :not_found} = undo_as(1, @entry)
+
+      assert {:ok, :ignored} = like_as(1)
+      refute liked?()
+    end
+
+    test "an ended like isn't ended again by its pair" do
+      {:ok, _} = like_as(1)
+      {:ok, _} = Likes.Inbound.undo_like(@alice, @entry)
+
+      assert {:error, :not_found} = Likes.Inbound.undo_like(@alice, @entry)
+    end
+
+    test "a bare unknown id is not remembered" do
+      {:ok, like} = like_as(1)
+
+      assert {:error, :not_found} = undo_as(2)
+      assert Repo.get!(Like, like.id).undone_uris == []
+    end
+
+    test "ids from before an unlike don't count" do
+      {:ok, _} = like_as(1)
+      {:ok, _} = like_as(2)
+      {:ok, _} = Likes.Inbound.undo_like(@alice, @entry)
+      {:ok, _} = like_as(3)
+
+      assert {:ok, _} = undo_as(3)
+      refute liked?()
+    end
+
+    test "the like ends if another took the id to go back to" do
+      other = "https://example.com/entries/2"
+      {:ok, _} = like_as(1)
+      {:ok, _} = like_as(2)
+      {:ok, _} = like_as(1, other)
+
+      assert {:ok, %Like{object_uri: @entry}} = undo_as(2)
+      refute liked?()
+      assert liked?(other)
+    end
+
+    test "an active like can't take the id of the author's other like" do
+      {:ok, _} = like_as(1)
+      {:ok, _} = like_as(2, "https://example.com/entries/2")
+
+      assert {:error, changeset} = like_as(2)
+      assert %{like_uri: ["has already been taken"]} = errors_on(changeset)
+    end
+
+    test "an empty id is refused" do
+      {:ok, _} = like_as(1)
+
+      assert {:error, %Ecto.Changeset{}} =
+               Likes.Inbound.upsert_like(%{author_uri: @alice, object_uri: @entry, like_uri: ""})
+    end
+  end
+
   describe "undo_like_by_uri/2" do
     setup %{checkin: checkin} do
       {:ok, like} =

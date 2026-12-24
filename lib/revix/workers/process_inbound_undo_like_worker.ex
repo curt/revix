@@ -7,6 +7,7 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorker do
   use Oban.Worker, queue: :federation, max_attempts: 1
 
   alias Revix.{Entries, Likes}
+  alias Revix.Workers.LocalUriResolver
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"activity" => activity, "person_id" => _person_id}}) do
@@ -17,11 +18,11 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorker do
         uri when is_binary(uri) ->
           Likes.Inbound.undo_like_by_uri(actor_uri, uri)
 
-        %{"id" => like_uri} when is_binary(like_uri) ->
-          Likes.Inbound.undo_like_by_uri(actor_uri, like_uri)
+        %{"id" => like_uri} = like when is_binary(like_uri) ->
+          Likes.Inbound.undo_like_by_uri(actor_uri, like_uri, liked(like["object"]))
 
         %{"actor" => ^actor_uri, "object" => object_uri} when is_binary(object_uri) ->
-          Likes.Inbound.undo_like(actor_uri, object_uri)
+          Likes.Inbound.undo_like(actor_uri, liked(object_uri))
 
         _ ->
           :ok
@@ -42,6 +43,9 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorker do
         {:error, reason}
     end
   end
+
+  defp liked(url) when is_binary(url), do: LocalUriResolver.resolve(url)
+  defp liked(_object), do: nil
 
   defp broadcast_unlike(object_uri, author_uri) do
     case Entries.get_entry_context_uri(object_uri) do

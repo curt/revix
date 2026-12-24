@@ -25,6 +25,9 @@ defmodule Revix.Workers.ProcessInboundLikeWorker do
            object_uri: object_uri,
            like_uri: like_uri(activity["id"])
          }) do
+      {:ok, :ignored} ->
+        :ok
+
       {:ok, like} ->
         broadcast_like(object_uri, actor_uri)
         broadcast_feed_like(like)

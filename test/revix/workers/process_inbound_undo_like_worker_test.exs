@@ -101,6 +101,50 @@ defmodule Revix.Workers.ProcessInboundUndoLikeWorkerTest do
     end
   end
 
+  describe "perform/1 — a late Undo" do
+    setup do
+      checkin = checkin_fixture()
+
+      {:ok, like} =
+        Likes.Inbound.upsert_like(%{
+          author_uri: @actor_uri,
+          object_uri: checkin.uri,
+          like_uri: @like_uri
+        })
+
+      Entries.subscribe_to_context(checkin.context)
+      %{like: like, page: checkin.url}
+    end
+
+    defp undo(object) do
+      perform_job(ProcessInboundUndoLikeWorker, %{
+        "activity" => %{"type" => "Undo", "actor" => @actor_uri, "object" => object},
+        "person_id" => "11111111111"
+      })
+    end
+
+    test "remembers its id by the entry it names, and announces nothing", context do
+      object = %{"id" => "urn:like:old", "actor" => @actor_uri, "object" => context.page}
+
+      assert :ok = undo(object)
+
+      assert %Like{unliked_at: nil, undone_uris: ["urn:like:old"]} =
+               Repo.get!(Like, context.like.id)
+
+      refute_received {:entry_unliked, _, _}
+    end
+
+    test "needs only the id when the object isn't a URL", context do
+      assert :ok = undo(%{"id" => @like_uri, "object" => %{"type" => "Note"}})
+      assert %Like{unliked_at: %DateTime{}} = Repo.get!(Like, context.like.id)
+    end
+
+    test "without an id, finds the entry by its page", context do
+      assert :ok = undo(%{"id" => nil, "actor" => @actor_uri, "object" => context.page})
+      assert %Like{unliked_at: %DateTime{}} = Repo.get!(Like, context.like.id)
+    end
+  end
+
   describe "perform/1 — broadcast" do
     test "broadcasts :entry_unliked when the unliked object is a local entry" do
       person = person_fixture()

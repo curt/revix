@@ -72,6 +72,26 @@ defmodule Revix.Workers.ProcessInboundLikeWorkerTest do
       assert Repo.aggregate(from(l in Like, where: l.author_uri == ^@actor_uri), :count) == 1
     end
 
+    test "announces nothing for a like undone before it arrived" do
+      person = person_fixture()
+      checkin = checkin_fixture()
+
+      like = fn id ->
+        perform_job(ProcessInboundLikeWorker, %{
+          "activity" => %{base_activity() | "id" => id, "object" => checkin.uri},
+          "person_id" => person.id
+        })
+      end
+
+      assert :ok = like.(@like_uri)
+      Revix.Likes.Inbound.undo_like_by_uri(@actor_uri, "urn:like:old", checkin.uri)
+      Entries.subscribe_to_context(checkin.context)
+
+      assert :ok = like.("urn:like:old")
+      refute_received {:entry_liked, _, _}
+      assert Repo.get_by!(Like, author_uri: @actor_uri).like_uri == @like_uri
+    end
+
     test "stores a like whose id another actor already used" do
       person = person_fixture()
 

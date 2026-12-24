@@ -1,4 +1,4 @@
-defmodule Revix.FollowConcurrencyTest do
+defmodule Revix.InboundConcurrencyTest do
   use ExUnit.Case, async: false
 
   import Ecto.Query
@@ -7,6 +7,8 @@ defmodule Revix.FollowConcurrencyTest do
   alias Revix.Ecto.Base58Id
   alias Revix.Follows
   alias Revix.Follows.Follow
+  alias Revix.Likes
+  alias Revix.Likes.Like
   alias Revix.Repo
 
   setup do
@@ -38,7 +40,7 @@ defmodule Revix.FollowConcurrencyTest do
     newer = "urn:follow:#{follow.id}:2"
 
     assert {:ok, _} =
-             while_changing(context, [unfollowed_at: DateTime.utc_now(:second)], fn ->
+             while_changing(context, follow, [unfollowed_at: DateTime.utc_now(:second)], fn ->
                Follows.upsert_inbound_follow(%{
                  uri: newer,
                  follower_uri: follow.follower_uri,
@@ -53,7 +55,7 @@ defmodule Revix.FollowConcurrencyTest do
     newer = "urn:follow:#{follow.id}:2"
 
     assert {:error, :not_found} =
-             while_changing(context, [uri: newer], fn ->
+             while_changing(context, follow, [uri: newer], fn ->
                Follows.undo_inbound_follow_by_uri(
                  follow.follower_uri,
                  follow.uri,
@@ -75,7 +77,7 @@ defmodule Revix.FollowConcurrencyTest do
     ]
 
     assert {:error, :not_found} =
-             while_changing(context, replaced, fn ->
+             while_changing(context, follow, replaced, fn ->
                Follows.undo_inbound_follow_by_uri(
                  follow.follower_uri,
                  late,
@@ -88,7 +90,7 @@ defmodule Revix.FollowConcurrencyTest do
   end
 
   test "remembering an undone id keeps one stored meanwhile", %{follow: follow} = context do
-    while_changing(context, [undone_uris: ["urn:a"]], fn ->
+    while_changing(context, follow, [undone_uris: ["urn:a"]], fn ->
       Follows.undo_inbound_follow_by_uri(follow.follower_uri, "urn:b", follow.following_uri)
     end)
 
@@ -97,20 +99,63 @@ defmodule Revix.FollowConcurrencyTest do
 
   test "an Undo by pair finds nothing once another ended it", %{follow: follow} = context do
     assert {:error, :not_found} =
-             while_changing(context, [unfollowed_at: DateTime.utc_now(:second)], fn ->
+             while_changing(context, follow, [unfollowed_at: DateTime.utc_now(:second)], fn ->
                Follows.undo_inbound_follow(follow.follower_uri, follow.following_uri)
              end)
   end
 
-  # Runs `callback` on its own connection while another one holds the follow
+  describe "likes" do
+    setup do
+      id = Base58Id.autogenerate()
+
+      attrs = %{
+        author_uri: "https://remote.example.com/users/#{id}",
+        object_uri: "https://remote.example.com/entries/#{id}",
+        like_uri: "urn:like:#{id}:1"
+      }
+
+      on_exit(fn ->
+        unboxed(fn ->
+          Repo.delete_all(from l in Like, where: l.author_uri == ^attrs.author_uri)
+        end)
+      end)
+
+      {:ok, like} = unboxed(fn -> Likes.Inbound.upsert_like(attrs) end)
+      %{like: like, attrs: attrs}
+    end
+
+    test "an Undo during a newer Like leaves it active", %{like: like, attrs: attrs} = context do
+      newer = "urn:like:#{like.id}:2"
+
+      assert {:error, :not_found} =
+               while_changing(context, like, [like_uri: newer], fn ->
+                 Likes.Inbound.undo_like_by_uri(attrs.author_uri, like.like_uri, attrs.object_uri)
+               end)
+
+      assert %Like{like_uri: ^newer, unliked_at: nil} = reload(like)
+    end
+
+    test "a Like during an Undo revives the like", %{like: like, attrs: attrs} = context do
+      newer = "urn:like:#{like.id}:2"
+
+      assert {:ok, _} =
+               while_changing(context, like, [unliked_at: DateTime.utc_now(:second)], fn ->
+                 Likes.Inbound.upsert_like(%{attrs | like_uri: newer})
+               end)
+
+      assert %Like{like_uri: ^newer, unliked_at: nil} = reload(like)
+    end
+  end
+
+  # Runs `callback` on its own connection while another one holds `record`
   # changed by `fields`, committing only once `callback` waits for it.
-  defp while_changing(%{follow: follow, supervisor: supervisor}, fields, callback) do
+  defp while_changing(%{supervisor: supervisor}, %schema{id: id}, fields, callback) do
     parent = self()
 
     change =
       on_connection(supervisor, fn ->
         Repo.transaction(fn ->
-          Repo.update_all(from(f in Follow, where: f.id == ^follow.id), set: fields)
+          Repo.update_all(from(r in schema, where: r.id == ^id), set: fields)
           send(parent, {:changed, backend_pid()})
 
           receive do
@@ -152,7 +197,7 @@ defmodule Revix.FollowConcurrencyTest do
     pid
   end
 
-  defp reload(follow), do: unboxed(fn -> Repo.get!(Follow, follow.id) end)
+  defp reload(%schema{id: id}), do: unboxed(fn -> Repo.get!(schema, id) end)
   defp unboxed(callback), do: Sandbox.unboxed_run(Repo, callback)
 
   defp on_connection(supervisor, callback),
