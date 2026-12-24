@@ -37,7 +37,7 @@ defmodule Revix.MixProject do
   def application do
     [
       mod: {Revix.Application, []},
-      extra_applications: [:logger, :runtime_tools, :xmerl]
+      extra_applications: [:logger, :runtime_tools]
     ]
   end
 
@@ -95,7 +95,7 @@ defmodule Revix.MixProject do
       {:ex_aws_s3, "~> 2.0"},
       {:hackney, "~> 1.9"},
       {:sweet_xml, "~> 0.6"},
-      {:haversine, "~> 0.1.0"},
+      {:gpx_trace, github: "curt/gpx_trace", tag: "v0.1.0"},
       {:geo_postgis, "~> 3.7"},
       {:timex, "~> 3.7"},
       {:routex, "~> 1.3"},

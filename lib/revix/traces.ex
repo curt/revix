@@ -1,7 +1,8 @@
 defmodule Revix.Traces do
   @moduledoc """
   GPS traces: uploading, normalizing, and storing GPX files, and relating
-  traces to places (through their waypoints) and to entries.
+  traces to places (through their waypoints) and to entries. The `gpx_trace`
+  library reads, normalizes and writes the GPX.
 
   Only owners and contributors may upload traces, and only a trace's author
   (while still a contributor or owner) may change or delete it or link its
@@ -14,11 +15,14 @@ defmodule Revix.Traces do
   alias Revix.People.Scope
   alias Revix.Places.Place
   alias Revix.Repo
-  alias Revix.Traces.{EntryTrace, GpxParser, GpxWriter, Processor, Summary, Trace, Waypoint}
+  alias Revix.Traces.{EntryTrace, Trace, Waypoint}
   alias Revix.Uploaders.Gpx, as: GpxUploader
   alias Revix.Uploaders.Validation
 
   @stored_files ["raw.gpx", "trace.gpx"]
+
+  # `assets/js/gpx_layer.js` reads waypoint ids from this namespace.
+  @gpx_options [creator: "Revix", extension: {"revix", "urn:revix:gpx:1"}]
 
   ## Creating
 
@@ -32,8 +36,8 @@ defmodule Revix.Traces do
   def create_trace(scope, %{path: path, filename: filename}, attrs) do
     with :ok <- authorize_upload(Scope.contributor?(scope)),
          :ok <- validate_upload(path, filename),
-         {:ok, gpx} <- GpxParser.parse_file(path) do
-      normalized = gpx |> Processor.normalize() |> with_waypoint_ids()
+         {:ok, gpx} <- GpxTrace.parse_file(path) do
+      normalized = gpx |> GpxTrace.normalize() |> with_waypoint_ids()
 
       %Trace{id: Base58Id.autogenerate()}
       |> Trace.create_changeset(trace_attrs(scope, gpx, normalized, filename, attrs))
@@ -78,7 +82,7 @@ defmodule Revix.Traces do
   # Normalizing drops the points of stops, and a trace may begin or end with
   # one, or be nothing else, so its times come from the parsed file.
   defp summarize(normalized, gpx) do
-    %{Summary.summarize(gpx) | distance_meters: Summary.summarize(normalized).distance_meters}
+    %{GpxTrace.summarize(gpx) | distance_meters: GpxTrace.summarize(normalized).distance_meters}
   end
 
   defp trace_name(attrs, gpx, filename) do
@@ -109,7 +113,7 @@ defmodule Revix.Traces do
       raw = Path.join(dir, "raw.gpx")
       File.cp!(path, raw)
       file = Path.join(dir, "trace.gpx")
-      :ok = GpxWriter.write_file(normalized, file)
+      :ok = GpxTrace.write_file(normalized, file, @gpx_options)
 
       changeset
       |> Trace.attachments_changeset(%{raw_file: upload(raw), file: upload(file)})
@@ -352,7 +356,7 @@ defmodule Revix.Traces do
            :ok <- authorize(scope, trace),
            {:ok, waypoint} <- trace.waypoints |> Enum.find(&(&1.id == id)) |> found(),
            {:ok, stored} <- read_stored(trace, "trace.gpx"),
-           {:ok, gpx} <- GpxParser.parse(stored, allow_no_tracks: true),
+           {:ok, gpx} <- GpxTrace.parse(stored, allow_no_tracks: true),
            {:ok, result, waypoints} <- change.(waypoint, trace.waypoints),
            :ok <- store_gpx(trace, %{gpx | waypoints: Enum.map(waypoints, &gpx_waypoint/1)}) do
         {:ok, result}
@@ -396,7 +400,7 @@ defmodule Revix.Traces do
   defp gpx_waypoint(%Waypoint{} = waypoint) do
     {lat, lon} = Waypoint.lat_lon(waypoint)
 
-    %Revix.Traces.Gpx.Waypoint{
+    %GpxTrace.Waypoint{
       id: waypoint.id,
       name: waypoint.name,
       lat: lat,
@@ -416,7 +420,7 @@ defmodule Revix.Traces do
 
     try do
       file = Path.join(dir, "trace.gpx")
-      :ok = GpxWriter.write_file(gpx, file)
+      :ok = GpxTrace.write_file(gpx, file, @gpx_options)
 
       with {:ok, trace} <- trace |> Trace.touch_file_changeset() |> Repo.update() do
         trace |> upload_gpx(file) |> stored()
@@ -458,8 +462,8 @@ defmodule Revix.Traces do
     with {:ok, trace} <- Trace |> Repo.get(id) |> found(),
          :ok <- authorize(scope, trace),
          {:ok, raw} <- read_stored(trace, "raw.gpx"),
-         {:ok, gpx} <- GpxParser.parse(raw) do
-      replace_processed(scope, id, gpx, Processor.normalize(gpx))
+         {:ok, gpx} <- GpxTrace.parse(raw) do
+      replace_processed(scope, id, gpx, GpxTrace.normalize(gpx))
     end
   end
 
@@ -512,7 +516,7 @@ defmodule Revix.Traces do
   defp edited?(%Waypoint{kind: :marked, name: name}, file_names), do: name not in file_names
 
   defp edited?(%Waypoint{kind: kind, name: name}, _file_names),
-    do: name != Processor.default_name(kind)
+    do: name != GpxTrace.default_name(kind)
 
   defp replace_waypoints(trace, waypoints) do
     Repo.delete_all(from w in Waypoint, where: w.trace_id == ^trace.id)

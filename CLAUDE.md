@@ -55,7 +55,7 @@ Phoenix 1.8, `phx.gen.auth`, built for ActivityPub federation. Each context's mo
 - **Tags**: author-scoped; slug and `hashtag` unique per author. Only the author edits; edits re-deliver tagged published entries.
 - **Blocks**: `:user` matches one actor URI, `:domain` a host and subdomains. Enforced in `InboxController` (before key fetch), `Federation.Actors`, `Workers.BlockedActorGuard`, and `Follows.get_deliverable_followers/1`.
 - **Imports**: `Revix.Imports` never broadcasts, delivers or notifies. API auth via owner-only `Revix.ApiTokens`; client is the `revix-import` repo.
-- **Traces**: `Traces.Processor` output is pinned by a golden test. Only the author edits (`Traces.can_edit?/2`).
+- **Traces**: the `gpx_trace` library parses, normalizes and writes GPX. `traces_output_test.exs` pins what is stored; never regenerate its files. Only the author edits (`Traces.can_edit?/2`).
 
 ## Conventions
 
@@ -66,7 +66,7 @@ Phoenix 1.8, `phx.gen.auth`, built for ActivityPub federation. Each context's mo
 - **References**: `author_uri`, `place_uri`, `entry_uri`, `in_reply_to_uri` hold canonical URLs, not FKs.
 - **Moduledocs**: every module states what it owns in a sentence or two. Needing "and" for unrelated jobs means split the module. Update when responsibility changes.
 - **Branching**: prefer multi-clause private functions over nested `case`/`if`. Drop no-op `with ... else {:error, r} -> {:error, r}`.
-- **Large collections** (trackpoints, uploads, full tables): chain `Stream`, finish with one `Enum`; never `acc ++ list` in a loop. Check `Traces.Processor` changes against a ~200k-point trace.
+- **Large collections** (trackpoints, uploads, full tables): chain `Stream`, finish with one `Enum`; never `acc ++ list` in a loop.
 - **Contexts**: list functions return bare lists; fallible ones `{:ok, _} | {:error, atom}`. Opts are keyword lists read with `Keyword.get/3`. Use a private `*_ok_or_not_found/1` helper.
 - **Site menu**: entries live in `RevixWeb.Menu`, not the layout; hiding one is not authorization.
 - **README**: update it for substantial features, same style, ≤20% word growth.

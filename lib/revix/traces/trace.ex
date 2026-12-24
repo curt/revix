@@ -70,7 +70,7 @@ defmodule Revix.Traces.Trace do
   end
 
   @doc """
-  Takes a fresh `Revix.Traces.Summary` of the recording: its distance and its
+  Takes a fresh `GpxTrace.Summary` of the recording: its distance and its
   UTC times, with local times in the zones the trace already has.
   """
   def reprocess_changeset(trace, %{distance_meters: distance, starts_at: starts, ends_at: ends}) do

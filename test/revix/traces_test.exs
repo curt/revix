@@ -3,7 +3,7 @@ defmodule Revix.TracesTest do
 
   alias Revix.Repo
   alias Revix.Traces
-  alias Revix.Traces.{EntryTrace, GpxParser, GpxWriter, Processor, Summary, Trace, Waypoint}
+  alias Revix.Traces.{EntryTrace, Trace, Waypoint}
 
   import Revix.EntriesFixtures
   import Revix.PlacesFixtures
@@ -146,9 +146,9 @@ defmodule Revix.TracesTest do
 
       trace = create!(scope, %{"name" => "Morning", "timezone" => "America/Denver"}, upload)
 
-      {:ok, parsed} = GpxParser.parse_file(walk_gpx_path())
-      normalized = Processor.normalize(parsed)
-      summary = Summary.summarize(normalized)
+      {:ok, parsed} = GpxTrace.parse_file(walk_gpx_path())
+      normalized = GpxTrace.normalize(parsed)
+      summary = GpxTrace.summarize(normalized)
 
       assert %Trace{
                author_uri: author_uri,
@@ -173,7 +173,9 @@ defmodule Revix.TracesTest do
       with_ids = Enum.zip_with(normalized.waypoints, trace.waypoints, &%{&1 | id: &2.id})
 
       assert File.read!(stored_path(trace, "trace.gpx")) ==
-               %{normalized | waypoints: with_ids} |> GpxWriter.stream() |> Enum.join()
+               %{normalized | waypoints: with_ids}
+               |> GpxTrace.stream(creator: "Revix", extension: {"revix", "urn:revix:gpx:1"})
+               |> Enum.join()
 
       assert Repo.get!(Trace, trace.id).file.file_name == "trace.gpx"
     end
@@ -181,8 +183,8 @@ defmodule Revix.TracesTest do
     test "records the waypoints in order" do
       trace = create!(scope_fixture(:contributor))
 
-      {:ok, parsed} = GpxParser.parse_file(walk_gpx_path())
-      expected = Processor.normalize(parsed).waypoints
+      {:ok, parsed} = GpxTrace.parse_file(walk_gpx_path())
+      expected = GpxTrace.normalize(parsed).waypoints
 
       waypoints =
         Repo.all(from w in Waypoint, where: w.trace_id == ^trace.id, order_by: w.position)
@@ -588,7 +590,7 @@ defmodule Revix.TracesTest do
       author = scope_fixture(:contributor)
       trace = create!(author)
       stored = File.read!(stored_path(trace, "trace.gpx"))
-      {:ok, before} = GpxParser.parse(stored)
+      {:ok, before} = GpxTrace.parse(stored)
       marked = Enum.find(trace.waypoints, &(&1.kind == :marked))
 
       assert {:ok, %Waypoint{}} = Traces.delete_waypoint(author, marked)
@@ -597,7 +599,7 @@ defmodule Revix.TracesTest do
       refute Enum.any?(kept, &(&1.id == marked.id))
       assert length(kept) == length(trace.waypoints) - 1
 
-      {:ok, rewritten} = GpxParser.parse_file(stored_path(trace, "trace.gpx"))
+      {:ok, rewritten} = GpxTrace.parse_file(stored_path(trace, "trace.gpx"))
       assert rewritten.tracks == before.tracks
       assert rewritten.name == before.name
       assert Enum.map(rewritten.waypoints, & &1.name) == Enum.map(kept, & &1.name)
@@ -709,7 +711,7 @@ defmodule Revix.TracesTest do
 
       {:ok, _} = Traces.delete_waypoint(author, second)
 
-      {:ok, gpx} = GpxParser.parse_file(stored_path(trace, "trace.gpx"))
+      {:ok, gpx} = GpxTrace.parse_file(stored_path(trace, "trace.gpx"))
       assert "Renamed First" in Enum.map(gpx.waypoints, & &1.name)
     end
   end
@@ -722,7 +724,7 @@ defmodule Revix.TracesTest do
     end
 
     defp stored_names(trace) do
-      {:ok, gpx} = GpxParser.parse_file(stored_path(trace, "trace.gpx"))
+      {:ok, gpx} = GpxTrace.parse_file(stored_path(trace, "trace.gpx"))
       Enum.map(gpx.waypoints, & &1.name)
     end
 
@@ -731,7 +733,7 @@ defmodule Revix.TracesTest do
       trace: trace,
       stop: stop
     } do
-      {:ok, before} = GpxParser.parse_file(stored_path(trace, "trace.gpx"))
+      {:ok, before} = GpxTrace.parse_file(stored_path(trace, "trace.gpx"))
 
       assert {:ok, %Waypoint{name: "Lunch"}} = Traces.rename_waypoint(author, stop, "  Lunch ")
 
@@ -741,7 +743,7 @@ defmodule Revix.TracesTest do
       assert "Lunch" in stored_names(trace)
       assert length(waypoints) == length(trace.waypoints)
 
-      {:ok, after_rename} = GpxParser.parse_file(stored_path(trace, "trace.gpx"))
+      {:ok, after_rename} = GpxTrace.parse_file(stored_path(trace, "trace.gpx"))
       assert after_rename.tracks == before.tracks
     end
 
@@ -1091,8 +1093,8 @@ defmodule Revix.TracesTest do
 
       {:ok, reprocessed} = Traces.reprocess_trace(author, Repo.get!(Trace, trace.id))
 
-      {:ok, gpx} = GpxParser.parse_file(gap_gpx_path())
-      summary = gpx |> Processor.normalize() |> Summary.summarize()
+      {:ok, gpx} = GpxTrace.parse_file(gap_gpx_path())
+      summary = gpx |> GpxTrace.normalize() |> GpxTrace.summarize()
 
       assert reprocessed.distance_meters == summary.distance_meters
       assert reprocessed.starts_at_utc == ~U[2026-05-08 14:00:00Z]
