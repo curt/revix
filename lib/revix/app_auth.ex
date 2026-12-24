@@ -8,7 +8,8 @@ defmodule Revix.AppAuth do
   token (one hour) and a refresh token (60 days, renewed on each use).
   Refreshing rotates both. The replaced refresh token may be retried for a
   minute, in case the response was lost, and rotates again; after that it
-  revokes the grant, since only a copy could still hold it. Tokens and codes
+  revokes the grant, since only a copy could still hold it. So does a token
+  that such a retry superseded: two holders are refreshing. Tokens and codes
   are stored only as SHA-256 hashes.
   """
 
@@ -36,6 +37,7 @@ defmodule Revix.AppAuth do
   def validate_authorization(params) do
     with {:ok, client} <- Client.fetch(params["client_id"]),
          {:ok, redirect_uri} <- registered_redirect(client, params["redirect_uri"]),
+         {:ok, state} <- state(params["state"]),
          :ok <- response_type(params["response_type"]),
          {:ok, challenge} <- challenge(params["code_challenge"], params["code_challenge_method"]),
          {:ok, scopes} <- parse_scopes(params["scope"]) do
@@ -45,7 +47,7 @@ defmodule Revix.AppAuth do
          redirect_uri: redirect_uri,
          scopes: scopes,
          code_challenge: challenge,
-         state: params["state"]
+         state: state
        }}
     end
   end
@@ -53,6 +55,9 @@ defmodule Revix.AppAuth do
   defp registered_redirect(%Client{redirect_uris: uris}, uri) do
     if uri in uris, do: {:ok, uri}, else: {:error, :invalid_redirect_uri}
   end
+
+  defp state(state) when is_nil(state) or is_binary(state), do: {:ok, state}
+  defp state(_state), do: {:error, :invalid_request}
 
   defp response_type("code"), do: :ok
   defp response_type(_type), do: {:error, :unsupported_response_type}
@@ -110,6 +115,7 @@ defmodule Revix.AppAuth do
     with {:ok, fields} <-
            required(params, ["code", "code_verifier", "client_id", "redirect_uri"]),
          :ok <- verifier_format(fields["code_verifier"]),
+         :ok <- storable(params["device_name"]),
          {:ok, code} <- take_code(fields["code"], now),
          :ok <- matching_code(code, fields),
          {:ok, client} <- Client.fetch(code.client_id) do
@@ -122,7 +128,7 @@ defmodule Revix.AppAuth do
   @doc """
   The `refresh_token` grant: rotates both tokens and extends the refresh
   token. The refresh token it replaced rotates again within a minute of
-  that refresh, and later revokes the grant.
+  that refresh, and later revokes the grant, as does one a retry superseded.
   Returns `{:ok, tokens}` or `{:error, :invalid_request | :invalid_grant}`.
   """
   def refresh_tokens(params, opts \\ []) do
@@ -142,11 +148,19 @@ defmodule Revix.AppAuth do
   defp lock_grant_by_refresh(refresh_hash) do
     query =
       from g in Grant,
-        where:
-          g.refresh_token_hash == ^refresh_hash or g.previous_refresh_token_hash == ^refresh_hash,
+        where: ^refresh_token_match(refresh_hash),
         lock: "FOR UPDATE"
 
     {refresh_hash, Repo.one(query)}
+  end
+
+  # The current refresh token, the one it replaced, or one a retry superseded.
+  defp refresh_token_match(token_hash) do
+    dynamic(
+      [g],
+      g.refresh_token_hash == ^token_hash or g.previous_refresh_token_hash == ^token_hash or
+        fragment("? @> ARRAY[?]::bytea[]", g.superseded_refresh_token_hashes, ^token_hash)
+    )
   end
 
   defp refresh({_hash, nil}, _client_id, _now), do: {:error, :invalid_grant}
@@ -156,13 +170,18 @@ defmodule Revix.AppAuth do
   end
 
   # A retry whose first response was lost: rotate again, keeping the window.
-  defp refresh({_previous, grant}, client_id, now) do
+  # Remember the token this supersedes, since its holder isn't the one retrying.
+  defp refresh({hash, %Grant{previous_refresh_token_hash: hash} = grant}, client_id, now) do
+    superseded = [grant.refresh_token_hash | grant.superseded_refresh_token_hashes]
+
     if retry?(grant, now),
-      do: rotate(grant, client_id, now),
+      do: rotate(grant, client_id, now, superseded_refresh_token_hashes: superseded),
       else: reused(grant, now)
   end
 
-  defp rotate(grant, client_id, now, changes \\ []) do
+  defp refresh({_superseded, grant}, _client_id, now), do: reused(grant, now)
+
+  defp rotate(grant, client_id, now, changes) do
     if grant.client_id == client_id and live?(grant, now),
       do: issue_tokens(grant, now, changes),
       else: {:error, :invalid_grant}
@@ -231,7 +250,8 @@ defmodule Revix.AppAuth do
 
       from(g in Grant,
         where: g.client_id == ^client_id,
-        where: g.access_token_hash == ^token_hash or g.refresh_token_hash == ^token_hash
+        where:
+          ^dynamic([g], g.access_token_hash == ^token_hash or ^refresh_token_match(token_hash))
       )
       |> Repo.one()
       |> revoke(now(opts))
@@ -293,10 +313,18 @@ defmodule Revix.AppAuth do
   defp required(params, keys) do
     fields = Map.take(params, keys)
 
-    if Enum.all?(keys, &(is_binary(fields[&1]) and fields[&1] != "")),
+    if Enum.all?(keys, &(is_binary(fields[&1]) and fields[&1] != "" and storable?(fields[&1]))),
       do: {:ok, fields},
       else: {:error, :invalid_request}
   end
+
+  # Postgres can't store a NUL.
+  defp storable?(text), do: not String.contains?(text, "\0")
+
+  defp storable(name) when is_binary(name),
+    do: if(storable?(name), do: :ok, else: {:error, :invalid_request})
+
+  defp storable(_name), do: :ok
 
   defp verifier_format(verifier) do
     if Regex.match?(~r/\A[A-Za-z0-9\-._~]{43,128}\z/, verifier),

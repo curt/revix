@@ -105,6 +105,15 @@ defmodule RevixWeb.OAuthAuthorizeControllerTest do
 
       assert callback_params(conn) == %{"error" => "invalid_scope"}
     end
+
+    test "refuses a state that isn't a string, and leaves it out", %{conn: conn} do
+      for state <- [["x"], %{"a" => "b"}], attrs <- [%{}, %{"scope" => "admin"}] do
+        params = attrs |> Map.put("state", state) |> authorize_params()
+        conn = get(conn, ~p"/oauth/authorize?#{params}")
+
+        assert callback_params(conn) == %{"error" => "invalid_request"}
+      end
+    end
   end
 
   describe "POST /oauth/authorize" do

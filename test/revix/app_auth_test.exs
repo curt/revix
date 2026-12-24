@@ -72,6 +72,13 @@ defmodule Revix.AppAuthTest do
       end
     end
 
+    test "takes only a string for the state" do
+      for state <- [["x"], %{"a" => "b"}] do
+        assert AppAuth.validate_authorization(authorize_params(%{"state" => state})) ==
+                 {:error, :invalid_request}
+      end
+    end
+
     test "requires known scopes" do
       for scope <- ["", "read admin", nil] do
         assert AppAuth.validate_authorization(authorize_params(%{"scope" => scope})) ==
@@ -145,6 +152,15 @@ defmodule Revix.AppAuthTest do
 
       assert Repo.get_by!(Grant, access_token_hash: hash(access)).device_name ==
                String.duplicate("é", 100)
+    end
+
+    test "rejects a NUL in the device name, keeping the code", %{scope: scope} do
+      code = code_fixture(scope)
+
+      assert AppAuth.exchange_code(token_params(code, %{"device_name" => "a\0b"})) ==
+               {:error, :invalid_request}
+
+      assert {:ok, _} = AppAuth.exchange_code(token_params(code))
     end
 
     test "works only once", %{scope: scope} do
@@ -287,11 +303,31 @@ defmodule Revix.AppAuthTest do
       assert grant.previous_refresh_token_hash == hash(first.refresh_token)
       assert grant.refreshed_at == @now
 
-      assert AppAuth.refresh_tokens(refresh_params(second.refresh_token), now: retry) ==
-               {:error, :invalid_grant}
-
-      assert grant_for(third.access_token).revoked_at == nil
       assert {:ok, _} = AppAuth.refresh_tokens(refresh_params(third.refresh_token), now: retry)
+    end
+
+    test "revokes the grant when a token a retry superseded comes back", %{scope: scope} do
+      first = grant_fixture(scope, %{}, now: @now)
+
+      [second, third, fourth] =
+        for _ <- 1..3 do
+          {:ok, tokens} = AppAuth.refresh_tokens(refresh_params(first.refresh_token), now: @now)
+          tokens
+        end
+
+      {:ok, fifth} = AppAuth.refresh_tokens(refresh_params(fourth.refresh_token), now: @now)
+
+      for superseded <- [second, third] do
+        fifth.access_token
+        |> grant_for()
+        |> Ecto.Changeset.change(revoked_at: nil)
+        |> Repo.update!()
+
+        assert AppAuth.refresh_tokens(refresh_params(superseded.refresh_token), now: @now) ==
+                 {:error, :invalid_grant}
+
+        assert grant_for(fifth.access_token).revoked_at == @now
+      end
     end
 
     test "a retry doesn't restart the minute", %{scope: scope} do
@@ -413,6 +449,30 @@ defmodule Revix.AppAuthTest do
         assert AppAuth.revoke_token(params, now: @now) == :ok
         assert grant_for(tokens.access_token).revoked_at == @now
       end
+    end
+
+    test "revokes the grant by the refresh token it replaced", %{scope: scope} do
+      first = grant_fixture(scope, %{}, now: @now)
+      {:ok, second} = AppAuth.refresh_tokens(refresh_params(first.refresh_token), now: @now)
+
+      params = %{"token" => first.refresh_token, "client_id" => "revix-ios"}
+      assert AppAuth.revoke_token(params, now: @now) == :ok
+      assert grant_for(second.access_token).revoked_at == @now
+    end
+
+    test "revokes the grant by a superseded refresh token", %{scope: scope} do
+      first = grant_fixture(scope, %{}, now: @now)
+      {:ok, second} = AppAuth.refresh_tokens(refresh_params(first.refresh_token), now: @now)
+      {:ok, third} = AppAuth.refresh_tokens(refresh_params(first.refresh_token), now: @now)
+
+      params = %{"token" => second.refresh_token, "client_id" => "revix-ios"}
+      assert AppAuth.revoke_token(params, now: @now) == :ok
+      assert grant_for(third.access_token).revoked_at == @now
+    end
+
+    test "rejects a NUL in a field" do
+      assert AppAuth.revoke_token(%{"token" => "rvxa_x", "client_id" => "a\0"}) ==
+               {:error, :invalid_request}
     end
 
     test "ignores unknown tokens and other clients' tokens", %{scope: scope} do

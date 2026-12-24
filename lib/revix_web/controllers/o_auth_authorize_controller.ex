@@ -52,7 +52,10 @@ defmodule RevixWeb.OAuthAuthorizeController do
   end
 
   defp refuse({:error, reason}, conn, params),
-    do: redirect_to_app(conn, params["redirect_uri"], error: reason, state: params["state"])
+    do: redirect_to_app(conn, params["redirect_uri"], error: reason, state: state(params))
+
+  defp state(%{"state" => state}) when is_binary(state), do: state
+  defp state(_params), do: nil
 
   defp redirect_to_app(conn, redirect_uri, query) do
     query = Enum.reject(query, fn {_key, value} -> is_nil(value) end)
