@@ -7,6 +7,8 @@ defmodule Revix.Follows.Follow do
   import Ecto.Changeset
   alias Revix.Ecto.Origin
 
+  @max_undone_uris 20
+
   schema "follows" do
     field :uri, :string
     field :follower_uri, :string
@@ -15,6 +17,8 @@ defmodule Revix.Follows.Follow do
     field :accepted_at, :utc_datetime
     field :rejected_at, :utc_datetime
     field :unfollowed_at, :utc_datetime
+    # Ids the follower undid that weren't the stored one. A late Follow with one is stale.
+    field :undone_uris, {:array, :string}, default: []
 
     timestamps()
   end
@@ -48,6 +52,12 @@ defmodule Revix.Follows.Follow do
     |> change(uri: uri)
     |> validate_required([:uri])
     |> unique_constraint([:uri, :follower_uri])
+  end
+
+  def undone_uri_changeset(follow, uri) do
+    change(follow,
+      undone_uris: Enum.take([uri | List.delete(follow.undone_uris, uri)], @max_undone_uris)
+    )
   end
 
   # Re-following a local person: clear the soft-delete/reject and accept in one step,

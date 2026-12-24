@@ -640,6 +640,89 @@ defmodule Revix.FollowsTest do
     end
   end
 
+  describe "undo_inbound_follow_by_uri/3 with an id that isn't stored" do
+    @alice_uri "https://remote.example.com/users/alice"
+
+    defp undo_unstored(scope, n) do
+      Follows.undo_inbound_follow_by_uri(@alice_uri, "urn:old:#{n}", scope.person.uri)
+    end
+
+    test "leaves the newer follow active", %{scope: scope} do
+      follow = insert_inbound(scope)
+
+      assert {:error, :not_found} = undo_unstored(scope, 1)
+
+      assert %Follow{unfollowed_at: nil, undone_uris: ["urn:old:1"]} =
+               Repo.get!(Follow, follow.id)
+    end
+
+    test "a late Follow with the undone id changes nothing", %{scope: scope} do
+      follow = insert_inbound(scope)
+      undo_unstored(scope, 1)
+      Repo.delete_all(Oban.Job)
+      Follows.subscribe_to_follows(scope.person.uri)
+
+      assert {:ok, %Follow{id: id}} =
+               Follows.upsert_inbound_follow(%{
+                 uri: "urn:old:1",
+                 follower_uri: @alice_uri,
+                 following_uri: scope.person.uri
+               })
+
+      assert id == follow.id
+      assert Repo.get!(Follow, id).uri == follow.uri
+      refute_enqueued(worker: Revix.Workers.DeliverAcceptFollowWorker)
+      refute_received :follows_updated
+
+      # So the Undo of the newer one still ends it.
+      assert {:ok, _} =
+               Follows.undo_inbound_follow_by_uri(@alice_uri, follow.uri, scope.person.uri)
+    end
+
+    test "a late Follow with the undone id doesn't revive an ended follow", %{scope: scope} do
+      follow = insert_inbound(scope)
+      {:ok, _} = Follows.undo_inbound_follow_by_uri(@alice_uri, follow.uri)
+      undo_unstored(scope, 1)
+
+      {:ok, _} =
+        Follows.upsert_inbound_follow(%{
+          uri: "urn:old:1",
+          follower_uri: @alice_uri,
+          following_uri: scope.person.uri
+        })
+
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get!(Follow, follow.id)
+    end
+
+    test "finds nothing when the pair has no follow", %{scope: scope} do
+      assert {:error, :not_found} = undo_unstored(scope, 1)
+    end
+
+    test "a repeated Undo of the stored id doesn't retire it", %{scope: scope} do
+      follow = insert_inbound(scope)
+
+      undo = fn ->
+        Follows.undo_inbound_follow_by_uri(@alice_uri, follow.uri, scope.person.uri)
+      end
+
+      assert {:ok, _} = undo.()
+      assert {:error, :not_found} = undo.()
+      assert Repo.get!(Follow, follow.id).undone_uris == []
+
+      # Some servers follow again under the same id.
+      assert %Follow{unfollowed_at: nil} = insert_inbound(scope)
+    end
+
+    test "keeps the 20 newest ids, each once", %{scope: scope} do
+      follow = insert_inbound(scope)
+      for n <- 1..21, do: undo_unstored(scope, n)
+      undo_unstored(scope, 5)
+
+      assert Repo.get!(Follow, follow.id).undone_uris ==
+               Enum.map([5 | Enum.to_list(21..6//-1) ++ [4, 3, 2]], &"urn:old:#{&1}")
+    end
+  end
+
   describe "undo_inbound_follow_by_uri/2 for someone else's follow" do
     test "leaves it active and finds nothing", %{scope: scope} do
       {:ok, follow} =

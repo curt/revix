@@ -135,9 +135,11 @@ defmodule Revix.Workers.ProcessInboundUndoFollowWorkerTest do
       %{person: person}
     end
 
-    test "ends the follow its actor and object name", %{person: person} do
+    test "leaves the follow active and remembers the undone id", %{person: person} do
       assert :ok = undo_embedded(person, @follower_uri, %{})
-      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get_by!(Follow, uri: @follow_uri)
+
+      assert %Follow{unfollowed_at: nil, undone_uris: [@follow_uri <> "-newer"]} =
+               Repo.get_by!(Follow, uri: @follow_uri)
     end
 
     test "treats a null id as missing", %{person: person} do
@@ -252,7 +254,7 @@ defmodule Revix.Workers.ProcessInboundUndoFollowWorkerTest do
 
       person = person_fixture()
 
-      expect(Revix.FollowsMock, :undo_inbound_follow_by_uri, fn _actor_uri, _uri ->
+      expect(Revix.FollowsMock, :undo_inbound_follow_by_uri, fn _actor_uri, _uri, _object ->
         {:error, :constraint_violation}
       end)
 

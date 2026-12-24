@@ -147,8 +147,18 @@ defmodule Revix.Follows do
     auto_accept = Application.get_env(:revix, :follows)[:auto_accept] != false
 
     (get_own_follow_by_uri(uri, follower_uri) || get_follow_by_pair(follower_uri, following_uri))
-    |> upsert_follow(uri, follower_uri, following_uri, auto_accept)
-    |> tap_ok(&maybe_accept_and_broadcast(&1, auto_accept))
+    |> undone_or_upsert(uri, follower_uri, following_uri, auto_accept)
+  end
+
+  # Undone before it arrived, so it says nothing about the follow stored now.
+  defp undone_or_upsert(follow, uri, follower_uri, following_uri, auto_accept) do
+    if follow && uri in follow.undone_uris do
+      {:ok, follow}
+    else
+      follow
+      |> upsert_follow(uri, follower_uri, following_uri, auto_accept)
+      |> tap_ok(&maybe_accept_and_broadcast(&1, auto_accept))
+    end
   end
 
   defp upsert_follow(nil, uri, follower_uri, following_uri, auto_accept) do
@@ -188,17 +198,38 @@ defmodule Revix.Follows do
   end
 
   @doc """
-  Ends `follower_uri`'s follow looked up by its URI. A follow by anyone else
-  is left alone.
+  Ends `follower_uri`'s follow stored under `follow_uri`. A follow by anyone
+  else is left alone.
+
+  An id that isn't stored ends nothing: the follow may be a newer one. With
+  `following_uri`, the id is remembered, so its Follow is ignored if it arrives
+  late.
   """
-  def undo_inbound_follow_by_uri(follower_uri, follow_uri)
+  def undo_inbound_follow_by_uri(follower_uri, follow_uri, following_uri \\ nil)
       when is_binary(follower_uri) and is_binary(follow_uri) do
-    Repo.one(
-      from f in Follow,
-        where:
-          f.uri == ^follow_uri and f.follower_uri == ^follower_uri and is_nil(f.unfollowed_at)
-    )
-    |> undo_follow()
+    follow_uri
+    |> get_own_follow_by_uri(follower_uri)
+    |> undo_or_remember(follower_uri, follow_uri, following_uri)
+  end
+
+  defp undo_or_remember(nil, follower_uri, follow_uri, following_uri)
+       when is_binary(following_uri) do
+    follower_uri
+    |> get_follow_by_pair(following_uri)
+    |> remember_undone(follow_uri)
+  end
+
+  defp undo_or_remember(%Follow{unfollowed_at: nil} = follow, _follower, _uri, _following),
+    do: undo_follow(follow)
+
+  defp undo_or_remember(_ended_or_unknown, _follower, _uri, _following), do: {:error, :not_found}
+
+  defp remember_undone(nil, _uri), do: {:error, :not_found}
+
+  defp remember_undone(%Follow{} = follow, uri) do
+    with {:ok, _follow} <- follow |> Follow.undone_uri_changeset(uri) |> Repo.update() do
+      {:error, :not_found}
+    end
   end
 
   def undo_inbound_follow(follower_uri, following_uri)
