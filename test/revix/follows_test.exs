@@ -262,7 +262,7 @@ defmodule Revix.FollowsTest do
     end
   end
 
-  describe "accept_follow/1" do
+  describe "accept_follow/2" do
     test "sets accepted_at on a pending follow", %{scope: scope} do
       local_uri = scope.person.uri
       Application.put_env(:revix, :follows, auto_accept: false)
@@ -277,13 +277,50 @@ defmodule Revix.FollowsTest do
         })
 
       assert is_nil(follow.accepted_at)
-      assert {:ok, accepted} = Follows.accept_follow(follow.id)
+      assert {:ok, accepted} = Follows.accept_follow(scope, follow.id)
       assert accepted.accepted_at != nil
     end
 
-    test "returns {:error, :not_found} for unknown id" do
+    test "enqueues the Accept", %{scope: scope} do
+      follow = pending(scope)
+      {:ok, _} = Follows.accept_follow(scope, follow.id)
+
+      assert_enqueued(
+        worker: Revix.Workers.DeliverAcceptFollowWorker,
+        args: %{"follow_id" => follow.id, "follow_uri" => follow.uri}
+      )
+    end
+
+    test "leaves another person's follower, our own follow and an ended one", %{scope: scope} do
+      theirs = pending(person_scope_fixture())
+      ended = pending(scope)
+      {:ok, _} = Follows.undo_inbound_follow_by_uri(ended.follower_uri, ended.uri)
+
+      ours =
+        insert_follow(%{
+          follower_uri: "https://revix.example/people/dan",
+          following_uri: scope.person.uri,
+          origin: :local
+        })
+
+      for follow <- [theirs, ended, ours] do
+        assert {:error, :not_found} = Follows.accept_follow(scope, follow.id)
+        assert Repo.get!(Follow, follow.id).accepted_at == nil
+      end
+
+      refute_enqueued(worker: Revix.Workers.DeliverAcceptFollowWorker)
+    end
+
+    defp pending(scope) do
+      insert_follow(%{
+        follower_uri: "https://remote.example.com/users/pat",
+        following_uri: scope.person.uri
+      })
+    end
+
+    test "returns {:error, :not_found} for unknown id", %{scope: scope} do
       nonexistent = Revix.Ecto.Base58Id.autogenerate()
-      assert {:error, :not_found} = Follows.accept_follow(nonexistent)
+      assert {:error, :not_found} = Follows.accept_follow(scope, nonexistent)
     end
   end
 
@@ -643,7 +680,7 @@ defmodule Revix.FollowsTest do
     end
 
     test "a repeated follow stays accepted", %{scope: scope} do
-      {:ok, _} = Follows.accept_follow(insert_inbound(scope).id)
+      {:ok, _} = Follows.accept_follow(scope, insert_inbound(scope).id)
 
       assert %Follow{accepted_at: %DateTime{}} = insert_inbound(scope)
       assert Follows.follower_of?("https://remote.example.com/users/alice", scope.person.uri)
@@ -651,8 +688,7 @@ defmodule Revix.FollowsTest do
 
     test "an accepted follow sent again gets another Accept", %{scope: scope} do
       follow = insert_inbound(scope)
-      {:ok, _} = Follows.accept_follow(follow.id)
-      refute_enqueued(worker: Revix.Workers.DeliverAcceptFollowWorker)
+      {:ok, _} = Follows.accept_follow(scope, follow.id)
 
       {:ok, _} =
         Follows.upsert_inbound_follow(%{

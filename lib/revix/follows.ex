@@ -102,10 +102,15 @@ defmodule Revix.Follows do
   defp soft_delete_follow(%Follow{} = follow),
     do: follow |> Follow.unfollow_changeset() |> Repo.update()
 
-  def accept_follow(follow_id) when is_binary(follow_id) do
-    Follow
-    |> Repo.get(follow_id)
+  @doc "Accepts a request to follow the scope's person, and tells the follower."
+  def accept_follow(%Revix.People.Scope{person: person}, follow_id) when is_binary(follow_id) do
+    from(f in Follow,
+      where: f.id == ^follow_id and f.following_uri == ^person.uri,
+      where: f.origin == :remote and is_nil(f.unfollowed_at)
+    )
+    |> Repo.one()
     |> do_accept_follow()
+    |> tap_ok(&enqueue_deliver_accept_follow/1)
   end
 
   defp do_accept_follow(nil), do: {:error, :not_found}
