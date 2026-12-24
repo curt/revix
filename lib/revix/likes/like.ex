@@ -50,7 +50,7 @@ defmodule Revix.Likes.Like do
       :published_at_local,
       :published_tz
     ])
-    |> unique_constraint(:like_uri)
+    |> unique_constraint([:like_uri, :author_uri])
     |> unique_constraint([:author_uri, :object_uri])
   end
 
@@ -63,6 +63,6 @@ defmodule Revix.Likes.Like do
     |> cast(attrs, [:like_uri, :published_at_utc, :published_at_local, :published_tz])
     |> validate_required([:like_uri, :published_at_utc, :published_at_local, :published_tz])
     |> put_change(:unliked_at, nil)
-    |> unique_constraint(:like_uri)
+    |> unique_constraint([:like_uri, :author_uri])
   end
 end

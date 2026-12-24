@@ -72,7 +72,7 @@ defmodule Revix.Workers.ProcessInboundLikeWorkerTest do
       assert Repo.aggregate(from(l in Like, where: l.author_uri == ^@actor_uri), :count) == 1
     end
 
-    test "is idempotent when like_uri already exists with a different actor" do
+    test "stores a like whose id another actor already used" do
       person = person_fixture()
 
       # First insert succeeds
@@ -82,8 +82,6 @@ defmodule Revix.Workers.ProcessInboundLikeWorkerTest do
                  "person_id" => person.id
                })
 
-      # Second insert with same like_uri but different actor+object would
-      # hit the like_uri unique constraint
       duplicate_activity = %{
         "type" => "Like",
         "id" => @like_uri,
@@ -97,7 +95,21 @@ defmodule Revix.Workers.ProcessInboundLikeWorkerTest do
                  "person_id" => person.id
                })
 
-      assert Repo.aggregate(from(l in Like, where: l.like_uri == ^@like_uri), :count) == 1
+      assert Repo.aggregate(from(l in Like, where: l.like_uri == ^@like_uri), :count) == 2
+    end
+
+    test "ignores an id the same actor used for another like" do
+      person = person_fixture()
+
+      for object <- [base_activity()["object"], "https://example.com/entries/other"] do
+        assert :ok =
+                 perform_job(ProcessInboundLikeWorker, %{
+                   "activity" => %{base_activity() | "object" => object},
+                   "person_id" => person.id
+                 })
+      end
+
+      assert Repo.aggregate(Like, :count) == 1
     end
 
     test "re-likes after an unlike: clears unliked_at" do

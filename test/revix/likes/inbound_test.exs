@@ -191,6 +191,16 @@ defmodule Revix.Likes.InboundTest do
       assert Repo.aggregate(Like, :count) == 0
     end
 
+    test "goes by the author when an id is already used", %{checkin: checkin} do
+      {:ok, _} = import_like(checkin.uri)
+      other = checkin_fixture().uri
+
+      assert {:ok, :exists} = import_like(other)
+
+      assert {:ok, %Like{}} =
+               import_like(other, %{author_uri: "https://remote.example.com/users/bob"})
+    end
+
     test "leaves an active like as it is", %{checkin: checkin} do
       {:ok, original} = import_like(checkin.uri)
 
@@ -213,13 +223,6 @@ defmodule Revix.Likes.InboundTest do
       assert {:ok, :exists} = import_like(checkin.uri)
       assert Repo.get!(Like, like.id).unliked_at == undone.unliked_at
       assert Likes.count_active_likes(checkin.uri) == 0
-    end
-
-    test "skips a like whose id is already stored for another pair", %{checkin: checkin} do
-      {:ok, _} = import_like(checkin.uri)
-
-      assert {:ok, :exists} = import_like(checkin.uri, %{author_uri: "https://x.example/u/b"})
-      assert Repo.aggregate(Like, :count) == 1
     end
   end
 end

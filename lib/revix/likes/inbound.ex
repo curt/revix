@@ -44,7 +44,7 @@ defmodule Revix.Likes.Inbound do
 
   Unlike `upsert_like/1`, this only ever inserts. Nothing is touched
   when a like by the same author on the same object is already stored, active
-  or undone, or when its `like_uri` is. It doesn't notify anyone either.
+  or undone, or when another of theirs has its `like_uri`. It doesn't notify anyone either.
 
   Expects `:author_uri`, `:object_uri`, `:like_uri` and `:published_at_utc`.
   The liked entry must be stored here: the like is inserted only while it
@@ -96,8 +96,8 @@ defmodule Revix.Likes.Inbound do
     Repo.exists?(
       from l in Like,
         where:
-          (l.author_uri == ^author_uri and l.object_uri == ^object_uri) or
-            l.like_uri == ^like_uri
+          l.author_uri == ^author_uri and
+            (l.object_uri == ^object_uri or l.like_uri == ^like_uri)
     )
   end
 
