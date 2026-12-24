@@ -141,9 +141,9 @@ defmodule Revix.Likes.Inbound do
   Soft-deletes `actor_uri`'s inbound Like looked up by its id. A like by anyone
   else is left alone.
 
-  An id that isn't the current one ends nothing: the like may be a newer one.
-  With `object_uri`, the id is remembered, so its Like is ignored if it arrives
-  late.
+  An id that isn't the current one usually ends nothing: the like may be a
+  newer one. With `object_uri`, the id is remembered, so its Like is ignored if
+  it arrives late. `Revix.Federation.ActivityIds` has the rules.
 
   Returns `{:ok, like}` or `{:error, :not_found}`.
   """
@@ -168,7 +168,12 @@ defmodule Revix.Likes.Inbound do
 
   # The likes ended: this one or none.
   defp undo_id(%Like{like_uri: uri, unliked_at: %DateTime{}}, uri), do: []
-  defp undo_id(like, uri), do: like |> ActivityIds.undo(:like_uri, uri) |> apply_undo(like)
+
+  defp undo_id(like, uri),
+    do: like |> ActivityIds.undo(:like_uri, uri, active_since(like)) |> apply_undo(like)
+
+  defp active_since(%Like{unliked_at: nil} = like), do: like.published_at_utc
+  defp active_since(_ended), do: nil
 
   defp apply_undo(:ended, like), do: [end_like(like)]
 

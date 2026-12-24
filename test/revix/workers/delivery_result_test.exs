@@ -13,6 +13,12 @@ defmodule Revix.Workers.DeliveryResultTest do
     end
   end
 
+  test "cancels when there is nobody to deliver to, or for" do
+    for reason <- [:no_inbox, :blocked, :not_found] do
+      assert to_job_result({:error, reason}) == {:cancel, reason}
+    end
+  end
+
   test "retries timeouts, throttling, server errors and everything else" do
     # An address that doesn't resolve counts as unsafe, but may come back.
     for reason <- [

@@ -11,9 +11,12 @@ defmodule Revix.Workers.DeliverFollowWorker do
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"follow_id" => id} = args}) do
     Follows.Follow
-    |> Repo.get!(id)
+    |> Repo.get(id)
     |> deliver_if_current(args)
   end
+
+  # Deleted, as when the other person is blocked and purged.
+  defp deliver_if_current(nil, _args), do: {:cancel, :not_found}
 
   # Unfollowed or followed again since. Jobs queued by older versions lack `follow_uri`.
   defp deliver_if_current(%{unfollowed_at: nil, uri: uri} = follow, %{"follow_uri" => uri}),

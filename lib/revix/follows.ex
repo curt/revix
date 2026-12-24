@@ -227,9 +227,9 @@ defmodule Revix.Follows do
   `follow_uri`. Without `following_uri`, ends all of theirs stored under that
   id, since one id may name several people. Returns the ended follows.
 
-  An id that isn't the current one ends nothing: the follow may be a newer one.
-  With `following_uri`, the id is remembered, so its Follow is ignored if it
-  arrives late. `Revix.Federation.ActivityIds` has the rules.
+  An id that isn't the current one usually ends nothing: the follow may be a
+  newer one. With `following_uri`, the id is remembered, so its Follow is
+  ignored if it arrives late. `Revix.Federation.ActivityIds` has the rules.
   """
   def undo_inbound_follow_by_uri(follower_uri, follow_uri, following_uri \\ nil)
       when is_binary(follower_uri) and is_binary(follow_uri) do
@@ -254,7 +254,15 @@ defmodule Revix.Follows do
 
   # The follows ended: this one or none.
   defp undo_id(%Follow{uri: uri, unfollowed_at: %DateTime{}}, uri), do: []
-  defp undo_id(follow, uri), do: follow |> ActivityIds.undo(:uri, uri) |> apply_undo(follow)
+
+  defp undo_id(follow, uri),
+    do: follow |> ActivityIds.undo(:uri, uri, active_since(follow)) |> apply_undo(follow)
+
+  # One not yet accepted may be a re-follow, so `inserted_at` could be too old.
+  defp active_since(%Follow{unfollowed_at: nil} = follow),
+    do: follow.accepted_at || follow.updated_at
+
+  defp active_since(_ended), do: nil
 
   defp apply_undo(:ended, follow), do: [end_follow(follow)]
 

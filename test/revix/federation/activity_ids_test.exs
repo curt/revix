@@ -91,6 +91,38 @@ defmodule Revix.Federation.ActivityIdsTest do
     end
   end
 
+  describe "undo/4 with an id never seen" do
+    test "ends a record whose id has stood for a day" do
+      assert ActivityIds.undo(record([]), :uri, "new", ago(@day)) == :ended
+
+      replaced = record(earlier_uris: ["a"], uri_replaced_at: ago(@day))
+      assert ActivityIds.undo(replaced, :uri, "new", ago(9 * @day)) == :ended
+    end
+
+    test "only remembers it within a day of the start or the last id" do
+      replaced = record(earlier_uris: ["a"], uri_replaced_at: ago(@day - 60))
+
+      for {record, since} <- [{record([]), ago(@day - 60)}, {replaced, ago(9 * @day)}] do
+        assert {:kept, changeset} = ActivityIds.undo(record, :uri, "new", since)
+        assert changeset.changes.undone_uris == ["new"]
+      end
+    end
+
+    test "only remembers it for a record with no start, as one already ended" do
+      replaced = record(earlier_uris: ["a"], uri_replaced_at: ago(9 * @day))
+      assert {:kept, _} = ActivityIds.undo(replaced, :uri, "new", nil)
+    end
+
+    test "keeps the record for an id seen before, however late" do
+      record =
+        record(earlier_uris: ["a"], undone_uris: ["u"], uri_replaced_at: ago(9 * @day))
+
+      for id <- ["a", "u"] do
+        assert {:kept, _} = ActivityIds.undo(record, :uri, id, ago(9 * @day))
+      end
+    end
+  end
+
   test "reset/1 drops earlier ids but not undone ones" do
     record = record(earlier_uris: ["a"], uri_replaced_at: ago(0), undone_uris: ["z"])
 

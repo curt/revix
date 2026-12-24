@@ -187,6 +187,16 @@ defmodule Revix.Likes.InboundTest do
       refute liked?()
     end
 
+    test "an unknown id ends a like a day old, once" do
+      {:ok, like} = like_as(2)
+      day_ago = DateTime.add(DateTime.utc_now(:second), -1, :day)
+      Repo.update!(Ecto.Changeset.change(like, published_at_utc: day_ago))
+
+      assert {:ok, %Like{}} = undo_as(1, @entry)
+      refute liked?()
+      assert {:error, :not_found} = undo_as(3, @entry)
+    end
+
     test "a Like undone after the like ended doesn't revive it" do
       {:ok, _} = like_as(2)
       {:ok, _} = undo_as(2)

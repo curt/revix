@@ -781,6 +781,52 @@ defmodule Revix.FollowsTest do
                Repo.get!(Follow, follow.id)
     end
 
+    defp age(follow, fields) do
+      day_ago = DateTime.add(DateTime.utc_now(:second), -1, :day)
+      Repo.update!(Ecto.Changeset.change(follow, Map.new(fields, &{&1, day_ago})))
+    end
+
+    test "ends a follow accepted a day ago", %{scope: scope} do
+      follow = scope |> insert_inbound() |> age([:accepted_at])
+      Follows.subscribe_to_follows(scope.person.uri)
+
+      assert {:ok, [%Follow{unfollowed_at: %DateTime{}}]} = undo_unstored(scope, 1)
+      assert_received :follows_updated
+      assert %Follow{unfollowed_at: %DateTime{}} = Repo.get!(Follow, follow.id)
+    end
+
+    test "leaves a day-old follow active when the Undo is sent again", %{scope: scope} do
+      follow = insert_inbound(scope)
+      assert {:error, :not_found} = undo_unstored(scope, 1)
+      age(follow, [:accepted_at])
+
+      assert {:error, :not_found} = undo_unstored(scope, 1)
+      assert %Follow{unfollowed_at: nil} = Repo.get!(Follow, follow.id)
+    end
+
+    test "leaves a new follow active though the pair is old", %{scope: scope} do
+      follow = scope |> insert_inbound() |> age([:accepted_at, :inserted_at])
+      {:ok, _} = Follows.undo_inbound_follow(follow.follower_uri, follow.following_uri)
+      insert_inbound(scope)
+
+      assert {:error, :not_found} = undo_unstored(scope, 1)
+
+      # Waiting to be accepted, so without that time.
+      Repo.update!(Ecto.Changeset.change(Repo.get!(Follow, follow.id), accepted_at: nil))
+      assert {:error, :not_found} = undo_unstored(scope, 2)
+      assert %Follow{unfollowed_at: nil} = Repo.get!(Follow, follow.id)
+    end
+
+    test "doesn't end a follow again", %{scope: scope} do
+      follow = scope |> insert_inbound() |> age([:accepted_at])
+      {:ok, [%{unfollowed_at: at}]} = undo_unstored(scope, 1)
+
+      assert {:error, :not_found} = undo_unstored(scope, 2)
+
+      assert %Follow{unfollowed_at: ^at, undone_uris: ["urn:old:2"]} =
+               Repo.get!(Follow, follow.id)
+    end
+
     test "a late Follow with the undone id changes nothing", %{scope: scope} do
       follow = insert_inbound(scope)
       undo_unstored(scope, 1)

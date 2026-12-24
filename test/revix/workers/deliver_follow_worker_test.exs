@@ -53,6 +53,11 @@ defmodule Revix.Workers.DeliverFollowWorkerTest do
       assert {:error, _reason} = perform_job(DeliverFollowWorker, %{"follow_id" => follow.id})
     end
 
+    test "is cancelled once the follow is deleted" do
+      args = %{"follow_id" => "11111111111", "follow_uri" => "urn:gone"}
+      assert {:cancel, :not_found} = perform_job(DeliverFollowWorker, args)
+    end
+
     test "retries for hours, but not when the server refuses" do
       assert %{changes: %{max_attempts: 15}} = DeliverFollowWorker.new(%{})
       stub_status(503)

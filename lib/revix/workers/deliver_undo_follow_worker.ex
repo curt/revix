@@ -11,10 +11,13 @@ defmodule Revix.Workers.DeliverUndoFollowWorker do
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"follow_id" => id} = args, attempt: attempt}) do
     Follows.Follow
-    |> Repo.get!(id)
+    |> Repo.get(id)
     |> undone(args)
     |> deliver_unless_late(attempt)
   end
+
+  # Deleted, as when the other person is blocked and purged.
+  defp deliver_unless_late(nil, _attempt), do: {:cancel, :not_found}
 
   # Some servers end whatever follow there is, so a late Undo could end a newer one.
   defp deliver_unless_late(%{unfollowed_at: nil}, attempt) when attempt > 1,
@@ -31,6 +34,7 @@ defmodule Revix.Workers.DeliverUndoFollowWorker do
   end
 
   # A re-follow changes the row's id. Jobs queued by older versions lack `follow_uri`.
+  defp undone(nil, _args), do: nil
   defp undone(follow, %{"follow_uri" => uri}), do: %{follow | uri: uri}
   defp undone(follow, _args), do: follow
 

@@ -9,12 +9,15 @@ defmodule Revix.Federation.ActivityIds do
   Ids carry no order. Undoing the current one may be a real undo, or an older
   activity and its Undo arriving after the newer one. If it replaced another id
   within a day, it counts as the latter.
+
+  Undoing an id never seen is the same guess: some servers make up a new id for
+  the activity they undo. It ends a record whose current id has stood for a day.
   """
 
   import Ecto.Changeset, only: [change: 2]
 
   @max_ids 20
-  @replaced_recently 24 * 60 * 60
+  @recent 24 * 60 * 60
 
   @doc "Whether `id` was undone, which makes an activity carrying it stale."
   def undone?(record, id), do: id in record.undone_uris
@@ -34,16 +37,26 @@ defmodule Revix.Federation.ActivityIds do
 
   @doc """
   Undoes `id`. Returns `:ended` if that undoes the record itself, or
-  `{:kept, changeset}` if only the id is to be remembered as undone.
+  `{:kept, changeset}` if only the id is to be remembered as undone. `since`
+  is when the record began, or nil for one already ended.
   """
-  def undo(record, field, id), do: undo(record, field, id, Map.fetch!(record, field))
+  def undo(record, field, id, since \\ nil),
+    do: undo_id(record, field, id, Map.fetch!(record, field), since)
 
-  defp undo(%{earlier_uris: []}, _field, id, id), do: :ended
+  defp undo_id(%{earlier_uris: []}, _field, id, id, _since), do: :ended
 
-  defp undo(record, field, id, id),
-    do: undo_current(record, field, id, replaced_recently?(record))
+  defp undo_id(record, field, id, id, _since),
+    do: undo_current(record, field, id, recent?(record.uri_replaced_at))
 
-  defp undo(record, _field, id, _current) do
+  defp undo_id(record, _field, id, _current, since) do
+    if seen?(record, id) or is_nil(since) or recent?(record.uri_replaced_at || since),
+      do: remember(record, id),
+      else: :ended
+  end
+
+  defp seen?(record, id), do: id in record.earlier_uris or undone?(record, id)
+
+  defp remember(record, id) do
     {:kept,
      change(record, %{
        earlier_uris: List.delete(record.earlier_uris, id),
@@ -60,13 +73,12 @@ defmodule Revix.Federation.ActivityIds do
      })}
   end
 
-  defp undo_current(_record, _field, _id, _replaced_recently?), do: :ended
+  defp undo_current(_record, _field, _id, _recent?), do: :ended
 
   @doc "Drops the earlier ids, for a record starting over."
   def reset(record), do: change(record, %{earlier_uris: [], uri_replaced_at: nil})
 
-  defp replaced_recently?(%{uri_replaced_at: at}),
-    do: DateTime.diff(DateTime.utc_now(), at) < @replaced_recently
+  defp recent?(at), do: DateTime.diff(DateTime.utc_now(), at) < @recent
 
   defp add(ids, id), do: Enum.take([id | List.delete(ids, id)], @max_ids)
 end

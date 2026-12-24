@@ -11,11 +11,13 @@ defmodule Revix.Workers.DeliverAcceptFollowWorker do
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"follow_id" => id} = args}) do
     Follows.Follow
-    |> Repo.get!(id)
+    |> Repo.get(id)
     |> answered(args)
     |> deliver_unless_ended()
   end
 
+  # Deleted, as when the follower is blocked and purged.
+  defp deliver_unless_ended(nil), do: {:cancel, :not_found}
   defp deliver_unless_ended(%{unfollowed_at: nil} = follow), do: deliver(follow)
   defp deliver_unless_ended(_ended), do: {:cancel, :superseded}
 
@@ -28,6 +30,7 @@ defmodule Revix.Workers.DeliverAcceptFollowWorker do
   end
 
   # The row's id may have changed since. Jobs queued by older versions lack `follow_uri`.
+  defp answered(nil, _args), do: nil
   defp answered(follow, %{"follow_uri" => uri}), do: %{follow | uri: uri}
   defp answered(follow, _args), do: follow
 
