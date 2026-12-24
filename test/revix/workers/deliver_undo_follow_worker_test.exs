@@ -36,6 +36,26 @@ defmodule Revix.Workers.DeliverUndoFollowWorkerTest do
       assert :ok = perform_job(DeliverUndoFollowWorker, %{"follow_id" => follow.id})
     end
 
+    test "names the follow undone, not a later one" do
+      test_pid = self()
+
+      Req.Test.stub(:federation, fn
+        %{method: "POST"} = conn ->
+          {:ok, body, conn} = Plug.Conn.read_body(conn)
+          send(test_pid, {:delivered, Jason.decode!(body)})
+          Plug.Conn.send_resp(conn, 202, "")
+
+        conn ->
+          Req.Test.json(conn, remote_actor_map())
+      end)
+
+      follow = insert_unfollowed(person_fixture().uri, remote_actor_uri())
+      args = %{"follow_id" => follow.id, "follow_uri" => "https://revix.example/follows/1"}
+
+      assert :ok = perform_job(DeliverUndoFollowWorker, args)
+      assert_received {:delivered, %{"object" => %{"id" => "https://revix.example/follows/1"}}}
+    end
+
     test "builds an Undo{Follow} activity with correct nested structure" do
       delivered = Agent.start_link(fn -> nil end) |> elem(1)
 

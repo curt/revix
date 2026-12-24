@@ -231,7 +231,7 @@ defmodule Revix.FollowsTest do
 
       assert_enqueued(
         worker: Revix.Workers.DeliverUndoFollowWorker,
-        args: %{"follow_id" => follow.id}
+        args: %{"follow_id" => follow.id, "follow_uri" => follow.uri}
       )
     end
 
