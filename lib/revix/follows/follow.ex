@@ -27,7 +27,6 @@ defmodule Revix.Follows.Follow do
     follow
     |> cast(attrs, [:uri, :follower_uri, :following_uri, :origin, :accepted_at])
     |> validate_required([:uri, :follower_uri, :following_uri, :origin])
-    |> unique_constraint([:uri, :follower_uri])
     |> unique_constraint([:follower_uri, :following_uri])
   end
 
@@ -51,7 +50,6 @@ defmodule Revix.Follows.Follow do
     follow
     |> change(uri: uri)
     |> validate_required([:uri])
-    |> unique_constraint([:uri, :follower_uri])
   end
 
   def undone_uri_changeset(follow, uri) do

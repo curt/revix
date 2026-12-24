@@ -10,8 +10,8 @@ defmodule Revix.Follows.Behaviour do
               follow_uri :: String.t(),
               following_uri :: String.t() | nil
             ) ::
-              {:ok, Follow.t()} | {:error, :not_found} | {:error, Ecto.Changeset.t()}
+              {:ok, [Follow.t()]} | {:error, :not_found} | {:error, Ecto.Changeset.t()}
 
   @callback undo_inbound_follow(follower_uri :: String.t(), following_uri :: String.t()) ::
-              {:ok, Follow.t()} | {:error, :not_found} | {:error, Ecto.Changeset.t()}
+              {:ok, [Follow.t()]} | {:error, :not_found} | {:error, Ecto.Changeset.t()}
 end

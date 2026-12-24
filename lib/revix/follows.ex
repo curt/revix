@@ -222,8 +222,9 @@ defmodule Revix.Follows do
   defp accepted_at_for(false), do: nil
 
   @doc """
-  Ends `follower_uri`'s follow stored under `follow_uri`. A follow by anyone
-  else is left alone.
+  Ends `follower_uri`'s follow of `following_uri` if it is stored under
+  `follow_uri`. Without `following_uri`, ends all of theirs stored under that
+  id, since one id may name several people. Returns the ended follows.
 
   An id that isn't stored ends nothing: the follow may be a newer one. With
   `following_uri`, the id is remembered, so its Follow is ignored if it arrives
@@ -232,53 +233,52 @@ defmodule Revix.Follows do
   def undo_inbound_follow_by_uri(follower_uri, follow_uri, following_uri \\ nil)
       when is_binary(follower_uri) and is_binary(follow_uri) do
     undoing(fn ->
-      follow_uri
-      |> own_uri_query(follower_uri)
-      |> lock_one()
-      |> undo_or_remember(follower_uri, follow_uri, following_uri)
+      follower_uri
+      |> named_query(follow_uri, following_uri)
+      |> lock_all()
+      |> Enum.flat_map(&undo_id(&1, follow_uri))
     end)
   end
 
-  defp undo_or_remember(nil, follower_uri, follow_uri, following_uri)
-       when is_binary(following_uri) do
-    follower_uri
-    |> pair_query(following_uri)
-    |> lock_one()
-    |> remember_undone(follow_uri)
+  # Only the follower's own: an id is the sender's claim, not proof.
+  defp named_query(follower_uri, follow_uri, nil),
+    do: from(f in Follow, where: f.uri == ^follow_uri and f.follower_uri == ^follower_uri)
+
+  defp named_query(follower_uri, _follow_uri, following_uri),
+    do: pair_query(follower_uri, following_uri)
+
+  # The follows ended: this one or none.
+  defp undo_id(%Follow{uri: uri, unfollowed_at: nil} = follow, uri), do: [end_follow(follow)]
+  defp undo_id(%Follow{uri: uri}, uri), do: []
+
+  defp undo_id(%Follow{} = follow, uri) do
+    follow |> Follow.undone_uri_changeset(uri) |> Repo.update!()
+    []
   end
 
-  defp undo_or_remember(%Follow{unfollowed_at: nil} = follow, _follower, _uri, _following),
-    do: undo_follow(follow)
-
-  defp undo_or_remember(_ended_or_unknown, _follower, _uri, _following), do: {:error, :not_found}
-
-  defp remember_undone(nil, _uri), do: {:error, :not_found}
-
-  defp remember_undone(%Follow{} = follow, uri) do
-    with {:ok, _follow} <- follow |> Follow.undone_uri_changeset(uri) |> Repo.update() do
-      {:error, :not_found}
-    end
-  end
-
+  @doc "Ends the pair's follow, whatever its id. Returns it in a list."
   def undo_inbound_follow(follower_uri, following_uri)
       when is_binary(follower_uri) and is_binary(following_uri) do
     undoing(fn ->
       follower_uri
       |> pair_query(following_uri)
       |> where([f], is_nil(f.unfollowed_at))
-      |> lock_one()
-      |> undo_follow()
+      |> lock_all()
+      |> Enum.map(&end_follow/1)
     end)
   end
 
-  defp undo_follow(nil), do: {:error, :not_found}
-  defp undo_follow(%Follow{} = follow), do: follow |> Follow.unfollow_changeset() |> Repo.update()
+  defp end_follow(follow), do: follow |> Follow.unfollow_changeset() |> Repo.update!()
 
   # Commits even when nothing was undone, to keep a remembered id.
   defp undoing(fun) do
-    {:ok, result} = Repo.transaction(fun)
-    tap_ok(result, &broadcast_follow_update(&1.following_uri))
+    {:ok, ended} = Repo.transaction(fun)
+    Enum.each(ended, &broadcast_follow_update(&1.following_uri))
+    ended_or_not_found(ended)
   end
+
+  defp ended_or_not_found([]), do: {:error, :not_found}
+  defp ended_or_not_found(ended), do: {:ok, ended}
 
   ## Queries
 
@@ -399,10 +399,6 @@ defmodule Revix.Follows do
   # Ids are unique only per follower: a remote follow may claim a local one's.
   defp get_local_follow_by_uri(uri), do: Repo.get_by(Follow, uri: uri, origin: :local)
 
-  # Only the follower's own follow: an id is the sender's claim, not proof.
-  defp own_uri_query(uri, follower_uri),
-    do: from(f in Follow, where: f.uri == ^uri and f.follower_uri == ^follower_uri)
-
   defp pair_query(follower_uri, following_uri),
     do:
       from(f in Follow,
@@ -410,6 +406,9 @@ defmodule Revix.Follows do
       )
 
   defp lock_one(query), do: query |> lock("FOR UPDATE") |> Repo.one()
+
+  # In a fixed order, so two callers can't wait for each other.
+  defp lock_all(query), do: query |> order_by(:id) |> lock("FOR UPDATE") |> Repo.all()
 
   defp get_follow_by_pair(follower_uri, following_uri),
     do: follower_uri |> pair_query(following_uri) |> Repo.one()

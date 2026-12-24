@@ -569,48 +569,32 @@ defmodule Revix.FollowsTest do
       assert revived.id == first.id
 
       # Undoing ours leaves theirs.
-      assert {:ok, %Follow{id: id}} =
+      assert {:ok, [%Follow{id: id}]} =
                Follows.undo_inbound_follow_by_uri(attrs.follower_uri, attrs.uri)
 
       assert id == first.id
       assert Repo.get!(Follow, theirs.id).unfollowed_at == nil
     end
 
-    test "an id reused for another person leaves the first follow alone", %{scope: scope} do
+    test "an id can be reused for another person", %{scope: scope} do
       first = insert_inbound(scope)
       {:ok, _} = Follows.undo_inbound_follow_by_uri(first.follower_uri, first.uri)
-      Repo.delete_all(Oban.Job)
+      carol = person_fixture().uri
 
-      assert {:error, changeset} =
+      assert {:ok, second} =
                Follows.upsert_inbound_follow(%{
                  uri: first.uri,
                  follower_uri: first.follower_uri,
-                 following_uri: person_fixture().uri
+                 following_uri: carol
                })
 
-      assert %{uri: ["has already been taken"]} = errors_on(changeset)
       assert %Follow{unfollowed_at: %DateTime{}} = Repo.get!(Follow, first.id)
-      refute_enqueued(worker: Revix.Workers.DeliverAcceptFollowWorker)
-    end
+      assert Follows.follower_of?(first.follower_uri, carol)
 
-    test "a follower's own ids stay unique" do
-      taken = insert_follow(%{following_uri: "https://revix.example/people/carol"})
-      other = insert_follow(%{})
-
-      assert {:error, changeset} = other |> Follow.uri_changeset(taken.uri) |> Repo.update()
-      assert %{uri: ["has already been taken"]} = errors_on(changeset)
-
-      assert {:error, changeset} =
-               %Follow{id: "11111111111"}
-               |> Follow.create_changeset(%{
-                 uri: taken.uri,
-                 follower_uri: taken.follower_uri,
-                 following_uri: "https://revix.example/people/dan",
-                 origin: :remote
-               })
-               |> Repo.insert()
-
-      assert %{uri: ["has already been taken"]} = errors_on(changeset)
+      assert_enqueued(
+        worker: Revix.Workers.DeliverAcceptFollowWorker,
+        args: %{"follow_id" => second.id}
+      )
     end
 
     test "an empty id is refused, new or repeated", %{scope: scope} do
@@ -724,7 +708,7 @@ defmodule Revix.FollowsTest do
           following_uri: scope.person.uri
         })
 
-      assert {:ok, undone} = Follows.undo_inbound_follow_by_uri(follow.follower_uri, follow.uri)
+      assert {:ok, [undone]} = Follows.undo_inbound_follow_by_uri(follow.follower_uri, follow.uri)
       assert undone.unfollowed_at != nil
     end
 
@@ -734,6 +718,50 @@ defmodule Revix.FollowsTest do
                  "https://remote.example.com/users/alice",
                  "https://remote.example.com/follows/unknown"
                )
+    end
+  end
+
+  describe "undo_inbound_follow_by_uri/3 with an id used for two people" do
+    setup %{scope: scope} do
+      bob = insert_inbound(scope)
+
+      {:ok, carol} =
+        Follows.upsert_inbound_follow(%{
+          uri: bob.uri,
+          follower_uri: bob.follower_uri,
+          following_uri: person_fixture().uri
+        })
+
+      for follow <- [bob, carol], do: Follows.subscribe_to_follows(follow.following_uri)
+      %{bob: bob, carol: carol}
+    end
+
+    test "ends only the follow of the person named", %{bob: bob, carol: carol} do
+      assert {:ok, [%Follow{id: id}]} =
+               Follows.undo_inbound_follow_by_uri(bob.follower_uri, bob.uri, carol.following_uri)
+
+      assert id == carol.id
+      assert %Follow{unfollowed_at: nil} = Repo.get!(Follow, bob.id)
+      assert_received :follows_updated
+      refute_received :follows_updated
+    end
+
+    test "ends both when nobody is named", %{bob: bob, carol: carol} do
+      assert {:ok, ended} = Follows.undo_inbound_follow_by_uri(bob.follower_uri, bob.uri)
+
+      assert Enum.sort(Enum.map(ended, & &1.id)) == Enum.sort([bob.id, carol.id])
+      assert Enum.all?(ended, & &1.unfollowed_at)
+      assert_received :follows_updated
+      assert_received :follows_updated
+    end
+
+    test "ends the other when one has ended already", %{bob: bob, carol: carol} do
+      {:ok, _} = Follows.undo_inbound_follow(bob.follower_uri, bob.following_uri)
+
+      assert {:ok, [%Follow{id: id}]} =
+               Follows.undo_inbound_follow_by_uri(bob.follower_uri, bob.uri)
+
+      assert id == carol.id
     end
   end
 
@@ -847,7 +875,7 @@ defmodule Revix.FollowsTest do
           following_uri: scope.person.uri
         })
 
-      assert {:ok, undone} = Follows.undo_inbound_follow(follower_uri, scope.person.uri)
+      assert {:ok, [undone]} = Follows.undo_inbound_follow(follower_uri, scope.person.uri)
       assert undone.unfollowed_at != nil
     end
 
