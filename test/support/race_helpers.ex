@@ -1,6 +1,6 @@
 defmodule Revix.RaceHelpers do
   @moduledoc """
-  Runs two real database connections against each other, outside the sandbox.
+  Runs real database connections against each other, outside the sandbox.
   Tests using it are `async: false` and delete what they insert.
   """
 
@@ -47,6 +47,31 @@ defmodule Revix.RaceHelpers do
     send(change.pid, :commit)
     assert {:ok, :ok} = Task.await(change)
     Task.await(waiting)
+  end
+
+  @doc """
+  Runs `callback` `count` times at once, each on its own connection, and
+  returns the results. All wait for their connections before any starts.
+  """
+  def at_once(%{supervisor: supervisor}, count, callback) do
+    parent = self()
+
+    tasks =
+      for _ <- 1..count do
+        on_connection(supervisor, fn ->
+          send(parent, {:ready, self()})
+
+          receive do
+            :go -> callback.()
+          after
+            5_000 -> raise "test never started the race"
+          end
+        end)
+      end
+
+    for %{pid: pid} <- tasks, do: assert_receive({:ready, ^pid}, 2_000)
+    for %{pid: pid} <- tasks, do: send(pid, :go)
+    Task.await_many(tasks)
   end
 
   defp await_blocked(waiting, blocker, deadline) do

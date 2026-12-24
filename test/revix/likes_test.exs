@@ -665,28 +665,6 @@ defmodule Revix.LikesTest do
       id = Revix.Ecto.Base58Id.autogenerate()
       assert {:error, %Ecto.Changeset{}} = Likes.record_like(id, "urn:like:1", attrs)
     end
-
-    test "at the same moment counts as once", %{scope: scope, uri: uri} do
-      at_once = fn fun ->
-        1..8
-        |> Task.async_stream(fn _ -> fun.() end, max_concurrency: 8)
-        |> Enum.map(&elem(&1, 1))
-      end
-
-      for _ <- 1..3 do
-        likes = at_once.(fn -> Likes.like_entry(scope, uri, "UTC", "thread") end)
-        assert Enum.all?(likes, &match?({:ok, %Like{unliked_at: nil}}, &1))
-        assert_received {:entry_liked, _, _}
-        refute_received {:entry_liked, _, _}
-
-        unlikes = at_once.(fn -> Likes.unlike_entry(scope, uri, "thread") end)
-        assert Enum.count(unlikes, &match?({:ok, _}, &1)) == 1
-        assert_received {:entry_unliked, _, _}
-        refute_received {:entry_unliked, _, _}
-      end
-
-      assert {jobs(DeliverLikeWorker), jobs(DeliverUndoLikeWorker)} == {3, 3}
-    end
   end
 
   describe "unlike_entry/3 (with context broadcast)" do

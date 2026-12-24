@@ -408,21 +408,6 @@ defmodule Revix.AppEntriesTest do
 
       assert entry_count() == 1
     end
-
-    test "racing requests save once", %{scope: scope, grant: grant} do
-      attrs = checkin_attrs(%{"publish" => true, "tags" => ["Coffee"]})
-
-      ids =
-        1..8
-        |> Task.async_stream(
-          fn _ -> AppEntries.create_checkin(scope, attrs, @urls, once: {grant.id, "k1"}) end,
-          max_concurrency: 8
-        )
-        |> Enum.map(fn {:ok, {:ok, checkin}} -> checkin.id end)
-
-      assert [_] = Enum.uniq(ids)
-      assert {entry_count(), creates()} == {1, 1}
-    end
   end
 
   describe "update_checkin/4" do

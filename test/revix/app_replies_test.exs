@@ -167,24 +167,6 @@ defmodule Revix.AppRepliesTest do
       assert ids == Enum.uniq(ids)
     end
 
-    test "racing requests post once", %{scope: scope, post: post, grant: grant} do
-      results =
-        1..8
-        |> Task.async_stream(fn _ -> reply(scope, post, once: {grant.id, "k1"}) end,
-          max_concurrency: 8
-        )
-        |> Enum.map(fn {:ok, {:ok, note}} ->
-          {note.id, note.author.id, note.in_reply_to.id, note.entry_images}
-        end)
-
-      me = scope.person.id
-      parent = post.id
-      assert [{_id, ^me, ^parent, []}] = Enum.uniq(results)
-      assert_received {:note_created, _}
-      refute_received {:note_created, _}
-      assert {note_count(), length(delivered())} == {1, 1}
-    end
-
     test "refuses a key used for another kind of entry", ctx do
       %{scope: scope, post: post, grant: grant} = ctx
 
