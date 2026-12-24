@@ -843,6 +843,54 @@ defmodule RevixWeb.CheckinEditLiveTest do
       assert html =~ "Delete this check-in?"
     end
 
+    test "the confirmation mentions replies only when a draft has some", %{
+      conn: conn,
+      draft: draft,
+      person: person
+    } do
+      notice = "All replies to it will be deleted too."
+      scope = Revix.People.Scope.for_person(person)
+
+      asked = fn entry ->
+        {:ok, view, html} = live(conn, ~p"/checkins/#{entry.id}/edit")
+        refute html =~ notice
+        render_click(view, "request_delete", %{})
+      end
+
+      refute asked.(draft) =~ notice
+
+      comment = draft_comment_fixture(scope, draft)
+      assert asked.(draft) =~ notice
+
+      {:ok, view, _html} = live(conn, "/fr/checkins/#{draft.id}/edit")
+
+      assert render_click(view, "request_delete", %{}) =~
+               "Toutes les réponses seront aussi supprimées."
+
+      {:ok, _} = Entries.tombstone_entry(comment)
+      refute asked.(draft) =~ notice
+
+      published = checkin_fixture(%{author_uri: person.uri, place_uri: draft.place_uri})
+      comment_fixture(scope, published)
+      refute asked.(published) =~ notice
+    end
+
+    test "confirm_delete keeps a draft published meanwhile", %{conn: conn, draft: draft} do
+      {:ok, view, _html} = live(conn, ~p"/checkins/#{draft.id}/edit")
+      render_click(view, "request_delete", %{})
+
+      draft
+      |> Ecto.Changeset.change(
+        published_at_utc: DateTime.utc_now(:second),
+        published_at_local: NaiveDateTime.utc_now(:second),
+        published_tz: "Etc/UTC"
+      )
+      |> Revix.Repo.update!()
+
+      assert render_click(view, "confirm_delete", %{}) =~ "Could not delete check-in."
+      assert Revix.Repo.get(Revix.Entries.Entry, draft.id)
+    end
+
     test "cancel_delete hides modal", %{conn: conn, draft: draft} do
       {:ok, view, _html} = live(conn, ~p"/checkins/#{draft.id}/edit")
       render_click(view, "request_delete", %{})

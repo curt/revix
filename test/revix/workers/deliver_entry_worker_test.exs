@@ -693,6 +693,65 @@ defmodule Revix.Workers.DeliverEntryWorkerTest do
       refute Map.has_key?(activity["object"], "tag")
     end
 
+    test "withdraws a deleted draft's comments from everyone sent them" do
+      person = replier()
+      insert_accepted_follow(remote_actor_uri(), person.uri)
+      scope = Revix.People.Scope.for_person(person)
+
+      for visibility <- [:public, :followers] do
+        draft = draft_post_fixture(%{author_uri: person.uri, visibility: visibility})
+        comment = draft_comment_fixture(scope, draft)
+
+        from_bob =
+          checkin_fixture(%{
+            origin: :remote,
+            type: :note,
+            author_uri: @bob_uri,
+            in_reply_to_uri: comment.uri
+          })
+
+        answer = draft_comment_fixture(scope, from_bob)
+        posts = capture_posts()
+        Repo.delete_all(Oban.Job)
+
+        {:ok, _} = Entries.delete_entry(draft)
+
+        for job <- all_enqueued(worker: DeliverEntryWorker),
+            do: assert(:ok = perform_job(DeliverEntryWorker, job.args))
+
+        sent = Agent.get(posts, & &1)
+
+        assert Enum.sort(for {path, activity} <- sent, do: {path, activity["object"]["id"]}) ==
+                 Enum.sort([
+                   {"/users/alice/inbox", comment.uri},
+                   {"/users/alice/inbox", answer.uri},
+                   {"/users/bob/inbox", answer.uri}
+                 ])
+
+        for {_path, activity} <- sent do
+          assert activity["type"] == "Delete"
+          assert activity["object"]["type"] == "Tombstone"
+          refute Map.has_key?(activity["object"], "content")
+        end
+      end
+    end
+
+    test "withdraws a comment on another's followers-only draft from that author's followers" do
+      root_author = person_fixture()
+      insert_accepted_follow(remote_actor_uri(), root_author.uri)
+      person = replier()
+      insert_accepted_follow(@bob_uri, person.uri)
+      draft = draft_post_fixture(%{author_uri: root_author.uri, visibility: :followers})
+      draft_comment_fixture(Revix.People.Scope.for_person(person), draft)
+      posts = capture_posts()
+
+      {:ok, _} = Entries.delete_entry(draft)
+      [job] = all_enqueued(worker: DeliverEntryWorker)
+      assert :ok = perform_job(DeliverEntryWorker, job.args)
+
+      assert posted_paths(posts) == ["/users/alice/inbox"]
+    end
+
     defp flunk_unless_get(%{method: "GET"}), do: :ok
     defp flunk_unless_get(conn), do: flunk("Unexpected #{conn.method} #{conn.request_path}")
   end

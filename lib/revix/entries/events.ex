@@ -3,6 +3,7 @@ defmodule Revix.Entries.Events do
   # Side effects shared by Revix.Entries and its submodules: PubSub broadcasts,
   # outbound delivery, and subscriber notifications.
   alias Revix.Entries.{Entry, PushWindow}
+  alias Revix.People.Person
   alias Revix.Workers.DeliverEntryWorker
 
   def broadcast_context(context_uri, event) do
@@ -32,6 +33,25 @@ defmodule Revix.Entries.Events do
 
   defp deliver_update(true, entry), do: deliver_and_notify(entry, "Update")
   defp deliver_update(false, _entry), do: :ok
+
+  @doc """
+  Enqueues the Delete of a comment whose row, parent and root are gone, naming
+  whom the worker can no longer look up. See `Conversations.withdrawals/2`.
+  """
+  def enqueue_withdrawal({%Entry{} = note, remote_parent}) do
+    note
+    |> delivery_args("Delete")
+    |> Map.merge(%{
+      "audience_uri" => author_uri(note.audience_author),
+      "remote_parent_author_uri" => author_uri(remote_parent)
+    })
+    |> DeliverEntryWorker.new()
+    |> Oban.insert()
+  end
+
+  defp author_uri(%Entry{author_uri: uri}), do: uri
+  defp author_uri(%Person{uri: uri}), do: uri
+  defp author_uri(nil), do: nil
 
   defp deliver_and_notify(entry, type) do
     entry

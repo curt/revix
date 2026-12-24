@@ -167,6 +167,9 @@
           "This will permanently delete the check-in and all its photos. This cannot be undone."
         )}
       </p>
+      <p :if={@deletes_replies} class="pb-4">
+        {gettext("All replies to it will be deleted too.")}
+      </p>
     </.confirm_dialog>
   </div>
 </Layouts.app>

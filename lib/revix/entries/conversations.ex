@@ -46,6 +46,41 @@ defmodule Revix.Entries.Conversations do
     )
   end
 
+  @doc """
+  Every note below `root`, at any depth, found by what each replies to alone:
+  one that only shares the root's `context` may belong to another entry.
+  """
+  def notes_below(%Entry{uri: root_uri}) do
+    notes = from e in Entry, where: e.type == :note
+    direct = from e in notes, where: e.in_reply_to_uri == ^root_uri, select: %{uri: e.uri}
+
+    deeper =
+      from e in notes,
+        join: parent in "below",
+        on: e.in_reply_to_uri == parent.uri,
+        select: %{uri: e.uri}
+
+    Entry
+    |> recursive_ctes(true)
+    |> with_cte("below", as: ^union_all(direct, ^deeper))
+    |> join(:inner, [e], below in "below", on: below.uri == e.uri)
+    |> Repo.all()
+  end
+
+  @doc """
+  What `Events.enqueue_withdrawal/1` needs to retract each local one of `notes`,
+  all below `root`, once their rows are gone: `{note, remote_parent}`, the note
+  addressed as when it was sent. Empty when `root` never leaves this site.
+  """
+  def withdrawals(_notes, %Entry{visibility: visibility})
+      when visibility in [:private, :instance],
+      do: []
+
+  def withdrawals(notes, %Entry{} = root) do
+    for %Entry{origin: :local, tombstoned_at: nil} = note <- notes,
+        do: {address_by_root({:ok, root, []}, note), remote_parent(note)}
+  end
+
   # A top-level remote note may have no context of its own.
   defp in_context(in_thread, nil), do: in_thread
 

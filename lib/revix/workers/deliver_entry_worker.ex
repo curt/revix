@@ -23,29 +23,37 @@ defmodule Revix.Workers.DeliverEntryWorker do
     |> entry_or_deleted(args)
     |> unless_draft(type)
     |> inherit_root_visibility()
-    |> deliver(type)
+    |> deliver(type, List.wrap(args["remote_parent_author_uri"]))
   end
 
-  # A checkin or post deleted outright is gone by the time its Delete runs, so
-  # the job carries what the Delete needs. Without that, nothing can be sent.
+  # An entry deleted outright is gone by the time its Delete runs, so
+  # the job carries what the Delete needs, for a comment also its audience
+  # (`Events.enqueue_withdrawal/1`). Without that, nothing can be sent.
   defp entry_or_deleted(%Entry{} = entry, _args), do: {:ok, entry}
 
-  defp entry_or_deleted(nil, %{
-         "activity_type" => "Delete",
-         "entry_id" => id,
-         "uri" => uri,
-         "author_uri" => author_uri
-       }),
+  defp entry_or_deleted(
+         nil,
+         %{
+           "activity_type" => "Delete",
+           "entry_id" => id,
+           "uri" => uri,
+           "author_uri" => author_uri
+         } = args
+       ),
        do:
          {:ok,
           %Entry{
             id: id,
             uri: uri,
             author_uri: author_uri,
+            audience_author: audience_author(args["audience_uri"]),
             tombstoned_at: DateTime.utc_now(:second)
           }}
 
   defp entry_or_deleted(nil, _args), do: {:cancel, :not_found}
+
+  defp audience_author(nil), do: nil
+  defp audience_author(uri), do: %{uri: uri}
 
   # A Delete reveals nothing, and an earlier Create may have gone out.
   defp unless_draft(found, "Delete"), do: found
@@ -65,14 +73,14 @@ defmodule Revix.Workers.DeliverEntryWorker do
 
   defp inherit_root_visibility(found), do: found
 
-  defp deliver(:draft, _type), do: :ok
+  defp deliver(:draft, _type, _also_to), do: :ok
 
   # Private and instance-only entries never leave: their audience is here.
-  defp deliver({:ok, %Entry{visibility: visibility}}, _type)
+  defp deliver({:ok, %Entry{visibility: visibility}}, _type, _also_to)
        when visibility in [:private, :instance],
        do: :ok
 
-  defp deliver({:ok, entry}, type) do
+  defp deliver({:ok, entry}, type, also_to) do
     with {:ok, actor} <- People.get_local_person_by_uri(entry.author_uri) do
       remote_parent = remote_parent(entry)
       activity = build_activity(type, entry, remote_parent)
@@ -81,7 +89,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
       |> audience_owner_uri()
       |> Follows.get_deliverable_followers()
       |> Enum.map(& &1.follower_uri)
-      |> Enum.concat(parent_author_uris(remote_parent))
+      |> Enum.concat(parent_author_uris(remote_parent) ++ also_to)
       |> Enum.map(&Federation.resolve_inbox/1)
       |> Enum.flat_map(&resolved_inbox/1)
       |> Enum.uniq()
@@ -91,7 +99,7 @@ defmodule Revix.Workers.DeliverEntryWorker do
     :ok
   end
 
-  defp deliver(cancel, _type), do: cancel
+  defp deliver(cancel, _type, _also_to), do: cancel
 
   defp audience_owner_uri(%Entry{audience_author: %{uri: uri}}), do: uri
   defp audience_owner_uri(%Entry{author_uri: uri}), do: uri

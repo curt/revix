@@ -75,6 +75,7 @@ defmodule RevixWeb.CheckinEditLive do
               |> EntryForm.attach_dialogs()
               |> assign(:pending_publish_params, nil)
               |> assign(:pending_delete, false)
+              |> assign(:deletes_replies, EntryDeletion.deletes_replies?(checkin))
               |> allow_upload(:images,
                 accept: ~w(.jpg .jpeg .gif .png .webp),
                 max_entries: 10,

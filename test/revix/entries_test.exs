@@ -1046,6 +1046,205 @@ defmodule Revix.EntriesTest do
     end
   end
 
+  describe "delete_entry/1 on a draft with comments" do
+    setup do
+      scope = person_scope_fixture()
+      %{scope: scope, draft: draft_post_fixture(%{author_uri: scope.person.uri})}
+    end
+
+    defp remote_reply(parent, attrs \\ %{}) do
+      %{
+        type: :note,
+        origin: :remote,
+        author_uri: "https://remote.example.com/users/bob",
+        in_reply_to_uri: parent.uri,
+        context: nil
+      }
+      |> Map.merge(attrs)
+      |> checkin_fixture()
+    end
+
+    defp deliveries,
+      do: for(j <- all_enqueued(worker: Revix.Workers.DeliverEntryWorker), do: j.args)
+
+    test "deletes them all, however deep, with their likes and links", %{
+      scope: scope,
+      draft: draft
+    } do
+      place = place_fixture()
+      comment = draft_comment_fixture(scope, draft)
+      remote = remote_reply(comment)
+
+      {deepest, chain} =
+        Enum.reduce(1..55, {remote, []}, fn _n, {parent, notes} ->
+          note = remote_reply(parent)
+          {note, [note | notes]}
+        end)
+
+      last = draft_comment_fixture(scope, deepest)
+      like = Revix.LikesFixtures.like_fixture(%{object_uri: last.uri})
+      {:ok, _} = Revix.EntryPlaces.add_place(last.uri, place.uri)
+
+      assert {:ok, deleted} = Entries.delete_entry(draft)
+
+      assert deleted.id == draft.id
+      for note <- [draft, comment, remote, last | chain], do: refute(Repo.get(Entry, note.id))
+      refute Repo.get(Revix.Likes.Like, like.id)
+      assert Revix.EntryPlaces.get_places_for_entry(last.uri) == []
+    end
+
+    test "deletes a draft check-in's too", %{scope: scope} do
+      draft =
+        checkin_fixture(%{
+          author_uri: scope.person.uri,
+          published_at_utc: nil,
+          published_at_local: nil,
+          published_tz: nil
+        })
+
+      comment = draft_comment_fixture(scope, draft)
+
+      assert {:ok, _} = Entries.delete_entry(draft)
+      refute Repo.get(Entry, comment.id)
+    end
+
+    test "keeps comments of other conversations, even in the same context", %{
+      scope: scope,
+      draft: draft
+    } do
+      published = post_fixture(%{author_uri: scope.person.uri})
+      doomed = draft_comment_fixture(scope, draft)
+
+      kept = [
+        published,
+        remote_reply(published, %{context: draft.context}),
+        remote_reply(%{uri: nil}, %{context: draft.context}),
+        remote_reply(%{uri: "https://remote.example.com/notes/lost"}, %{context: draft.context}),
+        post_fixture(%{context: draft.context}),
+        post_fixture(%{in_reply_to_uri: draft.uri}),
+        scope
+        |> draft_comment_fixture(published)
+        |> Map.fetch!(:id)
+        |> then(&Repo.get!(Entry, &1))
+      ]
+
+      assert {:ok, _} = Entries.delete_entry(draft)
+
+      refute Repo.get(Entry, doomed.id)
+      for entry <- kept, do: assert(Repo.get(Entry, entry.id))
+    end
+
+    test "deletes their photos unless another entry uses them", %{scope: scope, draft: draft} do
+      comment = draft_comment_fixture(scope, draft)
+      [own, shared] = for _ <- 1..2, do: Revix.MediaFixtures.image_fixture()
+
+      for {entry, image} <- [{comment, own}, {comment, shared}, {post_fixture(), shared}],
+          do: Revix.MediaFixtures.entry_image_fixture(%{entry_id: entry.id, image_id: image.id})
+
+      assert {:ok, _} = Entries.delete_entry(draft)
+
+      refute Repo.get(Revix.Media.Image, own.id)
+      assert Repo.get(Revix.Media.Image, shared.id)
+    end
+
+    test "withdraws only local comments not already deleted", %{scope: scope, draft: draft} do
+      comment = draft_comment_fixture(scope, draft)
+      answer = draft_comment_fixture(scope, remote_reply(comment))
+      gone = draft_comment_fixture(scope, draft)
+
+      gone
+      |> Ecto.Changeset.change(tombstoned_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert {:ok, _} = Entries.delete_entry(draft)
+
+      assert Enum.sort(Enum.map(deliveries(), & &1["uri"])) ==
+               Enum.sort([comment.uri, answer.uri])
+
+      for args <- deliveries() do
+        assert args["activity_type"] == "Delete"
+        assert args["author_uri"] == scope.person.uri
+      end
+    end
+
+    test "withdraws nothing when the draft's visibility never leaves this site", %{scope: scope} do
+      for visibility <- [:private, :instance] do
+        draft = draft_post_fixture(%{author_uri: scope.person.uri, visibility: visibility})
+        comment = draft_comment_fixture(scope, draft)
+
+        assert {:ok, _} = Entries.delete_entry(draft)
+        refute Repo.get(Entry, comment.id)
+      end
+
+      assert deliveries() == []
+    end
+
+    test "goes by the draft's visibility as stored, not as loaded", %{scope: scope, draft: draft} do
+      draft_comment_fixture(scope, draft)
+      {:ok, _} = Entries.update_draft_post(draft, %{"visibility" => "private"})
+
+      assert {:ok, _} = Entries.delete_entry(draft)
+      assert deliveries() == []
+    end
+
+    test "drops pending notifications about them", %{scope: scope, draft: draft} do
+      notifications =
+        for note <- [draft_comment_fixture(scope, draft), remote_reply(draft)],
+            do: Revix.NotificationsFixtures.notification_fixture(%{subject_uri: note.uri})
+
+      assert {:ok, _} = Entries.delete_entry(draft)
+
+      for n <- notifications, do: refute(Repo.get(Revix.Notifications.Notification, n.id))
+    end
+
+    test "refuses a draft published since it was loaded, and keeps its comments", %{
+      scope: scope,
+      draft: draft
+    } do
+      comment = draft_comment_fixture(scope, draft)
+      {:ok, _} = Entries.publish_draft_post(draft, %{"published_tz" => "Etc/UTC"}, &post_url/1)
+
+      assert {:error, :not_draft} = Entries.delete_entry(draft)
+
+      assert Repo.get(Entry, draft.id)
+      assert Repo.get(Entry, comment.id)
+    end
+
+    test "says so when the draft is already gone", %{draft: draft} do
+      {:ok, _} = Entries.delete_entry(draft)
+      assert {:error, :not_found} = Entries.delete_entry(draft)
+    end
+
+    test "locks the entry before reading its comments", %{draft: draft} do
+      test_pid = self()
+      handler = "delete-lock-#{draft.id}"
+
+      :telemetry.attach(
+        handler,
+        [:revix, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if self() == test_pid, do: send(test_pid, {:query, query})
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+      {:ok, _} = Entries.delete_entry(draft)
+
+      assert_received {:query, "begin"}
+      assert_received {:query, locking}
+      assert locking =~ "FOR UPDATE"
+    end
+
+    test "leaves a published entry's comments", %{scope: scope} do
+      post = post_fixture()
+      comment = comment_fixture(scope, post)
+
+      assert {:ok, _} = Entries.delete_entry(post)
+      assert Repo.get(Entry, comment.id)
+    end
+  end
+
   describe "tombstone_entry/1" do
     test "sets tombstoned_at on a published checkin" do
       place = Revix.PlacesFixtures.place_fixture()

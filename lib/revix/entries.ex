@@ -526,24 +526,68 @@ defmodule Revix.Entries do
   defp invalid_on_error({:ok, _entry} = ok), do: ok
   defp invalid_on_error({:error, _changeset}), do: {:error, :invalid}
 
+  @doc """
+  Deletes an entry outright. A draft takes every comment below it along, and
+  other servers are told to drop the local ones, which they may have been sent
+  before drafts refused comments; a published entry's comments stay. Errors:
+  `:not_found` (already deleted), `:not_draft` (published since loaded).
+  """
   def delete_entry(%Entry{} = entry) do
-    # Read first: the image links cascade away with the entry.
-    image_ids = entry.id |> Revix.Media.get_images_for_entry() |> Enum.map(& &1.id)
-
-    with {:ok, deleted} <- Repo.transact(fn -> delete_entry_rows(entry) end) do
+    with {:ok, {deleted, comments, withdrawals, image_ids}} <-
+           Repo.transact(fn -> delete_locked(entry) end) do
       # After commit, so a file failure can't undo the deletion.
       Revix.Media.delete_orphaned_images(image_ids)
       if deleted.published_at_utc, do: enqueue_deliver_entry(deleted, "Delete")
+      withdraw_comments(comments, withdrawals)
       {:ok, deleted}
     end
   end
 
-  # Rows that point at the entry by URI, which no foreign key cascades.
-  defp delete_entry_rows(%Entry{uri: uri} = entry) do
-    Repo.delete_all(from ep in EntryPerson, where: ep.entry_uri == ^uri)
-    Repo.delete_all(from ep in EntryPlace, where: ep.entry_uri == ^uri)
-    Repo.delete_all(from l in Revix.Likes.Like, where: l.object_uri == ^uri)
+  # Under lock, so a draft published meanwhile keeps its row and comments.
+  defp delete_locked(%Entry{id: id} = entry) do
+    Entry
+    |> where([e], e.id == ^id)
+    |> lock("FOR UPDATE")
+    |> Repo.one()
+    |> delete_unless_published(Entry.draft?(entry), entry)
+  end
+
+  defp delete_unless_published(nil, _draft?, _entry), do: {:error, :not_found}
+
+  defp delete_unless_published(%Entry{published_at_utc: %DateTime{}}, true, _entry),
+    do: {:error, :not_draft}
+
+  defp delete_unless_published(stored, draft?, entry) do
+    comments = if draft?, do: Conversations.notes_below(entry), else: []
+    # Read first: the links these need go with the rows.
+    withdrawals = Conversations.withdrawals(comments, stored)
+    image_ids = image_ids([entry | comments])
+
+    with {:ok, deleted} <- delete_entry_rows(entry, comments),
+         do: {:ok, {deleted, comments, withdrawals, image_ids}}
+  end
+
+  defp image_ids(entries) do
+    for %{id: id} <- entries, image <- Revix.Media.get_images_for_entry(id), do: image.id
+  end
+
+  # Rows that point at an entry by URI, which no foreign key cascades.
+  defp delete_entry_rows(entry, comments) do
+    uris = Enum.map([entry | comments], & &1.uri)
+    comment_ids = Enum.map(comments, & &1.id)
+
+    Repo.delete_all(from ep in EntryPerson, where: ep.entry_uri in ^uris)
+    Repo.delete_all(from ep in EntryPlace, where: ep.entry_uri in ^uris)
+    Repo.delete_all(from l in Revix.Likes.Like, where: l.object_uri in ^uris)
+    Repo.delete_all(from e in Entry, where: e.id in ^comment_ids)
     Repo.delete(entry)
+  end
+
+  defp withdraw_comments([], _withdrawals), do: :ok
+
+  defp withdraw_comments(comments, withdrawals) do
+    notifications().retract_entry_notifications(Enum.map(comments, & &1.uri))
+    Enum.each(withdrawals, &enqueue_withdrawal/1)
   end
 
   def tombstone_entry(%Entry{type: :note} = entry), do: do_tombstone_entry(entry)

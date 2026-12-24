@@ -1,7 +1,7 @@
 defmodule RevixWeb.Live.EntryDeletion do
   @moduledoc """
   Deleting an entry from its edit page: a published one is tombstoned so
-  followers hear of it, a draft is removed outright. Then back to the
+  followers hear of it, a draft is removed outright with its replies. Then back to the
   author's page.
   """
   import Phoenix.Component, only: [assign: 3]
@@ -9,6 +9,14 @@ defmodule RevixWeb.Live.EntryDeletion do
   import RevixWeb.LocalizedPaths, only: [person_path: 1]
 
   alias Revix.Entries
+  alias Revix.Entries.Conversations
+  alias Revix.Entries.Entry
+
+  @doc "Whether deleting `entry` also deletes replies its author can see."
+  def deletes_replies?(%Entry{} = entry),
+    do:
+      Entry.draft?(entry) and
+        Enum.any?(Conversations.notes_below(entry), &is_nil(&1.tombstoned_at))
 
   @doc "`messages` holds the translated `:deleted` and `:failed` flashes."
   def confirm(socket, entry, published?, messages) do

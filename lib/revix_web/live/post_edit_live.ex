@@ -78,6 +78,7 @@ defmodule RevixWeb.PostEditLive do
               |> EntryForm.attach_traces({:saved, :post})
               |> assign(:pending_publish_params, nil)
               |> assign(:pending_delete, false)
+              |> assign(:deletes_replies, EntryDeletion.deletes_replies?(post))
               |> assign(:upload_captions, %{})
               |> assign(:upload_order, [])
               |> assign(:existing_image_order, [])
