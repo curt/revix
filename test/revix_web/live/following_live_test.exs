@@ -192,7 +192,7 @@ defmodule RevixWeb.FollowingLiveTest do
 
       assert_enqueued(
         worker: Revix.Workers.DeliverAcceptFollowWorker,
-        args: %{"follow_id" => follow.id}
+        args: %{"follow_id" => follow.id, "follow_uri" => follow.uri}
       )
     end
 

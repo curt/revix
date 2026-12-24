@@ -26,6 +26,20 @@ defmodule Revix.Workers.DeliverAcceptFollowWorkerTest do
     |> Repo.insert!()
   end
 
+  defp capture_delivery do
+    test_pid = self()
+
+    Req.Test.stub(:federation, fn
+      %{method: "POST"} = conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test_pid, {:delivered, Jason.decode!(body)})
+        Plug.Conn.send_resp(conn, 202, "")
+
+      conn ->
+        Req.Test.json(conn, remote_actor_map())
+    end)
+  end
+
   describe "perform/1" do
     test "delivers Accept{Follow} to the follower's inbox and returns :ok" do
       person = person_fixture()
@@ -46,6 +60,17 @@ defmodule Revix.Workers.DeliverAcceptFollowWorkerTest do
 
       assert {:error, _reason} =
                perform_job(DeliverAcceptFollowWorker, %{"follow_id" => follow.id})
+    end
+
+    test "names the follow it answers, not a later one" do
+      capture_delivery()
+      follow = insert_accepted_follow(remote_actor_uri(), person_fixture().uri)
+
+      args = %{"follow_id" => follow.id, "follow_uri" => "https://remote.example.com/follows/1"}
+      assert :ok = perform_job(DeliverAcceptFollowWorker, args)
+
+      assert_received {:delivered,
+                       %{"object" => %{"id" => "https://remote.example.com/follows/1"}}}
     end
 
     test "builds an Accept{Follow} activity with correct structure" do

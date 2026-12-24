@@ -8,14 +8,18 @@ defmodule Revix.Workers.DeliverAcceptFollowWorker do
   alias Revix.{Federation, Follows, People, Repo}
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"follow_id" => id}}) do
-    follow = Repo.get!(Follows.Follow, id)
+  def perform(%Oban.Job{args: %{"follow_id" => id} = args}) do
+    follow = Follows.Follow |> Repo.get!(id) |> answered(args)
 
     with {:ok, actor} <- People.get_local_person_by_uri(follow.following_uri),
          {:ok, inbox_url} <- Federation.resolve_inbox(follow.follower_uri) do
       Federation.deliver(build_activity(follow), inbox_url, actor)
     end
   end
+
+  # The row's id may have changed since. Jobs queued by older versions lack `follow_uri`.
+  defp answered(follow, %{"follow_uri" => uri}), do: %{follow | uri: uri}
+  defp answered(follow, _args), do: follow
 
   defp build_activity(follow) do
     follow

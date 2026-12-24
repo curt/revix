@@ -67,7 +67,7 @@ defmodule RevixWeb.FollowingLive do
   def handle_event("accept", %{"follow_id" => follow_id}, socket) do
     case Follows.accept_follow(follow_id) do
       {:ok, follow} ->
-        %{"follow_id" => follow.id}
+        %{"follow_id" => follow.id, "follow_uri" => follow.uri}
         |> DeliverAcceptFollowWorker.new()
         |> Oban.insert()
 
