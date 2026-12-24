@@ -189,7 +189,7 @@ defmodule RevixWeb.Layouts do
 
   @doc """
   Shows the flash group with standard titles and content, stacked so no
-  notice covers another.
+  notice covers another, and above maps, whose controls reach z-index 800.
 
   ## Examples
 
@@ -200,7 +200,7 @@ defmodule RevixWeb.Layouts do
 
   def flash_group(assigns) do
     ~H"""
-    <div id={@id} aria-live="polite" class="toast toast-top toast-end top-16 z-50">
+    <div id={@id} aria-live="polite" class="toast toast-top toast-end top-16 z-[1100]">
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
 

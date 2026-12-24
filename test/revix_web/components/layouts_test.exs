@@ -152,10 +152,10 @@ defmodule RevixWeb.LayoutsTest do
 
   defp op_targets(ops, kind), do: for([^kind, %{"to" => to}] <- ops, do: to)
 
-  test "flash notices sit below the header, clear of the menu and theme controls" do
+  test "flash notices sit below the header and above maps" do
     [class] = nil |> render_app() |> LazyHTML.query("#flash-group") |> LazyHTML.attribute("class")
 
-    assert ~w(toast toast-top top-16 z-50) -- String.split(class) == []
+    assert ~w(toast toast-top top-16 z-[1100]) -- String.split(class) == []
   end
 
   test "a hidden notice appears while the live connection is lost" do
