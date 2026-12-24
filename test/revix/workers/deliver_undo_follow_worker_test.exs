@@ -27,6 +27,13 @@ defmodule Revix.Workers.DeliverUndoFollowWorkerTest do
     |> Repo.update!()
   end
 
+  defp stub_status(status) do
+    Req.Test.stub(:federation, fn
+      %{method: "POST"} = conn -> Plug.Conn.send_resp(conn, status, "")
+      conn -> Req.Test.json(conn, remote_actor_map())
+    end)
+  end
+
   describe "perform/1" do
     test "delivers Undo{Follow} activity and returns :ok" do
       person = person_fixture()
@@ -54,6 +61,37 @@ defmodule Revix.Workers.DeliverUndoFollowWorkerTest do
 
       assert :ok = perform_job(DeliverUndoFollowWorker, args)
       assert_received {:delivered, %{"object" => %{"id" => "https://revix.example/follows/1"}}}
+    end
+
+    test "retries for hours, but not when the server refuses" do
+      assert %{changes: %{max_attempts: 15}} = DeliverUndoFollowWorker.new(%{})
+      stub_status(503)
+      follow = insert_unfollowed(person_fixture().uri, remote_actor_uri())
+
+      assert {:error, {:http_error, 503}} =
+               perform_job(DeliverUndoFollowWorker, %{
+                 "follow_id" => follow.id,
+                 "follow_uri" => follow.uri
+               })
+
+      stub_status(403)
+
+      assert {:cancel, {:http_error, 403}} =
+               perform_job(DeliverUndoFollowWorker, %{
+                 "follow_id" => follow.id,
+                 "follow_uri" => follow.uri
+               })
+    end
+
+    # Some servers would end the newer follow.
+    test "a retry is cancelled once the person follows again" do
+      follow = insert_unfollowed(person_fixture().uri, remote_actor_uri())
+      args = %{"follow_id" => follow.id, "follow_uri" => follow.uri}
+      assert :ok = perform_job(DeliverUndoFollowWorker, args, attempt: 2)
+
+      follow |> Follow.refollow_changeset() |> Follow.uri_changeset("urn:newer") |> Repo.update!()
+      assert :ok = perform_job(DeliverUndoFollowWorker, args)
+      assert {:cancel, :superseded} = perform_job(DeliverUndoFollowWorker, args, attempt: 2)
     end
 
     test "builds an Undo{Follow} activity with correct nested structure" do

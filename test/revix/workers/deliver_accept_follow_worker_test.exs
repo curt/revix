@@ -40,6 +40,13 @@ defmodule Revix.Workers.DeliverAcceptFollowWorkerTest do
     end)
   end
 
+  defp stub_status(status) do
+    Req.Test.stub(:federation, fn
+      %{method: "POST"} = conn -> Plug.Conn.send_resp(conn, status, "")
+      conn -> Req.Test.json(conn, remote_actor_map())
+    end)
+  end
+
   describe "perform/1" do
     test "delivers Accept{Follow} to the follower's inbox and returns :ok" do
       person = person_fixture()
@@ -82,6 +89,37 @@ defmodule Revix.Workers.DeliverAcceptFollowWorkerTest do
 
       assert_received {:delivered,
                        %{"object" => %{"id" => "https://remote.example.com/follows/1"}}}
+    end
+
+    test "retries for hours, but not when the server refuses" do
+      assert %{changes: %{max_attempts: 15}} = DeliverAcceptFollowWorker.new(%{})
+      stub_status(503)
+      follow = insert_accepted_follow(remote_actor_uri(), person_fixture().uri)
+
+      assert {:error, {:http_error, 503}} =
+               perform_job(DeliverAcceptFollowWorker, %{
+                 "follow_id" => follow.id,
+                 "follow_uri" => follow.uri
+               })
+
+      stub_status(403)
+
+      assert {:cancel, {:http_error, 403}} =
+               perform_job(DeliverAcceptFollowWorker, %{
+                 "follow_id" => follow.id,
+                 "follow_uri" => follow.uri
+               })
+    end
+
+    test "is cancelled once the follow has ended" do
+      follow = insert_accepted_follow(remote_actor_uri(), person_fixture().uri)
+      follow |> Follow.unfollow_changeset() |> Repo.update!()
+
+      assert {:cancel, :superseded} =
+               perform_job(DeliverAcceptFollowWorker, %{
+                 "follow_id" => follow.id,
+                 "follow_uri" => follow.uri
+               })
     end
 
     test "builds an Accept{Follow} activity with correct structure" do

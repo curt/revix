@@ -3,18 +3,28 @@ defmodule Revix.Workers.DeliverAcceptFollowWorker do
   Sends an Accept for an inbound follow to the follower.
   """
 
-  use Oban.Worker, queue: :federation, max_attempts: 1
+  use Oban.Worker, queue: :federation, max_attempts: 15
 
   alias Revix.{Federation, Follows, People, Repo}
+  alias Revix.Workers.DeliveryResult
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"follow_id" => id} = args}) do
-    follow = Follows.Follow |> Repo.get!(id) |> answered(args)
+    Follows.Follow
+    |> Repo.get!(id)
+    |> answered(args)
+    |> deliver_unless_ended()
+  end
 
+  defp deliver_unless_ended(%{unfollowed_at: nil} = follow), do: deliver(follow)
+  defp deliver_unless_ended(_ended), do: {:cancel, :superseded}
+
+  defp deliver(follow) do
     with {:ok, actor} <- People.get_local_person_by_uri(follow.following_uri),
          {:ok, inbox_url} <- Federation.resolve_inbox(follow.follower_uri) do
-      Federation.deliver(build_activity(follow), inbox_url, actor)
+      follow |> build_activity() |> Federation.deliver(inbox_url, actor)
     end
+    |> DeliveryResult.to_job_result()
   end
 
   # The row's id may have changed since. Jobs queued by older versions lack `follow_uri`.

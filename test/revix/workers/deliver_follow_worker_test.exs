@@ -25,6 +25,13 @@ defmodule Revix.Workers.DeliverFollowWorkerTest do
     |> Repo.insert!()
   end
 
+  defp stub_status(status) do
+    Req.Test.stub(:federation, fn
+      %{method: "POST"} = conn -> Plug.Conn.send_resp(conn, status, "")
+      conn -> Req.Test.json(conn, remote_actor_map())
+    end)
+  end
+
   describe "perform/1" do
     test "delivers Follow activity and returns :ok" do
       person = person_fixture()
@@ -44,6 +51,37 @@ defmodule Revix.Workers.DeliverFollowWorkerTest do
       follow = insert_follow(person.uri, remote_actor_uri())
 
       assert {:error, _reason} = perform_job(DeliverFollowWorker, %{"follow_id" => follow.id})
+    end
+
+    test "retries for hours, but not when the server refuses" do
+      assert %{changes: %{max_attempts: 15}} = DeliverFollowWorker.new(%{})
+      stub_status(503)
+      follow = insert_follow(person_fixture().uri, remote_actor_uri())
+
+      assert {:error, {:http_error, 503}} =
+               perform_job(DeliverFollowWorker, %{
+                 "follow_id" => follow.id,
+                 "follow_uri" => follow.uri
+               })
+
+      stub_status(403)
+
+      assert {:cancel, {:http_error, 403}} =
+               perform_job(DeliverFollowWorker, %{
+                 "follow_id" => follow.id,
+                 "follow_uri" => follow.uri
+               })
+    end
+
+    test "is cancelled once the follow has ended or taken another id" do
+      follow = insert_follow(person_fixture().uri, remote_actor_uri())
+      args = %{"follow_id" => follow.id, "follow_uri" => follow.uri}
+
+      assert {:cancel, :superseded} =
+               perform_job(DeliverFollowWorker, %{args | "follow_uri" => "urn:older"})
+
+      follow |> Follow.unfollow_changeset() |> Repo.update!()
+      assert {:cancel, :superseded} = perform_job(DeliverFollowWorker, args)
     end
 
     test "builds a Follow activity with correct fields" do

@@ -3,18 +3,31 @@ defmodule Revix.Workers.DeliverUndoFollowWorker do
   Sends an Undo when a local person unfollows a remote actor.
   """
 
-  use Oban.Worker, queue: :federation, max_attempts: 1
+  use Oban.Worker, queue: :federation, max_attempts: 15
 
   alias Revix.{Federation, Follows, People, Repo}
+  alias Revix.Workers.DeliveryResult
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"follow_id" => id} = args}) do
-    follow = Follows.Follow |> Repo.get!(id) |> undone(args)
+  def perform(%Oban.Job{args: %{"follow_id" => id} = args, attempt: attempt}) do
+    Follows.Follow
+    |> Repo.get!(id)
+    |> undone(args)
+    |> deliver_unless_late(attempt)
+  end
 
+  # Some servers end whatever follow there is, so a late Undo could end a newer one.
+  defp deliver_unless_late(%{unfollowed_at: nil}, attempt) when attempt > 1,
+    do: {:cancel, :superseded}
+
+  defp deliver_unless_late(follow, _attempt), do: deliver(follow)
+
+  defp deliver(follow) do
     with {:ok, actor} <- People.get_local_person_by_uri(follow.follower_uri),
          {:ok, inbox_url} <- Federation.resolve_inbox(follow.following_uri) do
-      Federation.deliver(build_activity(follow), inbox_url, actor)
+      follow |> build_activity() |> Federation.deliver(inbox_url, actor)
     end
+    |> DeliveryResult.to_job_result()
   end
 
   # A re-follow changes the row's id. Jobs queued by older versions lack `follow_uri`.

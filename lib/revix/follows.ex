@@ -433,7 +433,7 @@ defmodule Revix.Follows do
   end
 
   defp enqueue_deliver_follow(follow) do
-    %{"follow_id" => follow.id}
+    %{"follow_id" => follow.id, "follow_uri" => follow.uri}
     |> DeliverFollowWorker.new()
     |> Oban.insert()
   end
