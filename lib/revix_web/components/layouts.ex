@@ -6,10 +6,10 @@ defmodule RevixWeb.Layouts do
   use RevixWeb, :html
 
   alias Phoenix.LiveView.JS
-  alias Revix.People.Scope
   alias RevixWeb.CanonicalRoutes
   alias RevixWeb.Locale
   alias RevixWeb.LocalizedPaths
+  alias RevixWeb.Menu
 
   # Embed all files in layouts/* within this module.
   # The default root.html.heex file contains the HTML
@@ -66,69 +66,7 @@ defmodule RevixWeb.Layouts do
             phx-mounted={JS.ignore_attributes(["hidden"])}
             class="menu absolute top-full left-0 z-[1100] mt-3 max-h-[calc(100dvh-5rem)] w-52 flex-nowrap overflow-y-auto rounded-box bg-base-200 p-2 shadow"
           >
-            <.menu_entry
-              href={~p"/posts"}
-              new_href={Scope.owner?(@current_scope) && ~p"/posts/new"}
-              new_label={gettext("New post")}
-            >
-              {gettext("Posts")}
-            </.menu_entry>
-            <.menu_entry
-              href={~p"/checkins"}
-              new_href={@current_scope && ~p"/checkins/new"}
-              new_label={gettext("New check-in")}
-            >
-              {gettext("Check-ins")}
-            </.menu_entry>
-            <.menu_entry
-              href={~p"/places"}
-              new_href={Scope.owner?(@current_scope) && ~p"/places/new"}
-              new_label={gettext("New place")}
-            >
-              {gettext("Places")}
-            </.menu_entry>
-            <.menu_entry
-              href={~p"/traces"}
-              new_href={Scope.contributor?(@current_scope) && ~p"/traces/new"}
-              new_label={gettext("Upload trace")}
-            >
-              {gettext("Traces")}
-            </.menu_entry>
-            <%= if @current_scope do %>
-              <li>
-                <.link href={~p"/following"}>{gettext("Following")}</.link>
-              </li>
-              <li>
-                <span class="text-accent">{gettext("Settings")}</span>
-                <ul>
-                  <li><.link href={~p"/people/settings"}>{gettext("Profile")}</.link></li>
-                  <li>
-                    <.link href={~p"/settings/notifications"}>{gettext("Notifications")}</.link>
-                  </li>
-                  <li><.link href={~p"/settings/apps"}>{gettext("Apps")}</.link></li>
-                </ul>
-              </li>
-              <li :if={Scope.owner?(@current_scope)}>
-                <span class="text-accent">{gettext("Admin")}</span>
-                <ul>
-                  <li><.link href={~p"/pings"}>{gettext("Pings")}</.link></li>
-                  <li><.link href={~p"/fetch"}>{gettext("Fetch")}</.link></li>
-                  <li><.link href={~p"/settings/site"}>{gettext("Site")}</.link></li>
-                  <li><.link href={~p"/settings/people"}>{gettext("People")}</.link></li>
-                  <li><.link href={~p"/settings/blocks"}>{gettext("Blocks")}</.link></li>
-                  <li><.link href={~p"/settings/tokens"}>{gettext("Tokens")}</.link></li>
-                </ul>
-              </li>
-              <li><.link href={~p"/credits"}>{gettext("Credits")}</.link></li>
-              <li>
-                <.link href={~p"/people/signout"} method="delete">{gettext("Sign out")}</.link>
-              </li>
-            <% else %>
-              <li><.link href={~p"/credits"}>{gettext("Credits")}</.link></li>
-              <li>
-                <.link href={~p"/people/signin"}>{gettext("Sign in")}</.link>
-              </li>
-            <% end %>
+            <.menu_entry :for={entry <- Menu.entries(@current_scope)} entry={entry} />
           </ul>
         </div>
         <.link href={~p"/"} class="font-semibold pl-2 leading-tight line-clamp-2">{@site.title}</.link>
@@ -167,23 +105,38 @@ defmodule RevixWeb.Layouts do
     """
   end
 
-  attr :href, :string, required: true
-  attr :new_href, :any, default: nil, doc: "where the plus link creates one; none when falsy"
-  attr :new_label, :string, default: nil
-  slot :inner_block, required: true
+  attr :entry, :map, required: true, doc: "an entry from `RevixWeb.Menu.entries/1`"
 
-  defp menu_entry(assigns) do
+  defp menu_entry(%{entry: %{entries: _entries}} = assigns) do
+    ~H"""
+    <li>
+      <span class="text-accent">{@entry.label}</span>
+      <ul>
+        <.menu_entry :for={entry <- @entry.entries} entry={entry} />
+      </ul>
+    </li>
+    """
+  end
+
+  defp menu_entry(%{entry: %{new: _new}} = assigns) do
     ~H"""
     <li class="flex-row flex-nowrap items-center">
-      <.link href={@href} class="grow">{render_slot(@inner_block)}</.link>
+      <.link href={@entry.path} class="grow">{@entry.label}</.link>
       <.link
-        :if={@new_href}
-        href={@new_href}
-        aria-label={@new_label}
+        href={@entry.new.path}
+        aria-label={@entry.new.label}
         class="btn btn-ghost btn-square size-10 hover:bg-base-content/10 hover:border-transparent"
       >
         <.icon name="hero-plus" class="size-5" />
       </.link>
+    </li>
+    """
+  end
+
+  defp menu_entry(assigns) do
+    ~H"""
+    <li>
+      <.link href={@entry.path} method={@entry[:method] || "get"}>{@entry.label}</.link>
     </li>
     """
   end
