@@ -289,6 +289,16 @@ defmodule RevixWeb.LayoutsTest do
     assert new_links(render_app(nil)) == []
   end
 
+  test "signing out sends a DELETE; other menu links are plain" do
+    doc = render_app(scope(role: :owner))
+
+    assert doc |> LazyHTML.query("#site-menu a[data-method]") |> Enum.map(&links_with_method/1) ==
+             [{"/people/signout", "delete"}]
+  end
+
+  defp links_with_method(a),
+    do: {a |> LazyHTML.attribute("href") |> hd(), a |> LazyHTML.attribute("data-method") |> hd()}
+
   test "the site title links home" do
     doc = render_app(nil)
     assert doc |> LazyHTML.query("nav a[href='/']") |> LazyHTML.text() =~ "Trail Log"

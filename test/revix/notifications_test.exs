@@ -1463,7 +1463,8 @@ defmodule Revix.NotificationsTest do
         assert {:ok, "List-Unsubscribe=One-Click"} ==
                  Map.fetch(email.headers, "List-Unsubscribe-Post")
 
-        assert email.text_body =~ "\nUnsubscribe: #{url}\n"
+        assert email.text_body =~
+                 "\nUnsubscribe: #{url}\nChange your notification frequency: https://example.com/settings"
 
         assert email.text_body =~
                  "Change your notification frequency: https://example.com/settings"
@@ -1471,7 +1472,8 @@ defmodule Revix.NotificationsTest do
         assert email.html_body =~
                  ~s(<a href="https://example.com/unsub/#{sub.id}?a=1&amp;b=2">Unsubscribe</a>)
 
-        assert email.html_body =~ ~s(<a href="https://example.com/settings/notifications">)
+        assert email.html_body =~
+                 ~s(Unsubscribe</a>. <a href="https://example.com/settings/notifications">)
       end)
     end
 
