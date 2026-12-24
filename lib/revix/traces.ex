@@ -56,7 +56,7 @@ defmodule Revix.Traces do
   defp valid_upload({:error, _}), do: {:error, :invalid_file_type}
 
   defp trace_attrs(scope, gpx, normalized, filename, attrs) do
-    summary = Summary.summarize(normalized)
+    summary = summarize(normalized, gpx)
     tz = attrs |> Map.get("timezone") |> blank_to_nil() || "Etc/UTC"
     starts_at = DateTime.truncate(summary.starts_at, :second)
     ends_at = DateTime.truncate(summary.ends_at, :second)
@@ -74,6 +74,15 @@ defmodule Revix.Traces do
       ends_tz: tz
     }
   end
+
+  # A recording that is all one stop has no trackpoints left once normalized,
+  # so its times come from the parsed file, which always has some.
+  defp summarize(normalized, gpx), do: normalized |> Summary.summarize() |> with_times(gpx)
+
+  defp with_times(%Summary{starts_at: nil} = summary, gpx),
+    do: %{Summary.summarize(gpx) | distance_meters: summary.distance_meters}
+
+  defp with_times(summary, _gpx), do: summary
 
   defp trace_name(attrs, gpx, filename) do
     blank_to_nil(Map.get(attrs, "name")) || gpx.name || Path.rootname(filename)
@@ -346,7 +355,7 @@ defmodule Revix.Traces do
            :ok <- authorize(scope, trace),
            {:ok, waypoint} <- trace.waypoints |> Enum.find(&(&1.id == id)) |> found(),
            {:ok, stored} <- read_stored(trace, "trace.gpx"),
-           {:ok, gpx} <- GpxParser.parse(stored),
+           {:ok, gpx} <- GpxParser.parse(stored, allow_no_tracks: true),
            {:ok, result, waypoints} <- change.(waypoint, trace.waypoints),
            :ok <- store_gpx(trace, %{gpx | waypoints: Enum.map(waypoints, &gpx_waypoint/1)}) do
         {:ok, result}
@@ -465,7 +474,7 @@ defmodule Revix.Traces do
            :ok <- authorize(scope, trace),
            waypoints = reconcile_waypoints(normalized.waypoints, trace.waypoints, file_names),
            {:ok, updated} <-
-             trace |> Trace.reprocess_changeset(Summary.summarize(normalized)) |> Repo.update(),
+             trace |> Trace.reprocess_changeset(summarize(normalized, gpx)) |> Repo.update(),
            :ok <- replace_waypoints(updated, waypoints),
            :ok <-
              store_gpx(updated, %{normalized | waypoints: Enum.map(waypoints, &gpx_waypoint/1)}) do

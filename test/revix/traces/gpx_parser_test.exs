@@ -186,6 +186,17 @@ defmodule Revix.Traces.GpxParserTest do
       assert {:error, :no_timed_trackpoints} = GpxParser.parse(doc)
     end
 
+    test "reads a document with no tracks when that is allowed" do
+      doc = gpx(~s(<wpt lat="40.5" lon="-105.5"><name>Only</name></wpt>))
+
+      assert {:ok, %Gpx{tracks: [], waypoints: [%Waypoint{name: "Only"}]}} =
+               GpxParser.parse(doc, allow_no_tracks: true)
+    end
+
+    test "still refuses a document that is not GPX when no tracks are allowed" do
+      assert {:error, :invalid_gpx} = GpxParser.parse(["<kml></kml>"], allow_no_tracks: true)
+    end
+
     test "refuses malformed XML" do
       assert {:error, :invalid_gpx} = GpxParser.parse(["<gpx><trk><trkseg>"])
     end

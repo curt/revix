@@ -31,6 +31,70 @@ defmodule Revix.TracesTest do
     %Plug.Upload{path: path, filename: filename, content_type: "application/gpx+xml"}
   end
 
+  # Ten minutes in one place, drifting 2 m between fixes: the whole recording is a single stop, so the
+  # normalized GPX has no trackpoints.
+  defp stationary_upload do
+    points =
+      for i <- 0..60 do
+        time = DateTime.add(~U[2026-05-08 14:00:00Z], i * 10)
+        lat = Enum.at([40.0, 40.00002], rem(i, 2))
+        ~s(<trkpt lat="#{lat}" lon="-105.0"><time>#{DateTime.to_iso8601(time)}</time></trkpt>)
+      end
+
+    write_upload(
+      ~s(<?xml version="1.0"?><gpx version="1.1"><metadata><name>Bench</name></metadata><trk><trkseg>#{points}</trkseg></trk></gpx>)
+    )
+  end
+
+  describe "a recording that is all one stop" do
+    setup do
+      author = scope_fixture(:contributor)
+
+      %{
+        author: author,
+        trace: create!(author, %{"timezone" => "America/Denver"}, stationary_upload())
+      }
+    end
+
+    test "is stored with the recording's own times and no distance", %{trace: trace} do
+      assert trace.starts_at_utc == ~U[2026-05-08 14:00:00Z]
+      assert trace.ends_at_utc == ~U[2026-05-08 14:10:00Z]
+      assert trace.starts_at_local == ~N[2026-05-08 08:00:00]
+      assert trace.ends_at_local == ~N[2026-05-08 08:10:00]
+      assert trace.distance_meters == 0.0
+      assert [%Waypoint{kind: :stop}] = trace.waypoints
+    end
+
+    test "can be reprocessed", %{author: author, trace: trace} do
+      trace
+      |> Ecto.Changeset.change(starts_at_utc: ~U[2000-01-01 00:00:00Z], distance_meters: 5.0)
+      |> Repo.update!()
+
+      assert {:ok, reprocessed} = Traces.reprocess_trace(author, trace)
+      assert reprocessed.starts_at_utc == ~U[2026-05-08 14:00:00Z]
+      assert reprocessed.ends_at_utc == ~U[2026-05-08 14:10:00Z]
+      assert reprocessed.distance_meters == 0.0
+      assert Enum.map(reprocessed.waypoints, & &1.id) == Enum.map(trace.waypoints, & &1.id)
+    end
+
+    test "keeps its file's name when its waypoint is renamed", %{author: author, trace: trace} do
+      [stop] = trace.waypoints
+
+      assert {:ok, %Waypoint{name: "Lunch"}} = Traces.rename_waypoint(author, stop, "Lunch")
+
+      stored = File.read!(stored_path(trace, "trace.gpx"))
+      assert stored =~ "<metadata><name>Bench</name></metadata>"
+      assert stored =~ "<name>Lunch</name>"
+    end
+
+    test "can lose its only waypoint", %{author: author, trace: trace} do
+      [stop] = trace.waypoints
+
+      assert {:ok, _} = Traces.delete_waypoint(author, stop)
+      refute File.read!(stored_path(trace, "trace.gpx")) =~ "<wpt"
+    end
+  end
+
   describe "create_trace/3" do
     test "stores the raw and normalized GPX and records the trace" do
       scope = scope_fixture(:contributor)

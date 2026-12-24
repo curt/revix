@@ -19,11 +19,15 @@ defmodule Revix.Traces.GpxParser do
 
   def parse_file(path), do: path |> File.stream!(64 * 1024) |> parse()
 
-  def parse(doc) do
+  @doc """
+  Parses a GPX document. One without a timed trackpoint is refused, unless
+  `:allow_no_tracks` is true: a normalized trace that is all one stop has none.
+  """
+  def parse(doc, opts \\ []) do
     doc
     |> SweetXml.stream_tags!([:gpx | @streamed], discard: @streamed, dtd: :none, quiet: true)
     |> Enum.reduce({:no_root, %Gpx{}}, &collect/2)
-    |> finish()
+    |> finish(Keyword.get(opts, :allow_no_tracks, false))
   rescue
     _ in [SweetXml.XmerlFatal, SweetXml.DTDError] -> {:error, :invalid_gpx}
   end
@@ -42,10 +46,10 @@ defmodule Revix.Traces.GpxParser do
 
   defp collect({:gpx, _el}, {_root, gpx}), do: {:root, gpx}
 
-  defp finish({:no_root, _gpx}), do: {:error, :invalid_gpx}
-  defp finish({:root, %Gpx{tracks: []}}), do: {:error, :no_timed_trackpoints}
+  defp finish({:no_root, _gpx}, _allow_no_tracks), do: {:error, :invalid_gpx}
+  defp finish({:root, %Gpx{tracks: []}}, false), do: {:error, :no_timed_trackpoints}
 
-  defp finish({:root, gpx}) do
+  defp finish({:root, gpx}, _allow_no_tracks) do
     {:ok, %{gpx | tracks: Enum.reverse(gpx.tracks), waypoints: Enum.reverse(gpx.waypoints)}}
   end
 
