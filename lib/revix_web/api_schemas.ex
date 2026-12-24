@@ -20,7 +20,8 @@ defmodule RevixWeb.ApiSchemas do
         error: %Schema{
           type: :string,
           description:
-            "invalid, missing, not_found, forbidden, not_draft, invalid_token, insufficient_scope",
+            "invalid, missing, not_found, forbidden, not_draft, not_published, self_like, " <>
+              "invalid_token, insufficient_scope, rate_limited",
           example: "invalid"
         },
         details: %Schema{
@@ -298,14 +299,57 @@ defmodule RevixWeb.ApiSchemas do
     OpenApiSpex.schema(%{
       title: "Replies",
       type: :object,
-      required: [:replies],
+      required: [:replies, :reply_max_length],
       properties: %{
         replies: %Schema{
           type: :array,
           items: RevixWeb.ApiSchemas.Reply,
           description: "Each reply is followed by the replies to it, oldest first"
+        },
+        reply_max_length: %Schema{
+          type: :integer,
+          nullable: true,
+          description:
+            "The longest reply you may post, in characters as a reader counts them (grapheme " <>
+              "clusters); null for no limit"
         }
       }
+    })
+  end
+
+  defmodule ReplyCreate do
+    @moduledoc false
+    OpenApiSpex.schema(%{
+      title: "ReplyCreate",
+      type: :object,
+      required: [:content, :published_tz],
+      properties: %{
+        content: %Schema{
+          type: :string,
+          description: "Markdown, not blank, at most the listing's `reply_max_length`"
+        },
+        published_tz: Fields.current_tz()
+      }
+    })
+  end
+
+  defmodule EntryLike do
+    @moduledoc false
+    OpenApiSpex.schema(%{
+      title: "EntryLike",
+      type: :object,
+      required: [:published_tz],
+      properties: %{published_tz: Fields.current_tz()}
+    })
+  end
+
+  defmodule LikeState do
+    @moduledoc false
+    OpenApiSpex.schema(%{
+      title: "LikeState",
+      type: :object,
+      required: [:liked, :like_count],
+      properties: %{liked: Fields.liked(), like_count: %Schema{type: :integer}}
     })
   end
 

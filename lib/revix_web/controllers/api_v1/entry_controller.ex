@@ -6,7 +6,7 @@ defmodule RevixWeb.ApiV1.EntryController do
   use RevixWeb, :controller
   use OpenApiSpex.ControllerSpecs
 
-  alias Revix.Entries.Reader
+  alias Revix.Entries.{Notes, Reader}
   alias Revix.Likes
   alias RevixWeb.ApiSchemas
   alias RevixWeb.ApiV1.{EntryResponse, Paging, PersonJSON, ReplyJSON, Responses}
@@ -52,7 +52,8 @@ defmodule RevixWeb.ApiV1.EntryController do
       |> render(:index,
         rows: rows,
         like_counts: Likes.count_active_likes_by_object_uris(uris),
-        liked: Likes.liked_among(scope.person.uri, uris)
+        liked: Likes.liked_among(scope.person.uri, uris),
+        max_length: Notes.note_max_length(scope)
       )
     end
   end

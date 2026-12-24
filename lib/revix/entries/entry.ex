@@ -242,6 +242,8 @@ defmodule Revix.Entries.Entry do
     entry
     |> cast(attrs, [:content, :published_tz])
     |> validate_required(comment_required_fields(opts))
+    # Postgres can't store a NUL.
+    |> validate_format(:content, ~r/\A[^\0]*\z/, message: "is invalid")
     |> validate_timezone(:published_tz)
     |> maybe_convert_content_to_html()
     |> set_comment_published_at()

@@ -122,6 +122,9 @@ defmodule RevixWeb.Router do
     post "/posts", PostController, :create
     patch "/posts/:id", PostController, :update
     post "/posts/:id/publish", PostController, :publish
+    put "/entries/:id/like", LikeController, :update
+    delete "/entries/:id/like", LikeController, :delete
+    post "/entries/:id/replies", ReplyController, :create
   end
 
   # OAuth for native apps; see Revix.AppAuth. Consent is a browser page below.

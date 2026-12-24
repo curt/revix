@@ -1,15 +1,22 @@
 defmodule RevixWeb.ApiV1.ReplyJSON do
   @moduledoc """
-  App API bodies for the replies in a conversation, from the rows
-  `Revix.Entries.Reader.get_replies/2` returns. A deleted reply shows only
-  where it stood.
+  App API bodies for replies: a conversation's, from the rows
+  `Revix.Entries.Reader.get_replies/2` returns, or one just posted. A deleted
+  reply shows only where it stood.
   """
 
   alias Revix.Entries.InlineImages
   alias RevixWeb.ApiV1.{ImageJSON, PersonJSON}
 
-  def index(%{rows: rows, like_counts: counts, liked: liked}),
-    do: %{replies: Enum.map(rows, &data(&1, counts, liked))}
+  def index(%{rows: rows, like_counts: counts, liked: liked, max_length: max_length}),
+    do: %{replies: Enum.map(rows, &data(&1, counts, liked)), reply_max_length: max_length}
+
+  @doc "One reply as its parent lists it, given with that parent loaded."
+  def show(%{note: note, like_counts: counts, liked: liked}),
+    do: data(%{note: note, in_reply_to_id: parent_id(note), depth: 0}, counts, liked)
+
+  defp parent_id(%{in_reply_to: nil}), do: nil
+  defp parent_id(%{in_reply_to: parent}), do: parent.id
 
   defp data(%{note: note} = row, counts, liked) do
     Map.merge(

@@ -4,7 +4,8 @@ defmodule RevixWeb.ApiV1.ApiSpecTest do
   @operations ~w(getMe listMyEntries searchNearbyPlaces resolvePlace uploadImage
                  listCheckinDrafts createCheckin updateCheckin publishCheckin
                  listPostDrafts createPost updatePost publishPost
-                 getTimeline getEntry listReplies listLikes)
+                 getTimeline getEntry listReplies listLikes
+                 likeEntry unlikeEntry createReply)
 
   test "the spec is served without a token", %{conn: conn} do
     spec = conn |> get(~p"/api/v1/openapi.json") |> json_response(200)
@@ -44,6 +45,34 @@ defmodule RevixWeb.ApiV1.ApiSpecTest do
     assert [%{"oauth" => ["write"]}] = paths["/api/v1/checkins"]["post"]["security"]
     assert [%{"oauth" => ["write"]}] = paths["/api/v1/posts/{id}"]["patch"]["security"]
     assert [%{"oauth" => ["write"]}] = paths["/api/v1/images"]["post"]["security"]
+
+    for {verb, path} <- [{"put", "like"}, {"delete", "like"}, {"post", "replies"}] do
+      operation = paths["/api/v1/entries/{id}/" <> path][verb]
+      assert [%{"oauth" => ["write"]}] = operation["security"]
+      assert verb == "delete" or operation["requestBody"]["required"]
+    end
+  end
+
+  test "a reply takes an optional idempotency key, and nothing else does", %{conn: conn} do
+    paths = conn |> get(~p"/api/v1/openapi.json") |> json_response(200) |> Map.get("paths")
+
+    headers =
+      for {path, item} <- paths,
+          {verb, op} <- item,
+          %{"in" => "header"} = param <- op["parameters"] || [],
+          do: {path, verb, param["name"], param["required"] || false}
+
+    assert headers == [{"/api/v1/entries/{id}/replies", "post", "Idempotency-Key", false}]
+  end
+
+  test "write bodies keep their required fields" do
+    schemas = RevixWeb.ApiSpec.spec().components.schemas
+
+    assert schemas["EntryLike"].required == [:published_tz]
+    assert schemas["ReplyCreate"].required == [:content, :published_tz]
+    assert schemas["LikeState"].required == [:liked, :like_count]
+    assert schemas["Error"].properties.error.description =~ "self_like"
+    assert schemas["Error"].properties.error.description =~ "not_published"
   end
 
   test "lists page by cursor and limit", %{conn: conn} do
@@ -73,7 +102,7 @@ defmodule RevixWeb.ApiV1.ApiSpecTest do
 
     assert schemas["Timeline"].required == [:entries, :next_cursor]
     assert schemas["Likes"].required == [:people, :next_cursor]
-    assert schemas["Replies"].required == [:replies]
+    assert schemas["Replies"].required == [:replies, :reply_max_length]
 
     assert Enum.sort(schemas["Reply"].required) ==
              ~w(content_html deleted depth id images in_reply_to_id like_count liked)a

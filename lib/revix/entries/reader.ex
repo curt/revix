@@ -20,7 +20,22 @@ defmodule Revix.Entries.Reader do
 
   @doc "The check-in, post or note `id`, loaded for display."
   def get_entry(id, scope) do
-    with {:ok, entry, _root} <- visible(id, scope), do: {:ok, entry}
+    with {:ok, entry, _root} <- get_with_root(id, scope), do: {:ok, entry}
+  end
+
+  @doc """
+  `{:ok, entry, root}`: as `get_entry/2`, with the entry its conversation
+  hangs off, which for a check-in or post is itself.
+  """
+  def get_with_root(id, scope) do
+    with {:ok, entry} <- fetch(id),
+         {:ok, root, _ancestors} <- Conversations.ancestor_chain(entry),
+         :ok <- Entries.authorize_view(root, scope),
+         true <- Entries.can_view?(root, scope) do
+      {:ok, entry, root}
+    else
+      _ -> {:error, :not_found}
+    end
   end
 
   @doc """
@@ -30,7 +45,7 @@ defmodule Revix.Entries.Reader do
   their rows.
   """
   def get_replies(id, scope) do
-    with {:ok, entry, root} <- visible(id, scope) do
+    with {:ok, entry, root} <- get_with_root(id, scope) do
       notes = Conversations.get_conversation(root)
       ids = Map.new([entry | notes], &{&1.uri, &1.id})
 
@@ -43,17 +58,6 @@ defmodule Revix.Entries.Reader do
 
   defp rows(%{uri: uri}, %{uri: uri}, notes), do: Conversation.flatten(uri, notes)
   defp rows(%{uri: uri}, _root, notes), do: Conversation.subtree(uri, notes)
-
-  defp visible(id, scope) do
-    with {:ok, entry} <- fetch(id),
-         {:ok, root, _ancestors} <- Conversations.ancestor_chain(entry),
-         :ok <- Entries.authorize_view(root, scope),
-         true <- Entries.can_view?(root, scope) do
-      {:ok, entry, root}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
 
   defp fetch(id) do
     Entry

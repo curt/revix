@@ -19,6 +19,11 @@ defmodule RevixWeb.ApiSchemas.Fields do
     description: "Who may see the entry. Published entries keep theirs."
   }
 
+  @current_tz %Schema{
+    type: :string,
+    description: "The device's IANA time zone; the time itself is the server's",
+    example: "Europe/Paris"
+  }
   @liked %Schema{type: :boolean, description: "Whether you like it"}
   @next_cursor %Schema{
     type: :string,
@@ -30,6 +35,7 @@ defmodule RevixWeb.ApiSchemas.Fields do
   def local_time, do: @local_time
   def utc_time, do: @utc_time
   def visibility, do: @visibility
+  def current_tz, do: @current_tz
   def liked, do: @liked
   def next_cursor, do: @next_cursor
 
