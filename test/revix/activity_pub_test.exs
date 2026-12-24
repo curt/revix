@@ -50,6 +50,16 @@ defmodule Revix.ActivityPubTest do
     end
   end
 
+  describe "accept_activity_id/1" do
+    test "suffixes the Accept's URL with a fresh 11-character Base58 fragment" do
+      url = Revix.URLs.accept_uri("abc")
+
+      assert [^url, suffix] = String.split(accept_activity_id("abc"), "#")
+      assert suffix =~ ~r/^[1-9A-HJ-NP-Za-km-z]{11}$/
+      assert accept_activity_id("abc") != accept_activity_id("abc")
+    end
+  end
+
   describe "to_undo_activity/1" do
     test "wraps the activity, using its actor and its id with #undo appended" do
       like = to_like_activity(@like)

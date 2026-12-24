@@ -62,6 +62,17 @@ defmodule Revix.Workers.DeliverAcceptFollowWorkerTest do
                perform_job(DeliverAcceptFollowWorker, %{"follow_id" => follow.id})
     end
 
+    test "gives each Accept of one follow its own id" do
+      capture_delivery()
+      follow = insert_accepted_follow(remote_actor_uri(), person_fixture().uri)
+
+      for _ <- 1..2, do: perform_job(DeliverAcceptFollowWorker, %{"follow_id" => follow.id})
+
+      assert_received {:delivered, %{"id" => first}}
+      assert_received {:delivered, %{"id" => second}}
+      assert first != second
+    end
+
     test "names the follow it answers, not a later one" do
       capture_delivery()
       follow = insert_accepted_follow(remote_actor_uri(), person_fixture().uri)
@@ -99,7 +110,7 @@ defmodule Revix.Workers.DeliverAcceptFollowWorkerTest do
 
       activity = Agent.get(delivered, & &1)
       assert activity["type"] == "Accept"
-      assert activity["id"] == Revix.URLs.accept_uri(follow.id)
+      assert String.starts_with?(activity["id"], Revix.URLs.accept_uri(follow.id) <> "#")
       assert activity["actor"] == follow.following_uri
       assert activity["object"]["type"] == "Follow"
       assert activity["object"]["id"] == follow.uri

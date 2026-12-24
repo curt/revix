@@ -24,6 +24,7 @@ defmodule Revix.Workers.DeliverAcceptFollowWorker do
   defp build_activity(follow) do
     follow
     |> Revix.ActivityPub.to_accept_follow_activity()
+    |> Map.put("id", Revix.ActivityPub.accept_activity_id(follow.id))
     |> Revix.ActivityPub.contextify()
   end
 end

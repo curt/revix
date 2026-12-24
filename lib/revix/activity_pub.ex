@@ -29,6 +29,11 @@ defmodule Revix.ActivityPub do
     object_uri <> "#update-" <> Base58Id.autogenerate()
   end
 
+  # Likewise: every Accept of a follow has the same URL, so a re-follow's would
+  # be dropped as a duplicate.
+  def accept_activity_id(follow_id),
+    do: Revix.URLs.accept_uri(follow_id) <> "#" <> Base58Id.autogenerate()
+
   def to_follow_activity(%Revix.Follows.Follow{} = follow) do
     %{
       "type" => "Follow",
