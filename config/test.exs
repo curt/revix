@@ -85,9 +85,9 @@ config :phoenix_test,
   otp_app: :revix,
   playwright: [
     browser_pool: :chromium,
-    browser_launch_timeout: 10_000,
-    # Cold WebKit on CI runners outlasts the 2s default.
-    timeout: if(System.get_env("CI"), do: 10_000, else: 2_000),
+    browser_launch_timeout: 30_000,
+    # Page loads on a busy machine or CI runner outlast the 2s default.
+    timeout: 10_000,
     # Opening the first pages of a cold WebKit, 8 at once, outlasts even 10s.
     # These bound only page setup, not actions or assertions.
     browser_context_opts: [timeout: 30_000],

@@ -37,7 +37,7 @@ defmodule RevixWeb.Browser.UnsavedChangesTest do
 
   defp assert_stays(conn, link, path) do
     click_away(conn, link, fn conn ->
-      assert_receive :leave_prompt, 5_000
+      assert_receive :leave_prompt, timeout()
       assert_path(conn, path)
     end)
   end
