@@ -309,7 +309,7 @@ defmodule Revix.Follows do
       from f in Follow,
         join: p in Revix.People.Person,
         on: p.uri == f.follower_uri and p.origin == :local,
-        where: f.following_uri == ^actor_uri and is_nil(f.unfollowed_at)
+        where: f.following_uri == ^actor_uri and is_nil(f.unfollowed_at) and is_nil(f.rejected_at)
     )
   end
 

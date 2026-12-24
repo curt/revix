@@ -32,11 +32,11 @@ defmodule Revix.Follows.Follow do
   end
 
   def accept_changeset(follow) do
-    change(follow, accepted_at: DateTime.utc_now(:second))
+    change(follow, accepted_at: DateTime.utc_now(:second), rejected_at: nil)
   end
 
   def reject_changeset(follow) do
-    change(follow, rejected_at: DateTime.utc_now(:second))
+    change(follow, rejected_at: DateTime.utc_now(:second), accepted_at: nil)
   end
 
   def unfollow_changeset(follow) do

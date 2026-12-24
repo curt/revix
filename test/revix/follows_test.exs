@@ -361,6 +361,22 @@ defmodule Revix.FollowsTest do
       assert rejected.rejected_at != nil
     end
 
+    test "ends an accepted follow until it is accepted again", %{scope: scope} do
+      target_uri = "https://remote.example.com/users/alice"
+      {:ok, follow} = Follows.follow(scope, target_uri)
+      {:ok, _} = Follows.accept_outbound_follow(follow.uri, target_uri)
+      assert Follows.follower_of?(scope.person.uri, target_uri)
+
+      {:ok, _} = Follows.reject_outbound_follow(follow.uri, target_uri)
+      refute Follows.follower_of?(scope.person.uri, target_uri)
+      refute Follows.followed_by_any_local?(target_uri)
+      assert Follows.followed_among(scope.person.uri, [target_uri]) == MapSet.new()
+
+      {:ok, _} = Follows.accept_outbound_follow(follow.uri, target_uri)
+      assert Follows.following?(scope.person.uri, target_uri)
+      assert Follows.followed_by_any_local?(target_uri)
+    end
+
     test "returns {:error, :actor_mismatch} and leaves rejected_at untouched when actor differs",
          %{scope: scope} do
       target_uri = "https://remote.example.com/users/alice"
