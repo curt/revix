@@ -16,43 +16,51 @@ defmodule Revix.Likes do
   alias Revix.Workers.DeliverUndoLikeWorker
 
   @doc """
-  Likes an entry on behalf of the authenticated person.
+  Likes an entry on behalf of the authenticated person, or likes it again
+  after an unlike.
 
-  - Returns {:error, :self_like} if the person is the author of the object.
-  - If no like record exists, creates a new one.
-  - If a like record exists but was unliked, re-likes it (clears unliked_at, updates published_at).
-  - If a like record exists and is active, returns it unchanged (idempotent).
+  Liking what is already liked returns the like unchanged, and delivers,
+  broadcasts and notifies nothing. Returns `{:error, :self_like}` for the
+  person's own entry and `{:error, :invalid_timezone}` for an unknown zone.
   """
-  def like_entry(%Scope{} = scope, object_uri, timezone)
-      when is_binary(timezone) do
-    author_uri = scope.person.uri
+  def like_entry(%Scope{} = scope, object_uri, timezone) when is_binary(timezone) do
+    with {:ok, like, _change} <- like(scope.person.uri, object_uri, timezone), do: {:ok, like}
+  end
 
-    if self_like?(author_uri, object_uri) do
-      {:error, :self_like}
-    else
-      do_like_entry(author_uri, object_uri, timezone)
+  defp like(author_uri, object_uri, timezone) do
+    now_utc = DateTime.utc_now(:second)
+
+    with :ok <- refuse_self_like(author_uri, object_uri),
+         {:ok, now_local} <- local_time(now_utc, timezone) do
+      id = Base58Id.autogenerate()
+
+      id
+      |> store_like(Revix.URLs.like_uri(id), %{
+        author_uri: author_uri,
+        object_uri: object_uri,
+        origin: :local,
+        published_at_utc: now_utc,
+        published_at_local: now_local,
+        published_tz: timezone
+      })
+      |> tap(&announce_like/1)
     end
   end
 
-  defp do_like_entry(author_uri, object_uri, timezone) do
-    id = Base58Id.autogenerate()
-    now_utc = DateTime.utc_now(:second)
-    now_local = DateTime.shift_zone!(now_utc, timezone) |> DateTime.to_naive()
-
-    attrs = %{
-      author_uri: author_uri,
-      object_uri: object_uri,
-      origin: :local,
-      published_at_utc: now_utc,
-      published_at_local: now_local,
-      published_tz: timezone
-    }
-
-    record_like(id, Revix.URLs.like_uri(id), attrs)
-    |> tap_ok(&enqueue_deliver_like/1)
-    |> tap_ok(&broadcast_feed({:like_created, &1}))
-    |> tap_ok(fn like -> notifications().notify_like(like) end)
+  defp local_time(utc, timezone) do
+    case DateTime.shift_zone(utc, timezone) do
+      {:ok, local} -> {:ok, DateTime.to_naive(local)}
+      {:error, _unknown} -> {:error, :invalid_timezone}
+    end
   end
+
+  defp announce_like({:ok, like, :changed}) do
+    enqueue_deliver_like(like)
+    broadcast_feed({:like_created, like})
+    notifications().notify_like(like)
+  end
+
+  defp announce_like(_unchanged_or_error), do: :ok
 
   @doc """
   Unlikes an entry on behalf of the authenticated person.
@@ -61,18 +69,21 @@ defmodule Revix.Likes do
   there is no active like for this author/object pair.
   """
   def unlike_entry(%Scope{} = scope, object_uri) do
-    author_uri = scope.person.uri
+    now = DateTime.utc_now(:second)
 
-    case get_active_like(author_uri, object_uri) do
-      nil ->
-        {:error, :not_found}
+    scope.person.uri
+    |> active_like(object_uri)
+    |> select([l], l)
+    |> Repo.update_all(set: [unliked_at: now, updated_at: now])
+    |> unliked()
+  end
 
-      %Like{} = like ->
-        like
-        |> Like.unlike_changeset()
-        |> Repo.update()
-        |> tap_ok(&enqueue_deliver_undo_like/1)
-    end
+  # One statement, so of two unlikes at once only one finds the like.
+  defp unliked({0, []}), do: {:error, :not_found}
+
+  defp unliked({1, [like]}) do
+    enqueue_deliver_undo_like(like)
+    {:ok, like}
   end
 
   @doc """
@@ -235,19 +246,21 @@ defmodule Revix.Likes do
   end
 
   @doc """
-  Likes an entry and broadcasts the event on the given context topic.
-
-  `context_uri` is the checkin URI (the `context` field of the liked entry).
+  Likes an entry as `like_entry/3` does, and tells the open pages of the
+  conversation filed under `context_uri` (`Entries.Conversations.thread_uri/1`).
   """
   def like_entry(%Scope{} = scope, object_uri, timezone, context_uri)
       when is_binary(timezone) and is_binary(context_uri) do
-    result = like_entry(scope, object_uri, timezone)
-
-    with {:ok, like} <- result do
-      broadcast_context(context_uri, {:entry_liked, object_uri, scope.person.uri})
+    with {:ok, like, change} <- like(scope.person.uri, object_uri, timezone) do
+      broadcast_liked(change, context_uri, like)
       {:ok, like}
     end
   end
+
+  defp broadcast_liked(:changed, context_uri, like),
+    do: broadcast_context(context_uri, {:entry_liked, like.object_uri, like.author_uri})
+
+  defp broadcast_liked(:unchanged, _context_uri, _like), do: :ok
 
   @doc """
   Unlikes an entry and broadcasts the event on the given context topic.
@@ -337,21 +350,48 @@ defmodule Revix.Likes do
   active one unchanged.
   """
   def record_like(new_id, new_like_uri, attrs) do
-    case get_like(attrs.author_uri, attrs.object_uri) do
-      nil ->
-        %Like{id: new_id}
-        |> Like.create_changeset(Map.put(attrs, :like_uri, new_like_uri))
-        |> Repo.insert()
-
-      %Like{unliked_at: nil} = like ->
-        {:ok, like}
-
-      %Like{} = like ->
-        like
-        |> Like.re_like_changeset(Map.put(attrs, :like_uri, new_like_uri))
-        |> Repo.update()
-    end
+    with {:ok, like, _change} <- store_like(new_id, new_like_uri, attrs), do: {:ok, like}
   end
+
+  # One statement, so of two likes at once only one counts as the change.
+  defp store_like(new_id, new_like_uri, attrs) do
+    %Like{id: new_id}
+    |> Like.create_changeset(Map.put(attrs, :like_uri, new_like_uri))
+    |> Repo.insert(
+      on_conflict: re_like(new_like_uri, attrs),
+      conflict_target: [:author_uri, :object_uri],
+      returning: true,
+      stale_error_field: :unliked_at,
+      stale_error_message: "already active"
+    )
+    |> stored(attrs)
+  end
+
+  # Matches only an undone like; an active one is left alone, as stale. Drops
+  # the ids it went by before, like `ActivityIds.reset/1`.
+  defp re_like(like_uri, attrs) do
+    from l in Like,
+      where: not is_nil(l.unliked_at),
+      update: [
+        set: [
+          unliked_at: nil,
+          like_uri: ^like_uri,
+          earlier_uris: ^[],
+          uri_replaced_at: nil,
+          published_at_utc: ^attrs.published_at_utc,
+          published_at_local: ^attrs.published_at_local,
+          published_tz: ^attrs.published_tz,
+          updated_at: ^DateTime.utc_now(:second)
+        ]
+      ]
+  end
+
+  defp stored({:ok, like}, _attrs), do: {:ok, like, :changed}
+
+  defp stored({:error, %{errors: [unliked_at: _already_active]}}, attrs),
+    do: {:ok, get_like(attrs.author_uri, attrs.object_uri), :unchanged}
+
+  defp stored({:error, changeset}, _attrs), do: {:error, changeset}
 
   defp get_like(author_uri, object_uri) do
     Repo.one(
@@ -361,17 +401,23 @@ defmodule Revix.Likes do
   end
 
   @doc "`author_uri`'s active like of `object_uri`, or nil."
-  def get_active_like(author_uri, object_uri) do
-    Repo.one(
-      from l in Like,
-        where:
-          l.author_uri == ^author_uri and l.object_uri == ^object_uri and is_nil(l.unliked_at)
-    )
+  def get_active_like(author_uri, object_uri),
+    do: author_uri |> active_like(object_uri) |> Repo.one()
+
+  defp active_like(author_uri, object_uri) do
+    Like
+    |> active_likes()
+    |> where([l], l.author_uri == ^author_uri and l.object_uri == ^object_uri)
   end
 
-  defp self_like?(author_uri, object_uri) do
-    Repo.exists?(from e in Entry, where: e.uri == ^object_uri and e.author_uri == ^author_uri)
+  defp refuse_self_like(author_uri, object_uri) do
+    from(e in Entry, where: e.uri == ^object_uri and e.author_uri == ^author_uri)
+    |> Repo.exists?()
+    |> refuse_own()
   end
+
+  defp refuse_own(true), do: {:error, :self_like}
+  defp refuse_own(false), do: :ok
 
   defp enqueue_deliver_like(like) do
     %{"like_id" => like.id, "like_uri" => like.like_uri}
@@ -386,11 +432,4 @@ defmodule Revix.Likes do
     |> DeliverUndoLikeWorker.new()
     |> Oban.insert()
   end
-
-  defp tap_ok({:ok, value} = result, fun) do
-    fun.(value)
-    result
-  end
-
-  defp tap_ok(result, _fun), do: result
 end

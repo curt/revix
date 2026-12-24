@@ -9,6 +9,8 @@ defmodule Revix.LikesTest do
   alias Revix.Likes
   alias Revix.Likes.Like
   alias Revix.Repo
+  alias Revix.Workers.DeliverLikeWorker
+  alias Revix.Workers.DeliverUndoLikeWorker
 
   setup do
     scope = person_scope_fixture()
@@ -179,6 +181,15 @@ defmodule Revix.LikesTest do
       # (UTC offset for America/New_York is -5 or -4 hours)
       utc_naive = DateTime.to_naive(like.published_at_utc)
       assert NaiveDateTime.diff(utc_naive, like.published_at_local, :hour) in -6..6
+    end
+  end
+
+  describe "like_entry/3 with an unknown time zone" do
+    test "is refused, even for a like already there", %{scope: scope, checkin: checkin} do
+      assert {:error, :invalid_timezone} = Likes.like_entry(scope, checkin.uri, "Mars/Base")
+      {:ok, _} = Likes.like_entry(scope, checkin.uri, "UTC")
+      assert {:error, :invalid_timezone} = Likes.like_entry(scope, checkin.uri, "Mars/Base")
+      assert [%{published_tz: "UTC"}] = Likes.get_active_likes_for_entry(checkin.uri)
     end
   end
 
@@ -581,6 +592,100 @@ defmodule Revix.LikesTest do
       {:ok, _} = Likes.like_entry(scope, comment.uri, "UTC", checkin.uri)
       assert {:ok, _} = Likes.like_entry(scope, comment.uri, "UTC", checkin.uri)
       assert Likes.count_active_likes(comment.uri) == 1
+    end
+  end
+
+  describe "liking and unliking twice" do
+    setup do
+      post = post_fixture()
+      scope = person_scope_fixture()
+      Phoenix.PubSub.subscribe(Revix.PubSub, "feed")
+      Phoenix.PubSub.subscribe(Revix.PubSub, "context:thread")
+      %{scope: scope, me: scope.person.uri, uri: post.uri}
+    end
+
+    defp jobs(worker), do: length(all_enqueued(worker: worker))
+
+    test "delivers and announces only what changed", %{scope: scope, me: me, uri: uri} do
+      {:ok, like} = Likes.like_entry(scope, uri, "UTC", "thread")
+      assert_received {:like_created, %{id: id}}
+      assert_received {:entry_liked, ^uri, ^me}
+      assert id == like.id
+      assert jobs(DeliverLikeWorker) == 1
+
+      assert {:ok, ^like} = Likes.like_entry(scope, uri, "UTC", "thread")
+      refute_received {:like_created, _}
+      refute_received {:entry_liked, _, _}
+      assert jobs(DeliverLikeWorker) == 1
+
+      {:ok, %{unliked_at: %DateTime{}}} = Likes.unlike_entry(scope, uri, "thread")
+      assert_received {:entry_unliked, ^uri, ^me}
+      assert {:error, :not_found} = Likes.unlike_entry(scope, uri, "thread")
+      refute_received {:entry_unliked, _, _}
+      assert jobs(DeliverUndoLikeWorker) == 1
+
+      {:ok, again} = Likes.like_entry(scope, uri, "Europe/Paris", "thread")
+      assert_received {:like_created, _}
+      assert_received {:entry_liked, _, _}
+      assert {again.id, again.unliked_at, again.published_tz} == {like.id, nil, "Europe/Paris"}
+      assert Repo.reload!(again).published_tz == "Europe/Paris"
+    end
+
+    test "dates each change", %{scope: scope, me: me, uri: uri} do
+      long_ago = ~U[2020-01-01 00:00:00Z]
+      backdate = fn -> Repo.update_all(Like, set: [updated_at: long_ago]) end
+      {:ok, _} = Likes.like_entry(scope, uri, "UTC")
+
+      backdate.()
+      {:ok, _} = Likes.unlike_entry(scope, uri)
+      assert DateTime.after?(Repo.get_by!(Like, author_uri: me).updated_at, long_ago)
+
+      backdate.()
+      {:ok, _} = Likes.like_entry(scope, uri, "Asia/Tokyo")
+      again = Repo.get_by!(Like, author_uri: me)
+      assert DateTime.after?(again.updated_at, long_ago)
+
+      # Tokyo keeps UTC+9 all year.
+      utc = DateTime.to_naive(again.published_at_utc)
+      assert again.published_at_local == NaiveDateTime.add(utc, 9, :hour)
+    end
+
+    test "a like that can't be stored is an error", %{me: me, uri: uri} do
+      at = ~U[2026-01-01 00:00:00Z]
+
+      attrs = %{
+        author_uri: me,
+        object_uri: uri,
+        origin: nil,
+        published_at_utc: at,
+        published_at_local: DateTime.to_naive(at),
+        published_tz: "UTC"
+      }
+
+      id = Revix.Ecto.Base58Id.autogenerate()
+      assert {:error, %Ecto.Changeset{}} = Likes.record_like(id, "urn:like:1", attrs)
+    end
+
+    test "at the same moment counts as once", %{scope: scope, uri: uri} do
+      at_once = fn fun ->
+        1..8
+        |> Task.async_stream(fn _ -> fun.() end, max_concurrency: 8)
+        |> Enum.map(&elem(&1, 1))
+      end
+
+      for _ <- 1..3 do
+        likes = at_once.(fn -> Likes.like_entry(scope, uri, "UTC", "thread") end)
+        assert Enum.all?(likes, &match?({:ok, %Like{unliked_at: nil}}, &1))
+        assert_received {:entry_liked, _, _}
+        refute_received {:entry_liked, _, _}
+
+        unlikes = at_once.(fn -> Likes.unlike_entry(scope, uri, "thread") end)
+        assert Enum.count(unlikes, &match?({:ok, _}, &1)) == 1
+        assert_received {:entry_unliked, _, _}
+        refute_received {:entry_unliked, _, _}
+      end
+
+      assert {jobs(DeliverLikeWorker), jobs(DeliverUndoLikeWorker)} == {3, 3}
     end
   end
 

@@ -70,13 +70,4 @@ defmodule Revix.Likes.Like do
     |> validate_required([:like_uri])
     |> unique_constraint([:like_uri, :author_uri])
   end
-
-  def re_like_changeset(like, attrs) do
-    like
-    |> ActivityIds.reset()
-    |> cast(attrs, [:like_uri, :published_at_utc, :published_at_local, :published_tz])
-    |> validate_required([:like_uri, :published_at_utc, :published_at_local, :published_tz])
-    |> put_change(:unliked_at, nil)
-    |> unique_constraint([:like_uri, :author_uri])
-  end
 end
