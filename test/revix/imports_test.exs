@@ -113,7 +113,7 @@ defmodule Revix.ImportsTest do
     end
 
     test "refuses a malformed id", %{scope: scope} do
-      for id <- ["short", "PLACE1111110", "PLACE11111O", nil] do
+      for id <- ["short", "PLACE1111110", "PLACE11111O", "jpXCZedGfVR", nil] do
         assert {:error, :invalid_id} = Imports.put_place(scope, id, @place, place_opts())
       end
     end
@@ -242,7 +242,9 @@ defmodule Revix.ImportsTest do
     end
 
     test "refuses a malformed id", %{scope: scope} do
-      assert {:error, :invalid_id} = Imports.put_image(scope, "IMAGE111111", %{}, [])
+      for id <- ["IMAGE111111", "jpXCZedGfVR"] do
+        assert {:error, :invalid_id} = Imports.put_image(scope, id, %{}, [])
+      end
     end
 
     test "is refused for anyone but the owner" do
@@ -424,8 +426,10 @@ defmodule Revix.ImportsTest do
     end
 
     test "refuses a malformed id", %{scope: scope} do
-      assert {:error, :invalid_id} =
-               Imports.put_person(scope, "short", person_attrs(), person_opts())
+      for id <- ["short", "jpXCZedGfVR"] do
+        assert {:error, :invalid_id} =
+                 Imports.put_person(scope, id, person_attrs(), person_opts())
+      end
     end
 
     test "is refused for anyone but the owner" do
@@ -713,8 +717,10 @@ defmodule Revix.ImportsTest do
     end
 
     test "refuses a malformed id", %{scope: scope} do
-      assert {:error, :invalid_id} =
-               Imports.put_entry(scope, "nope", checkin_attrs(), entry_opts())
+      for id <- ["nope", "jpXCZedGfVR"] do
+        assert {:error, :invalid_id} =
+                 Imports.put_entry(scope, id, checkin_attrs(), entry_opts())
+      end
     end
 
     test "is refused for anyone but the owner" do
