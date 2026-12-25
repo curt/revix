@@ -97,6 +97,7 @@ defmodule Revix.MixProject do
       {:sweet_xml, "~> 0.6"},
       {:gpx_trace, github: "curt/gpx_trace", tag: "v0.1.0"},
       {:geo_postgis, "~> 3.7"},
+      {:ecto_base58, github: "curt/ecto_base58", tag: "v0.2.0"},
       {:timex, "~> 3.7"},
       {:routex, "~> 1.3"},
       {:mdex, "~> 0.15.2"},

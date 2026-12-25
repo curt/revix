@@ -118,7 +118,11 @@ defmodule Revix.PeopleTest do
   describe "get_person!/1" do
     test "raises if id is invalid" do
       assert_raise Ecto.NoResultsError, fn ->
-        # out of bounds for random 64-bit value
+        People.get_person!("11111111111")
+      end
+
+      assert_raise Ecto.Query.CastError, fn ->
+        # above 64 bits
         People.get_person!("zzzzzzzzzzz")
       end
     end

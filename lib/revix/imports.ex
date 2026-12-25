@@ -2,8 +2,9 @@ defmodule Revix.Imports do
   @moduledoc """
   Writes content brought in from another system, for the import API.
 
-  Each `put_*` function takes the owner's scope, the id the source chose (an
-  11-character Base58 string), the attributes, and options:
+  Each `put_*` function takes the owner's scope, the id the source chose (a
+  64-bit integer as 11 Base58 characters, `jpXCZedGfVQ` at most), the
+  attributes, and options:
 
     * `:overwrite` — replace an object that already exists (default `false`,
       which leaves it alone)

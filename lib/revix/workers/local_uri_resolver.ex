@@ -48,8 +48,6 @@ defmodule Revix.Workers.LocalUriResolver do
 
   defp do_resolve({:ok, %{uri: uri}}, _value), do: uri
 
-  @base58_alphabet "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
-
   defp do_resolve({:error, :not_found}, value) do
     case extract_local_entry_id(value) do
       nil -> value
@@ -71,18 +69,9 @@ defmodule Revix.Workers.LocalUriResolver do
     end
   end
 
-  defp entry_id_in_path([type, id | _]) when type in @local_entry_route_prefixes,
-    do: valid_id_or_nil(id, valid_base58_id?(id))
+  defp entry_id_in_path([type, id | _]) when type in @local_entry_route_prefixes, do: id
 
   defp entry_id_in_path([_locale, type, id | _]), do: entry_id_in_path([type, id])
 
   defp entry_id_in_path(_segments), do: nil
-
-  defp valid_id_or_nil(id, true), do: id
-  defp valid_id_or_nil(_id, false), do: nil
-
-  defp valid_base58_id?(id) do
-    String.length(id) == 11 and
-      String.graphemes(id) |> Enum.all?(&String.contains?(@base58_alphabet, &1))
-  end
 end

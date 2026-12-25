@@ -71,6 +71,13 @@ defmodule Revix.Workers.LocalUriResolverTest do
       assert is_nil(LocalUriResolver.resolve(nil))
     end
 
+    test "returns a local entry URL unchanged when its id isn't a 64-bit id" do
+      for id <- ["jpXCZedGfVR", "0OIl1111111", "1111111111"] do
+        url = "http://#{@local_host}/checkins/#{id}"
+        assert LocalUriResolver.resolve(url) == url
+      end
+    end
+
     test "returns a remote URL unchanged" do
       assert LocalUriResolver.resolve("https://remote.example.com/posts/abc") ==
                "https://remote.example.com/posts/abc"

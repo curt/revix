@@ -59,7 +59,7 @@ Phoenix 1.8, `phx.gen.auth`, built for ActivityPub federation. Each context's mo
 
 ## Conventions
 
-- **IDs**: 11-char Base58 (`lib/revix/ecto/base58_id.ex`), not UUIDs.
+- **IDs**: 11-char Base58, at most `jpXCZedGfVQ` (2^64 - 1); not UUIDs. `Revix.Ecto.Base58Id` wraps the `ecto_base58` library.
 - **Migrations**: `:text` strings, `:char, size: 11` ids. No FKs on URI references; id-keyed local join tables (`entry_traces`, `entry_tags`, `trace_tags`) use `on_delete: :delete_all`.
 - **Enum-like Ecto types**: `use Revix.Ecto.Enum, values: [...]` (atom ↔ string).
 - **Datetimes**: user-facing ones are three fields, `*_utc`, `*_local`, `*_tz` (from the browser's `Intl.DateTimeFormat`). Internal timestamps are UTC only.

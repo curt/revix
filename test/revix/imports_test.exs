@@ -693,10 +693,10 @@ defmodule Revix.ImportsTest do
       scope: scope
     } do
       checkin_fixture(%{id: "REMoTE11111", origin: :remote, author_uri: scope.person.uri})
-      checkin_fixture(%{id: "oTHER111111"})
+      checkin_fixture(%{id: "THEiR111111"})
       post_fixture(%{id: "PoST1111111", author_uri: scope.person.uri})
 
-      for id <- ["REMoTE11111", "oTHER111111", "PoST1111111"] do
+      for id <- ["REMoTE11111", "THEiR111111", "PoST1111111"] do
         assert {:error, :conflict} =
                  Imports.put_entry(scope, id, checkin_attrs(), entry_opts(overwrite: true))
       end
